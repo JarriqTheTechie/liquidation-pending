@@ -1,0 +1,46 @@
+{
+  "version": 9,
+  "asset_root": "..",
+  "camera": {"position": {"x": 0, "y": 10, "z": -4.8}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": -58, "roll": 0, "visible": true, "projection": {"kind": "orthographic", "view_height": 8.5, "near": 0.1, "far": 40}},
+  "transforms": [
+    {"position": {"x": -4, "y": 0, "z": -1}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true},
+    {"position": {"x": 4, "y": 0, "z": -1}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true},
+    {"position": {"x": 4, "y": 0.6, "z": 5.5}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true},
+    {"position": {"x": -3.25, "y": -0.15, "z": 0}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true},
+    {"position": {"x": 3.25, "y": -0.15, "z": 0}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true},
+    {"position": {"x": 0, "y": -0.15, "z": -1}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true},
+    {"position": {"x": 0, "y": 0.8, "z": -2.55}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true},
+    {"position": {"x": 0, "y": 0.8, "z": 0.55}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true},
+    {"position": {"x": -1.2128609323645896, "y": 0.40715233091147407, "z": 2.5}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 21.80140948635181, "visible": true},
+    {"position": {"x": 1.2128609323645896, "y": 0.40715233091147407, "z": 2.5}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": -21.80140948635181, "visible": true},
+    {"position": {"x": 4, "y": 0.4, "z": 5.5}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true},
+    {"position": {"x": 0, "y": 3, "z": -1}, "scale": {"x": 1, "y": 1, "z": 1}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true}
+  ],
+  "markers": [
+    {"name": "Start", "transform": 1},
+    {"name": "Exit", "transform": 2},
+    {"name": "Island", "transform": 3}
+  ],
+  "models": [
+    {"name": "West landing", "path": "levels/landing/block.glb", "texture": null, "lit": false, "tint": {"red": 0.25, "green": 0.36, "blue": 0.39}, "placement": {"position": {"x": 0, "y": 0, "z": 0}, "scale": {"x": 4.5, "y": 0.3, "z": 7}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true}, "parent": 4},
+    {"name": "East landing", "path": "levels/landing/block.glb", "texture": null, "lit": false, "tint": {"red": 0.25, "green": 0.36, "blue": 0.39}, "placement": {"position": {"x": 0, "y": 0, "z": 0}, "scale": {"x": 4.5, "y": 0.3, "z": 7}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true}, "parent": 5},
+    {"name": "Doorway floor", "path": "levels/landing/block.glb", "texture": null, "lit": false, "tint": {"red": 0.25, "green": 0.36, "blue": 0.39}, "placement": {"position": {"x": 0, "y": 0, "z": 0}, "scale": {"x": 2, "y": 0.3, "z": 2}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true}, "parent": 6},
+    {"name": "South wall", "path": "levels/landing/block.glb", "texture": null, "lit": false, "tint": {"red": 0.65, "green": 0.53, "blue": 0.34}, "placement": {"position": {"x": 0, "y": 0, "z": 0}, "scale": {"x": 0.4, "y": 1.6, "z": 1.9}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true}, "parent": 7},
+    {"name": "North wall", "path": "levels/landing/block.glb", "texture": null, "lit": false, "tint": {"red": 0.65, "green": 0.53, "blue": 0.34}, "placement": {"position": {"x": 0, "y": 0, "z": 0}, "scale": {"x": 0.4, "y": 1.6, "z": 1.9}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true}, "parent": 8},
+    {"name": "West ramp", "path": "levels/landing/block.glb", "texture": null, "lit": false, "tint": {"red": 0.3, "green": 0.62, "blue": 0.48}, "placement": {"position": {"x": 0, "y": 0, "z": 0}, "scale": {"x": 2.692582403567252, "y": 0.2, "z": 1.6}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true}, "parent": 9},
+    {"name": "East ramp", "path": "levels/landing/block.glb", "texture": null, "lit": false, "tint": {"red": 0.3, "green": 0.62, "blue": 0.48}, "placement": {"position": {"x": 0, "y": 0, "z": 0}, "scale": {"x": 2.692582403567252, "y": 0.2, "z": 1.6}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true}, "parent": 10},
+    {"name": "Island platform", "path": "levels/landing/block.glb", "texture": null, "lit": false, "tint": {"red": 0.57, "green": 0.46, "blue": 0.74}, "placement": {"position": {"x": 0, "y": 0, "z": 0}, "scale": {"x": 1.5, "y": 0.4, "z": 1.5}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true}, "parent": 11},
+    {"name": "Door", "path": "levels/landing/block.glb", "texture": null, "lit": false, "tint": {"red": 0.85, "green": 0.31, "blue": 0.15}, "placement": {"position": {"x": 0, "y": 0, "z": 0}, "scale": {"x": 0.35, "y": 1.6, "z": 1.2}, "yaw": 0, "pitch": 0, "roll": 0, "visible": true}, "parent": 12}
+  ],
+  "colliders": [
+    {"center": {"x": 0, "y": 0, "z": 0}, "bounds": {"width": 4.5, "height": 0.3, "depth": 7}, "layer": 1, "parent": 4},
+    {"center": {"x": 0, "y": 0, "z": 0}, "bounds": {"width": 4.5, "height": 0.3, "depth": 7}, "layer": 1, "parent": 5},
+    {"center": {"x": 0, "y": 0, "z": 0}, "bounds": {"width": 2, "height": 0.3, "depth": 2}, "layer": 1, "parent": 6},
+    {"center": {"x": 0, "y": 0, "z": 0}, "bounds": {"width": 0.4, "height": 1.6, "depth": 1.9}, "layer": 1, "parent": 7},
+    {"center": {"x": 0, "y": 0, "z": 0}, "bounds": {"width": 0.4, "height": 1.6, "depth": 1.9}, "layer": 1, "parent": 8},
+    {"center": {"x": 0, "y": 0, "z": 0}, "bounds": {"width": 2.692582403567252, "height": 0.2, "depth": 1.6}, "layer": 1, "parent": 9},
+    {"center": {"x": 0, "y": 0, "z": 0}, "bounds": {"width": 2.692582403567252, "height": 0.2, "depth": 1.6}, "layer": 1, "parent": 10},
+    {"center": {"x": 0, "y": 0, "z": 0}, "bounds": {"width": 1.5, "height": 0.4, "depth": 1.5}, "layer": 1, "parent": 11},
+    {"center": {"x": 0, "y": 0, "z": 0}, "bounds": {"width": 0.35, "height": 1.6, "depth": 1.2}, "layer": 2, "parent": 12}
+  ]
+}

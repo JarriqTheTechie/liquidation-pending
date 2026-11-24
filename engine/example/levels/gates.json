@@ -1,0 +1,84 @@
+{
+  "markers": [],
+  "version": 5,
+  "asset_root": "gates",
+  "camera": {
+    "position": {
+      "x": 0,
+      "y": 1.5,
+      "z": -6
+    },
+    "scale": {
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "yaw": 0,
+    "pitch": 0,
+    "roll": 0,
+    "visible": true,
+    "projection": {
+      "near": 0.1,
+      "far": 100,
+      "kind": "orthographic",
+      "view_height": 3.8
+    }
+  },
+  "transforms": [
+    {
+      "position": {
+        "x": 1.55,
+        "y": 0,
+        "z": 0
+      },
+      "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "yaw": 0,
+      "pitch": 0,
+      "roll": 0,
+      "visible": true
+    },
+    {
+      "position": {
+        "x": -1.55,
+        "y": 0,
+        "z": 0
+      },
+      "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "yaw": 0,
+      "pitch": 0,
+      "roll": 0,
+      "visible": true
+    }
+  ],
+  "models": [
+    {
+      "name": "left_gate",
+      "prefab": "barrier.prefab.json",
+      "transform": 2,
+      "tint": {
+        "red": 1,
+        "green": 1,
+        "blue": 1
+      }
+    },
+    {
+      "name": "right_gate",
+      "prefab": "barrier.prefab.json",
+      "transform": 1,
+      "tint": {
+        "red": 1,
+        "green": 1,
+        "blue": 1
+      }
+    }
+  ],
+  "colliders": []
+}

@@ -1,0 +1,67 @@
+{
+  "player_start": {"x": 0, "y": 0, "z": 0},
+  "palette": {
+    "gold":       {"red": 1.00, "green": 0.86, "blue": 0.36},
+    "coral":      {"red": 0.98, "green": 0.43, "blue": 0.19},
+    "turquoise":  {"red": 0.14, "green": 0.78, "blue": 0.85},
+    "sky_blue":   {"red": 0.28, "green": 0.78, "blue": 0.96},
+    "dark_tile":  {"red": 0.25, "green": 0.29, "blue": 0.32},
+    "light_tile": {"red": 0.36, "green": 0.40, "blue": 0.43}
+  },
+  "doors": {
+    "side_door": {
+      "model": "models/side_door.glb",
+      "sign": "textures/storage.png",
+      "hinge": {"x": 2, "z": 0.5},
+      "size": {"width": 1, "height": 1, "depth": 0.125},
+      "closed_yaw_degrees": 90,
+      "swing_degrees": -90,
+      "color": "coral"
+    }
+  },
+  "groups": {
+    "north_wall": {
+      "position": {"z": 4},
+      "columns": 9,
+      "colors": ["gold", "coral"],
+      "solid": true
+    },
+    "south_wall": {
+      "position": {"z": -4},
+      "columns": 9,
+      "colors": ["turquoise", "sky_blue"],
+      "solid": true
+    },
+    "west_wall": {
+      "position": {"x": -4},
+      "rows": 7,
+      "colors": ["sky_blue", "turquoise"],
+      "solid": true
+    },
+    "east_wall": {
+      "position": {"x": 4},
+      "rows": 7,
+      "colors": ["sky_blue", "turquoise"],
+      "solid": true
+    },
+    "divider_north": {
+      "position": {"x": 2, "z": 2},
+      "rows": 3,
+      "colors": ["turquoise"],
+      "solid": true
+    },
+    "divider_south": {
+      "position": {"x": 2, "z": -2},
+      "rows": 3,
+      "colors": ["turquoise"],
+      "solid": true
+    },
+    "floor": {
+      "position": {"y": -1},
+      "columns": 7,
+      "rows": 7,
+      "colors": ["dark_tile", "light_tile"],
+      "solid": false
+    }
+  }
+}

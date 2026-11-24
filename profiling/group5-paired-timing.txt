@@ -1,0 +1,104 @@
+trial=1 driver=direct3d12 workload=route revision=before cpu_load_percent=100 utc=2026-11-24T16:25:06
+SDL GPU driver: direct3d12
+{"driver": "direct3d12", "reference": true, "frames": 600, "median_ms": 8.09, "p95_ms": 16.558, "within_16_67_ms": 571}
+trial=1 driver=direct3d12 workload=route revision=after cpu_load_percent=90 utc=2026-11-24T16:25:19
+SDL GPU driver: direct3d12
+{"driver": "direct3d12", "reference": false, "frames": 600, "median_ms": 7.177, "p95_ms": 14.158, "within_16_67_ms": 585}
+trial=1 driver=direct3d12 workload=room revision=before cpu_load_percent=91 utc=2026-11-24T16:25:30
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 78.9 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval           12.679    9.536   32.199   55.629
+Room update               0.961    0.426    3.196   14.728
+Acquire image             6.466    5.217   19.758   28.572
+Scene draw                1.949    1.275    5.116   15.161
+Intervals over 60 FPS budget: 141/600
+trial=1 driver=direct3d12 workload=room revision=after cpu_load_percent=94 utc=2026-11-24T16:25:43
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 88.4 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval           11.315    9.850   23.417   45.416
+Room update               0.373    0.387    1.051    1.872
+Acquire image             7.451    6.625   16.999   23.637
+Scene draw                1.659    0.735    4.757   13.436
+Intervals over 60 FPS budget: 85/600
+trial=1 driver=vulkan workload=route revision=before cpu_load_percent=65 utc=2026-11-24T16:25:57
+SDL GPU driver: vulkan
+{"driver": "vulkan", "reference": true, "frames": 600, "median_ms": 8.99, "p95_ms": 14.836, "within_16_67_ms": 586}
+trial=1 driver=vulkan workload=route revision=after cpu_load_percent=19 utc=2026-11-24T16:26:08
+SDL GPU driver: vulkan
+{"driver": "vulkan", "reference": false, "frames": 600, "median_ms": 7.639, "p95_ms": 14.009, "within_16_67_ms": 593}
+trial=1 driver=vulkan workload=room revision=before cpu_load_percent=2 utc=2026-11-24T16:26:17
+SDL GPU driver: vulkan
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 106.2 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            9.420    8.238   15.248   19.179
+Room update               0.153    0.165    0.394    0.511
+Acquire image             8.294    7.046   13.736   17.400
+Scene draw                0.572    0.501    1.109    1.275
+Intervals over 60 FPS budget: 21/600
+trial=1 driver=vulkan workload=room revision=after cpu_load_percent=62 utc=2026-11-24T16:26:26
+SDL GPU driver: vulkan
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 92.8 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval           10.781    9.952   18.970   22.735
+Room update               0.289    0.278    0.665    1.659
+Acquire image             8.824    8.083   16.315   18.729
+Scene draw                0.988    0.628    2.736    5.376
+Intervals over 60 FPS budget: 56/600
+trial=2 driver=vulkan workload=route revision=after cpu_load_percent=71 utc=2026-11-24T16:26:37
+SDL GPU driver: vulkan
+{"driver": "vulkan", "reference": false, "frames": 600, "median_ms": 7.574, "p95_ms": 13.702, "within_16_67_ms": 596}
+trial=2 driver=vulkan workload=route revision=before cpu_load_percent=66 utc=2026-11-24T16:26:46
+SDL GPU driver: vulkan
+{"driver": "vulkan", "reference": true, "frames": 600, "median_ms": 8.273, "p95_ms": 15.913, "within_16_67_ms": 575}
+trial=2 driver=vulkan workload=room revision=after cpu_load_percent=65 utc=2026-11-24T16:26:56
+SDL GPU driver: vulkan
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 114.6 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            8.728    7.682   14.238   18.511
+Room update               0.129    0.138    0.340    0.480
+Acquire image             7.730    6.781   13.112   17.138
+Scene draw                0.482    0.369    1.318    1.846
+Intervals over 60 FPS budget: 13/600
+trial=2 driver=vulkan workload=room revision=before cpu_load_percent=68 utc=2026-11-24T16:27:05
+SDL GPU driver: vulkan
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 99.6 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval           10.042    8.189   16.879   26.315
+Room update               0.320    0.178    0.507    1.501
+Acquire image             8.328    6.983   14.163   18.088
+Scene draw                0.850    0.571    1.437    3.848
+Intervals over 60 FPS budget: 33/600
+trial=2 driver=direct3d12 workload=route revision=after cpu_load_percent=97 utc=2026-11-24T16:27:15
+SDL GPU driver: direct3d12
+{"driver": "direct3d12", "reference": false, "frames": 600, "median_ms": 7.511, "p95_ms": 14.878, "within_16_67_ms": 585}
+trial=2 driver=direct3d12 workload=route revision=before cpu_load_percent=54 utc=2026-11-24T16:27:26
+SDL GPU driver: direct3d12
+{"driver": "direct3d12", "reference": true, "frames": 600, "median_ms": 7.88, "p95_ms": 15.568, "within_16_67_ms": 583}
+trial=2 driver=direct3d12 workload=room revision=after cpu_load_percent=63 utc=2026-11-24T16:27:35
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 121.5 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            8.229    7.256   15.247   19.266
+Room update               0.161    0.158    0.478    0.601
+Acquire image             6.345    5.551   12.418   17.436
+Scene draw                0.735    0.494    2.332    3.293
+Intervals over 60 FPS budget: 15/600
+trial=2 driver=direct3d12 workload=room revision=before cpu_load_percent=48 utc=2026-11-24T16:27:45
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 108.5 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            9.220    8.485   16.196   20.086
+Room update               0.217    0.243    0.526    0.797
+Acquire image             7.129    5.966   13.787   18.115
+Scene draw                0.799    0.699    1.482    1.903
+Intervals over 60 FPS budget: 25/600

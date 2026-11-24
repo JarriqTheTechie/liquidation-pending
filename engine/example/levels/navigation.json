@@ -1,0 +1,31 @@
+{
+  "version": 9,
+  "asset_root": "../assets",
+  "camera": {"position":{"x":0,"y":8,"z":-12},"scale":{"x":1,"y":1,"z":1},"yaw":0,"pitch":-30,"roll":0,"visible":true,"projection":{"kind":"orthographic","view_height":7.5,"near":0.1,"far":80}},
+  "transforms": [
+    {"position":{"x":-5,"y":0,"z":-1},"scale":{"x":1,"y":1,"z":1},"yaw":0,"pitch":0,"roll":0,"visible":true},
+    {"position":{"x":-3,"y":0,"z":-1},"scale":{"x":1,"y":1,"z":1},"yaw":0,"pitch":0,"roll":0,"visible":true},
+    {"position":{"x":4,"y":0,"z":-1},"scale":{"x":1,"y":1,"z":1},"yaw":0,"pitch":0,"roll":0,"visible":true},
+    {"position":{"x":-3.65,"y":0,"z":2.5},"scale":{"x":1,"y":1,"z":1},"yaw":0,"pitch":0,"roll":0,"visible":true},
+    {"position":{"x":0,"y":1.2,"z":2.5},"scale":{"x":1,"y":1,"z":1},"yaw":0,"pitch":0,"roll":0,"visible":true},
+    {"position":{"x":3.95,"y":0,"z":2.5},"scale":{"x":1,"y":1,"z":1},"yaw":0,"pitch":0,"roll":0,"visible":true}
+  ],
+  "markers": [
+    {"name":"Start","transform":1},
+    {"name":"Junction","transform":2},
+    {"name":"Exit","transform":3},
+    {"name":"Ramp entry","transform":4},
+    {"name":"Crest","transform":5},
+    {"name":"Ramp end","transform":6}
+  ],
+  "navigation": [
+    {"start":"Start","end":"Junction"},
+    {"start":"Junction","end":"Exit"},
+    {"start":"Junction","end":"Ramp entry"},
+    {"start":"Ramp entry","end":"Crest"},
+    {"start":"Crest","end":"Ramp end"},
+    {"start":"Ramp end","end":"Exit"}
+  ],
+  "models": [],
+  "colliders": []
+}

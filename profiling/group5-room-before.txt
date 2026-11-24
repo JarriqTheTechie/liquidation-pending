@@ -1,0 +1,56 @@
+[direct3d12]
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 131.6 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.597    6.777   16.263   25.998
+Room update               0.364    0.000    1.247    3.289
+Acquire image             3.781    3.736    9.808   14.254
+Scene draw                1.423    0.998    3.342    8.255
+Intervals over 60 FPS budget: 28/600
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 135.2 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.398    6.914   14.390   21.810
+Room update               0.293    0.000    0.730    3.599
+Acquire image             4.349    4.403    9.417   13.969
+Scene draw                1.196    0.796    2.690    9.311
+Intervals over 60 FPS budget: 19/600
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 144.1 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            6.940    6.855   10.249   12.435
+Room update               0.155    0.000    0.490    0.791
+Acquire image             5.144    5.206    7.527   10.062
+Scene draw                0.699    0.581    1.292    1.736
+Intervals over 60 FPS budget: 1/600
+[vulkan]
+SDL GPU driver: vulkan
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 140.7 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.108    7.032   10.223   12.271
+Room update               0.174    0.000    0.517    0.829
+Acquire image             5.507    5.462    7.901   10.219
+Scene draw                0.781    0.626    1.466    1.873
+Intervals over 60 FPS budget: 3/600
+SDL GPU driver: vulkan
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 93.0 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval           10.750    7.799   28.434   62.305
+Room update               0.968    0.261    4.073   20.683
+Acquire image             5.106    5.412   11.347   15.445
+Scene draw                2.704    0.863   14.017   27.772
+Intervals over 60 FPS budget: 78/600
+SDL GPU driver: vulkan
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 108.1 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            9.248    7.858   19.893   34.903
+Room update               0.356    0.301    1.138    2.691
+Acquire image             5.973    5.315   12.996   21.254
+Scene draw                1.591    1.178    4.633   10.448
+Intervals over 60 FPS budget: 50/600

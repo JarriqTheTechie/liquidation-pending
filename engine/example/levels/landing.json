@@ -1,0 +1,94 @@
+{
+  "markers": [
+    {
+      "name": "player_start",
+      "transform": 1
+    }
+  ],
+  "version": 3,
+  "asset_root": "landing",
+  "camera": {
+    "position": {
+      "x": 18,
+      "y": 6,
+      "z": -12
+    },
+    "scale": {
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "yaw": 0,
+    "pitch": -20,
+    "roll": 0,
+    "visible": true,
+    "projection": {
+      "near": 0.1,
+      "far": 100,
+      "kind": "orthographic",
+      "view_height": 5
+    }
+  },
+  "transforms": [
+    {
+      "position": {
+        "x": 18,
+        "y": 0.7,
+        "z": 0
+      },
+      "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "yaw": -90,
+      "pitch": 0,
+      "roll": 0,
+      "visible": true
+    }
+  ],
+  "models": [
+    {
+      "path": "block.glb",
+      "texture": "surface.png",
+      "lit": false,
+      "tint": {
+        "red": 1,
+        "green": 1,
+        "blue": 1
+      },
+      "placement": {
+        "position": {
+          "x": 18,
+          "y": -0.25,
+          "z": 0
+        },
+        "scale": {
+          "x": 7,
+          "y": 0.5,
+          "z": 3
+        },
+        "yaw": 0,
+        "pitch": 0,
+        "roll": 0
+      },
+      "parent": null
+    }
+  ],
+  "colliders": [
+    {
+      "center": {
+        "x": 18,
+        "y": -0.25,
+        "z": 0
+      },
+      "layer": 1,
+      "bounds": {
+        "width": 7,
+        "height": 0.5,
+        "depth": 3
+      },
+      "parent": null
+    }
+  ]
+}

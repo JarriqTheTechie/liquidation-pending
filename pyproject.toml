@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=75", "ziglang==0.14.1; sys_platform == 'win32'"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "liquidation-engine"
+version = "0.18.0.dev0"
+description = "Typed Python 3D engine using SDL3 and a native collision library"
+requires-python = ">=3.12"
+
+[tool.setuptools]
+packages = ["engine", "engine.native"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+engine = ["py.typed", "shaders/*.dxil", "shaders/*.spv", "shaders/*.metal", ".native/SDL3.dll", ".native/LICENSE.txt"]
+"engine.native" = ["collision.c", "collision.h"]

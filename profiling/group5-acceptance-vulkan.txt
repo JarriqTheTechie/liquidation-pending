@@ -1,0 +1,9 @@
+vulkan
+SDL GPU driver: vulkan
+crate draws and instances [(36, 500)] unchanged crates 499 changed pixels 162
+SDL GPU driver: vulkan
+panes 0 native RGB/BGR (0, 38, 128) expected red/green (128, 38)
+panes 1 native RGB/BGR (0, 77, 89) expected red/green (89, 77)
+SDL GPU driver: vulkan
+SDL GPU driver: vulkan
+LOD triangles [72, 72, 72, 6, 6, 6, 72] sign texels and background [16, 240, 255]

@@ -1,0 +1,601 @@
+"""Typed actions, relative mouse motion, and mapped controller sticks."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from enum import Enum, IntEnum
+from math import hypot, isfinite
+from types import MappingProxyType
+from typing import NamedTuple
+
+from . import _handles as h, sdl
+
+
+class Key(IntEnum):
+    A = 4
+    B = 5
+    C = 6
+    D = 7
+    E = 8
+    G = 10
+    I = 12
+    K = 14
+    L = 15
+    P = 19
+    R = 21
+    S = 22
+    V = 25
+    W = 26
+    X = 27
+    Y = 28
+    Z = 29
+    DIGIT_1 = 30
+    DIGIT_2 = 31
+    DIGIT_3 = 32
+    DIGIT_4 = 33
+    DIGIT_5 = 34
+    DIGIT_6 = 35
+    DIGIT_7 = 36
+    DIGIT_8 = 37
+    DIGIT_9 = 38
+    DIGIT_0 = 39
+    ENTER = 40
+    ESCAPE = 41
+    BACKSPACE = 42
+    TAB = 43
+    SPACE = 44
+    MINUS = 45
+    PERIOD = 55
+    RIGHT = 79
+    LEFT = 80
+    DOWN = 81
+    UP = 82
+    LEFT_CTRL = 224
+    RIGHT_CTRL = 228
+
+
+class MouseButton(Enum):
+    LEFT = 1
+    RIGHT = 3
+
+
+class GamepadButton(Enum):
+    SOUTH = 0
+    EAST = 1
+    WEST = 2
+    NORTH = 3
+    START = 6
+    DPAD_UP = 11
+    DPAD_DOWN = 12
+    DPAD_LEFT = 13
+    DPAD_RIGHT = 14
+
+
+class InputDevice(Enum):
+    KEYBOARD = "keyboard"
+    MOUSE = "mouse"
+    GAMEPAD = "gamepad"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PointerPosition:
+    """Window coordinates measured from the top left."""
+    x: float
+    y: float
+
+    def __post_init__(self) -> None:
+        if not (isfinite(self.x) and isfinite(self.y)):
+            raise ValueError("Pointer coordinates must be finite")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Viewport:
+    window_size: tuple[int, int] = (960, 540)
+    drawable_size: tuple[int, int] | None = None
+
+    def __post_init__(self) -> None:
+        for size in (self.window_size, self.window_size if self.drawable_size is None else self.drawable_size):
+            if len(size) != 2 or any(type(n) is not int or n <= 0 for n in size):
+                raise ValueError("Viewport dimensions must be positive integers")
+
+    @property
+    def aspect(self) -> float:
+        width, height = self.drawable_size or self.window_size
+        return width / height
+
+
+def _device(button: _ButtonID) -> InputDevice:
+    if isinstance(button, GamepadButton):
+        return InputDevice.GAMEPAD
+    return InputDevice.MOUSE if isinstance(button, MouseButton) else InputDevice.KEYBOARD
+
+
+class _Axis(IntEnum):
+    LEFT_X = 0
+    LEFT_Y = 1
+    RIGHT_X = 2
+    RIGHT_Y = 3
+
+
+type Button = Key | MouseButton | GamepadButton
+type Binding = Button | tuple[Button, ...]
+type _ButtonID = int | MouseButton | GamepadButton
+
+
+class Keyboard:
+    def __init__(self) -> None:
+        self._held: set[_ButtonID] = set()
+        # The keys already held at each press distinguish a new action from
+        # pressing its second binding (e.g. Up while W is still down).
+        self._presses: list[tuple[_ButtonID, frozenset[_ButtonID]]] = []
+        self._draw_presses: list[tuple[_ButtonID, frozenset[_ButtonID]]] = []
+        self._reading_draw = False
+        self._focused = True
+
+    @property
+    def focused(self) -> bool:
+        """Whether the game window currently receives player input."""
+        return self._focused
+
+    def held(self, *keys: Button) -> bool:
+        """True while any of the given keys is held in the window."""
+        return any(key in self._held for key in keys)
+
+    def pressed(self, *keys: Button) -> bool:
+        """True this update if the group changed from no keys held to any key held."""
+        edges = self._draw_presses if self._reading_draw else self._presses
+        return any(key in keys and previous.isdisjoint(keys) for key, previous in edges)
+
+    @contextmanager
+    def _draw_input(self) -> Iterator[None]:
+        self._reading_draw = True
+        try:
+            yield
+        finally:
+            self._reading_draw = False
+            self._draw_presses.clear()
+
+    def _handle(self, event: sdl.Event) -> None:
+        if event.type == sdl.EVENT_WINDOW_FOCUS_LOST:
+            self._clear()
+            self._focused = False
+        elif event.type == sdl.EVENT_WINDOW_FOCUS_GAINED:
+            self._focused = True
+        elif event.type == sdl.EVENT_KEY_UP:
+            self._release(event.keyboard.scancode)
+        elif event.type == sdl.EVENT_KEY_DOWN and self._focused and not event.keyboard.repeat:
+            self._press(event.keyboard.scancode)
+
+    def _release(self, button: _ButtonID) -> None:
+        self._held.discard(button)
+
+    def _press(self, button: _ButtonID) -> None:
+        if self._focused and button not in self._held:
+            edge = (button, frozenset(self._held))
+            self._presses.append(edge)
+            self._draw_presses.append(edge)
+            self._held.add(button)
+
+    def _finish_frame(self) -> None:
+        self._presses.clear()
+        self._draw_presses.clear()
+
+    def _clear(self) -> None:
+        self._held.clear()
+        self._finish_frame()
+        self._focused = True
+
+
+class StickSource(Enum):
+    LEFT = "left"
+    RIGHT = "right"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AxisBinding:
+    """Four digital directions plus an optional analog stick. Defaults to WASD and the left stick."""
+    left: Binding = Key.A
+    right: Binding = Key.D
+    down: Binding = Key.S
+    up: Binding = Key.W
+    stick: StickSource | None = StickSource.LEFT
+
+
+def _buttons(binding: Binding) -> tuple[Button, ...]:
+    return binding if isinstance(binding, tuple) else (binding,)
+
+
+class ActionMap[ActionT: Enum]:
+    """Read game-defined button actions and axes from a single live input device set."""
+
+    def __init__(self, bindings: Mapping[ActionT, Binding] | None = None, *, controls: Controls | None = None,
+                 axes: Mapping[ActionT, AxisBinding] | None = None) -> None:
+        self._bindings = {action: _buttons(keys) for action, keys in (bindings or {}).items()}
+        self._axes = dict(axes or {})
+        self.controls = controls or Controls()
+        self.keyboard = self.controls
+        self._active: Callable[[], bool] | None = None
+
+    @property
+    def bindings(self) -> Mapping[ActionT, tuple[Button, ...]]:
+        return MappingProxyType(self._bindings)
+
+    @property
+    def axes(self) -> Mapping[ActionT, AxisBinding]:
+        return MappingProxyType(self._axes)
+
+    def _reader(self) -> Keyboard | None:
+        if self._active is None:
+            return self.controls
+        return self.controls._routed if self._active() else None
+
+    def rebind(self, action: ActionT, binding: Binding) -> None:
+        self._bindings[action] = _buttons(binding)
+
+    def binding_label(self, action: ActionT) -> str:
+        """First binding on the active device, falling back to the first configured binding."""
+        keys = self._bindings[action]
+        if not keys:
+            return "Unbound"
+        key = next((k for k in keys if _device(k) is self.controls.active_device), keys[0])
+        name = key.name.title().replace("_", " ")
+        if isinstance(key, GamepadButton):
+            return "Gamepad " + name
+        if isinstance(key, MouseButton):
+            return name + " Mouse"
+        return name
+
+    def rebind_axis(self, action: ActionT, binding: AxisBinding) -> None:
+        self._axes[action] = binding
+
+    def axis(self, action: ActionT) -> Stick:
+        binding = self._axes[action]
+        reader = self._reader()
+        if reader is None:
+            return Stick()
+        held = reader.held
+        x = int(held(*_buttons(binding.right))) - int(held(*_buttons(binding.left)))
+        y = int(held(*_buttons(binding.up))) - int(held(*_buttons(binding.down)))
+        if x or y:
+            length = hypot(x, y)
+            return Stick(x / length, y / length)
+        if binding.stick is StickSource.LEFT:
+            return self.controls.left_stick
+        if binding.stick is StickSource.RIGHT:
+            return self.controls.right_stick
+        return Stick()
+
+    def held(self, action: ActionT) -> bool:
+        reader = self._reader()
+        return reader is not None and reader.held(*self._bindings[action])
+
+    def pressed(self, action: ActionT) -> bool:
+        reader = self._reader()
+        return reader is not None and reader.pressed(*self._bindings[action])
+
+
+class InputContexts[ContextT: Enum]:
+    """Route actions from one Controls instance to one project-defined context at a time."""
+
+    def __init__(self, controls: Controls, initial: ContextT) -> None:
+        if controls._routed is not None:
+            raise ValueError("These controls already have input contexts")
+        self.controls = controls
+        self._current = initial
+        controls._routed = Keyboard()
+
+    @property
+    def current(self) -> ContextT:
+        return self._current
+
+    def switch(self, context: ContextT) -> None:
+        if self._current != context:
+            self._current = context
+            assert self.controls._routed is not None
+            self.controls._routed._clear()
+
+    def actions[ActionT: Enum](self, context: ContextT, bindings: Mapping[ActionT, Binding], *,
+                               axes: Mapping[ActionT, AxisBinding] | None = None) -> ActionMap[ActionT]:
+        actions = ActionMap(bindings, controls=self.controls, axes=axes)
+        actions._active = lambda: self._current == context
+        return actions
+
+
+class Stick(NamedTuple):
+    """Normalized deflection. Positive X is right and positive Y is up."""
+
+    x: float = 0
+    y: float = 0
+
+
+def _stick(raw_x: int, raw_y: int) -> Stick:
+    x = raw_x / (32768 if raw_x < 0 else 32767)
+    y = -raw_y / (32768 if raw_y < 0 else 32767)
+    length = hypot(x, y)
+    dead_zone = 0.18
+    if length <= dead_zone:
+        return Stick()
+    magnitude = (min(length, 1.0) - dead_zone) / (1 - dead_zone)
+    return Stick(x * magnitude / length, y * magnitude / length)
+
+
+class Controls(Keyboard):
+    """Keyboard, mouse, and one active SDL gamepad for a scene."""
+
+    def __init__(self, *, mouse_look: bool = False) -> None:
+        super().__init__()
+        self._routed: Keyboard | None = None
+        self._pointer_aim = False
+        self.active_device = InputDevice.KEYBOARD
+        self.pointer: PointerPosition | None = None
+        self.pointer_press: PointerPosition | None = None
+        self.viewport = Viewport()
+        self.mouse_look = mouse_look
+        self.mouse_captured = False
+        self.mouse_delta_x = self.mouse_delta_y = 0.0
+        self.left_stick = Stick()
+        self.right_stick = Stick()
+        self._device_sticks = (Stick(), Stick())
+
+    @property
+    def active_device(self) -> InputDevice:
+        return self._active_device
+
+    @active_device.setter
+    def active_device(self, device: InputDevice) -> None:
+        self._active_device = device
+        if device is not InputDevice.KEYBOARD:
+            self._pointer_aim = device is InputDevice.MOUSE
+
+    @property
+    def aiming_with_pointer(self) -> bool:
+        return self._pointer_aim and not self.mouse_captured
+
+    def _press(self, button: _ButtonID) -> None:
+        if self._focused and button not in self._held:
+            self.active_device = _device(button)
+            if self._routed is not None:
+                self._routed._press(button)
+        super()._press(button)
+
+    def _release(self, button: _ButtonID) -> None:
+        super()._release(button)
+        if self._routed is not None:
+            self._routed._release(button)
+
+    @contextmanager
+    def _draw_input(self) -> Iterator[None]:
+        with super()._draw_input():
+            if self._routed is None:
+                yield
+            else:
+                with self._routed._draw_input():
+                    yield
+
+    def _set_sticks(self, left: Stick, right: Stick) -> None:
+        # A stationary stick may jitter while the player is using the mouse.
+        prior_left, prior_right = self._device_sticks
+        if left == Stick() and right == Stick():
+            self._device_sticks = (left, right)
+        elif max(hypot(left.x-prior_left.x, left.y-prior_left.y),
+                 hypot(right.x-prior_right.x, right.y-prior_right.y)) >= 0.08:
+            self._device_sticks = (left, right)
+            self.active_device = InputDevice.GAMEPAD
+        self.left_stick, self.right_stick = left, right
+
+    def _clear(self) -> None:
+        super()._clear()
+        if self._routed is not None:
+            self._routed._clear()
+        self.mouse_delta_x = self.mouse_delta_y = 0.0
+        self.active_device = InputDevice.KEYBOARD
+        self.pointer = None
+        self._pointer_aim = False
+        self._set_sticks(Stick(), Stick())
+
+    def _finish_frame(self) -> None:
+        super()._finish_frame()
+        self.pointer_press = None
+        if self._routed is not None:
+            self._routed._finish_frame()
+        self.mouse_delta_x = self.mouse_delta_y = 0.0
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class InputFrame:
+    """Device snapshot for a simulation tick. Held button transitions generate press edges."""
+
+    held: frozenset[Button] = frozenset()
+    mouse_delta_x: float = 0
+    mouse_delta_y: float = 0
+    left_stick: Stick = Stick()
+    right_stick: Stick = Stick()
+
+    pointer: PointerPosition | None = None
+    pointer_press: PointerPosition | None = None
+    viewport: Viewport | None = None
+    active_device: InputDevice | None = None
+    focused: bool | None = None
+    mouse_captured: bool | None = None
+
+    pointer_aim: bool | None = None
+    presses: tuple[tuple[Button, frozenset[Button]], ...] | None = None
+
+    @classmethod
+    def capture(cls, controls: Controls) -> InputFrame:
+        """Record the typed device state at a simulation tick."""
+        def button(raw: _ButtonID) -> Button | None:
+            if isinstance(raw, (MouseButton, GamepadButton)):
+                return raw
+            return Key(raw) if raw in Key._value2member_map_ else None
+
+        held = frozenset(key for raw in controls._held if (key := button(raw)) is not None)
+        edges = tuple((key, frozenset(b for raw in before if (b := button(raw)) is not None))
+                      for raw_key, before in controls._presses if (key := button(raw_key)) is not None)
+        return cls(held=held, presses=edges, mouse_delta_x=controls.mouse_delta_x, mouse_delta_y=controls.mouse_delta_y,
+                   left_stick=controls.left_stick, right_stick=controls.right_stick,
+                   pointer=controls.pointer, pointer_press=controls.pointer_press, viewport=controls.viewport, active_device=controls.active_device,
+                   pointer_aim=controls._pointer_aim, focused=controls.focused, mouse_captured=controls.mouse_captured)
+
+    def apply(self, controls: Keyboard) -> None:
+        if isinstance(controls, Controls) and self.viewport is not None:
+            controls.viewport = self.viewport
+        if self.focused is not None:
+            if not self.focused:
+                controls._clear()
+                if isinstance(controls, Controls):
+                    controls.mouse_captured = False
+            controls._focused = self.focused
+        if not controls.focused:
+            return
+        routed = controls._routed if isinstance(controls, Controls) else None
+        # Recorded taps can begin and end between two ticks. Their ordered
+        # snapshots also tell us which buttons survived a context switch.
+        blocked = controls._held - routed._held if routed is not None else set()
+        for released in controls._held - self.held:
+            controls._release(released)
+        for button in sorted(self.held, key=lambda b: (_device(b).value, b.value)):
+            controls._press(button)
+        if self.presses is not None:
+            controls._presses[:] = self.presses
+            controls._draw_presses[:] = self.presses
+            if routed is not None:
+                routed._presses.clear()
+                for key, previous in self.presses:
+                    blocked.intersection_update(previous)
+                    blocked.discard(key)
+                    routed._presses.append((key, previous - blocked))
+                routed._draw_presses[:] = routed._presses
+                routed._held.clear()
+                routed._held.update(key for key in self.held if key not in blocked)
+        if isinstance(controls, Controls):
+            controls.mouse_delta_x = self.mouse_delta_x
+            controls.mouse_delta_y = self.mouse_delta_y
+            controls._set_sticks(self.left_stick, self.right_stick)
+            if self.mouse_delta_x or self.mouse_delta_y or (self.pointer is not None and self.pointer != controls.pointer):
+                controls.active_device = InputDevice.MOUSE
+            controls.pointer = self.pointer
+            controls.pointer_press = self.pointer_press
+            if self.mouse_captured is not None:
+                controls.mouse_captured = self.mouse_captured
+            if self.active_device is not None:
+                controls.active_device = self.active_device
+            if self.pointer_aim is not None:
+                controls._pointer_aim = self.pointer_aim
+
+
+class _InputDevices:
+    """Own native devices for one window. The most recently connected pad is active."""
+
+    def __init__(self, api: sdl.SDL, window: h.Window, controls: Controls) -> None:
+        self.api = api
+        self.window = window
+        self.controls = controls
+        self.pads: dict[int, h.Gamepad] = {}
+        self.wait_for_neutral = True
+        controls._focused = bool(api.SDL_GetWindowFlags(window) & sdl.WINDOW_INPUT_FOCUS)
+
+    def _capture(self, enabled: bool) -> None:
+        controls = self.controls
+        if enabled != controls.mouse_captured:
+            self.api.SDL_SetWindowRelativeMouseMode(self.window, enabled)
+            controls.mouse_captured = enabled
+            controls.mouse_delta_x = controls.mouse_delta_y = 0.0
+
+    def _reset_pad(self) -> None:
+        controls = self.controls
+        controls._set_sticks(Stick(), Stick())
+        for state in (controls, controls._routed):
+            if state is not None:
+                state._held.difference_update(GamepadButton)
+                for edges in (state._presses, state._draw_presses):
+                    edges[:] = [edge for edge in edges if not isinstance(edge[0], GamepadButton)]
+        self.wait_for_neutral = True
+
+    def handle(self, event: sdl.Event) -> None:
+        controls = self.controls
+        kind = event.type
+        if kind == sdl.EVENT_GAMEPAD_ADDED:
+            device_id = event.gamepad.which
+            if device_id not in self.pads:
+                pad = self.api.SDL_OpenGamepad(device_id)
+                if pad:
+                    self._reset_pad()
+                    self.pads[device_id] = pad
+        elif kind == sdl.EVENT_GAMEPAD_REMOVED:
+            device_id = event.gamepad.which
+            if device_id in self.pads:
+                if device_id == next(reversed(self.pads)):
+                    self._reset_pad()
+                    if controls.active_device is InputDevice.GAMEPAD:
+                        controls.active_device = InputDevice.KEYBOARD
+                self.api.SDL_CloseGamepad(self.pads.pop(device_id))
+        elif kind == sdl.EVENT_WINDOW_FOCUS_LOST:
+            self._capture(False)
+            self._reset_pad()
+        elif kind == sdl.EVENT_KEY_DOWN and event.keyboard.scancode == Key.ESCAPE:
+            self._capture(False)
+        elif kind == sdl.EVENT_WINDOW_MOUSE_LEAVE:
+            controls.pointer = None
+        elif kind in (sdl.EVENT_MOUSE_BUTTON_DOWN, sdl.EVENT_MOUSE_BUTTON_UP):
+            if controls.focused and not controls.mouse_captured:
+                controls.pointer = PointerPosition(x=event.mouse_button.x, y=event.mouse_button.y)
+            try:
+                mouse = MouseButton(event.mouse_button.button)
+            except ValueError:
+                return
+            if kind == sdl.EVENT_MOUSE_BUTTON_UP:
+                controls._release(mouse)
+            elif controls._focused:
+                if mouse is MouseButton.LEFT and not controls.held(mouse):
+                    controls.pointer_press = controls.pointer
+                controls._press(mouse)
+                if controls.mouse_look and mouse == MouseButton.LEFT:
+                    self._capture(True)
+        elif kind == sdl.EVENT_MOUSE_MOTION and controls.focused:
+            moved = bool(event.motion.xrel or event.motion.yrel)
+            if controls.mouse_captured:
+                controls.mouse_delta_x += event.motion.xrel
+                controls.mouse_delta_y += event.motion.yrel
+            else:
+                point = PointerPosition(x=event.motion.x, y=event.motion.y)
+                moved = moved or point != controls.pointer
+                controls.pointer = point
+            if moved:
+                controls.active_device = InputDevice.MOUSE
+        elif kind in (sdl.EVENT_GAMEPAD_BUTTON_DOWN, sdl.EVENT_GAMEPAD_BUTTON_UP):
+            if not self.pads or event.gamepad.which != next(reversed(self.pads)):
+                return
+            try:
+                button = GamepadButton(event.gamepad_button.button)
+            except ValueError:
+                return
+            if kind == sdl.EVENT_GAMEPAD_BUTTON_DOWN:
+                controls._press(button)
+            else:
+                controls._release(button)
+
+    def sample(self) -> None:
+        if not self.controls.mouse_look:
+            self._capture(False)
+        if not self.pads or not self.controls._focused:
+            return
+        pad = self.pads[next(reversed(self.pads))]
+        axis = self.api.SDL_GetGamepadAxis
+        left = _stick(axis(pad, _Axis.LEFT_X), axis(pad, _Axis.LEFT_Y))
+        right = _stick(axis(pad, _Axis.RIGHT_X), axis(pad, _Axis.RIGHT_Y))
+        if self.wait_for_neutral:
+            self.wait_for_neutral = left != Stick() or right != Stick()
+            return
+        self.controls._set_sticks(left, right)
+
+    def close(self) -> None:
+        try:
+            self._capture(False)
+        finally:
+            for pad in self.pads.values():
+                self.api.SDL_CloseGamepad(pad)
+            self.pads.clear()
+            self._reset_pad()

@@ -1,0 +1,116 @@
+original | 1024 objects | 1024 draws/frame
+SDL GPU driver: direct3d12
+1024-cube grid | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 57.1 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval           17.511   13.152   30.260   58.265
+Acquire image             0.037    0.029    0.069    0.201
+Scene draw incl. update   16.712   12.474   29.069   57.357
+Intervals over 60 FPS budget: 122/450
+merged | 1024 objects | 1 draws/frame
+SDL GPU driver: direct3d12
+1024-cube grid | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 127.7 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.829    7.030   13.689   21.712
+Acquire image             6.862    6.358   12.561   19.118
+Scene draw incl. update    0.119    0.087    0.244    0.556
+Intervals over 60 FPS budget: 11/450
+merged | 81 objects | 1 draws/frame
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 142.1 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.035    6.868   10.806   12.966
+Acquire image             6.355    6.212   10.164   11.649
+Room update               0.082    0.073    0.144    0.201
+Scene draw incl. update    0.159    0.148    0.283    0.343
+Intervals over 60 FPS budget: 0/450
+original | 81 objects | 81 draws/frame
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 138.6 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.216    6.965   11.209   14.056
+Acquire image             4.937    4.879    8.465   11.184
+Room update               0.104    0.092    0.202    0.336
+Scene draw incl. update    1.639    1.540    2.326    3.173
+Intervals over 60 FPS budget: 0/450
+original | 81 objects | 81 draws/frame
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 138.5 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.220    6.954   11.280   13.101
+Acquire image             6.027    5.871    9.840   11.782
+Room update               0.066    0.060    0.114    0.203
+Scene draw incl. update    0.821    0.847    1.202    1.526
+Intervals over 60 FPS budget: 0/450
+merged | 81 objects | 1 draws/frame
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 132.5 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.546    6.932   11.344   14.570
+Acquire image             6.741    6.387   10.128   13.009
+Room update               0.091    0.068    0.149    0.234
+Scene draw incl. update    0.167    0.147    0.265    0.399
+Intervals over 60 FPS budget: 2/450
+merged | 1024 objects | 1 draws/frame
+SDL GPU driver: direct3d12
+1024-cube grid | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 137.8 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.257    6.939   10.787   15.240
+Acquire image             6.628    6.413   10.096   13.804
+Scene draw incl. update    0.080    0.068    0.164    0.267
+Intervals over 60 FPS budget: 3/450
+original | 1024 objects | 1024 draws/frame
+SDL GPU driver: direct3d12
+1024-cube grid | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 82.0 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval           12.202   12.486   14.750   17.053
+Acquire image             0.028    0.024    0.050    0.089
+Scene draw incl. update   11.658   11.944   14.053   16.474
+Intervals over 60 FPS budget: 6/450
+original | 88 objects | 88 draws/frame
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 139.7 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.160    6.953   10.793   13.124
+Acquire image             5.861    5.802    9.398   11.326
+Room update               0.076    0.068    0.149    0.230
+Scene draw incl. update    0.924    0.723    1.553    1.776
+Intervals over 60 FPS budget: 0/450
+merged | 88 objects | 2 draws/frame
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 142.7 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.009    6.947   10.229   11.138
+Acquire image             6.484    6.465    9.622   10.658
+Room update               0.077    0.072    0.151    0.236
+Scene draw incl. update    0.152    0.136    0.262    0.369
+Intervals over 60 FPS budget: 0/450
+merged | 88 objects | 2 draws/frame
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 140.4 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.123    6.927   10.593   12.859
+Acquire image             6.583    6.418    9.958   12.413
+Room update               0.078    0.071    0.153    0.231
+Scene draw incl. update    0.157    0.140    0.276    0.383
+Intervals over 60 FPS budget: 0/450
+original | 88 objects | 88 draws/frame
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 60 warmup + 450 measured frames
+Throughput: 138.9 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.199    6.963   10.780   12.871
+Acquire image             6.002    5.883    9.154   11.700
+Room update               0.075    0.068    0.153    0.242
+Scene draw incl. update    0.839    0.773    1.286    1.472
+Intervals over 60 FPS budget: 0/450

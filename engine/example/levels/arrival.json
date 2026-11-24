@@ -1,0 +1,206 @@
+{
+  "markers": [
+    {
+      "name": "player_start",
+      "transform": 3
+    },
+    {
+      "name": "upper_landing",
+      "transform": 4
+    }
+  ],
+  "version": 4,
+  "asset_root": "arrival",
+  "camera": {
+    "position": {
+      "x": 1.0,
+      "y": 6.0,
+      "z": -12.0
+    },
+    "scale": {
+      "x": 1.0,
+      "y": 1.0,
+      "z": 1.0
+    },
+    "yaw": 0.0,
+    "pitch": -20.0,
+    "roll": 0.0,
+    "visible": true,
+    "projection": {
+      "near": 0.1,
+      "far": 100.0,
+      "kind": "orthographic",
+      "view_height": 7.0
+    }
+  },
+  "transforms": [
+    {
+      "position": {
+        "x": -2.4,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "visible": true
+    },
+    {
+      "position": {
+        "x": 5.5,
+        "y": 2.0,
+        "z": 0.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "visible": true
+    },
+    {
+      "position": {
+        "x": -3.65,
+        "y": 0.7,
+        "z": 0.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "visible": true
+    },
+    {
+      "position": {
+        "x": 3.0,
+        "y": 2.7,
+        "z": 0.0
+      },
+      "scale": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 1.0
+      },
+      "yaw": 90.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "visible": true
+    }
+  ],
+  "models": [
+    {
+      "path": "block.glb",
+      "texture": "surface.png",
+      "lit": false,
+      "tint": {
+        "red": 1.0,
+        "green": 1.0,
+        "blue": 1.0
+      },
+      "placement": {
+        "position": {
+          "x": -1.0,
+          "y": -0.25,
+          "z": 0.0
+        },
+        "scale": {
+          "x": 6.0,
+          "y": 0.5,
+          "z": 2.0
+        },
+        "yaw": 0.0,
+        "pitch": 0.0,
+        "roll": 0.0
+      },
+      "parent": null
+    },
+    {
+      "path": "block.glb",
+      "texture": "surface.png",
+      "lit": false,
+      "tint": {
+        "red": 1.0,
+        "green": 1.0,
+        "blue": 1.0
+      },
+      "placement": {
+        "position": {
+          "x": 4.0,
+          "y": 1.75,
+          "z": 0.0
+        },
+        "scale": {
+          "x": 5.0,
+          "y": 0.5,
+          "z": 2.0
+        },
+        "yaw": 0.0,
+        "pitch": 0.0,
+        "roll": 0.0
+      },
+      "parent": null
+    },
+    {
+      "name": "checkpoint",
+      "prefab": "gate.prefab.json",
+      "transform": 1,
+      "tint": {
+        "red": 0.24,
+        "green": 0.88,
+        "blue": 0.65
+      }
+    },
+    {
+      "name": "exit_gate",
+      "prefab": "gate.prefab.json",
+      "transform": 2,
+      "tint": {
+        "red": 1.0,
+        "green": 0.65,
+        "blue": 0.22
+      }
+    }
+  ],
+  "colliders": [
+    {
+      "center": {
+        "x": -1.0,
+        "y": -0.25,
+        "z": 0.0
+      },
+      "layer": 1,
+      "bounds": {
+        "width": 6.0,
+        "height": 0.5,
+        "depth": 2.0
+      },
+      "parent": null
+    },
+    {
+      "center": {
+        "x": 4.0,
+        "y": 1.75,
+        "z": 0.0
+      },
+      "layer": 1,
+      "bounds": {
+        "width": 5.0,
+        "height": 0.5,
+        "depth": 2.0
+      },
+      "parent": null
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "model": "crate.glb",
+  "colliders": {
+    "body": {"part": "Crate", "bounds": {"width": 1, "height": 0.8, "depth": 0.8}, "layer": 1}
+  }
+}

@@ -1,0 +1,96 @@
+SDL GPU driver: direct3d12
+clear | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 140.8 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.101    6.933   11.330   13.064
+Acquire image             6.823    6.683   10.995   12.857
+Intervals over 60 FPS budget: 0/600
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 116.2 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            8.607    6.926   12.779   29.580
+Acquire image             5.856    5.793    9.767   15.351
+Room update               0.356    0.059    0.215    0.647
+Scene draw incl. update    2.089    0.795    5.037   13.883
+Intervals over 60 FPS budget: 15/600
+SDL GPU driver: direct3d12
+256-cube grid | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 139.6 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.165    6.942   11.331   13.607
+Acquire image             4.676    4.923    8.885   10.866
+Scene draw incl. update    2.116    1.698    3.695    4.602
+Intervals over 60 FPS budget: 1/600
+SDL GPU driver: direct3d12
+1024-cube grid | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 58.7 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval           17.042   15.714   25.096   45.864
+Acquire image             0.033    0.028    0.061    0.126
+Scene draw incl. update   16.313   15.177   24.291   43.027
+Intervals over 60 FPS budget: 221/600
+SDL GPU driver: direct3d12
+1024-cube grid | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 75.6 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval           13.230   10.248   23.306   38.767
+Acquire image             0.026    0.021    0.051    0.103
+Scene draw incl. update   12.674    9.823   22.606   30.120
+Intervals over 60 FPS budget: 95/600
+SDL GPU driver: direct3d12
+256-cube grid | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 143.5 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            6.968    6.946    9.498   11.300
+Acquire image             4.931    5.198    6.826    8.682
+Scene draw incl. update    1.727    1.441    3.343    4.121
+Intervals over 60 FPS budget: 1/600
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 143.7 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            6.957    6.935    7.721    9.989
+Acquire image             6.135    6.165    6.662    9.210
+Room update               0.048    0.047    0.076    0.147
+Scene draw incl. update    0.532    0.486    0.918    1.084
+Intervals over 60 FPS budget: 0/600
+SDL GPU driver: direct3d12
+clear | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 142.1 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.037    6.957   10.472   12.719
+Acquire image             6.558    6.621    9.733   11.151
+Intervals over 60 FPS budget: 1/600
+SDL GPU driver: direct3d12
+room | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 143.4 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            6.975    6.956    8.678   10.544
+Acquire image             6.013    6.089    6.949    9.603
+Room update               0.054    0.053    0.097    0.170
+Scene draw incl. update    0.634    0.535    1.119    1.316
+Intervals over 60 FPS budget: 0/600
+SDL GPU driver: direct3d12
+1024-cube grid | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 60.0 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval           16.674   16.110   23.676   55.606
+Acquire image             0.037    0.031    0.060    0.095
+Scene draw incl. update   16.043   15.427   22.798   54.787
+Intervals over 60 FPS budget: 246/600
+SDL GPU driver: direct3d12
+256-cube grid | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 130.2 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            7.682    6.914   12.186   14.948
+Acquire image             3.692    3.330    8.107   10.385
+Scene draw incl. update    3.286    2.793    4.717    7.027
+Intervals over 60 FPS budget: 2/600
+SDL GPU driver: direct3d12
+clear | [(960, 540)] pixels | 90 warmup + 600 measured frames
+Throughput: 143.5 submitted frames/s
+Elapsed ms                 mean   median      p95      p99
+Frame interval            6.967    6.942    8.422   11.154
+Acquire image             6.670    6.660    8.064   10.767
+Intervals over 60 FPS budget: 1/600
