@@ -1,0 +1,13 @@
+# Indigo Quay environment paintings
+
+These five original ImageGen paintings were commissioned for the playable market. The bake reads the PNGs directly. Keep the source paintings intact when changing UV placement or downsampling.
+
+| Master | Art direction | Game use |
+| --- | --- | --- |
+| `market_facades.png` | A tightly packed two-by-two contact sheet of orthographic Japanese merchant-stall interiors. Arrange an orange and peach seller, indigo cloth merchant, fishmonger and tea shop in reading order. Paint wooden shelves, pans, woven baskets, hanging noren and colorful stock in fine ink and gouache. Leave the aisles clear of people and keep the shaded interiors legible in midday sun. | Four recessed storefront elevations behind modeled beams, shelves, awnings and stock. |
+| `market_atlas.png` | A two-by-two orthographic material sheet with edge-to-edge cut sandstone and limestone paving, warm cedar timber, indigo-gray kawara roof tiles and straw basket weave. Use varied hand-painted lines and small surface chips under diffuse lighting. | Stone abutments, dyed cedar joinery, tiled eaves, baskets and the source grain for paving. |
+| `market_adverts.png` | Four weathered block-printed Japanese shop placards. Give a blushing peach a vermilion field, a fish a cream and Prussian-blue wave field, swallows an indigo textile ground, and a tea cup a saffron ground. Integrate vertical calligraphic shop lettering and use a limited mineral-pigment palette. | Projecting signs, rooftop panels, cloth standards and broadsides. |
+| `market_harbor.png` | An extra-wide sunny Japanese port horizon. Build towering pearl-white cumulus silhouettes over azure sky, distant greens, tiled river-town roofs and a bright turquoise harbor. Tiny distant shore details, clear early-summer light and painterly anime-film brushwork. | Wrapped far panorama and tinted sky reflections in glazed upper windows. |
+| `market_botany.png` | Two isolated foliage illustrations side by side on transparency. Paint cascading pink wisteria racemes and spring leaves on the left, an airy shaded fan of willow foliage on the right. Shape translucent yellow-green edges and cool, deep interior gaps. | Folded, alpha-tested leaf cards on pollarded branching riverside trees and cascading storefront flower boxes. |
+
+Rebuild from the checkout root with `.venv/Scripts/python -m engine.example.indigo_quay.source_assets.market_bake` using Pillow in the authoring environment. Gameplay loads the baked GLBs and PNGs with the engine's native asset loader. Each GLB embeds a compact preview texture for independent inspection. In-game instances share the full-size textures in `assets/materials`.

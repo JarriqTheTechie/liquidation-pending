@@ -1,0 +1,6 @@
+# Indigo Quay ending illustration
+
+Generated with the built-in ImageGen tool. The original PNG is `market_day_card.png`. The UI baker crops it to widescreen and shades the left side for text. The playable market is modeled separately.
+
+Original meticulously painted, high-end theatrical anime film background key art for the ending menu of Indigo Quay, widescreen 16:9 Japanese canal port on a sparkling late morning. Low human eye level on a tightly layered sunlit shopping street, framed by striped indigo-and-ivory and vermilion awnings, piled woven baskets of peaches and citrus and ceramic bowls, hanging indigo cloth banners, patterned carpentry, bright warm stone paving interrupted by a cool diagonally cut stripe of shade. Green and gold glints on canal water down a right-side opening. Specific lively everyday people doing different things in the distance, a young dark-haired male ferry worker in a short indigo work jacket seen from behind toward the RIGHT side, walking to help the stall owner. Quiet dark indigo market curtains on the LEFT third let a menu title be overlaid later. Rich handpainted gouache shapes, luminous sky, fine controlled tapered ink and convincing atmospheric perspective, every detail individually designed. No typography, letters, signatures, watermarks, HUD or border.
+

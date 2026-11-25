@@ -1,0 +1,5 @@
+# Limestone material photograph study
+
+Original built-in ImageGen material. The game scales the color and relief textures in world space and uses the blue channel of the relief map for roughness.
+
+A single flat orthographic material scanning plate of fine-grained weathered Japanese canal-quay flagstone, very high resolution master texture, square 1:1. One continuous surface of warm grey ochre and cream limestone. Subtle quartz flecks, tiny cool slate inclusions, stratified short veins, smooth foot worn creamy areas interspersed with porous sections and isolated fine dark pores. Hand-painted into a luminous theatrical anime game background with delicate photorealistic material reference and restrained gouache brushwork. Soft diffuse cross-polarized studio illumination, entirely even value and warm neutral colour. Seamless tileable material patch, uniform viewing scale. No stone outlines, paver joints, cracks spanning entire image, debris, perspective, illumination gradients, greenery, border, text, shadows, or tiles. This is intrinsic local mineral colour inside an individual flagstone, designed for a 3D game material.

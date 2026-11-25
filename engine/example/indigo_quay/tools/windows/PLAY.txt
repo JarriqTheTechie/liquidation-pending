@@ -1,0 +1,26 @@
+INDIGO QUAY
+
+Extract the entire ZIP, open the Indigo Quay folder, then double-click
+Indigo Quay.exe. Keep the game and runtime folders beside the launcher.
+This Windows x64 build includes Python, SDL3, the engine and the game assets.
+
+Walk with WASD and look around with the mouse. Hold Ctrl to jog and press
+Enter to speak to a stallholder. V toggles the finishing wash and paper edge.
+Esc pauses the game. Backspace on the pause screen exits.
+
+In combat, use the left and right mouse buttons for light and heavy attacks.
+Press E to deflect or hold it to guard. Space dodges, Tab locks on, and C
+cycles targets. I cycles your active errands.
+
+On a controller use the sticks to move and look. D-pad down speaks or
+continues, west/north attack, east guards, and south dodges. D-pad up locks
+on, right cycles targets, and Start pauses. D-pad left exits while paused.
+
+The game opens in a 1080p window on the Cinematic preset. Launch.cmd also
+accepts command-line options and displays startup diagnostics. Examples:
+
+  Launch.cmd --quality performance
+  Launch.cmd --resolution 1440p --fullscreen
+  Launch.cmd --backend vulkan
+
+Resolutions: 1080p, 1440p, 4k. Windows graphics backends: direct3d12, vulkan.
