@@ -531,6 +531,8 @@ py -3.12 -m engine.example.demo
 
 For a playable 1080p FPS, build the native collision library and run `py -3.12 -m engine.example.fps2`. The [Velvet Voltage guide](engine/example/fps2/README.md) includes controls, fullscreen launch, and artwork.
 
+For a third-person anime sword duel, run `py -3.12 -m engine.example.stormbell`. Carry a lost bell clapper across a mountain shrine, learn optional sword forms and face the guardian above the clouds. [Stormbell controls, screenshots and art workshop](engine/example/stormbell/README.md)
+
 Resize the teal window or minimize and restore it. Use the title-bar close button to exit.
 
 The demo prints the active GPU driver at startup. Linux and macOS are future test targets. The loader looks for a system SDL3 shared library on those platforms.
