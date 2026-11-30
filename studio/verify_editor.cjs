@@ -175,6 +175,8 @@ async function editArt(page, paths) {
   assert.equal(cropped.readUInt32BE(20), 16);
   await workflow(page, 'Build');
   await button(page, 'Place sprite').click();
+  await page.getByLabel('Sprite', {exact: true}).waitFor();
+  await page.locator('.save-state:visible').filter({hasText: /^Unsaved changes$/}).waitFor();
   await save(page);
   assert(readJson(path.join(paths.project, 'levels/tower.json')).world2d.entities.some(e => e.texture === 'art/Delivery.png'));
   return cropped;
@@ -192,7 +194,7 @@ async function validateAndExport(page, paths, cropped) {
       await page.getByLabel('Play target').selectOption('campaign');
       await button(page,'Play').click();
     }
-    await status.getByText('Playtest started.').waitFor({timeout: 30000});
+    await status.getByText(/^Playtest started\b/).waitFor({timeout: 30000});
     // The playtest must stay open through startup until explicitly stopped.
     await page.waitForTimeout(1800);
     assert(!(await status.innerText()).includes('Engine exited'));
