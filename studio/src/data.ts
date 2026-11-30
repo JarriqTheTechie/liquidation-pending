@@ -206,7 +206,11 @@ export interface Style {
   shading: string;
   references: string[];
 }
+export type ArtPlacement =
+  | { kind: "sprite" | "background"; room: string }
+  | { kind: "replace-sprite"; room: string; entity: string; source: string };
 export interface Version {
+  placement?: ArtPlacement;
   directionReferences?: {id:string;name:string;file:string}[];
   quality?: string;
   requestReferences?: { id: string; name: string; file: string; width: number; height: number }[];

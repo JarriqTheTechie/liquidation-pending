@@ -30,6 +30,8 @@ import {
   type ProposalKind,
   type Proposal,
   type ArtRequest,
+  type ArtPlacement,
+  type Version,
 } from "./data";
 import { Authoring } from "./Authoring";
 import { ArtBatch } from "./ArtBatch";
@@ -162,6 +164,7 @@ function App() {
     height?: number;
     revision?: string;
     grid?: string;
+    placement?: ArtPlacement;
   }>();
   const [tool, setTool] = useState<Tool>("pan"),
     [tab, setTab] = useState<Tab>("Rooms"),
@@ -595,9 +598,15 @@ function App() {
   async function addSprite() {
     if (!doc || !project || !asset || !config) return;
     const img=await loadImage(project.assetURLs[asset]);
-    if(live.current?.doc.id!==doc.id) return;
-    const scale=config.artProfile==="hand-painted" ? 1/4 : 1;
-    const n = doc.world2d.entities.length;
+    if(openProjectPath.current !== project.path || live.current?.doc.id!==doc.id) return;
+    const n = live.current.doc.world2d.entities.length;
+    insertSprite(asset, img.naturalWidth, img.naturalHeight);
+    setSprite(n);
+    openClips("Clips");
+    setTool("select");
+  }
+  function insertSprite(image: string, width: number, height: number) {
+    const scale=live.current?.config.artProfile==="hand-painted" ? 1/4 : 1;
     edit((d) => {
       const spawn = d.objects.find((o) => o.kind === "spawn");
       const transform =
@@ -609,17 +618,15 @@ function App() {
           d.world2d.entities.map((a) => a.name ?? ""),
         ),
         transform,
-        texture: asset,
-        size:{x:img.naturalWidth*scale,y:img.naturalHeight*scale},
+        texture: image,
+        size:{x:width*scale,y:height*scale},
         layer: 2,
       });
     });
-    setSprite(n);
-    openClips("Clips");
-    setTool("select");
   }
   function setRoomBackground(image: string) {
-    if (!doc || !image || roomBackground(doc)?.texture === image) return;
+    const current = live.current;
+    if (!current || !image || roomBackground(current.doc)?.texture === image) return;
     edit((room) => {
       const { entities, transforms } = room.world2d;
       const existing = roomBackground(room);
@@ -634,11 +641,41 @@ function App() {
         transform,
         texture: image,
         size: { x: room.width, y: room.height },
-        sampling: config?.artProfile === "pixel-art" ? "nearest" : "linear",
+        sampling: current.config.artProfile === "pixel-art" ? "nearest" : "linear",
         layer: Math.min(-19, ...entities.map((entity) => entity.layer ?? 0)) - 1,
       });
     });
     setMessage("Room background updated. Press Ctrl+S to save.");
+  }
+  async function placeArtDraft(draft: Version, placement: ArtPlacement, adopted?: Project) {
+    if (!project || openProjectPath.current !== project.path || !config?.levels.some(level => level.id === placement.room))
+      throw Error("The original room is unavailable. The artwork is in the project library.");
+    if (live.current?.doc.id !== placement.room) await switchLevel(placement.room);
+    if (openProjectPath.current !== project.path || live.current?.doc.id !== placement.room)
+      throw Error("The original room could not be opened. The artwork is in the project library.");
+    if (adopted) snapshot(adopted);
+    const { doc: room } = live.current;
+    if (placement.kind === "replace-sprite") {
+      const matches = room.world2d.entities.filter(entity => entity.kind === "sprite" && entity.name === placement.entity);
+      const sprite = matches[0];
+      if (matches.length !== 1 || !sprite.texture || ![placement.source, draft.target].includes(sprite.texture) ||
+          sprite.region || sprite.clips || sprite.animation_controller) {
+        notify("The original sprite changed. The artwork is in the project library.");
+        openBuild("Rooms");
+        return;
+      }
+      const index = room.world2d.entities.indexOf(sprite);
+      edit(level => { level.world2d.entities[index].texture = draft.target; });
+      setSprite(index);
+      openClips("Clips");
+    } else {
+      if (placement.kind === "background") setRoomBackground(draft.target);
+      else if (!room.world2d.entities.some(entity => entity.kind === "sprite" && entity.texture === draft.target))
+        insertSprite(draft.target, draft.width, draft.height);
+      openBuild("Rooms");
+    }
+    setAsset(draft.target);
+    notify("Artwork applied to " + room.name + ". Save the room to keep this edit.");
   }
   async function importRoomBackground() {
     if (!project || !doc) return;
@@ -780,7 +817,7 @@ function App() {
     }
     setShowAuthor(true);
   }
-  function artwork(target: string, kind: string, revision?: string) {
+  function artwork(target: string, kind: string, revision?: string, placement?: ArtPlacement) {
     const existing = Object.values(project?.assetURLs ?? {}).length && project?.assetURLs[target];
     const nonce = Date.now();
     setAsset(target);
@@ -792,12 +829,16 @@ function App() {
       : frame
         ? frame.width + " × " + frame.height + " px frames, preserve the current atlas positions"
         : "";
+    const roomScale = doc && placement?.kind === "background" ? Math.min(1, 8192 / Math.max(doc.width, doc.height)) : undefined;
     setArtIntent({
       target,
       kind: tileSource ? "tileset" : spriteSource?.clips ? "sprite sheet" : kind,
       revision,
       nonce,
       grid,
+      placement,
+      ...(doc && roomScale ? {width: Math.max(1, Math.round(doc.width * roomScale)),
+        height: Math.max(1, Math.round(doc.height * roomScale))} : {}),
     });
     setBatch(false);
     setArtTab(revision ? "history" : "generate");
@@ -812,6 +853,14 @@ function App() {
         );
       img.src = existing;
     }
+  }
+  function generatePlacedArtwork(placement: ArtPlacement) {
+    if (!project) return;
+    const kind = placement.kind === "background" ? "background" : "sprite";
+    const stem = placement.kind === "replace-sprite" ? "replacement-sprite" : kind;
+    const target = uid("art/new-" + stem, project.assets.map(file => file.replace(/\.(png|svg)$/i, ""))) +
+      (config?.artProfile === "vector" ? ".svg" : ".png");
+    artwork(target, kind, undefined, placement);
   }
   async function acceptProposal(p: Proposal, reviewHash?: string, acknowledgeExpectations = false) {
     if (dirty || rulesDirty) await save();
@@ -985,6 +1034,7 @@ function App() {
       </select>
     </label>
     <button disabled={!!busy} onClick={() => void action("Importing room background", importRoomBackground)}>Import image</button>
+    <button disabled={!!busy} onClick={() => generatePlacedArtwork({kind: "background", room: doc.id})}>Generate background</button>
   </section>;
   function revealRoomBackground() {
     if (workspace !== "level") openBuild("Rooms");
@@ -1624,13 +1674,7 @@ function App() {
                         </button>
                         <button
                           onClick={() =>
-                            artwork(
-                              uid(
-                                "art/new-sprite",
-                                project.assets.map((a) => a.replace(/\.(png|svg)$/i, "")),
-                              ) + (config.artProfile==="vector"?".svg":".png"),
-                              "sprite",
-                            )
+                            generatePlacedArtwork({kind: "sprite", room: doc.id})
                           }
                         >
                           Generate artwork
@@ -1718,6 +1762,16 @@ function App() {
                         Revise sprite sheet
                       </button>
                     )}
+                    {tab === "Clips" && (() => {
+                      const node = doc.world2d.entities[sprite];
+                      if (node?.kind !== "sprite" || !node.name || !node.texture || node.region || node.clips ||
+                          node.animation_controller || doc.world2d.entities.filter(entity => entity.kind === "sprite" &&
+                            entity.name === node.name).length !== 1) return null;
+                      const {name, texture} = node;
+                      return <button onClick={() => generatePlacedArtwork({
+                        kind: "replace-sprite", room: doc.id, entity: name, source: texture,
+                      })}>Generate replacement artwork</button>;
+                    })()}
                   </div></TaskDisclosure>}
                   {tab === "Tiles" ? (
                     <TilePanel
@@ -1950,6 +2004,7 @@ function App() {
             intent={artIntent}
             onDraftReady={(target,id)=>setReadyArt({target,id})}
             onDraftUsed={id=>setReadyArt(previous=>previous?.id===id?null:previous)}
+            onPlaceDraft={placeArtDraft}
           />
         </div>
       )}

@@ -63,7 +63,8 @@ async function electronFixture() {
     fs.writeFileSync(path.join(root,'art/style.png'),sprite);
     const style = art.saveStyle({id:'test-style',name:'Dock lights',references:['art/style.png']});
     const stages = [];
-    const request = {target:'art/collectible.png',prompt:'Draw a test pickup',styleId:style.id,
+    const placement = {kind:'sprite',room:'sorting'};
+    const request = {target:'art/collectible.png',prompt:'Draw a test pickup',styleId:style.id,placement,
       requestReferenceIds:[refs[1].id,refs[2].id],width:16,height:16};
     const first = await art.generate(request,nativeImage,e=>stages.push(e));
     assert.deepEqual(stages.map(e=>e.stage),['preparing','generating','processing','saving']);
@@ -71,7 +72,9 @@ async function electronFixture() {
     assert.deepEqual(first.requestReferences.map(r=>r.name),['composition.JPG','palette.webp']);
     assert.deepEqual(first.styleReferences,style.references);
     assert.equal(first.baseReference,null);
-    const revised = await art.generate({...request,versionId:first.id,requestReferenceIds:[refs[0].id]},nativeImage);
+    assert.deepEqual(open().catalog().versions.find(row=>row.id===first.id).placement,placement);
+    const revised = await art.generate({...request,placement:undefined,versionId:first.id,requestReferenceIds:[refs[0].id]},nativeImage);
+    assert.deepEqual(revised.placement,placement);
     assert.deepEqual(requests[1].images.map(f=>path.relative(root,f).replaceAll('\\','/')),
       [first.file,refs[0].file,...style.references]);
     assert.equal(revised.parentId,first.id);

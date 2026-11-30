@@ -19,6 +19,13 @@ const starter = {
   references: [],
 };
 const fields = ['name', 'direction', 'palette', 'scale', 'outline', 'shading'];
+function draftPlacement(value) {
+  if (!value || typeof value.room !== 'string' || !value.room) return undefined;
+  const {kind, room, entity, source} = value;
+  if (kind === 'sprite' || kind === 'background') return {kind, room};
+  if (kind === 'replace-sprite' && typeof entity === 'string' && entity && typeof source === 'string' && source)
+    return {kind, room, entity, source};
+}
 const depot = {
   id: 'depot', name: 'Overhead depot pixel art',
   direction: 'Top-down orthographic game art. Clear walkable floors, equipment silhouettes and readable entrances.',
@@ -335,6 +342,7 @@ class ArtStore {
     if (policy && (result.model!==policy.model || result.effort!==policy.effort || !result.generationId))
       throw Error('The provider did not confirm the required model, effort and generation ID.');
     const metadata = {
+      placement: draftPlacement(p.placement ?? (parent?.target === target ? parent.placement : undefined)),
       prompt: p.prompt,
       revisedPrompt: result.revisedPrompt,
       generationId: result.generationId,
@@ -401,6 +409,7 @@ class ArtStore {
   }
   crop(p, nativeImage) {
     const parent = this.state().versions.find((v) => v.id === p.versionId);
+    const target = targetName(p.target || parent?.target || p.asset);
     if (isVector(p.target) || isVector(parent?.target)) throw Error('Choose Layers to edit vector artwork.');
     const src = png(this.root, parent?.file || p.asset);
     const image = nativeImage.createFromPath(src),
@@ -428,7 +437,8 @@ class ArtStore {
       model: parent?.model || '',
       effort: parent?.effort || '',
       prompt: 'Crop ' + r.width + ' × ' + r.height,
-      target: targetName(p.target || parent?.target || p.asset),
+      placement: parent?.target === target ? parent.placement : undefined,
+      target,
     });
   }
   adopt(p) {

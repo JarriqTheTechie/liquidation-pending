@@ -4,6 +4,7 @@ import {
   errorText,
   transform,
   type ArtState,
+  type ArtPlacement,
   type Style,
   type Version,
   type Project,
@@ -99,6 +100,7 @@ export function Art({
   onTab,
   onDraftReady,
   onDraftUsed,
+  onPlaceDraft,
 }: {
   project: Project;
   asset: string;
@@ -112,6 +114,7 @@ export function Art({
   onTab?: (tab: ArtPurpose) => void;
   onDraftReady?: (target: string, id: string) => void;
   onDraftUsed?: (id: string) => void;
+  onPlaceDraft?: (draft: Version, placement: ArtPlacement, snapshot?: Project) => Promise<void>;
   intent?: {
     target: string;
     kind: string;
@@ -120,6 +123,7 @@ export function Art({
     height?: number;
     revision?: string;
     grid?: string;
+    placement?: ArtPlacement;
   };
 }) {
   const [store, setStore] = useState<ArtState | null>(null),
@@ -242,7 +246,8 @@ export function Art({
     ? { width: selected.sourceWidth, height: selected.sourceHeight } : undefined;
   const footprint = cameraFootprint(project, target);
   useEffect(() => {
-    const initialized = selected || (intent?.target === target && intent.width && intent.height);
+    const initialized = selected || (intent?.width && intent.height &&
+      (intent.target === target || (!targetURL && intent.placement?.kind === "background")));
     if (!targetURL) {
       if (initialized) return;
       const side = !project.config.artProfile || project.config.artProfile === "pixel-art" ? 32 : 256;
@@ -305,13 +310,16 @@ export function Art({
         model,
         effort,
         kind,
-        ...(vector || pixel || resizeOutput || (intent?.target === target && intent.width && intent.height) ? size : {}),
+        placement,
+        ...(vector || pixel || resizeOutput || placement?.kind === "background" ||
+          (intent?.target === target && intent.width && intent.height) ? size : {}),
         resizeOutput: !vector && !pixel && resizeOutput,
         transparent: alpha,
         grid: ["sprite sheet", "tileset"].includes(kind) ? grid : undefined,
         references: refs,
         requestReferenceIds,
-        ...(selected ? { versionId: selected.id } : project.assetURLs[target] ? { baseAsset: target } : {}),
+        ...(selected ? { versionId: selected.id } : project.assetURLs[target] ? { baseAsset: target } :
+          placement?.kind === "replace-sprite" ? { baseAsset: placement.source } : {}),
       });
       if (currentTarget.current === target) {
         setTarget(result.target);
@@ -353,6 +361,11 @@ export function Art({
     onAsset(file);
   }
   const newArtwork = !targets.includes(target);
+  const placement = selected ? selected.placement :
+    newArtwork || intent?.target === target ? intent?.placement : undefined;
+  const destination = placement && onPlaceDraft
+    ? project.documents?.[placement.room]?.name ?? (placement.room === project.document?.id ? project.document.name : placement.room)
+    : undefined;
   function nameArtwork(name: string) {
     setNewName(name);
     pickTarget(newArtworkPath(name, vector ? ".svg" : ".png", targets));
@@ -370,16 +383,20 @@ export function Art({
       });
     } finally { setImporting(false); }
   }
-  async function useDraft() {
-    if (!selected || busy || usingDraft || store?.active[target] === selected.id) return;
+  async function useDraft(place = false) {
+    if (!selected || busy || usingDraft) return;
     setUsingDraft(true);
     try {
       await action(async () => {
-        const snap = await invoke<Project>(restoring ? "restoreArt" : "adoptArt", { versionId: selected.id, target });
-        if (snap) onSnapshot(snap);
-        await load();
-        onDraftUsed?.(selected.id);
-        notice("Project artwork updated.");
+        let snap: Project | undefined;
+        if (store?.active[target] !== selected.id) {
+          snap = await invoke<Project>(restoring ? "restoreArt" : "adoptArt", { versionId: selected.id, target });
+          if (snap) onSnapshot(snap);
+          await load();
+          onDraftUsed?.(selected.id);
+          notice("Project artwork updated.");
+        }
+        if (place && selected.placement) await onPlaceDraft?.(selected, selected.placement, snap);
       });
     } finally {setUsingDraft(false);}
   }
@@ -436,6 +453,10 @@ export function Art({
                     placeholder="Describe the asset or the change to this revision…"
                   />
                 </label>
+                {destination && <p className="quiet">{
+                  placement?.kind === "replace-sprite" ? "Replacement for " + placement.entity + " in " + destination :
+                    "Place in " + destination
+                }</p>}
                 <div className="art-submit">
                   <button className="primary wide" disabled={!prompt.trim() || !model || !styleId || !target || busy}
                     onClick={generate}><Icon name="sparks" />
@@ -970,8 +991,13 @@ export function Art({
                     {selected && tab === "generate" &&
                       <button onClick={()=>changePurpose("history")}>Revision history</button>}
                     {selected && (tab === "generate" || tab === "history") &&
-                      <button className="primary" disabled={busy || usingDraft || store?.active[target]===selected.id} onClick={useDraft}>
+                      <button className="primary" disabled={busy || usingDraft || store?.active[target]===selected.id} onClick={() => void useDraft()}>
                         {store?.active[target]===selected.id?"Active revision":restoring?"Restore revision":"Use in game"}
+                      </button>}
+                    {selected?.placement && destination && (tab === "generate" || tab === "history") &&
+                      <button disabled={busy || usingDraft} onClick={() => void useDraft(true)}>
+                        {selected.placement.kind === "background" ? "Set background" :
+                          selected.placement.kind === "replace-sprite" ? "Replace " + selected.placement.entity : "Place sprite"} in {destination}
                       </button>}
                     {tab === "history" && (
                       <button
