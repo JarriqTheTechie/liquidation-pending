@@ -138,7 +138,7 @@ function CommandFinder({commands, workflow, dismiss, choose}: {
 interface HeaderProps {
   workflow: Workflow; projectName: string; onWorkflow: (name:Workflow)=>void; onProjects: ()=>void;
   back: {label: string; run: ()=>void}; onSave: ()=>void; dirty: boolean; playing: boolean; onPlay: ()=>void;
-  playTarget?: string; playDescription?: string;
+  playTarget?: string; playDescription?: string; firstPlayLabel?: string;
   locked?: boolean; navigationLocked?: boolean; saveDisabled?: boolean; playDisabled?: boolean; projectsDisabled?: boolean;
   projectActions: Action[]; commands: StudioCommand[];
 }
@@ -146,6 +146,7 @@ export function WorkflowShell(props: HeaderProps) {
   const appearance = useAppearance();
   const controllers = useControllerSettings();
   const {workflow, onWorkflow, projectName, back, projectActions, commands, playing, dirty} = props;
+  const playLabel = props.firstPlayLabel ?? "Play " + (props.playTarget ?? "game").toLowerCase();
   const [open, setOpen] = useState<"project"|"workflow"|"finder"|null>(null);
   const [localCommands, setLocalCommands] = useState<StudioCommand[]>([]);
   const header = useRef<HTMLElement>(null);
@@ -215,7 +216,7 @@ export function WorkflowShell(props: HeaderProps) {
     ...workflowActions,...commands,...localCommands.filter(local=>!commands.some(c=>
       !c.disabled && c.label===local.label && c.group.startsWith(workflow))),...actions.map(a=>({...a,group:"Project"})),
     {id:"shell-save",label:"Save project",group:"Project",run:props.onSave,disabled:props.saveDisabled??props.locked},
-    {id:"shell-play",label:playing?"Stop playtest":"Play "+(props.playTarget??"game").toLowerCase(),group:"Playtest",
+    {id:"shell-play",label:playing?"Stop playtest":playLabel,group:"Playtest",
       keywords:props.playDescription,run:props.onPlay,disabled:props.playDisabled??props.locked},
   ];
   function menu(items: Action[], name: string) {
@@ -257,8 +258,8 @@ export function WorkflowShell(props: HeaderProps) {
       disabled={props.saveDisabled??props.locked} onClick={props.onSave}><Icon name="save" size={15}/>Save{dirty && <i aria-label="Unsaved changes"/>}</button>
     <button className="primary wf-play" aria-label={playing?"Stop":"Play"} disabled={props.playDisabled??props.locked}
       aria-description={playing?"Stop the running playtest":props.playDescription}
-      title={playing?"Stop playtest":["Play "+(props.playTarget??"game").toLowerCase(), props.playDescription].filter(Boolean).join(" · ")}
-      onClick={props.onPlay}><Icon name={playing?"stop":"play"} size={15}/>{playing?"Stop":"Play "+(props.playTarget??"game").toLowerCase()}</button>
+      title={playing?"Stop playtest":[playLabel, props.playDescription].filter(Boolean).join(" · ")}
+      onClick={props.onPlay}><Icon name={playing?"stop":"play"} size={15}/>{playing?"Stop":playLabel}</button>
     <WindowMenu/>
     {open==="finder" && <CommandFinder commands={findCommands} workflow={workflow} choose={choose} dismiss={()=>close()}/>}
   </header>;

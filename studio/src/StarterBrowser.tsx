@@ -125,13 +125,15 @@ export function StarterBrowser({
   return (
     <div className="starter-shelf">
       {starters.map((card) => {
+        const examples = card.fighterRules?.map(variant => `${variant.exampleName} (${variant.label})`).join(" or ")
+          ?? (card.exampleName !== card.label ? card.exampleName : "");
         return (
           <article className="starter-tile" key={card.id}>
             <ProjectCover title={card.label} identity={card.id} example={card.coverKey ? covers[card.coverKey] : undefined} />
             <div className="starter-caption">
               <span className="starter-genre">{card.category}</span>
               <h2>{card.label}</h2>
-              <p>{card.description}</p>
+              <p>{card.description}{examples && <small className="starter-examples">{examples}</small>}</p>
               <div className="starter-actions">
                 {card.modes.includes("example")&&<button className="starter-create" onClick={() => choose(card.id, "example")}>
                   {card.createLabel}{" "}

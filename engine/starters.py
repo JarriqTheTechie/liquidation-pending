@@ -46,23 +46,23 @@ STARTERS = {s.id: s for s in (
 
 _STUDIO_CATALOG = (
     ("bellhop", "Platformer", "Climb rooftops, ride lifts, and deliver bells.", "Create from starter",
-     "My Platformer", "pixel-art", "bellhop"),
+     "My Platformer", "pixel-art", "bellhop", "Bellhop on the Breeze"),
     ("depot", "Top-down adventure", "Explore linked rooms, collect parcels, and chart a route.",
-     "Create from Depot", "My Depot", "pixel-art", "depot"),
+     "Create from Depot", "My Depot", "pixel-art", "depot", "Parcel Depot"),
     ("sideview", "Side-view adventure", "Build a story with camera shots, conversations, and scripted scenes.",
-     "Create side-view adventure", "My Story Adventure", "vector", "sideview"),
+     "Create side-view adventure", "My Story Adventure", "vector", "sideview", "The Last Crossing"),
     ("platformfighter", "Platform fighter", "Author fighters, stages, training, and local versus matches.",
-     "Create platform fighter", "My Platform Fighter", "pixel-art", "platformfighter"),
+     "Create platform fighter", "My Platform Fighter", "pixel-art", "platformfighter", "Signal Yard"),
     ("sideview-action", "Side-view action adventure", "Explore, challenge a rival, and change the story through combat.",
-     "Create action adventure", "My Action Adventure", "vector", "sideview-action"),
+     "Create action adventure", "My Action Adventure", "vector", "sideview-action", "The Harbor Trial"),
     ("adventure", "Continuous top-down adventure", "Build districts, contacts, missions, and campaign progression.",
-     "Create continuous adventure", "My District Adventure", "vector", "adventure"),
+     "Create continuous adventure", "My District Adventure", "vector", "adventure", "Beacon Route"),
 )
 
 
 def starter_catalog() -> list[dict[str, object]]:
     catalog: list[dict[str, object]] = []
-    for identity, category, description, create_label, default_name, profile, cover in _STUDIO_CATALOG:
+    for identity, category, description, create_label, default_name, profile, cover, example_name in _STUDIO_CATALOG:
         starter = STARTERS.get(identity)
         entry: dict[str, object] = dict(
             id=identity, label=starter.label if starter else "Continuous Top-down Adventure",
@@ -71,15 +71,17 @@ def starter_catalog() -> list[dict[str, object]]:
             movementFamily=starter.family if starter else "topdown",
             template=identity.replace("-", "_"), format="rooms" if starter else "continuous",
             category=category, description=description, createLabel=create_label,
-            defaultName=default_name, defaultProfile=profile, coverKey=cover,
+            defaultName=default_name, defaultProfile=profile, coverKey=cover, exampleName=example_name,
             modes=["blank", "example"], idea=identity in ("bellhop", "depot"), story=identity in STORY_STARTERS,
             matches=identity == "platformfighter",
         )
         if identity == "platformfighter":
             entry["fighterRules"] = [
-                dict(id="platform", label="Platform", defaultName=default_name, defaultProfile=profile),
+                dict(id="platform", label="Platform", defaultName=default_name, defaultProfile=profile,
+                     description="Knockback and ring-outs", exampleName=example_name),
                 dict(id="grounded", label="Grounded", template="grounded_fighter",
-                     defaultName="My Grounded Fighter", defaultProfile="hand-painted"),
+                     defaultName="My Grounded Fighter", defaultProfile="hand-painted",
+                     description="Health and rounds", exampleName="Kiln Duel"),
             ]
         catalog.append(entry)
     return catalog

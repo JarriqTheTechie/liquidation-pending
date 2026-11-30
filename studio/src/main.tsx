@@ -140,6 +140,7 @@ function App() {
   const [artProfile,setArtProfile]=useState<ArtProfile>("pixel-art"),[animationPreview,setAnimationPreview]=useState<AnimationPreview|null>(null);
   const [preset, setPreset] = useState<Starter["id"]>("bellhop");
   const [starterMode, setStarterMode] = useState<StarterMode>("example");
+  const [firstPlay, setFirstPlay] = useState<{target: string; label: string}>();
   const [fighterRules, setFighterRules] = useState<FighterRules>("platform");
   const [author, setAuthor] = useState<{
     kind: ProposalKind;
@@ -283,6 +284,7 @@ function App() {
       setAnimationPurpose("Preview");
       setSettingsPurpose("Project");
       setPlayPurpose("Run");
+      setFirstPlay(undefined);
       setPlayTarget(p.definition?.matches?"campaign":"current");
       setMatchPlayMode("preset");
       setStoryPreset("");
@@ -460,6 +462,7 @@ function App() {
         setState(null);
         setModal(null);
         setWorkspace("home");
+        setFirstPlay(create ? {target: "campaign", label: starterMode === "example" ? "Play example" : "Play new game"} : undefined);
         setAdventureProject(p);
         refreshHome();
         return;
@@ -471,7 +474,15 @@ function App() {
           : p.document;
       init(p, d);
       setModal(null);
-      if (create) setMessage("Project created. Choose Play room to try your game.");
+      if (create) {
+        const solo = p.definition?.matches
+          ? Object.entries(p.story?.combat?.matches ?? {}).find(([, match]) => match.mode === "solo") : undefined;
+        const target = solo ? "match:" + solo[0] : starterMode === "example" || p.definition?.matches ? "campaign" : "current";
+        const label = solo ? "Play first match" : starterMode === "example" ? "Play example"
+          : target === "campaign" ? "Play new game" : "Play starting room";
+        setPlayTarget(target);
+        setFirstPlay({target, label});
+      }
       refreshHome();
     }
   }
@@ -568,6 +579,7 @@ function App() {
     const target=battle||fighterMatch||project?.definition?.matches?undefined:preset?.room??(selection==="current"?doc?.id:selection==="campaign"?undefined:selection.slice(5));
     const r = await invoke<string>("play", {level:target,storyPreset:preset,battle,fighterMatch,fighterMode});
     setPlaying(true);
+    setFirstPlay(undefined);
     setMessage(r);
 
   }
@@ -789,7 +801,9 @@ function App() {
     setPreset(id);
     if (id !== preset) setFighterRules("platform");
   }
-  const ruleOptions = starters.find(item => item.id === preset)?.fighterRules;
+  const starterDefinition = starters.find(item => item.id === preset);
+  const ruleOptions = starterDefinition?.fighterRules;
+  const exampleName = ruleOptions?.find(item => item.id === fighterRules)?.exampleName ?? starterDefinition?.exampleName;
   function changeFighterRules(id: FighterRules) {
     const before = ruleOptions?.find(item => item.id === fighterRules);
     const next = ruleOptions?.find(item => item.id === id);
@@ -1329,6 +1343,7 @@ function App() {
     ...(["room","movement","tiles","objects","doors","clips","rules"] as const).map(p=>({id:"ai-"+p,label:"Revise "+p+" with AI",group:"AI authoring",run:()=>ask(p)})),
   ];
   if (adventureProject?.adventure) return <AdventureWorkspace key={adventureProject.path} project={adventureProject}
+    firstPlayLabel={firstPlay?.label} onFirstPlay={()=>setFirstPlay(undefined)}
     onHome={()=>{setAdventureProject(null);setWorkspace("home");refreshHome();}}/>;
   return (
     <main className="app" data-art-profile={config?.artProfile??"pixel-art"}>
@@ -1342,6 +1357,7 @@ function App() {
       </header> : <WorkflowShell workflow={workflow} projectName={config!.title} onWorkflow={openWorkflow}
         onProjects={()=>navigate("home")} back={{label:dismiss?"":backNav.label,run:()=>void backNav.back()}}
         onSave={()=>void action("Saving",save)} dirty={dirty||rulesDirty} playing={playing} onPlay={togglePlay}
+        firstPlayLabel={firstPlay?.target === playTarget ? firstPlay.label : undefined}
         playTarget={playLabel} playDescription={activeMatch?.name??(activeMatch?activeMatchId:undefined)??activeBattle??activeStoryPreset?.name??(playTarget==="campaign"?config!.title:playTarget==="current"?doc!.name:project?.documents?.[playTarget.slice(5)]?.name)}
         locked={!!busy || !!dismiss || !!recovery} projectActions={projectActions} commands={commands}/>}
       {!home && game && <div className="classic-purpose-bar">
@@ -2134,13 +2150,16 @@ function App() {
                 <label className="field">Start with
                   <select aria-label="Start with" value={starterMode}
                     onChange={e => setStarterMode(e.currentTarget.value === "blank" ? "blank" : "example")}>
-                    <option value="example">Playable example</option>
+                    <option value="example">{exampleName ? "Playable example · " + exampleName : "Playable example"}</option>
                     <option value="blank">Blank project</option>
                   </select>
                 </label>
+                {starterMode === "blank" && <p className="quiet">{starterDefinition?.format === "continuous"
+                  ? "Start with one editable district." : ruleOptions?.length
+                    ? "Start with one arena and basic match presets." : "Start with one editable room and the starter’s controls."}</p>}
                 {!!ruleOptions?.length && <label className="field">Fighter rules
                   <select aria-label="Fighter rules" value={fighterRules} onChange={e => changeFighterRules(e.currentTarget.value as FighterRules)}>
-                    {ruleOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                    {ruleOptions.map(option => <option key={option.id} value={option.id}>{option.label} · {option.description}</option>)}
                   </select>
                 </label>}
                 <StarterOptions scope="projects.create" starters={starters} starter={preset} setStarter={changeStarter}

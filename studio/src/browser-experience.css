@@ -170,6 +170,7 @@
   letter-spacing: -.038em;
 }
 .starter-caption p { color: var(--muted); line-height: 1.5; max-width: 55ch; }
+.starter-examples { display: block; margin-top: 4px; color: var(--ink); }
 .starter-actions {
   display: flex;
   align-items: baseline;

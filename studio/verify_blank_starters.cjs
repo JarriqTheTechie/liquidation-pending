@@ -71,16 +71,24 @@ async function main() {
     for (const genre of starters) {
       assert.deepEqual(genre.modes, ["blank", "example"]);
       const configurations = (genre.fighterRules ?? [null]).flatMap(variant =>
-        genre.modes.map(mode => ({mode, grounded: variant?.id === "grounded"})));
-      for (const {mode, grounded} of configurations) {
+        genre.modes.map(mode => ({mode, variant})));
+      for (const {mode, variant} of configurations) {
+        const grounded = variant?.id === "grounded";
         const blank = mode === "blank";
         const continuous = genre.format === "continuous";
         await tab(page, "New").click();
         await button(page, blank ? `Blank ${genre.category.toLowerCase()} project` : genre.createLabel).click();
         const name = `${genre.id} ${grounded ? "grounded " : ""}${mode}`;
-        if (grounded) await page.getByLabel("Fighter rules", {exact: true}).selectOption("grounded");
+        if (variant) {
+          const rules = page.getByLabel("Fighter rules", {exact: true});
+          await rules.selectOption(variant.id);
+          assert.match(await rules.locator("option:checked").textContent(), /Knockback and ring-outs|Health and rounds/);
+        }
         await page.getByLabel("Project name", { exact: true }).fill(name);
-        assert.equal(await page.getByLabel("Start with", { exact: true }).inputValue(), mode);
+        const startWith = page.getByLabel("Start with", { exact: true });
+        assert.equal(await startWith.inputValue(), mode);
+        assert.equal(await startWith.locator("option:checked").textContent(), blank ? "Blank project" :
+          "Playable example · " + (variant?.exampleName ?? genre.exampleName));
         await button(page, "Choose folder").click();
         await page.getByLabel(continuous ? "Adventure world map" : "Room canvas").waitFor();
         const root = path.join(work, name);
@@ -109,12 +117,18 @@ async function main() {
           }
         }
         assert.equal((await invoke(page, "validate")).valid, true);
-        await button(page, "Play").click();
+        const playTarget = variant ? "match" : blank && !continuous ? "room" : "game";
+        const play = button(page, "Play");
+        const firstPlay = variant ? "Play first match" : !blank ? "Play example" :
+          continuous ? "Play new game" : "Play starting room";
+        assert.equal(await play.textContent(), firstPlay);
+        await play.click();
         await page.getByTitle("Stop playtest", { exact: true }).waitFor();
         await new Promise(resolve => setTimeout(resolve, 750));
         assert(await page.getByTitle("Stop playtest", { exact: true }).isVisible(), `${name} playtest exited`);
         await button(page, "Stop").click();
-        await button(page, "Play").waitFor();
+        await play.waitFor();
+        assert.equal(await play.textContent(), "Play " + playTarget);
         const destination = path.dirname(await invoke(page, "exportProject"));
         verifyGame(destination, blank ? roomBlank[genre.id]?.runner : undefined,
           { ...env, STUDIO_RULE_SAVE_DIR: path.join(work, "saves-" + name) }, grounded ? "training" : undefined);

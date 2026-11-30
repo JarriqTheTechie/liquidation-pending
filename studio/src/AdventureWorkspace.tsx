@@ -16,7 +16,9 @@ import {eventTitle,fieldLabel,findRecord,newRecord,object,optional,recordName,re
   type AdventureSnapshot,type AdventureTab,type Edit,type Location,type RecordData} from "./adventureData";
 import "./adventure.css";
 
-export function AdventureWorkspace({project:initial,onHome}:{project:Project;onHome:()=>void}) {
+export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirstPlay}:{
+  project:Project; onHome:()=>void; firstPlayLabel?:string; onFirstPlay:()=>void;
+}) {
   const [project,setProject]=useState(initial);
   const motion=useAdventureMotion(initial);
   const base=useRef(initial.adventure!),cacheKey="studio-adventure-draft:"+project.path;
@@ -141,7 +143,7 @@ export function AdventureWorkspace({project:initial,onHome}:{project:Project;onH
     try{await task();}catch(e){message(errorText(e),true);}finally{setBusy("");active.current=false;}
   }
   async function play(debug=false){
-    await save();await invoke("play",{debug});setPlaying(true);message(debug?"Inspected playtest started.":"Game started.");
+    await save();await invoke("play",{debug});setPlaying(true);onFirstPlay();message(debug?"Inspected playtest started.":"Game started.");
   }
   async function home(){
     if(locked)return;
@@ -302,7 +304,7 @@ export function AdventureWorkspace({project:initial,onHome}:{project:Project;onH
     aria-controls={"adventure-"+panel} onClick={()=>location.panel===panel?closeDrawer():setLocation(l=>({...l,panel}))}>{label}</button>;}
   return <main className="app adventure" data-art-profile={project.config.artProfile||"vector"}>
     <WorkflowShell workflow={workflow} projectName={project.name} onWorkflow={switchWorkflow} onProjects={()=>void home()}
-      playTarget="Game" playDescription={project.name}
+      playTarget="Game" playDescription={project.name} firstPlayLabel={firstPlayLabel}
       back={{label:navigation.label,run:()=>void navigation.back()}} onSave={()=>{flushInput();void action("Saving",save);}} dirty={dirty}
       playing={playing} onPlay={togglePlay} locked={!!busy||drafting||ai||!!confirm||cropPicker} navigationLocked={navigationLocked||ai||!!confirm||cropPicker}
       projectsDisabled={locked||ai||!!confirm||cropPicker} playDisabled={locked||ai||!!confirm||cropPicker} saveDisabled={locked||ai||!!confirm||cropPicker}

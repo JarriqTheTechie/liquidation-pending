@@ -152,6 +152,7 @@ export interface Starter {
   category: string;
   description: string;
   createLabel: string;
+  exampleName: string;
   defaultName: string;
   defaultProfile: ArtProfile;
   coverKey?: string;
@@ -160,7 +161,8 @@ export interface Starter {
   idea: boolean;
   story: boolean;
   matches: boolean;
-  fighterRules?: {id: FighterRules; label: string; defaultName: string; defaultProfile: ArtProfile}[];
+  fighterRules?: {id: FighterRules; label: string; defaultName: string; defaultProfile: ArtProfile;
+    description: string; exampleName: string}[];
   player: string;
   clips: string[];
   kinds: string[];
