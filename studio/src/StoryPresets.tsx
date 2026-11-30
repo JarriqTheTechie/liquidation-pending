@@ -62,7 +62,7 @@ export function StoryPresets({presets,documents,flags,current,selected,select,ed
         <div className="story-action-row">
           <button className="primary" disabled={!preset.name.trim()||!documents[preset.room]||!!preset.arrival&&!arrivals.includes(preset.arrival)||
             Object.keys(preset.flags).some(flag=>!flags.includes(flag))}
-            onClick={()=>play(preset.id)}>Play selected preset</button>
+            onClick={()=>play(preset.id)}>Play preset “{preset.name.trim()||preset.id}”</button>
           <button onClick={()=>{edit(draft=>{draft.splice(index,1);});select("");}}>Remove preset</button>
         </div>
       </>}

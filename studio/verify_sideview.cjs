@@ -152,7 +152,7 @@ async function main() {
     await page.getByLabel("Preset name", { exact: true }).fill("Waiting room");
     await page.getByLabel("Start room", { exact: true }).selectOption("waiting");
     await page.getByLabel("Arrival", { exact: true }).selectOption("from-platform");
-    await button(page, "Play selected preset").click();
+    await button(page, "Play preset “Waiting room”").click();
     await page.getByTitle("Stop playtest", { exact: true }).first().waitFor();
     await invoke(page, "stopPlay");
 

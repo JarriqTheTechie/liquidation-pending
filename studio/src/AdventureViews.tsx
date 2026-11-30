@@ -89,8 +89,10 @@ export function AdventureScreens({data,id,select,edit,sample,setSample}:{data:Re
     </div><small className="quiet">Drag a panel to move it. Drag its corner to resize.</small></div>;
 }
 
-export function AdventureChecks({data,play,section,active,playing,inspectIssues,check,checkRequest,checkRevision,linkIssue}:{data:RecordData;play:(debug:boolean)=>Promise<void>;
-  section:string;active:boolean;playing:boolean;inspectIssues:()=>Promise<string>;check:()=>Promise<CheckRow[]>;checkRequest:number;checkRevision:string;linkIssue:(detail:string)=>(()=>void)|undefined}) {
+export function AdventureChecks({data,play,projectName,section,active,playing,playDisabled,inspectIssues,check,checkRequest,checkRevision,linkIssue}:{
+  data:RecordData;play:(debug:boolean)=>Promise<void>;projectName:string;
+  section:string;active:boolean;playing:boolean;playDisabled:boolean;inspectIssues:()=>Promise<string>;
+  check:()=>Promise<CheckRow[]>;checkRequest:number;checkRevision:string;linkIssue:(detail:string)=>(()=>void)|undefined}) {
   const [results,setResults]=useState<{id:string;name:string;passed:boolean;detail:string}[]>([]),[busy,setBusy]=useState(false);
   const [issue,setIssue]=useState(""),[live,setLive]=useState(false),[rows,setRows]=useState<{serial:number;id:string;room:string;source:string;tick:number;payload:unknown}[]>([]);
   const [filter,setFilter]=useState(""),[validation,setValidation]=useState("");
@@ -100,7 +102,10 @@ export function AdventureChecks({data,play,section,active,playing,inspectIssues,
     }catch(e){if(mounted)setIssue(errorText(e));}if(mounted)timer=setTimeout(poll,800);}void poll();return()=>{mounted=false;clearTimeout(timer);};
   },[active,section]);
   return <div className="adv-checks">
-    <section hidden={section!=="Run"}><h2>Playtest</h2><p>{playing?"The game is running. Use Stop in the toolbar to return to editing.":"Use Play game in the toolbar to try your campaign."}</p>
+    <section hidden={section!=="Run"}><h2>Playtest</h2>
+      {playing&&<p>The game is running. Use Stop in the toolbar to return to editing.</p>}
+      <div className="play-target-actions"><button className="primary" disabled={playing||playDisabled}
+        onClick={()=>void play(false)}>Play {projectName}</button></div>
       <DraftChecks run={check} request={checkRequest} revision={checkRevision} description="Validate campaign data and artwork, then run the scenarios using your current edits."/></section>
     {section==="Issues"&&<section><div className="adv-sheet-head"><h2>Campaign validation</h2>
       <button disabled={busy} onClick={async()=>{setBusy(true);setIssue("");setValidation("");try{
@@ -117,7 +122,7 @@ export function AdventureChecks({data,play,section,active,playing,inspectIssues,
     {results.some(r=>r.passed) && <details><summary>Passed scenarios ({results.filter(r=>r.passed).length})</summary>
       {results.filter(r=>r.passed).map(r=><div key={r.id} className="adv-test-row"><b className="pass">PASS</b><div>{r.name}<small>{r.detail}</small></div></div>)}</details>}</section>}
     {section==="Live Trace"&&<section><div className="adv-sheet-head"><div><h2>Gameplay trace</h2><p>{live?"Receiving game events":"Inspect a playtest as it runs."}</p></div>
-      <button disabled={playing||live||busy} onClick={async()=>{try{await play(true);}catch(e){setIssue(errorText(e));}}}><Icon name="play"/>Start inspected playtest</button></div>
+      <button disabled={playing||playDisabled||live||busy} onClick={async()=>{try{await play(true);}catch(e){setIssue(errorText(e));}}}><Icon name="play"/>Start inspected playtest</button></div>
       <label className="adv-search"><Icon name="search"/><input aria-label="Filter gameplay events" placeholder="Filter event, source, or district" value={filter}
         onChange={e=>setFilter(e.target.value)}/></label>
       {rows.filter(r=>[r.id,r.room,r.source].join(" ").toLowerCase().includes(filter.toLowerCase())).slice(-50).reverse().map(r=><details className="adv-trace-row" key={r.serial}>

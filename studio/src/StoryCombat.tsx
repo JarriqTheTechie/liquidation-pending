@@ -443,6 +443,7 @@ function Matches({combat,documents,edit,disabled,play}:{
   const ids=Object.keys(matches);
   const id=ids.includes(selected)?selected:ids[0]??"";
   const match=matches[id];
+  const matchName=match?.name?.trim()||id;
   const encounters=Object.keys(combat.encounters);
   const encounter=combat.encounters[match?.encounter??""];
   const room=documents[encounter?.room??""];
@@ -491,8 +492,8 @@ function Matches({combat,documents,edit,disabled,play}:{
         {player&&rival&&<p><b>{player.name}</b> versus <b>{rival.name}</b>{room?" · "+room.name:""}</p>}
         {room&&<ArenaLayout room={room} encounter={encounter}/>}
         <div className="story-action-row">
-          <button className="primary" disabled={disabled||!ready} onClick={()=>play(id)}>Play match</button>
-          <button disabled={disabled||!ready} onClick={()=>play(id,"training")}>Play training</button>
+          <button className="primary" disabled={disabled||!ready} onClick={()=>play(id)}>Play {matchName}</button>
+          <button disabled={disabled||!ready} onClick={()=>play(id,"training")}>Train with {matchName}</button>
         </div>
       </section>
     </div>}

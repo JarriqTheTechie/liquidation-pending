@@ -143,6 +143,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     try{await task();}catch(e){message(errorText(e),true);}finally{setBusy("");active.current=false;}
   }
   async function play(debug=false){
+    flushInput();
     await save();await invoke("play",{debug});setPlaying(true);onFirstPlay();message(debug?"Inspected playtest started.":"Game started.");
   }
   async function home(){
@@ -348,7 +349,8 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       selectedClip={selectedClip||undefined} onClip={setSelectedClip}
       art={asset=>go({...destination("Art","generate"),asset})}/>}
     <div className="adv-checks-host" role="tabpanel" aria-label={section} id={tab==="Playtests"?"adventure-purpose-panel":undefined} hidden={tab!=="Playtests"}><AdventureChecks active={tab==="Playtests"} section={section}
-      data={data} playing={playing} play={debug=>action("Starting",()=>play(debug))}
+      data={data} projectName={project.name} playing={playing} playDisabled={locked||ai||!!confirm||cropPicker}
+      play={debug=>action("Starting",()=>play(debug))}
       check={checkAdventure} checkRequest={checkRequest} checkRevision={tab==="Playtests"&&section==="Run"?JSON.stringify([data,motion.assets]):""}
       linkIssue={issueDestination} inspectIssues={inspectDraft}/></div>
     {cropPicker&&<div className="adv-overlay"><section className="adv-confirm" role="dialog" aria-label="Choose a sprite to crop">

@@ -6,6 +6,10 @@
 .classic-task-surface > :is(.field,.two-col,.reorder,.movement-panel) {max-width:660px}
 .classic-task-surface h2 {font-size:20px;margin:0 0 16px}
 .classic-task-surface > .field {margin:12px 0}
+.play-target-actions {align-items:flex-end;margin-block:12px}
+.play-target-actions > :is(.field,button),.room-play-action > button {min-width:0;max-width:100%}
+.play-target-actions > button,.room-play-action > button {overflow-wrap:anywhere}
+.room-play-action {margin-bottom:12px}
 .classic-editor.rooms {grid-template-columns:clamp(170px,19vw,260px) minmax(0,1fr)}
 .classic-editor.assets {grid-template-columns:minmax(0,1fr)}
 .classic-editor.assets > .left {display:none}

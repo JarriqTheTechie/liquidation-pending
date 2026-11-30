@@ -1062,12 +1062,25 @@ function App() {
   const storyGameplay=workspace==="conversations" || workspace==="sequences" || workspace==="combat";
   const storyFlags=(rulesView.current?.currentDraft()?.rules??project?.rules)?.variables.filter(variable=>variable.type==="bool").map(variable=>variable.id)??[];
   const activeStoryPreset=playTarget.startsWith("preset:")?state?.storyPresets?.find(preset=>preset.id===playTarget.slice(7)):undefined;
-  const activeBattle=playTarget.startsWith("battle:")&&Object.hasOwn(state?.story?.combat?.encounters??{},playTarget.slice(7))?playTarget.slice(7):undefined;
+  const encounters=state?.story?.combat?.encounters??{};
+  const activeBattle=playTarget.startsWith("battle:")&&Object.hasOwn(encounters,playTarget.slice(7))?playTarget.slice(7):undefined;
   const fighterProject=project?.definition?.matches===true;
   const activeMatchId=playTarget.startsWith("match:")?playTarget.slice(6):undefined;
   const matches=state?.story?.combat?.matches??{};
   const activeMatch=activeMatchId?matches[activeMatchId]:undefined;
-  const playLabel=activeMatch?"Match":activeBattle?"Fight":activeStoryPreset?"Preset":playTarget==="campaign"||fighterProject?"Game":"Room";
+  const selectedRoomId = playTarget.startsWith("room:") ? playTarget.slice(5) : undefined;
+  const selectedPlayRoom = config?.levels.find(level=>level.id===selectedRoomId);
+  const playSelection = fighterProject
+    ? (activeMatch ? playTarget : "campaign")
+    : (activeStoryPreset || activeBattle || selectedPlayRoom || playTarget === "campaign" ? playTarget : "current");
+  const playLabel=activeMatch?"Match":activeBattle?"Fight":activeStoryPreset?"Preset":playSelection==="campaign"?"Game":"Room";
+  const playRoomName = selectedPlayRoom && selectedPlayRoom.id !== doc?.id
+    ? project?.documents?.[selectedPlayRoom.id]?.name ?? selectedPlayRoom.id
+    : doc?.name;
+  const playTargetName = (activeMatch && (activeMatch.name?.trim() || activeMatchId)) ??
+    (activeBattle && (encounters[activeBattle].name?.trim() || activeBattle)) ??
+    (activeStoryPreset && (activeStoryPreset.name.trim() || activeStoryPreset.id)) ??
+    (playSelection === "campaign" ? config?.title : playRoomName);
   const workflow:Workflow=workspace==="settings"||workspace==="rules"||storyGameplay?"Gameplay":workspace==="animation"?"Animation":workspace==="art"?"Art":workspace==="playtest"?"Playtest":"Build";
   const routeLabel = workspace==="home" ? (homePurpose==="New"?"New project":"Projects") :
     workspace==="settings" ? "Settings · "+settingsPurpose :
@@ -1223,10 +1236,16 @@ function App() {
       notify(destination?"Game exported to "+destination+".":"Game exported.");
     }
   });
+  const playSelected=()=>action("Starting playtest",()=>
+    play(playSelection,activeMatch&&matchPlayMode!=="preset"?matchPlayMode:undefined));
   const togglePlay=()=>playing
     ? action("Stopping playtest",async()=>{await invoke("stopPlay");setPlaying(false);})
-    : action("Starting playtest",()=>fighterProject?
-      play(activeMatch?playTarget:"campaign",activeMatch&&matchPlayMode!=="preset"?matchPlayMode:undefined):play());
+    : playSelected();
+  const playRoom=doc&&!fighterProject&&<button disabled={!!busy||playing||!!dismiss||!!recovery}
+    onClick={()=>void action("Starting room",async()=>{
+      setPlayTarget("current");
+      await play("current");
+    })}>Play {doc.name}</button>;
   function openControllerSection(section:"Transitions"|"States & inputs"|"AI draft") {
     lastControllerSection.current=section;
     openAnimation("Controller");
@@ -1358,7 +1377,7 @@ function App() {
         onProjects={()=>navigate("home")} back={{label:dismiss?"":backNav.label,run:()=>void backNav.back()}}
         onSave={()=>void action("Saving",save)} dirty={dirty||rulesDirty} playing={playing} onPlay={togglePlay}
         firstPlayLabel={firstPlay?.target === playTarget ? firstPlay.label : undefined}
-        playTarget={playLabel} playDescription={activeMatch?.name??(activeMatch?activeMatchId:undefined)??activeBattle??activeStoryPreset?.name??(playTarget==="campaign"?config!.title:playTarget==="current"?doc!.name:project?.documents?.[playTarget.slice(5)]?.name)}
+        playTarget={playLabel} playDescription={playTargetName}
         locked={!!busy || !!dismiss || !!recovery} projectActions={projectActions} commands={commands}/>}
       {!home && game && <div className="classic-purpose-bar">
         {workflow==="Build" && <PurposeTabs label="Build purposes" items={state?.story?storyBuildPurposes:buildPurposes} value={buildPurpose} onChange={openBuild}/>}
@@ -1372,27 +1391,30 @@ function App() {
       {animationTraceVisible || (workspace==="playtest" && playPurpose==="Live Trace") ? <PurposeTabs label="Trace source" items={["Rules","Animation"] as const} value={tracePurpose} onChange={t=>openPlay("Live Trace",t)}/> : null}
       {game && project && <section key={"run:"+project.path} hidden={workspace!=="playtest"||playPurpose!=="Run"} className="classic-task-surface">
         <h2>Playtest</h2>
-        <p className="quiet">{playing?"The game is running. Use Stop in the toolbar to end the playtest.":"Choose where to start, then use Play "+playLabel.toLowerCase()+" in the toolbar."}</p>
-        <label className="field">Play target<select aria-label="Play target" value={fighterProject?(activeMatch?playTarget:"campaign"):
-          (playTarget.startsWith("preset:")&&!activeStoryPreset)||(playTarget.startsWith("battle:")&&!activeBattle)?"current":playTarget}
-          disabled={!!busy || playing} onChange={e=>{setPlayTarget(e.target.value);setMatchPlayMode("preset");}}>
-          {!fighterProject&&<option value="current">Current room · {doc?.name}</option>}<option value="campaign">Whole game</option>
-          {!fighterProject&&config&&config.levels.length>1&&<optgroup label="Other rooms">{config.levels.filter(l=>l.id!==doc?.id||playTarget==="room:"+l.id).map(l=><option key={l.id} value={"room:"+l.id}>{project.documents?.[l.id]?.name??l.id}</option>)}</optgroup>}
-          {!fighterProject&&!!state?.storyPresets?.length&&<optgroup label="Story presets">{state.storyPresets.map(preset=><option key={preset.id} value={"preset:"+preset.id}>{preset.name||preset.id}</option>)}</optgroup>}
-          {!fighterProject&&state?.story?.combat&&Object.keys(state.story.combat.encounters).length>0&&<optgroup label="Combat encounters">
-            {Object.keys(state.story.combat.encounters).map(id=><option key={id} value={"battle:"+id}>{id}</option>)}
-          </optgroup>}
-          {fighterProject&&Object.keys(matches).length>0&&<optgroup label="Match presets">
-            {Object.entries(matches).map(([id,match])=><option key={id} value={"match:"+id}>{match.name||id}</option>)}
-          </optgroup>}
-        </select></label>
-        {fighterProject&&activeMatch&&<label className="field">Playtest mode<select aria-label="Playtest mode" value={matchPlayMode} disabled={!!busy||playing}
-          onChange={event=>setMatchPlayMode(event.target.value as MatchMode|"preset")}>
-          <option value="preset">Use match preset</option>
-          <option value="solo">Versus AI</option>
-          <option value="local">Local versus</option>
-          <option value="training">Training</option>
-        </select></label>}
+        {playing&&<p className="quiet">The game is running. Use Stop in the toolbar to end the playtest.</p>}
+        <div className="story-action-row play-target-actions">
+          <label className="field">Play target<select aria-label="Play target" value={playSelection}
+            disabled={!!busy || playing} onChange={e=>{setPlayTarget(e.target.value);setMatchPlayMode("preset");}}>
+            {!fighterProject&&<option value="current">Current room · {doc?.name}</option>}<option value="campaign">Whole game</option>
+            {!fighterProject&&config&&config.levels.length>1&&<optgroup label="Other rooms">{config.levels.filter(l=>l.id!==doc?.id||playTarget==="room:"+l.id).map(l=><option key={l.id} value={"room:"+l.id}>{project.documents?.[l.id]?.name??l.id}</option>)}</optgroup>}
+            {!fighterProject&&!!state?.storyPresets?.length&&<optgroup label="Story presets">{state.storyPresets.map(preset=><option key={preset.id} value={"preset:"+preset.id}>{preset.name.trim()||preset.id}</option>)}</optgroup>}
+            {!fighterProject&&Object.keys(encounters).length>0&&<optgroup label="Combat encounters">
+              {Object.entries(encounters).map(([id,encounter])=><option key={id} value={"battle:"+id}>{encounter.name?.trim()||id}</option>)}
+            </optgroup>}
+            {fighterProject&&Object.keys(matches).length>0&&<optgroup label="Match presets">
+              {Object.entries(matches).map(([id,match])=><option key={id} value={"match:"+id}>{match.name?.trim()||id}</option>)}
+            </optgroup>}
+          </select></label>
+          {fighterProject&&activeMatch&&<label className="field">Playtest mode<select aria-label="Playtest mode" value={matchPlayMode} disabled={!!busy||playing}
+            onChange={event=>setMatchPlayMode(event.target.value as MatchMode|"preset")}>
+            <option value="preset">Use match preset</option>
+            <option value="solo">Versus AI</option>
+            <option value="local">Local versus</option>
+            <option value="training">Training</option>
+          </select></label>}
+          <button className="primary" disabled={!!busy||playing||!!dismiss||!!recovery}
+            onClick={playSelected}>Play {playTargetName||playLabel.toLowerCase()}</button>
+        </div>
         {!fighterProject && state?.story && doc && <StoryPresets presets={state.storyPresets??[]} documents={{...project.documents,[doc.id]:doc}} flags={storyFlags}
           current={doc.id} selected={storyPreset} select={setStoryPreset} edit={editStoryPresets} disabled={!!busy||playing}
           play={id=>{setPlayTarget("preset:"+id);void action("Starting preset",()=>play("preset:"+id));}}/>}
@@ -1704,6 +1726,7 @@ function App() {
               {roomPanel && <aside className="inspector room-inspector" aria-label="Room inspector">
                 <div className="pane-title"><Icon name="settings"/>Room inspector</div>
                 <div className="inspector-body">
+                  {playRoom&&<div className="room-play-action">{playRoom}</div>}
                   {backgroundFields}
                   <p className="quiet">Room size {doc.width} × {doc.height}</p>
                   {state.story && <button onClick={() => openBuild("Scene")}>Scene settings</button>}
@@ -1711,7 +1734,8 @@ function App() {
               </aside>}
               {storyScene && state.story && <aside className="inspector story-scene-inspector">
                 <div className="pane-title"><Icon name="settings"/>Scene inspector</div>
-                <div className="inspector-body">{backgroundFields}<StoryRoom key={doc.id} doc={doc} story={state.story} player={project.definition?.player} flags={storyFlags}
+                <div className="inspector-body">{playRoom&&<div className="room-play-action">{playRoom}</div>}
+                  {backgroundFields}<StoryRoom key={doc.id} doc={doc} story={state.story} player={project.definition?.player} flags={storyFlags}
                   change={editStoryRoom} placement={storyPlacement} onPlace={mode=>{setCrossingPreview("");setStoryPlacement(mode);}}
                   starter={project.config.starter} selected={sceneSelection} onSelect={selectSceneItem} preview={crossingPreview} onPreview={setCrossingPreview}/></div>
               </aside>}

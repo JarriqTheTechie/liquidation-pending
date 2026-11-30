@@ -55,12 +55,17 @@ async function verify() {
     await workflow(page, "Playtest");
     await tab(page, "Run", "Playtest purposes").click();
     await field(page, "Play target").selectOption("room:" + roomID);
-    await button(page, "Play").click();
+    await button(page, "Play Signal Workshop").click();
     await page.getByTitle("Stop playtest", {exact:true}).waitFor();
     await button(page, "Stop").click();
     await workflow(page, "Build");
     await tab(page, "Rooms", "Build purposes").click();
     await page.getByRole("button", {name:/^Signal Workshop/}).click();
+    const roomPlay = page.getByRole("complementary",{name:"Room inspector"}).getByRole("button",{name:"Play Signal Workshop",exact:true});
+    await roomPlay.click();
+    await page.getByTitle("Stop playtest", {exact:true}).waitFor();
+    assert(await roomPlay.isDisabled());
+    await button(page, "Stop").click();
     await tab(page, "Scene", "Build purposes").click();
     await expand(page, "Path crossings");
     await page.getByTitle("Fit room", {exact:true}).click();
