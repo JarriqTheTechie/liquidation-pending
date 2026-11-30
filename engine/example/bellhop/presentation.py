@@ -76,12 +76,16 @@ class View:
         self.beetle_frames, beetle_size = _frames(assets, game.campaign.art["beetle"], 24, 16, 2)
         self.sky = []
         self.skyline = []
+        room_background = next((scene.get(entity) for entity in scene.entities
+                                if entity.name == "room-background"), None)
+        # Keep the starter scenery behind a Studio background, including transparent pixels.
+        sky_layer = min(-10, room_background.layer - 3) if isinstance(room_background, engine.Sprite) else -10
         if self.blank:
             background = TextureData(width=1, height=1, rgba=bytes.fromhex("e5e9edff"))
-            self.sprite(background, Vec2(), -10, size=Vec2(game.course.width, game.course.height))
+            self.sprite(background, Vec2(), sky_layer, size=Vec2(game.course.width, game.course.height))
         else:
-            self.sky = [self.sprite("sky", Vec2(), -10, size=Vec2(512, 288)) for _ in range(3)]
-            self.skyline = [self.sprite("skyline", Vec2(), -8, size=Vec2(480, 180)) for _ in range(3)]
+            self.sky = [self.sprite("sky", Vec2(), sky_layer, size=Vec2(512, 288)) for _ in range(3)]
+            self.skyline = [self.sprite("skyline", Vec2(), sky_layer + 2, size=Vec2(480, 180)) for _ in range(3)]
         for platform in game.platforms:
             self.sprite("platform", platform.position, 0, size=Vec2(platform.size.x, max(16., platform.size.y)), name=platform.id)
         for lift in game.lifts:

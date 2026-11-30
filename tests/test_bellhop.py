@@ -1,3 +1,4 @@
+from dataclasses import replace
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -127,6 +128,23 @@ class BellhopTests(TestCase):
         self.assertTrue(any(isinstance(obj, engine.Image) and obj.texture == image and obj.region is None
                             for obj in level.scene.objects))
         level.scene._preflight(level.assets)
+
+    def test_room_background_draws_above_starter_scenery(self) -> None:
+        for blank in (False, True):
+            with self.subTest(blank=blank):
+                campaign = replace(Campaign.load(), blank=blank)
+                level, definition = campaign.open("tower")
+                game = Game(level.scene, definition, campaign)
+                size = engine.Vec2(definition.width, definition.height)
+                background = engine.Sprite("art/facade.png", size=size, layer=-23)
+                level.scene.add(background, name="room-background")
+
+                view = View(level.scene, game, level.assets)
+                scenery = ([item for item in level.scene.objects
+                            if isinstance(item, engine.Sprite) and item.size == size and item is not background]
+                           if blank else view.sky + view.skyline)
+                self.assertTrue(scenery)
+                self.assertTrue(all(item.layer < background.layer for item in scenery))
 
     def test_separate_jumps_each_play_one_sound(self) -> None:
         audio = engine.Audio()
