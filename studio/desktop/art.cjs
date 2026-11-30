@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
 const { randomUUID, createHash } = require('node:crypto');
 const { inside, write, read, json, png, artwork, artworkInfo, targetName } = require('./files.cjs');
 const { isVector, checksum, inspectVectors } = require('./vector.cjs');
@@ -30,6 +31,11 @@ const watercolor = {
   direction: 'Expressive ink contours and translucent pigment washes with clear, readable silhouettes.',
   palette: 'Mineral blues, warm ochre and deep ink', scale: 'High-resolution painted artwork',
   outline: 'Selective fine pen contours', shading: 'Broad layered washes', references: [],
+};
+const promptDriven = {
+  id: 'prompt-driven', name: 'Prompt and references',
+  direction: 'Follow the artwork request and its references.',
+  palette: '', scale: '', outline: '', shading: '', references: [],
 };
 function artProfile(root) {
   return read(path.join(root, 'game.json'), {}).artProfile ?? 'pixel-art';
@@ -69,17 +75,29 @@ class ArtStore {
     this.libraryFile = path.join(libraryRoot, 'styles.json');
     this.file = inside(root, '.studio/art.json');
     const profile=artProfile(root);
-    const initial = starterId==='adventure' && artPolicy(root) ? harbour : profile==='vector' ? deco : profile === 'hand-painted' ? watercolor : starterId === 'depot' ? depot : starter;
+    const groundedPainted = profile === 'hand-painted' &&
+      read(path.join(root, 'game.json'), {}).fighterRules === 'grounded';
+    const initial = groundedPainted ? promptDriven : starterId==='adventure' && artPolicy(root) ? harbour : profile==='vector' ? deco : profile === 'hand-painted' ? watercolor : starterId === 'depot' ? depot : starter;
     const library = read(this.libraryFile, []);
     const additions = [starter, depot, watercolor, deco,...(initial===harbour?[harbour]:[])].filter(preset => !library.some(s => s.id === preset.id));
     if (additions.length) json(this.libraryFile, [...library, ...additions]);
     if (!fs.existsSync(this.file))
       json(this.file, {
-        styles: [structuredClone(initial)],
+        styles: structuredClone(groundedPainted ? [initial, watercolor] : [initial]),
         versions: [],
         active: {},
         defaults: { model: '', effort: '', styleId: initial.id },
       });
+    else if (groundedPainted) {
+      const state = this.state();
+      if (state.styles.some(style => style.id === promptDriven.id)) return;
+      // Switch projects that still have the original factory settings.
+      if (isDeepStrictEqual(state.styles, [watercolor]) &&
+          isDeepStrictEqual(state.defaults, {model: '', effort: '', styleId: watercolor.id}))
+        state.defaults.styleId = promptDriven.id;
+      state.styles.push(structuredClone(promptDriven));
+      json(this.file, state);
+    }
   }
   state() {
     return read(this.file);
@@ -291,13 +309,13 @@ class ArtStore {
       vector ? 'Design scalable, editable vector artwork at an independent world size.'
         : pixel ? 'Designed for crisp nearest-neighbor pixel sampling.'
         : 'Render at high native resolution with smooth edges and clear details at the game camera scale.',
-      'Style preset ' +
+      ...(style.id === promptDriven.id && isDeepStrictEqual(style, promptDriven) ? [] : ['Style preset ' +
         style.name +
         ': ' +
         fields
           .slice(1)
           .map((k) => k + ' = ' + style[k])
-          .join('; '),
+          .join('; ')]),
     ].join('\n');
     const existingSVG = vector && base && isVector(base) ? fs.readFileSync(artwork(this.root,base),'utf8') : '';
     const effectivePrompt = vector ? [prompt,

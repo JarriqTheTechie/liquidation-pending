@@ -640,13 +640,14 @@ async function invoke(command, payload) {
     }
     case 'importAsset': {
       const d = await dialog.showOpenDialog(win, {
-        title: 'Import artwork',
-        properties: ['openFile', 'multiSelections'],
+        title: payload.background ? 'Import room background' : 'Import artwork',
+        properties: payload.background ? ['openFile'] : ['openFile', 'multiSelections'],
         filters: [{ name: 'Game artwork', extensions: ['png','svg'] }],
       });
       if (d.canceled) return null;
-      p.import(d.filePaths, nativeImage);
-      return p.snapshot(payload.level);
+      if (project !== p) throw Error('The project changed before artwork was imported.');
+      const imported = p.import(d.filePaths, nativeImage);
+      return { ...p.snapshot(payload.level), imported };
     }
     case 'artCatalog':
       return p.art.catalog();

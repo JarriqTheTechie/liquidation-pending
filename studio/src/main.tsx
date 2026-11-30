@@ -64,6 +64,15 @@ const animationPurposes = ["Clips & Poses","Controller","Preview"] as const;
 const settingsPurposes = ["Project","Movement","Camera","Campaign","Artwork"] as const;
 const rulePurposes = ["Event sheet","State","Event catalog","Templates"] as const;
 type Tab = StudioLocation["tab"];
+const starterBackdrops: Record<string, string> = {
+  "kiln-yard": "kiln-terrace", platform: "harbor", waiting: "waiting-room",
+  "service-yard": "service-yard", "signal-workshop": "signal-deck", "signal-catwalks": "service-yard",
+};
+function roomBackground(room: Level) {
+  const sprites = room.world2d.entities.filter(entity => entity.kind === "sprite");
+  return sprites.find(entity => entity.name === "room-background") ??
+    sprites.find(entity => entity.layer === -20 && entity.name === starterBackdrops[room.id]);
+}
 function App() {
   const appearance = useAppearance();
   const controllers = useControllerSettings();
@@ -78,6 +87,7 @@ function App() {
   const [showcases, setShowcases] = useState<BrowserProject[]>([]);
   const [artTab, setArtTab] = useState<ArtPurpose>("generate");
   const [drawer,setDrawer]=useState<"Browser"|"Inspector">("Inspector");
+  const [roomInspector, setRoomInspector] = useState(true);
   const [fieldRequest,setFieldRequest]=useState<{label:string}|null>(null);
   useEffect(()=>{
     if(!fieldRequest) return;
@@ -608,6 +618,37 @@ function App() {
     openClips("Clips");
     setTool("select");
   }
+  function setRoomBackground(image: string) {
+    if (!doc || !image || roomBackground(doc)?.texture === image) return;
+    edit((room) => {
+      const { entities, transforms } = room.world2d;
+      const existing = roomBackground(room);
+      if (existing) {
+        existing.texture = image;
+        return;
+      }
+      const transform = transforms.push({ position: { x: room.width / 2, y: room.height / 2 } }) - 1;
+      entities.push({
+        kind: "sprite",
+        name: "room-background",
+        transform,
+        texture: image,
+        size: { x: room.width, y: room.height },
+        sampling: config?.artProfile === "pixel-art" ? "nearest" : "linear",
+        layer: Math.min(-19, ...entities.map((entity) => entity.layer ?? 0)) - 1,
+      });
+    });
+    setMessage("Room background updated. Press Ctrl+S to save.");
+  }
+  async function importRoomBackground() {
+    if (!project || !doc) return;
+    const result = await invoke<(Project & { imported: string[] }) | null>("importAsset", {
+      level: doc.id, background: true,
+    });
+    if (!result || openProjectPath.current !== project.path) return;
+    snapshot(result);
+    if (live.current?.doc.id === doc.id) setRoomBackground(result.imported[0]);
+  }
   function remove() {
     const o = doc?.objects.find((o) => o.id === selected);
     if (!o || o.kind === "spawn" || o.kind === "goal") return;
@@ -839,6 +880,7 @@ function App() {
     });
   }
   function openBuild(purpose: StudioLocation["buildPurpose"]) {
+    setRoomInspector(purpose === "Rooms");
     setBuildPurpose(purpose);
     setDrawer("Inspector");
     setTab(purpose==="Scene"?"Rooms":purpose);
@@ -929,6 +971,27 @@ function App() {
   const ruleTestVisible=workspace==="playtest" && (playPurpose==="Scenarios" || playPurpose==="Issues" || (playPurpose==="Live Trace" && tracePurpose==="Rules"));
   const animationTraceVisible=workspace==="playtest" && playPurpose==="Live Trace" && tracePurpose==="Animation";
   const storyScene=workspace==="level" && buildPurpose==="Scene" && !!state?.story;
+  const roomPanel = workspace === "level" && !storyScene && roomInspector;
+  const background = doc ? roomBackground(doc)?.texture : undefined;
+  const backgroundFields = project && doc && <section className="room-background-fields">
+    <div className="section-head">Background</div>
+    {background && project.assetURLs[background] && <img src={project.assetURLs[background]} alt="Current room background" />}
+    <label className="field">Choose image
+      <select aria-label="Room background image" value={background ?? ""} disabled={!!busy}
+        onChange={event => setRoomBackground(event.target.value)}>
+        <option value="" disabled>No background</option>
+        {background && !project.assets.includes(background) && <option value={background}>{background}</option>}
+        {project.assets.map(image => <option key={image} value={image}>{image}</option>)}
+      </select>
+    </label>
+    <button disabled={!!busy} onClick={() => void action("Importing room background", importRoomBackground)}>Import image</button>
+  </section>;
+  function revealRoomBackground() {
+    if (workspace !== "level") openBuild("Rooms");
+    setRoomInspector(true);
+    setDrawer("Inspector");
+    revealAfterNavigation(() => document.querySelector<HTMLElement>('[aria-label="Room background image"]'));
+  }
   useEffect(()=>{
     if(!storyScene){setStoryPlacement(null);setCrossingPreview("");}
   },[storyScene]);
@@ -1205,6 +1268,8 @@ function App() {
     {id:"play-campaign",label:"Play whole game",keywords:"Play campaign",group:"Playtest",disabled:playing,
       run:()=>{setPlayTarget("campaign");void action("Starting game",()=>play("campaign"));}},
     {id:"create-room",label:"New room",keywords:"New level",group:"Build · Rooms",run:()=>{openBuild("Rooms");openModal("level");}},
+    {id:"room-inspector",label:"Room inspector",group:"Build · Rooms",run:revealRoomBackground},
+    {id:"room-background",label:"Room background",group:"Build · Rooms",run:revealRoomBackground},
     {id:"check-draft",label:"Run checks",keywords:"validate draft test scenarios",group:"Playtest · Run",run:()=>{openPlay("Run");setCheckRequest(n=>n+1);}},
     {id:"paint-tiles",label:"Paint tiles",group:"Build · Tiles",run:()=>{openBuild("Tiles");chooseTool("paint");}},
     {id:"place-object",label:"Place object",group:"Build · Objects",run:()=>{openBuild("Objects");chooseTool("place");}},
@@ -1309,7 +1374,7 @@ function App() {
           {settingsPurpose==="Movement" && <button onClick={()=>ask("movement",config.movementPreset)}><Icon name="sparks" size={14}/>Revise movement</button>}
           <Settings config={config} change={c=>commit({...state,config:c})} project={project} notify={notify} purpose={settingsPurpose}/>
         </section></>}
-      {(clipEditor || (workspace==="level" && (tab==="Tiles" || tab==="Objects"))) && <div className="classic-drawer-switch">
+      {(clipEditor || (workspace==="level" && (tab==="Tiles" || tab==="Objects" || (roomPanel && tab==="Rooms")))) && <div className="classic-drawer-switch">
         <PurposeTabs label="Editor panels" items={["Browser","Inspector"] as const} value={drawer} onChange={setDrawer}/>
       </div>}
       {clipEditor && <PurposeTabs label="Animation assets" items={["Sprite clips","Cutout rigs"] as const} value={tab==="Rigs"?"Cutout rigs":"Sprite clips"} onChange={v=>openClips(v==="Cutout rigs"?"Rigs":"Clips")}/>}
@@ -1340,6 +1405,11 @@ function App() {
               <Icon name="map" />
               <b>{doc.name}</b>
               <span className="path-tag">levels/{doc.id}.json</span>
+              {workspace === "level" && <button aria-expanded={storyScene || roomPanel}
+                onClick={() => {
+                  if (storyScene || !roomPanel || drawer === "Browser") revealRoomBackground();
+                  else setRoomInspector(false);
+                }}>Room inspector</button>}
               <span className="grow" />
               <span className={"save-state " + (dirty ? "dirty" : "")}>
                 {dirty ? "Unsaved changes" : "Saved"}
@@ -1364,7 +1434,7 @@ function App() {
                 <Icon name="redo" />
               </button>
             </div>
-            <div data-drawer={drawer} className={"editor classic-editor "+(storyScene?"rooms story-scene":tab==="Rooms"?"rooms":tab==="Assets"?"assets":"editing")}>
+            <div data-drawer={drawer} className={"editor classic-editor "+(storyScene?"rooms story-scene":tab==="Rooms"?"rooms":tab==="Assets"?"assets":"editing")+(roomPanel?" room-inspecting":"")}>
               <aside className="left">
                 {tab==="Rooms" && <>
                 <div className="section-head">
@@ -1543,6 +1613,9 @@ function App() {
                       <div className="asset-actions">
                         <small>{asset}</small>
                         <span className="grow" />
+                        <button disabled={!asset} onClick={() => setRoomBackground(asset)}>
+                          Set room background
+                        </button>
                         <button disabled={!asset} onClick={()=>action("Placing sprite",addSprite)}>
                           Place sprite
                         </button>
@@ -1568,13 +1641,21 @@ function App() {
                       </div>
                 </section>}
               </div>
+              {roomPanel && <aside className="inspector room-inspector" aria-label="Room inspector">
+                <div className="pane-title"><Icon name="settings"/>Room inspector</div>
+                <div className="inspector-body">
+                  {backgroundFields}
+                  <p className="quiet">Room size {doc.width} × {doc.height}</p>
+                  {state.story && <button onClick={() => openBuild("Scene")}>Scene settings</button>}
+                </div>
+              </aside>}
               {storyScene && state.story && <aside className="inspector story-scene-inspector">
                 <div className="pane-title"><Icon name="settings"/>Scene inspector</div>
-                <div className="inspector-body"><StoryRoom key={doc.id} doc={doc} story={state.story} player={project.definition?.player} flags={storyFlags}
+                <div className="inspector-body">{backgroundFields}<StoryRoom key={doc.id} doc={doc} story={state.story} player={project.definition?.player} flags={storyFlags}
                   change={editStoryRoom} placement={storyPlacement} onPlace={mode=>{setCrossingPreview("");setStoryPlacement(mode);}}
                   starter={project.config.starter} selected={sceneSelection} onSelect={selectSceneItem} preview={crossingPreview} onPreview={setCrossingPreview}/></div>
               </aside>}
-              {tab!=="Rooms" && tab!=="Assets" && <aside className="inspector">
+              {!roomPanel && tab!=="Rooms" && tab!=="Assets" && <aside className="inspector">
                 <div className="pane-title">
                   <Icon name="settings" />
                   {tab==="Rigs"?"Rig":tab==="Clips"?"Sprite":tab==="Tiles"?"Tile":"Object"} inspector

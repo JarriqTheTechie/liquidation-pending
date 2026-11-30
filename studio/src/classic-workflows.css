@@ -9,6 +9,14 @@
 .classic-editor.rooms {grid-template-columns:clamp(170px,19vw,260px) minmax(0,1fr)}
 .classic-editor.assets {grid-template-columns:minmax(0,1fr)}
 .classic-editor.assets > .left {display:none}
+.classic-editor.rooms.room-inspecting,.classic-editor.editing.room-inspecting {
+  grid-template-columns:clamp(145px,17vw,235px) minmax(0,1fr) clamp(220px,24vw,330px);
+}
+.classic-editor.assets.room-inspecting {grid-template-columns:minmax(0,1fr) clamp(220px,24vw,330px)}
+.room-background-fields {display:grid;gap:8px;margin-bottom:16px}
+.room-background-fields img {display:block;width:100%;max-height:130px;object-fit:contain}
+.room-background-fields .field {margin:0}
+.room-background-fields > button {justify-self:start}
 .classic-editor .left,.classic-editor .inspector,.classic-editor .center {min-width:0}
 .classic-ai-tools,.classic-editor .inspector details {margin:8px 0}
 .classic-ai-tools summary,.classic-editor .inspector details summary {padding:6px 0;cursor:pointer}
@@ -22,11 +30,26 @@
 
 .classic-drawer-switch {display:none}
 @media(max-width:1199px){
+  .classic-editor.rooms.room-inspecting,.classic-editor.editing.room-inspecting {
+    grid-template-columns:minmax(0,1fr) clamp(200px,32vw,310px);
+  }
+  .classic-editor.room-inspecting > .left {display:none}
+  .classic-editor.editing.room-inspecting > .center {grid-column:1}
+  .classic-editor.editing.room-inspecting > .room-inspector {
+    display:flex;grid-column:2;grid-row:1;border-left:1px solid var(--line);border-right:0;
+  }
   .classic-drawer-switch {display:block}
   .classic-editor.editing {grid-template-columns:minmax(220px,30vw) minmax(0,1fr)}
   .classic-editor.editing > .center {grid-column:2;grid-row:1}
   .classic-editor.editing > :is(.inspector,.left) {grid-column:1;grid-row:1;border-right:1px solid var(--line);border-left:0}
   .classic-editor.editing[data-drawer="Browser"] > .inspector,.classic-editor.editing[data-drawer="Inspector"] > .left {display:none}
+  .classic-editor:is(.rooms,.editing).room-inspecting[data-drawer="Browser"] > .left {
+    display:flex;grid-column:2;grid-row:1;
+  }
+  .classic-editor.rooms.room-inspecting[data-drawer="Browser"] > .room-inspector {display:none}
+  .classic-editor:is(.rooms,.editing).room-inspecting[data-drawer="Browser"] > .center {
+    grid-column:1;grid-row:1;
+  }
 }
 
 .classic-editor .classic-asset-library {flex:1;height:auto;min-height:0;border-top:0}

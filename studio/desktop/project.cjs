@@ -198,13 +198,14 @@ class Project {
         throw new Error('Cannot decode ' + path.basename(source));
       return { stem: path.parse(source).name, ext:path.extname(source).toLowerCase(), bytes };
     });
-    for (const { stem, ext, bytes } of imports) {
+    return imports.map(({ stem, ext, bytes }) => {
       let file = artwork(this.root, 'art/' + stem + ext),
         n = 1;
       while (fs.existsSync(file) && !bytes.equals(fs.readFileSync(file)))
         file = artwork(this.root, 'art/' + stem + '-' + ++n + ext);
       write(file, bytes);
-    }
+      return 'art/' + path.basename(file);
+    });
   }
 }
 function projectTarget(parent, name) {
