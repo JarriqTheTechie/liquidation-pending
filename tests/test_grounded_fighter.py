@@ -9,7 +9,7 @@ from engine.control_prompts import StickPrompt, binding_glyph, prompt_text
 from engine.controller_settings import ControllerSettings
 from engine.input import GamepadButton as Pad, GamepadFamily, GamepadState, Key, Stick, Viewport
 from engine.platformfighter import fighter_input
-from engine.platformfighter_game import FighterGame
+from engine.platformfighter_game import FighterGame, TrainingMove
 from engine.world2d import Vec2
 from tests.test_combat2d import NEUTRAL, TICK, _arena, _step
 
@@ -192,6 +192,21 @@ class GroundedSessionTests(TestCase):
         game.controls._press(Key.R)
         game.update(TICK)
         self.assertIsNot(game.session, session)
+
+    def test_focused_practice_can_start_the_selected_drawn_move_while_paused(self) -> None:
+        game = FighterGame(ROOT, "training", training=TrainingMove("kiln-yard", "tess", "uppercut"))
+        session = game.session
+        assert session is not None
+        session.toggle_training_pause()
+        game.controls._press(Key.F4)
+        game.update(TICK)
+        self.assertTrue(session.training_paused)
+        self.assertEqual(session.training_frame, 1)
+        player = session.battle.combat.player
+        self.assertEqual(player.move, player.spec.moves["uppercut"])
+        self.assertIn(player.spec.moves["uppercut"].name, game.frame_detail.text)
+        with self.assertRaises(ValueError):
+            FighterGame(ROOT, "training", "solo", training=TrainingMove("kiln-yard", "tess", "uppercut"))
 
     def test_sample_walks_into_range_and_plays_drawn_attack(self) -> None:
         game = FighterGame(ROOT, "training")

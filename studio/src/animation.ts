@@ -1,3 +1,5 @@
+import type { CombatMoveOrigin } from "./combatData";
+
 export type AnimationInput = "bool" | "number";
 export type AnimationValue = boolean | number;
 export type Comparison = "==" | "!=" | "<" | "<=" | ">" | ">=";
@@ -27,7 +29,13 @@ export function editingController(raw:Controller):Controller {
 }
 export const sections = ["Transitions", "States & inputs", "Preview", "Playtest trace", "AI draft"] as const;
 export type AnimationSection = typeof sections[number];
-export type AnimationLocation = { actor: string; section: AnimationSection; clip?: string };
+export type AnimationLocation = {
+  actor: string;
+  section: AnimationSection;
+  clip?: string;
+  frame?: number;
+  combat?: CombatMoveOrigin;
+};
 export const initialAnimationLocation: AnimationLocation = { actor: "", section: "Transitions" };
 export function controllerChanges(before: Controllers = {}, after: Controllers = {}) {
   return [...new Set([...Object.keys(before), ...Object.keys(after)])]

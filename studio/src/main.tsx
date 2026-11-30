@@ -48,7 +48,7 @@ import { StoryCombat } from "./StoryCombat";
 import { StorySequences } from "./StorySequences";
 import { StoryPresets } from "./StoryPresets";
 import type { Story, StoryChanges, StoryPreset, StoryRoom as StoryRoomData } from "./storyData";
-import type { MatchMode } from "./combatData";
+import type { CombatMoveOrigin, MatchMode, MoveTraining } from "./combatData";
 import "./style.css";
 import "./classic-workflows.css";
 import "./authoring.css";
@@ -564,7 +564,7 @@ function App() {
     );
     setModal(null);
   }
-  async function play(selection=playTarget, fighterMode?:MatchMode) {
+  async function play(selection=playTarget, fighterMode?:MatchMode, fighterTraining?:MoveTraining) {
     await save();
     const preset=selection.startsWith("preset:")?live.current?.storyPresets?.find(value=>value.id===selection.slice(7)):undefined;
     const battle=selection.startsWith("battle:") ? selection.slice(7) : undefined;
@@ -577,11 +577,18 @@ function App() {
       setPlayTarget("campaign"); throw Error("Choose an available match preset.");
     }
     const target=battle||fighterMatch||project?.definition?.matches?undefined:preset?.room??(selection==="current"?doc?.id:selection==="campaign"?undefined:selection.slice(5));
-    const r = await invoke<string>("play", {level:target,storyPreset:preset,battle,fighterMatch,fighterMode});
+    const r = await invoke<string>("play", {level:target,storyPreset:preset,battle,fighterMatch,fighterMode,fighterTraining});
     setPlaying(true);
     setFirstPlay(undefined);
     setMessage(r);
 
+  }
+  function trainCombatMove(origin: CombatMoveOrigin) {
+    const training = origin.training;
+    if (training) void action("Starting move training", async () => {
+      await play(origin.match ? "match:" + origin.match : "campaign", "training", training);
+      setMessage("Training " + origin.label + " · F4 to practice the move.");
+    });
   }
   function snapshot(p: Project) {
     setProject((prev) => (prev ? { ...prev, assetURLs: p.assetURLs, assets: p.assets } : p));
@@ -960,7 +967,7 @@ function App() {
     setWorkspace("animation");
   }
   function rememberClip(clip:string,index:number){
-    setSprite(index);setAnimationLocation(old=>({...old,clip,actor:doc?.world2d.entities[index]?.name??"Actor "+(index+1)}));
+    setSprite(index);setAnimationLocation(old=>({...old,clip,frame:undefined,actor:doc?.world2d.entities[index]?.name??"Actor "+(index+1)}));
   }
   function openAnimation(purpose: StudioLocation["animationPurpose"]) {
     if (purpose==="Clips & Poses") {openClips(); return;}
@@ -1174,7 +1181,10 @@ function App() {
       if(lastGameplay.current==="rules") routeRule(lastRulePurpose.current); else setWorkspace(lastGameplay.current);
     }
     if (next==="Art") setWorkspace("art");
-    if (next==="Animation") openAnimation(animationPurpose);
+    if (next==="Animation") {
+      if (workspace !== "animation") setAnimationLocation(old=>({...old,combat:undefined,frame:undefined}));
+      openAnimation(animationPurpose);
+    }
     if (next==="Playtest") openPlay(playPurpose);
   }
   function checkPayload() {
@@ -1439,13 +1449,14 @@ function App() {
           <StoryCombat story={state.story} documents={{...project.documents,[doc.id]:doc}} activeRoom={doc.id} flags={storyFlags}
             rigs={state.rigs??{}} project={{...project,config:state.config}} change={editStory} disabled={!!busy||playing}
             openRoom={id=>void action("Opening arena room",async()=>{await switchLevel(id);openBuild("Objects");})}
-            editArt={(id,index,clip)=>void action("Opening animation clip",async()=>{
+            editArt={(id,index,clip,combat,frame)=>void action("Opening animation clip",async()=>{
               await switchLevel(id);
               const actor=live.current?.doc.world2d.entities[index];
               openClips(actor?.kind==="rig"?"Rigs":"Clips");
               setSprite(index);
-              setAnimationLocation(old=>({...old,clip,actor:actor?.name??"Actor "+(index+1)}));
+              setAnimationLocation(old=>({...old,clip,frame,combat,actor:actor?.name??"Actor "+(index+1)}));
             })} importSound={importStoryAudio}
+            trainMove={fighterProject ? trainCombatMove : undefined}
             play={fighterProject?undefined:id=>{setPlayTarget("battle:"+id);void action("Starting fight",()=>play("battle:"+id));}}
             playMatch={fighterProject?(id,mode)=>{
               setPlayTarget("match:"+id);setMatchPlayMode(mode??"preset");void action("Starting match",()=>play("match:"+id,mode));
@@ -1466,6 +1477,12 @@ function App() {
         <PurposeTabs label="Editor panels" items={["Browser","Inspector"] as const} value={drawer} onChange={setDrawer}/>
       </div>}
       {clipEditor && <PurposeTabs label="Animation assets" items={["Sprite clips","Cutout rigs"] as const} value={tab==="Rigs"?"Cutout rigs":"Sprite clips"} onChange={v=>openClips(v==="Cutout rigs"?"Rigs":"Clips")}/>}
+      {clipEditor && animationLocation.combat && <div className="classic-purpose-bar" aria-label="Combat move">
+        <button onClick={()=>setWorkspace("combat")}>Back to combat move</button>
+        <span>{animationLocation.combat.label}</span>
+        {animationLocation.combat.training && <button disabled={!!busy||playing}
+          onClick={()=>trainCombatMove(animationLocation.combat!)}>Train this move</button>}
+      </div>}
       {home ? (
         <div className="home">
           <div className="home-wrap">
@@ -1861,6 +1878,7 @@ function App() {
                   ) : tab === "Clips" ? (
                     <ClipsPanel
                       initialClip={animationLocation.clip}
+                      initialFrame={animationLocation.frame}
                       onClip={rememberClip}
                       doc={doc}
                       project={{...project,config,story:state.story}}

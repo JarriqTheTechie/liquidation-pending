@@ -117,7 +117,7 @@ function FrameBoxes({label, boxes, update, fallback}: {
 
 export function CombatTimeline({move, arena, node, textureURL, profile, sounds, change, disabled, editArt, importSound}: {
   move: CombatMove; arena?: Level; node?: Node2D; textureURL?: string; profile?: ArtProfile; sounds: string[];
-  change: (apply:(draft: CombatMove)=>void)=>void; disabled:boolean; editArt?:()=>void;
+  change: (apply:(draft: CombatMove)=>void)=>void; disabled:boolean; editArt?:(pose?:number)=>void;
   importSound?:()=>Promise<string | undefined>;
 }) {
   const [tick,setTick]=useState(0), [playing,setPlaying]=useState(false), [facing,setFacing]=useState<1|-1>(1);
@@ -164,7 +164,7 @@ export function CombatTimeline({move, arena, node, textureURL, profile, sounds, 
       <div className="story-action-row">
         <button disabled={!current} onClick={()=>{if(displayedTick>=duration-1)setTick(0);setPlaying(!playing);}}>{playing?"Pause timeline":"Play timeline"}</button>
         <button disabled={!current} onClick={()=>setFacing(old=>old===1?-1:1)}>Face {facing===1?"left":"right"}</button>
-        {editArt&&<button onClick={editArt}>Open animation clip</button>}
+        {editArt&&<button onClick={()=>{setPlaying(false);editArt(current?.row.pose);}}>Open animation clip</button>}
       </div>
       {current&&<>
         <label className="field">Combat tick

@@ -246,7 +246,7 @@ function run(args, cwd, payload) {
 async function validate(p) {
   return JSON.parse(await run([service, 'validate', p.root], p.root));
 }
-async function play(p, id, { debug = false, breakpoints = [], storyPreset, battle, fighterMatch, fighterMode } = {}) {
+async function play(p, id, { debug = false, breakpoints = [], storyPreset, battle, fighterMatch, fighterMode, fighterTraining } = {}) {
   if (p instanceof AdventureProject) id = undefined;
   if (battle !== undefined && (typeof battle !== 'string' || id || storyPreset || p.definition?.matches ||
       !Object.hasOwn(storyFiles(p).story?.combat?.encounters ?? {}, battle))) {
@@ -259,6 +259,18 @@ async function play(p, id, { debug = false, breakpoints = [], storyPreset, battl
   }
   if (fighterMode !== undefined && (!p.definition?.matches || !['solo', 'local', 'training'].includes(fighterMode))) {
     throw new Error('Choose Solo, Local or Training for this platform fighter.');
+  }
+  if (fighterTraining !== undefined) {
+    const combat = p.definition?.matches && storyFiles(p).story?.combat;
+    const { fighter, move, encounter } = fighterTraining ?? {};
+    const stage = typeof encounter === 'string' && Object.hasOwn(combat?.encounters ?? {}, encounter)
+      ? combat.encounters[encounter] : null;
+    if (fighterMode !== 'training' || storyPreset || battle || !stage ||
+        typeof fighter !== 'string' || (stage.player !== fighter && stage.rival !== fighter) ||
+        typeof move !== 'string' || !Object.hasOwn(combat.fighters?.[fighter]?.moves ?? {}, move) ||
+        (fighterMatch && combat.matches[fighterMatch].encounter !== encounter)) {
+      throw new Error('Choose a move and an encounter for this fighter before starting training.');
+    }
   }
   const preparedPreset = storyPreset ? presetData(p, storyPreset) : undefined;
   if (preparedPreset) id = preparedPreset.room;
@@ -274,6 +286,8 @@ async function play(p, id, { debug = false, breakpoints = [], storyPreset, battl
     ...(battle ? ['--battle', battle] : []),
     ...(fighterMatch ? ['--match', fighterMatch] : []),
     ...(fighterMode ? ['--mode', fighterMode] : []),
+    ...(fighterTraining ? ['--train-encounter', fighterTraining.encounter,
+      '--train-fighter', fighterTraining.fighter, '--train-move', fighterTraining.move] : []),
   ];
   const saveDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-rule-play-'));
   ruleDebugger.reset();

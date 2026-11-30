@@ -61,6 +61,16 @@ async function main() {
     assert.equal(palm().timeline[1].ticks,6);
     const authored = palm();
     await button(page,"Open animation clip").click();
+    assert.equal(await field(page,"Scrub clip").inputValue(), "1");
+    await page.getByRole("button",{name:"Back to combat move",exact:true}).click();
+    assert.equal(await field(page,"Fighter").inputValue(), "tess");
+    assert.equal(await field(page,"Move").inputValue(), "palm");
+    assert.equal(await field(page,"Timeline segment").inputValue(), "1");
+    await button(page,"Open animation clip").click();
+    await button(page,"Train this move").click();
+    await page.getByRole("status").getByText(/Training Tess.*F4 to practice/).waitFor();
+    await button(page,"Stop").click();
+    await field(page,"Scrub clip").waitFor();
     const disclose = page.getByLabel("Import drawn frames", { exact: true });
     await disclose.click();
     async function reimport(files) {
@@ -85,7 +95,7 @@ async function main() {
     assert.equal(validation.valid,true);
     assert.deepEqual(errors,[]);
     passed = true;
-    console.log("Verified grounded move preview, timeline edit, orientation, and both frame reimport workflows.");
+    console.log("Verified grounded move preview, timeline edit, clip and training handoffs, and both frame reimport workflows.");
   } finally {
     await app.close();
     if (passed && path.dirname(fs.realpathSync(work)) === fs.realpathSync(os.tmpdir()))

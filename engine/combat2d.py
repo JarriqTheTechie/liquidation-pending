@@ -284,6 +284,7 @@ class CombatInput:
     crouch: bool = False
     dash: bool = False
     throw: bool = False
+    practice_move: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -599,6 +600,8 @@ class ArenaCombat:
 
     def _opening_move(self, fighter: Fighter, controls: CombatInput) -> tuple[str, int]:
         spec = fighter.spec
+        if controls.practice_move in spec.moves:
+            return controls.practice_move, spec.combo.index(controls.practice_move) if controls.practice_move in spec.combo else -1
         on_floor = fighter.controller.grounded
         if self.grounded and controls.throw and on_floor and spec.throw:
             return spec.throw, -1

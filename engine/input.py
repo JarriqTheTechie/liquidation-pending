@@ -58,6 +58,7 @@ class Key(IntEnum):
     F1 = 58
     F2 = 59
     F3 = 60
+    F4 = 61
     RIGHT = 79
     LEFT = 80
     DOWN = 81

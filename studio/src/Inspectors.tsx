@@ -469,6 +469,7 @@ export function ClipsPanel({
   setSrcIndex,
   notify,
   initialClip,
+  initialFrame,
   onClip,
 }: {
   doc: Level;
@@ -480,6 +481,7 @@ export function ClipsPanel({
   setSrcIndex: (n: number) => void;
   notify: (s: string) => void;
   initialClip?:string;
+  initialFrame?:number;
   onClip?:(clip:string,index:number)=>void;
 }) {
   const sprites = doc.world2d.entities.map((n, i) => ({ n, i })).filter((r) => r.n.kind === "sprite");
@@ -488,7 +490,7 @@ export function ClipsPanel({
     node = doc.world2d.entities[index],
     clips = node?.clips ?? {};
   const [selected, setSelectedClip] = useState(initialClip??""),
-    [frame, setFrame] = useState(0),
+    [frame, setFrame] = useState(initialFrame ?? 0),
     [playing, setPlaying] = useState(false),
     [name, setName] = useState(""),
     [w, setWidth] = useState(32),
@@ -503,10 +505,10 @@ export function ClipsPanel({
   function setSelected(value:string){setSelectedClip(value);onClip?.(value,index);}
   useEffect(()=>{if(initialClip)setSelectedClip(initialClip);},[initialClip]);
   useEffect(() => {
-    setFrame(0);
+    setFrame(id === initialClip ? Math.min(initialFrame ?? 0, Math.max(0, (clip?.frames.length ?? 1) - 1)) : 0);
     setPlaying(false);
     setSheet([]);
-  }, [id, index, doc.id]);
+  }, [id, index, doc.id, initialClip, initialFrame]);
   useEffect(() => {
     if (!playing || !clip?.frames.length) return;
     const t = setTimeout(

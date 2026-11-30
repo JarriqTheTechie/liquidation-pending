@@ -5,7 +5,7 @@ from engine.combat2d import CombatInput
 from engine.controller_settings import ControllerSettings
 from engine.input import Controls, GamepadButton as Pad, GamepadState, Key
 from engine.platformfighter import LocalSeats
-from engine.platformfighter_game import FighterGame
+from engine.platformfighter_game import FighterGame, TrainingMove
 
 
 ROOT = Path(__file__).resolve().parents[1] / "engine" / "example" / "platformfighter"
@@ -13,6 +13,24 @@ TICK = 1 / 64
 
 
 class PlatformFighterTests(TestCase):
+    def test_focused_practice_uses_the_selected_fighter_and_encounter_without_a_preset(self) -> None:
+        game = FighterGame(ROOT, training=TrainingMove("catwalks", "ivo", "sweep"))
+        session = game.session
+        assert session is not None
+        self.assertEqual(session.spec.mode, "training")
+        self.assertEqual(session.battle.spec.room, "signal-catwalks")
+        player = session.battle.combat.player
+        self.assertEqual(player.spec.id, "ivo")
+        self.assertIn(player.spec.moves["sweep"].name, game.clock.text)
+        game.controls._press(Key.F4)
+        game.update(TICK)
+        self.assertEqual(player.move, player.spec.moves["sweep"])
+        game.controls._press(Key.ESCAPE)
+        game.update(TICK)
+        self.assertIsNone(game.session)
+        self.assertEqual(game.training_move, "")
+        game._edit("preset", 1)
+
     def test_roster_can_swap_and_stages_use_different_geometry(self) -> None:
         game = FighterGame(ROOT)
         first = game.stage

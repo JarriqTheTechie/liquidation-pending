@@ -2,7 +2,8 @@ import { useState } from "react";
 import { type Level, type Project, type Rig, uid } from "./data";
 import {
   type Combat, type CombatEncounter, type CombatFighter, type CombatMatch, type CombatMove,
-  type ComboInput, type MatchMode, type MoveKind, type TrainingDummy, emptyCombat, COMBAT_TICKS_PER_SECOND, phaseTicks,
+  type ComboInput, type MatchMode, type MoveKind, type TrainingDummy, type CombatMoveOrigin,
+  emptyCombat, COMBAT_TICKS_PER_SECOND, phaseTicks,
 } from "./combatData";
 import { CombatTimeline } from "./CombatTimeline";
 import {StoryWeapons} from "./StoryWeapons";
@@ -178,9 +179,12 @@ function GroundedMove({move,allMoves,change}:{
   </TaskDisclosure>;
 }
 
-function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,grounded,editArt,importSound}:{
+type EditMoveArt = (room: string, index: number, clip: string, origin: CombatMoveOrigin, pose?: number) => void;
+type TrainMove = (origin: CombatMoveOrigin) => void;
+
+function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,grounded,editArt,trainMove,importSound}:{
   combat:Combat; documents:Record<string,Level>; activeRoom:string; rigs:Record<string,Rig>; project:Project;
-  edit:CombatEdit; disabled:boolean; grounded:boolean; editArt?:(room:string,index:number,clip:string)=>void;
+  edit:CombatEdit; disabled:boolean; grounded:boolean; editArt?:EditMoveArt; trainMove?:TrainMove;
   importSound?:()=>Promise<string | undefined>;
 }) {
   const [selected,setSelected] = useState("");
@@ -204,6 +208,21 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
   const artwork=entities[artIndex];
   const clips=Object.keys(artwork?.rig?rigs[artwork.rig]?.clips??{}:artwork?.clips??{});
   const linked=Object.values(combat.encounters).some(encounter=>encounter.player===id||encounter.rival===id);
+  const trainingEncounters = trainMove ? Object.entries(combat.encounters).filter(([, encounter]) =>
+    (encounter.player === id || encounter.rival === id) && combat.fighters[encounter.player] &&
+    combat.fighters[encounter.rival] && documents[encounter.room]?.objects.some(object =>
+      object.kind === "arrival" && object.id === encounter.rivalSpawn)) : [];
+  const encounter = (trainingEncounters.find(([, row]) => row.room === arena?.id) ?? trainingEncounters[0])?.[0];
+  const trainingMatches = Object.entries(combat.matches ?? {}).filter(([, match]) => match.encounter === encounter);
+  const match = (trainingMatches.find(([, row]) => row.mode === "training") ?? trainingMatches[0])?.[0];
+  const moveOrigin: CombatMoveOrigin | undefined = move && {
+    label: fighter.name + " · " + moveLabel(move, moveId),
+    training: encounter ? {fighter: id, move: moveId, encounter} : undefined,
+    match,
+  };
+  const openMoveClip = editArt && moveOrigin && arena && artIndex >= 0 && move?.clip && clips.includes(move.clip)
+    ? (pose?: number) => editArt(arena.id, artIndex, move.clip!, moveOrigin, pose)
+    : undefined;
   const editFighter=(apply:(draft:CombatFighter)=>void)=>edit(draft=>apply(draft.fighters[id]));
   const editMove=(apply:(draft:CombatMove)=>void)=>editFighter(draft=>apply(draft.moves[moveId]));
   function add() {
@@ -310,11 +329,17 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
             <ChoiceField label="Animation clip" value={move.clip??""} options={clips}
               empty={move.timeline?undefined:"Fallback pose"} change={value=>editMove(draft=>{draft.clip=value||undefined;})}/>
           </div>
+          <div className="story-action-row">
+            {!move.timeline&&openMoveClip&&<button disabled={disabled} onClick={()=>openMoveClip()}>Open animation clip</button>}
+            {trainMove&&moveOrigin&&<button disabled={disabled||!moveOrigin.training}
+              title={moveOrigin.training ? "Train " + moveOrigin.label : "Add this fighter to an encounter to train the move."}
+              onClick={()=>trainMove(moveOrigin)}>Train this move</button>}
+          </div>
           {!move.timeline&&<MovePreview move={move}/>}
           <CombatTimeline key={id+"/"+moveId+"/"+(arena?.id??"")} move={move} arena={arena} node={artwork}
             textureURL={project.assetURLs[artwork?.texture??""]} profile={project.config.artProfile} sounds={project.storySounds??[]}
             disabled={disabled} change={editMove} importSound={importSound}
-            editArt={editArt&&arena&&artIndex>=0&&move.clip?()=>editArt(arena.id,artIndex,move.clip!):undefined}/>
+            editArt={openMoveClip}/>
           <TaskDisclosure scope="combat.move" name="Timing and impact" defaultOpen>
             <NumericFields record={move} fields={move.timeline?timing.filter(field=>field.key==="stun"):timing}
               change={(key,value)=>editMove(draft=>{draft[key]=value;})}/>
@@ -500,10 +525,10 @@ function Matches({combat,documents,edit,disabled,play}:{
   </>;
 }
 
-export function StoryCombat({story,documents,activeRoom,flags,rigs,project,change,openRoom,disabled,play,playMatch,editArt,importSound}:{
+export function StoryCombat({story,documents,activeRoom,flags,rigs,project,change,openRoom,disabled,play,playMatch,editArt,trainMove,importSound}:{
   story:Story; documents:Record<string,Level>; activeRoom:string; flags:string[]; rigs:Record<string,Rig>;
   project:Project; change:(edit:(draft:Story)=>void)=>void; openRoom:(id:string)=>void; disabled:boolean; play?: (id:string)=>void;
-  playMatch?: (id:string,mode?:MatchMode)=>void; editArt?:(room:string,index:number,clip:string)=>void;
+  playMatch?: (id:string,mode?:MatchMode)=>void; editArt?:EditMoveArt; trainMove?:TrainMove;
   importSound?:()=>Promise<string | undefined>;
 }) {
   type Section="Fighters"|"Encounters"|"Matches"|"Weapons";
@@ -519,7 +544,7 @@ export function StoryCombat({story,documents,activeRoom,flags,rigs,project,chang
     <PurposeTabs label="Combat editors" items={sections} value={section} onChange={setSection}/>
     <div className="combat-editor" hidden={section!=="Fighters"}>
       <Fighters combat={combat} documents={documents} activeRoom={activeRoom} rigs={rigs} project={project}
-        edit={edit} disabled={disabled} grounded={grounded} editArt={editArt} importSound={importSound}/>
+        edit={edit} disabled={disabled} grounded={grounded} editArt={editArt} trainMove={trainMove} importSound={importSound}/>
     </div>
     <div className="combat-editor" hidden={section!=="Encounters"}>
       <Encounters story={story} combat={combat} documents={documents} activeRoom={activeRoom} flags={flags} edit={edit}

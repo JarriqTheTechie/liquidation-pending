@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from argparse import ArgumentParser
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from math import ceil
 from pathlib import Path
 from textwrap import wrap
@@ -105,9 +105,16 @@ def _set_prompt_lines(row: PromptRow, lines: tuple[str, ...], text_height: float
     return height
 
 
+@dataclass(frozen=True, slots=True)
+class TrainingMove:
+    encounter: str
+    fighter: str
+    move: str
+
+
 class FighterGame:
     def __init__(self, root: Path, preset: str | None = None, mode: MatchMode | None = None, *,
-                 audio: engine.Audio | None = None) -> None:
+                 audio: engine.Audio | None = None, training: TrainingMove | None = None) -> None:
         self.project = StarterProject.load(root)
         self.story = Story.load(root, RoomSession(self.project).courses)
         self.combat = self.story.combat
@@ -124,6 +131,11 @@ class FighterGame:
         if mode is not None:
             self.match = replace(self.match, mode=mode)
         self.stage = self.combat.encounters[self.match.encounter]
+        self.training_move = ""
+        if training is not None:
+            if mode not in (None, "training"):
+                raise ValueError("Move practice is only available in training")
+            self._select_training_move(training, preset)
         self.setup_level, _ = self.project.open(self.stage.room)
         self.manager = engine.SceneManager(self.setup_level)
         self.session: MatchSession | None = None
@@ -134,8 +146,21 @@ class FighterGame:
         self._setup_stick_wait = 0.
         self.row = 0
         self._build_setup()
-        if preset is not None or mode is not None:
+        if preset is not None or mode is not None or training is not None:
             self._play(self.stage)
+
+    def _select_training_move(self, training: TrainingMove, preset: str | None) -> None:
+        stage = self.combat.encounters.get(training.encounter)
+        if stage is None or preset is not None and self.match.encounter != stage.id:
+            raise ValueError("Choose a valid encounter for move training")
+        if stage.rival.id == training.fighter:
+            stage = self.combat.select(stage.id, stage.rival.id, stage.player.id)
+        if stage.player.id != training.fighter or training.move not in stage.player.moves:
+            raise ValueError("Choose a move for a fighter in this encounter")
+        self.stage = stage
+        self.match = (MatchSpec("", "Move practice", stage.id, mode="training") if preset is None else
+                      replace(self.match, mode="training"))
+        self.training_move = training.move
 
     @property
     def grounded(self) -> bool:
@@ -373,11 +398,12 @@ class FighterGame:
         self.status.layout.fit = (min(1., content_width / self._viewport_width), 15 / _REFERENCE_HEIGHT)
 
     def _control_prompts(self, training: bool) -> tuple[ControlPrompt, ...]:
-        if self.grounded:
-            return _GROUNDED_PROMPTS
-        if training:
-            return (*_FIGHT_PROMPTS, ControlPrompt("Reset", Key.R, Pad.BACK))
-        return _FIGHT_PROMPTS
+        prompts = _GROUNDED_PROMPTS if self.grounded else _FIGHT_PROMPTS
+        if not self.grounded and training:
+            prompts = (*prompts, ControlPrompt("Reset", Key.R, Pad.BACK))
+        if training and self.training_move:
+            prompts = (*prompts, ControlPrompt("Practice move", Key.F4, None))
+        return prompts
 
     def _render_prompts(self) -> None:
         prompts = self._control_prompts(self.match.mode == "training")
@@ -463,6 +489,9 @@ class FighterGame:
         if self.match.mode == "training":
             player = session.battle.combat.player
             self.clock.text = f"{_DUMMIES[self.match.dummy]}   Combo {player.combo_hits}   Best {session.combo_best}"
+            if self.training_move:
+                move = player.spec.moves[self.training_move]
+                self.clock.text = f"{player.spec.name}   {move.name}   |   {self.clock.text}"
             if self.grounded:
                 prefix = "Paused" if session.training_paused else "Running"
                 text = f"{prefix}   Frame {session.training_frame}"
@@ -573,6 +602,9 @@ class FighterGame:
                 advance = True
         first, second = (self.seats.inputs(controls, grounded=self.grounded) if mode == "local" and self.seats
                          else (fighter_input(controls, grounded=self.grounded), None))
+        if mode == "training" and self.training_move and controls.pressed(Key.F4):
+            first = replace(first, practice_move=self.training_move)
+            advance = session.training_paused
         session.step(seconds, first, second, frame_advance=advance)
         self._render_match()
         if session.result or session.intermission:
@@ -584,6 +616,10 @@ class FighterGame:
 
     def _setup(self) -> None:
         self.session = self.seats = None
+        if self.training_move and not self.match.id and self.combat.matches:
+            self.match = next(iter(self.combat.matches.values()))
+            self.stage = self.combat.encounters[self.match.encounter]
+        self.training_move = ""
         self._setup_stick = (0, 0)
         self._setup_stick_wait = 0.
         self.row = len(self._fields()) - 1
@@ -602,13 +638,22 @@ def main(root: Path) -> None:
     parser = ArgumentParser(description="Play a standalone platform fighter project")
     parser.add_argument("--match", metavar="ID", help="start an authored match directly")
     parser.add_argument("--mode", choices=tuple(_MODES), help="override the match mode")
+    parser.add_argument("--train-encounter", metavar="ID", help="encounter for focused move training")
+    parser.add_argument("--train-fighter", metavar="ID", help="fighter to control in move training")
+    parser.add_argument("--train-move", metavar="ID", help="move to practice with F4")
     parser.add_argument("--validate", action="store_true", help="validate authored combat and stage data")
     parser.add_argument("--smoke", action="store_true", help="render six frames and exit")
     parser.add_argument("--mute", action="store_true", help="disable sound")
     args = parser.parse_args()
+    training_args = (args.train_encounter, args.train_fighter, args.train_move)
+    training = None
+    if any(value is not None for value in training_args):
+        if not all(training_args) or args.mode not in (None, "training"):
+            parser.error("Move training requires an encounter, fighter and move in training mode")
+        training = TrainingMove(*training_args)
     try:
         audio = None if args.mute or args.validate else engine.Audio()
-        game = FighterGame(root, args.match, args.mode, audio=audio)
+        game = FighterGame(root, args.match, args.mode, audio=audio, training=training)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     if args.validate:
