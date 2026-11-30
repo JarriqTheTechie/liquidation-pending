@@ -1,0 +1,2 @@
+scenes = []
+files = ["game.json", "campaign.json"]

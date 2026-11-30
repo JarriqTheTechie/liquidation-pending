@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "groups": [],
+  "variables": [],
+  "rules": [],
+  "initial": {"doors": {}, "enabled": {}},
+  "hooks": [],
+  "capabilities": ["combat", "weapons"],
+  "persistence": "session"
+}

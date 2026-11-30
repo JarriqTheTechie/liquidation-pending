@@ -1,0 +1,77 @@
+/* Colors are shared by the editor, its dialogs and the project browser. */
+:root {
+  color-scheme: dark;
+  --deep: light-dark(#f5f7f6, #151a1c);
+  --side: light-dark(#fbfcfb, #1a2022);
+  --panel: light-dark(#ffffff, #202729);
+  --input: light-dark(#ffffff, #161c1e);
+  --control: light-dark(#f4f6f5, #293133);
+  --hover: light-dark(#e7eeeb, #343f41);
+  --line: light-dark(#d5ded9, #353f41);
+  --outline: light-dark(#7c8e83, #71837a);
+  --ink: light-dark(#162923, #ecf2ef);
+  --muted: light-dark(#465950, #b2c0ba);
+  --faint: light-dark(#54655d, #a4b1ac);
+  --teal: light-dark(#126448, #9ad9b9);
+  --on-accent: light-dark(#ffffff, #103025);
+  --accent-hover: light-dark(#0c533b, #b3e7ca);
+  --selected: light-dark(#e0efe6, #263c32);
+  --selected-ink: light-dark(#185236, #c6eed7);
+  --selected-line: light-dark(#84a998, #577b66);
+  --warm: light-dark(#794a0d, #ebc58a);
+  --warning-bg: light-dark(#fff2da, #362e22);
+  --warning-line: light-dark(#bd9b65, #806844);
+  --danger: light-dark(#92352e, #ffb3a7);
+  --checker-a: light-dark(#e3e9e5, #293033);
+  --checker-b: light-dark(#edf1ee, #252b2d);
+  --shadow: light-dark(#182b2424, #0006);
+  --backdrop: light-dark(#25352f54, #0e1718ae);
+  color: var(--ink);
+  background-color: var(--deep);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+::selection { background: var(--teal); color: var(--on-accent); }
+::placeholder { color: var(--faint); opacity: 1; }
+a { color: var(--teal); }
+
+/* Reserve a solid accent for primary actions. Navigation uses a quieter tint. */
+.appbar .wf-wide-nav button[aria-current="page"],
+.wf-switch > button,
+.art-entry button[aria-pressed="true"] {
+  color: var(--selected-ink);
+  background: var(--selected);
+  border-color: transparent;
+}
+.wf-purpose-tabs > [role="tab"] {
+  border: 0;
+  border-radius: 4px;
+  padding: 7px 10px;
+}
+.wf-purpose-tabs > [role="tab"][aria-selected="true"] {
+  background: transparent;
+  color: var(--teal);
+  box-shadow: inset 0 -2px var(--teal);
+  border-radius: 0;
+}
+.workflow-shell .wf-find { border-color: transparent; background: var(--control); }
+.workflow-shell kbd { color: var(--faint); font-size: 10px; white-space: nowrap; }
+.wf-menu button[aria-current="page"] { background: var(--selected); color: var(--selected-ink); }
+.wf-menu button:focus-visible { background: var(--hover); }
+.wf-purpose-tabs, .art-entry { gap: 4px; }
+
+/* Keep section labels readable and leave technical values in monospace. */
+.section-head, .eyebrow, .save-state, .statusbar, .canvas-status {
+  font-family: inherit;
+}
+.section-head, .eyebrow, .adv-pane-title h2, .adv-objects h3, .adv-inspector-head small {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 12px;
+}
+.section-head, .adv-pane-title h2, .adv-objects h3 { color: var(--muted); }
+.task-disclosure > summary::marker { color: var(--muted); }
+.task-disclosure > summary:hover, .adv-record-menu > summary:hover { color: var(--teal); }
+.adv-search:focus-within { outline: 2px solid var(--teal); outline-offset: 1px; }

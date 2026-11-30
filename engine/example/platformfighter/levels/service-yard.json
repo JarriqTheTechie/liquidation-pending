@@ -1,0 +1,719 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "service-yard",
+  "name": "Signal Yard",
+  "width": 760,
+  "height": 360,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 184,
+      "y": 264
+    },
+    {
+      "id": "courier-mark",
+      "kind": "arrival",
+      "x": 278,
+      "y": 264
+    },
+    {
+      "id": "ivo-mark",
+      "kind": "arrival",
+      "x": 492,
+      "y": 264
+    },
+    {
+      "id": "yard-floor",
+      "kind": "solid",
+      "x": 0,
+      "y": 288,
+      "width": 760,
+      "height": 72
+    },
+    {
+      "id": "lower-catwalk",
+      "kind": "oneway",
+      "x": 206,
+      "y": 232,
+      "width": 320,
+      "height": 12
+    },
+    {
+      "id": "upper-catwalk",
+      "kind": "oneway",
+      "x": 430,
+      "y": 176,
+      "width": 158,
+      "height": 11
+    }
+  ],
+  "world2d": {
+    "transforms": [
+      {
+        "position": {
+          "x": 380,
+          "y": 180
+        }
+      },
+      {
+        "position": {
+          "x": 184,
+          "y": 264
+        }
+      },
+      {
+        "position": {
+          "x": 564,
+          "y": 264
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "service-yard",
+        "transform": 0,
+        "texture": "art/service-yard.svg",
+        "size": {
+          "x": 760,
+          "y": 360
+        },
+        "layer": -20
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "transform": 1,
+        "texture": "art/courier-spar.png",
+        "size": {
+          "x": 50,
+          "y": 53
+        },
+        "sampling": "nearest",
+        "layer": 4,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 52,
+          "height": 60
+        },
+        "clips": {
+          "idle": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.16
+              }
+            ],
+            "loop": true
+          },
+          "walk": {
+            "frames": [
+              {
+                "region": {
+                  "x": 52,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.09
+              },
+              {
+                "region": {
+                  "x": 104,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.09
+              }
+            ],
+            "loop": true
+          },
+          "jump": {
+            "frames": [
+              {
+                "region": {
+                  "x": 156,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.16
+              }
+            ],
+            "loop": true
+          },
+          "attack": {
+            "frames": [
+              {
+                "region": {
+                  "x": 208,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.08
+              },
+              {
+                "region": {
+                  "x": 260,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.08
+              }
+            ],
+            "loop": false
+          },
+          "attack2": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 52,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              }
+            ],
+            "loop": false
+          },
+          "air": {
+            "frames": [
+              {
+                "region": {
+                  "x": 104,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.07
+              },
+              {
+                "region": {
+                  "x": 156,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.15
+              },
+              {
+                "region": {
+                  "x": 156,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              }
+            ],
+            "loop": false
+          },
+          "throw": {
+            "frames": [
+              {
+                "region": {
+                  "x": 208,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 260,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.12
+              }
+            ],
+            "loop": false
+          },
+          "special": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.19
+              },
+              {
+                "region": {
+                  "x": 52,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.18
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.2
+              }
+            ],
+            "loop": false
+          },
+          "hit": {
+            "frames": [
+              {
+                "region": {
+                  "x": 104,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.17
+              }
+            ],
+            "loop": false
+          },
+          "guard": {
+            "frames": [
+              {
+                "region": {
+                  "x": 156,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.16
+              }
+            ],
+            "loop": true
+          },
+          "evade": {
+            "frames": [
+              {
+                "region": {
+                  "x": 208,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.17
+              }
+            ],
+            "loop": false
+          },
+          "defeat": {
+            "frames": [
+              {
+                "region": {
+                  "x": 104,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 260,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.2
+              }
+            ],
+            "loop": false
+          }
+        },
+        "initial_clip": "idle"
+      },
+      {
+        "kind": "sprite",
+        "name": "ivo",
+        "transform": 2,
+        "texture": "art/ivo-spar.png",
+        "size": {
+          "x": 50,
+          "y": 53
+        },
+        "sampling": "nearest",
+        "layer": 4,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 52,
+          "height": 60
+        },
+        "flip_x": true,
+        "clips": {
+          "idle": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.16
+              }
+            ],
+            "loop": true
+          },
+          "walk": {
+            "frames": [
+              {
+                "region": {
+                  "x": 52,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.09
+              },
+              {
+                "region": {
+                  "x": 104,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.09
+              }
+            ],
+            "loop": true
+          },
+          "jump": {
+            "frames": [
+              {
+                "region": {
+                  "x": 156,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.16
+              }
+            ],
+            "loop": true
+          },
+          "attack": {
+            "frames": [
+              {
+                "region": {
+                  "x": 208,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.08
+              },
+              {
+                "region": {
+                  "x": 260,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.08
+              }
+            ],
+            "loop": false
+          },
+          "attack2": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 52,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              }
+            ],
+            "loop": false
+          },
+          "air": {
+            "frames": [
+              {
+                "region": {
+                  "x": 104,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.07
+              },
+              {
+                "region": {
+                  "x": 156,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.15
+              },
+              {
+                "region": {
+                  "x": 156,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              }
+            ],
+            "loop": false
+          },
+          "throw": {
+            "frames": [
+              {
+                "region": {
+                  "x": 208,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 260,
+                  "y": 60,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.12
+              }
+            ],
+            "loop": false
+          },
+          "special": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.19
+              },
+              {
+                "region": {
+                  "x": 52,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.18
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.2
+              }
+            ],
+            "loop": false
+          },
+          "hit": {
+            "frames": [
+              {
+                "region": {
+                  "x": 104,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.17
+              }
+            ],
+            "loop": false
+          },
+          "guard": {
+            "frames": [
+              {
+                "region": {
+                  "x": 156,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.16
+              }
+            ],
+            "loop": true
+          },
+          "evade": {
+            "frames": [
+              {
+                "region": {
+                  "x": 208,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.17
+              }
+            ],
+            "loop": false
+          },
+          "defeat": {
+            "frames": [
+              {
+                "region": {
+                  "x": 104,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 260,
+                  "y": 120,
+                  "width": 52,
+                  "height": 60
+                },
+                "seconds": 0.2
+              }
+            ],
+            "loop": false
+          }
+        },
+        "initial_clip": "idle"
+      }
+    ],
+    "colliders": []
+  }
+}

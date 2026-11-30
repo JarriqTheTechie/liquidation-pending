@@ -1,0 +1,38 @@
+{
+  "starter": "platformfighter",
+  "artProfile": "vector",
+  "rulesAdapter": 1,
+  "rules": "rules.json",
+  "title": "Signal Yard",
+  "startLevel": "service-yard",
+  "levels": [
+    {
+      "id": "service-yard",
+      "path": "levels/service-yard.json"
+    },
+    {
+      "id": "signal-catwalks",
+      "path": "levels/signal-catwalks.json"
+    }
+  ],
+  "movementPreset": "Arena",
+  "movementPresets": {
+    "Arena": {
+      "speed": 195,
+      "jump": 370,
+      "gravity": 825,
+      "acceleration": 1350,
+      "airAcceleration": 875,
+      "braking": 1550,
+      "releaseSpeed": 170,
+      "maxFallSpeed": 530,
+      "jumpBuffer": 0.1,
+      "coyoteTime": 0.08
+    }
+  },
+  "settings": {
+    "cameraViewHeight": 300,
+    "cameraFollow": 8
+  },
+  "art": {}
+}

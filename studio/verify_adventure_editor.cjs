@@ -1,0 +1,235 @@
+// Exercise editing, navigation and both project galleries on an isolated copy.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'), path=require('node:path'), os=require('node:os');
+const {_electron}=require('playwright-core');
+
+async function verify(){
+  const work=fs.mkdtempSync(path.join(os.tmpdir(),'nassau-studio-'));
+  const project=path.join(work,'project'), copy=path.join(work,'exported');
+  fs.cpSync(path.resolve(process.argv[3]||path.join(__dirname,'../proj')),project,{recursive:true});
+  const fixture=process.env.STUDIO_ADVENTURE_UI_FIXTURE==='1',windows=path.join(work,'windows');
+  const data=()=>JSON.parse(fs.readFileSync(path.join(project,'campaign.json'),'utf8'));
+  if (fixture) {
+    // A renderer smoke test can run while the production illustrations are still being generated.
+    const art='art/'+fs.readdirSync(path.join(project,'art')).find(n=>n.endsWith('.svg'));
+    function retarget(row){
+      if(!row || typeof row!=='object')return;
+      for(const [key,value] of Object.entries(row)){
+        if(['art','interiorArt','pursuer','texture'].includes(key)&&typeof value==='string')row[key]=art;else retarget(value);
+      }
+    }
+    const campaign=data();campaign.presentation={rig:'rigs/banker.json',controller:'controllers/banker.json'};retarget(campaign);
+    fs.writeFileSync(path.join(project,'campaign.json'),JSON.stringify(campaign));
+    const file=path.join(project,'rigs/banker.json'),rig=JSON.parse(fs.readFileSync(file));retarget(rig);fs.writeFileSync(file,JSON.stringify(rig));
+  }
+  const original=data(), exe=process.argv[2]||path.join(__dirname,'node_modules/electron/dist/electron.exe');
+  const referenceDir='.studio/asset-generation/references',firstBoard=fs.readdirSync(path.join(project,referenceDir)).sort()[0];
+  const boardSource=path.join(work,firstBoard);fs.copyFileSync(path.join(project,referenceDir,firstBoard),boardSource);
+  const args=[...(!process.argv[2]?[__dirname]:[]),'--user-data-dir='+path.join(work,'profile')];
+  const env={...process.env, STUDIO_CODEX:path.join(work,'offline.exe')};delete env.ELECTRON_RUN_AS_NODE;
+  let app;
+  try {
+    app=await _electron.launch({executablePath:exe,args,env});
+    await app.evaluate(({dialog},{project,copy,windows,boardSource})=>{
+      dialog.showOpenDialog=async(win,opts)=>({canceled:false,filePaths:[opts.title.includes('art direction')?boardSource:project]});
+      dialog.showSaveDialog=async(win,opts)=>({canceled:false,filePath:opts.title.includes('editable')?copy:windows});
+    },{project,copy,windows,boardSource});
+    const page=await app.firstWindow(), errors=[];
+    page.setDefaultTimeout(30000);
+    page.on('pageerror',e=>errors.push(e.message));
+    const button=(name)=>page.getByRole('button',{name,exact:true});
+    const field=(name)=>page.getByLabel(name,{exact:true});
+    const collection=name=>page.locator('.adv-browser nav').getByRole('button',{name:new RegExp('^'+name)});
+    const tab=name=>page.getByRole('tab',{name,exact:true});
+    async function workflow(name){
+      if(await button('Workflow').isVisible()){await button('Workflow').click();await page.getByRole('menuitem',{name,exact:true}).click();}
+      else await button(name).click();
+    }
+    async function projectAction(name){
+      await button('Project').click();
+      await page.getByRole('menuitem',{name,exact:true}).click();
+    }
+    async function find(query){
+      await page.keyboard.press('Control+k');await field('Find a command').fill(query);await field('Find a command').press('Enter');
+    }
+    async function resize(width,height){
+      await app.evaluate(({BrowserWindow},{width,height})=>{
+        const window=BrowserWindow.getAllWindows()[0];if(window.isMaximized())window.unmaximize();window.setSize(width,height);
+      },{width,height});
+      await page.waitForFunction(w=>Math.abs(window.innerWidth-w)<4,width);
+    }
+    await resize(1440,930);
+    await button('Open project').click();
+    await field('Adventure world map').waitFor();
+    assert.equal(await page.locator('svg [data-map-section="instances"]').count(),original.instances.length);
+    if(process.env.STUDIO_ADVENTURE_CAPTURE){
+      await page.evaluate(async()=>{const urls=[...new Set([...document.querySelectorAll('svg image')].map(i=>i.getAttribute('href')).filter(Boolean))];
+        await Promise.all(urls.map(src=>{const image=new Image();image.src=src;return image.decode();}));});
+      await page.screenshot({path:process.env.STUDIO_ADVENTURE_CAPTURE});
+    }
+    if(!fixture){
+      await workflow('Playtest');await tab('Scenarios').click();await button('Run scenarios').click();
+      await page.locator('summary').filter({hasText:/Passed scenarios/}).click({timeout:150000});
+      await page.locator('.adv-test-row').first().waitFor({timeout:150000});
+      const failed=page.locator('.adv-test-row').filter({has:page.locator('.fail')});assert.deepEqual(await failed.allTextContents(),[]);
+      console.log('Packaged Studio passed '+await page.locator('.adv-test-row').count()+' authored campaign scenarios.');
+      await workflow('Build');
+    }
+    await collection('Routes').click();
+    await field('Route speed').fill('23');await field('Route speed').press('Enter');
+    await button('Add route point').click();
+    await field('Adventure world map').click({position:{x:150,y:165}});
+    await projectAction('Undo');await projectAction('Redo');
+    await button('Place object').click();
+    await field('Find prefab').fill(original.prefabs.at(-1).name);
+    await field('Placement prefab').selectOption(original.prefabs.at(-1).id);
+    await field('Adventure world map').click({position:{x:220,y:175}});
+    await collection('Prefabs').click();await field('Filter world records').fill('service-bank');
+    await page.locator('.adv-object-list button').first().click();
+    await tab('Appearance').click();
+    const interior=page.locator('details.adv-nested').filter({has:page.locator('summary').filter({hasText:/^interior actor$/i})});
+    await interior.locator('summary').click();await interior.getByLabel('Scale',{exact:true}).fill('1.75');
+    await interior.getByLabel('Scale',{exact:true}).press('Enter');
+    await workflow('Gameplay');await tab('Story').click();
+    const recordIds=page.locator('.adv-record-table tbody td small');
+    assert.equal(await recordIds.count(),0);
+    await button('Show record IDs').click();
+    assert(await recordIds.first().isVisible());
+    await button('Show record IDs').click();
+    await button('Add mission').click();
+    assert(await field('Display name').evaluate(el=>el===document.activeElement));
+    const temporaryMission=await field('Display name').inputValue();
+    await page.keyboard.press('Control+k');await field('Find a command').fill('Requires choice');
+    await page.getByRole('option').filter({hasText:'Missions'}).first().click();
+    assert(await button('Add Requires Choice').evaluate(el=>el===document.activeElement));
+    await projectAction('Undo');
+    assert.equal(await page.locator('.adv-record-table').getByRole('button',{name:temporaryMission,exact:true}).count(),0,
+      'Finding an unconfigured field must not edit the campaign');
+    await tab('Economy').click();
+    await field('Release duration (seconds)').fill('181');await field('Release duration (seconds)').press('Enter');
+    await collection('Items & services').click();await field('Price').fill('2450');await field('Price').press('Enter');
+    await tab('Rules').click();assert(await field('Event').locator('option').count()>=30);
+    await button('Add rule').click();
+    assert(await button('Create rule').isDisabled());
+    await page.getByRole('combobox',{name:'When',exact:true}).selectOption('mission.completed');
+    await button('Create rule').click();
+    assert.equal(await field('Event').inputValue(),'mission.completed');
+    await projectAction('Undo');
+    await button('Save project').click();
+    async function savedStatus(){
+      await page.waitForFunction(()=>document.querySelector('.adv-status.warning')||document.querySelector('.adv-status')?.textContent.includes('Campaign saved.'));
+      assert(!await page.locator('.adv-status.warning').count(),await page.locator('.adv-status').innerText());
+    }
+    await savedStatus();
+    const saved=data();
+    assert.equal(saved.routes[0].points.length,original.routes[0].points.length+1);
+    assert.equal(saved.routes[0].speed,23);assert.equal(saved.instances.length,original.instances.length+1);
+    assert.equal(saved.items[0].price,2450);assert.equal(saved.holdings[0].seconds,181);
+    await workflow('Gameplay');await tab('Economy').click();await collection('Portfolio').click();
+    const campaignFile=path.join(project,'campaign.json'),originalBytes=fs.readFileSync(campaignFile);
+    const duration=field('Release duration (seconds)');
+    await duration.fill('0');await duration.press('Enter');
+    await workflow('Playtest');await tab('Run').click();await button('Run checks').click();
+    await button('Open Campaign and assets').click({timeout:60000});
+    assert.equal(await duration.inputValue(),'0');
+    assert(await duration.evaluate(el=>el===document.activeElement));
+    assert.deepEqual(fs.readFileSync(campaignFile),originalBytes);
+    await duration.fill('181');await duration.press('Enter');
+    assert.equal(saved.prefabs.find(p=>p.id==='service-bank').interiorActor.scale,1.75);
+    await workflow('Build');await tab('Screens').click();await field('Screen preview state').waitFor();
+    await field('City chart preview').first().waitFor();
+    const layout=page.getByRole('combobox',{name:'Layout',exact:true});
+    const layouts=await layout.locator('option').allTextContents();assert(layouts.includes('map')&&layouts.includes('ledger')&&layouts.includes('pressures'));
+    await layout.selectOption('pressures');await field('pressures layout preview').first().waitFor();
+    await page.getByLabel('Precise placement',{exact:true}).click();
+    await field('X').fill('27');await button('Save project').click();
+    await page.getByText('Campaign saved.',{exact:true}).waitFor();assert.equal(data().screens[0].x,27);
+    await field('Screen preview state').selectOption('Pursuit');
+    await tab('Bindings').click();await field('Selected Fields entry').waitFor();
+    await field('Selected Fields entry').selectOption({index:1});
+    await workflow('Gameplay');await page.keyboard.press('Alt+ArrowLeft');
+    assert.equal(await field('Selected Fields entry').inputValue(),'1');
+    await page.keyboard.press('Alt+ArrowLeft');
+    await field('X').waitFor();assert.equal(await field('Screen preview state').inputValue(),'Pursuit');
+    await tab('Bindings').click();
+    await button('Draft screen').click();
+    await page.getByRole('dialog',{name:'AI campaign draft'}).getByLabel('Generation settings',{exact:true}).click();
+    await field('Draft effort').waitFor();
+    assert(await field('Draft effort').isDisabled());await button('Close AI draft').click();
+    await workflow('Animation');await field('Animation clip').waitFor();
+    await resize(980,650);
+    assert(await field('Cutout rig preview').evaluate(canvas=>{
+      const pose=canvas.getBoundingClientRect(),controls=document.querySelector('.animation-transport').getBoundingClientRect();
+      return pose.height>100 && pose.bottom<=controls.top+1 && controls.bottom<=innerHeight;
+    }), 'The entire rig preview fits above its playback controls at the minimum size');
+    await resize(1440,930);
+    await button('Edit clips').click();await field('Bone').waitFor();
+    assert.equal(await field('Cutout rig preview').count(),1);
+    await tab('Controller').click();await button('Add transition').waitFor();
+    await button('States & inputs').click();await field('New input name').fill('studio_test');
+    await button('Add input').click();await button('Save project').click();await savedStatus();
+    assert(Object.hasOwn(JSON.parse(fs.readFileSync(path.join(project,'controllers/banker.json'))).inputs,'studio_test'));
+    await workflow('Art');await tab('Create & Revise').click();
+    await page.locator('.art-workflows summary[aria-label="Generation settings"]').click();
+    assert.equal(await field('Reasoning effort').inputValue(),'ultra');
+    await page.getByText('HIGH-RESOLUTION, HIGH-FIDELITY ASSETS ONLY.',{exact:true}).waitFor();
+    await tab('Styles & References').click();
+    const gallery=page.getByRole('group',{name:'Project art direction'});
+    await gallery.locator('li img').first().waitFor();
+    const boardCount=await gallery.locator('li img').count();assert(boardCount>=1);
+    await gallery.locator('li a').first().click();await gallery.getByRole('button',{name:'Remove from project direction'}).click();
+    await page.waitForFunction(n=>document.querySelectorAll('.adv-direction li img').length===n,boardCount-1);
+    await gallery.getByRole('button',{name:'Add project references…'}).click();
+    await page.waitForFunction(n=>document.querySelectorAll('.adv-direction li img').length===n,boardCount);
+    await projectAction('Export editable project');
+    await page.getByText('Editable project exported to '+copy,{exact:true}).waitFor();
+    const archive=JSON.parse(fs.readFileSync(path.join(copy,'campaign.json'),'utf8'));
+    assert.deepEqual(archive,data());
+    const refs='.studio/asset-generation/references';
+    assert.deepEqual(fs.readdirSync(path.join(copy,refs)),fs.readdirSync(path.join(project,refs)));
+    for(const name of fs.readdirSync(path.join(copy,refs)))
+      assert(fs.readFileSync(path.join(copy,refs,name)).equals(fs.readFileSync(path.join(project,refs,name))));
+    if(!fixture){
+      await workflow('Playtest');await tab('Issues').click();await button('Validate campaign').click();
+      await page.getByText('Campaign validated.',{exact:true}).waitFor();
+      await tab('Live Trace').click();await button('Start inspected playtest').click();
+      await page.locator('.adv-trace-row').first().waitFor({timeout:60000});await button('Stop').click();
+      await projectAction('Export Windows game');
+      await page.getByText('Game exported to '+path.join(windows,'Launch.cmd'),{exact:true}).waitFor({timeout:180000});
+      assert(fs.existsSync(path.join(windows,'Launch.cmd')));assert(!fs.existsSync(path.join(windows,'game/.studio')));
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(windows,'game/campaign.json'))),archive);
+    }
+    await resize(980,650);
+    await workflow('Build');await tab('World').click();
+    assert(await field('Adventure world map').isVisible());
+    assert(!await field('Filter world records').isVisible());
+    await button('Browse').click();await collection('Routes').click();
+    await button('Inspector').click();await field('Route speed').waitFor();
+    await page.keyboard.press('Escape');assert(!await field('Route speed').isVisible());
+    await find('Release duration');await field('Release duration (seconds)').waitFor();
+    assert.equal(await field('Release duration (seconds)').inputValue(),'181');
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Release duration (seconds)');
+    assert.equal(await page.locator('.adv-inspector:visible').count(),1);
+    await page.keyboard.press('Escape');await page.keyboard.press('Alt+ArrowLeft');
+    assert(await field('Adventure world map').isVisible());
+    await find('Crop sprite');
+    if(await button('Import PNG').isVisible()){
+      await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},boardSource);
+      await button('Import PNG').click();
+    }
+    await page.getByText('Crop rectangle',{exact:true}).waitFor();
+    assert.equal(await tab('Adjust').getAttribute('aria-selected'),'true');
+    await app.evaluate(({dialog},project)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[project]});},project);
+    await workflow('Gameplay');await tab('Settings').click();
+    assert.equal(await field('Starting cash').count(),1);assert(await field('Starting cash').isVisible());
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    await resize(1440,930);
+    await button('Project browser').click();await button('Open project').click();await field('Adventure world map').waitFor();
+    await workflow('Gameplay');await tab('Economy').click();
+    assert.equal(await field('Release duration (seconds)').inputValue(),'181');
+    assert.deepEqual(errors,[]);
+    console.log('Studio verified campaign edits, map placement, routes, screen layout, actor graph, history, event picker, provider lock, '+boardCount+' references and editable export.'+
+      (fixture?' UI fixture artwork.':' Inspected play and Windows export verified.'));
+  }finally{if(app)await app.close();fs.rmSync(work,{recursive:true,force:true,maxRetries:4});}
+}
+verify().catch(e=>{console.error(e);process.exitCode=1;});

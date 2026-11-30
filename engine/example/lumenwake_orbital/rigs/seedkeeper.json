@@ -1,0 +1,789 @@
+{
+  "version": 1,
+  "bones": [
+    {
+      "id": "hips",
+      "position": { "x": 0, "y": 2.5 }
+    },
+    {
+      "id": "body",
+      "parent": "hips",
+      "position": { "x": 0, "y": 0 }
+    },
+    {
+      "id": "hood",
+      "parent": "body",
+      "position": { "x": 0, "y": -10 }
+    },
+    {
+      "id": "scarf",
+      "parent": "body",
+      "position": { "x": -2.7, "y": -8.9 }
+    },
+    {
+      "id": "scarf-tip",
+      "parent": "scarf",
+      "position": { "x": -7, "y": 0 }
+    },
+    {
+      "id": "far-thigh",
+      "parent": "hips",
+      "position": { "x": -2.5, "y": 0 }
+    },
+    {
+      "id": "far-shin",
+      "parent": "far-thigh",
+      "position": { "x": 0, "y": 6.6 }
+    },
+    {
+      "id": "far-boot",
+      "parent": "far-shin",
+      "position": { "x": 0, "y": 6.8 }
+    },
+    {
+      "id": "far-arm",
+      "parent": "body",
+      "position": { "x": -2.5, "y": -8.3 }
+    },
+    {
+      "id": "far-forearm",
+      "parent": "far-arm",
+      "position": { "x": 0, "y": 5.7 }
+    },
+    {
+      "id": "near-thigh",
+      "parent": "hips",
+      "position": { "x": 2.2, "y": 0 }
+    },
+    {
+      "id": "near-shin",
+      "parent": "near-thigh",
+      "position": { "x": 0, "y": 6.6 }
+    },
+    {
+      "id": "near-boot",
+      "parent": "near-shin",
+      "position": { "x": 0, "y": 6.8 }
+    },
+    {
+      "id": "near-arm",
+      "parent": "body",
+      "position": { "x": 2.2, "y": -7.8 }
+    },
+    {
+      "id": "near-forearm",
+      "parent": "near-arm",
+      "position": { "x": 0, "y": 5.7 }
+    }
+  ],
+  "parts": [
+    {
+      "id": "far-hip-drive",
+      "bone": "far-thigh",
+      "texture": "art/keeper-far-thigh.svg",
+      "size": { "x": 5.4, "y": 8.5 },
+      "pivot": { "x": 0.53, "y": 0.22 },
+      "layer": 0
+    },
+    {
+      "id": "far-knee-piston",
+      "bone": "far-shin",
+      "texture": "art/keeper-far-shin.svg",
+      "size": { "x": 4.4, "y": 8.7 },
+      "pivot": { "x": 0.46, "y": 0.17 },
+      "layer": 0
+    },
+    {
+      "id": "far-boot",
+      "bone": "far-boot",
+      "texture": "art/keeper-far-boot.svg",
+      "size": { "x": 8.2, "y": 3.8 },
+      "pivot": { "x": 0.25, "y": 0.18 },
+      "layer": 0
+    },
+    {
+      "id": "far-shoulder",
+      "bone": "far-arm",
+      "texture": "art/keeper-upper-arm.svg",
+      "size": { "x": 4.7, "y": 7.4 },
+      "pivot": { "x": 0.47, "y": 0.23 },
+      "layer": 0
+    },
+    {
+      "id": "far-gauntlet",
+      "bone": "far-forearm",
+      "texture": "art/keeper-forearm.svg",
+      "size": { "x": 4.2, "y": 6.9 },
+      "pivot": { "x": 0.5, "y": 0.12 },
+      "layer": 0
+    },
+    {
+      "id": "near-hip-drive",
+      "bone": "near-thigh",
+      "texture": "art/keeper-near-thigh.svg",
+      "size": { "x": 5.4, "y": 8.5 },
+      "pivot": { "x": 0.53, "y": 0.22 },
+      "layer": 2
+    },
+    {
+      "id": "near-knee-piston",
+      "bone": "near-shin",
+      "texture": "art/keeper-near-shin.svg",
+      "size": { "x": 4.4, "y": 8.7 },
+      "pivot": { "x": 0.46, "y": 0.17 },
+      "layer": 2
+    },
+    {
+      "id": "near-boot",
+      "bone": "near-boot",
+      "texture": "art/keeper-near-boot.svg",
+      "size": { "x": 8.2, "y": 3.8 },
+      "pivot": { "x": 0.25, "y": 0.18 },
+      "layer": 2
+    },
+    {
+      "id": "near-shoulder",
+      "bone": "near-arm",
+      "texture": "art/keeper-upper-arm.svg",
+      "size": { "x": 4.7, "y": 7.4 },
+      "pivot": { "x": 0.47, "y": 0.23 },
+      "layer": 4
+    },
+    {
+      "id": "near-gauntlet",
+      "bone": "near-forearm",
+      "texture": "art/keeper-forearm.svg",
+      "size": { "x": 4.2, "y": 6.9 },
+      "pivot": { "x": 0.5, "y": 0.12 },
+      "layer": 4
+    },
+    {
+      "id": "clockwork-coat",
+      "bone": "body",
+      "texture": "art/keeper-chassis.svg",
+      "size": { "x": 16.5, "y": 15 },
+      "pivot": { "x": 0.48, "y": 0.86 },
+      "layer": 3
+    },
+    {
+      "id": "crest-and-visor",
+      "bone": "hood",
+      "texture": "art/keeper-hood.svg",
+      "size": { "x": 23.8, "y": 18.3 },
+      "pivot": { "x": 0.5, "y": 0.9 },
+      "layer": 5
+    },
+    {
+      "id": "scarf-fold",
+      "bone": "scarf",
+      "texture": "art/keeper-scarf.svg",
+      "size": { "x": 8.2, "y": 4.7 },
+      "pivot": { "x": 0.96, "y": 0.4 },
+      "layer": 4
+    },
+    {
+      "id": "forked-pennant",
+      "bone": "scarf-tip",
+      "texture": "art/keeper-scarf-tip.svg",
+      "size": { "x": 9, "y": 4.8 },
+      "pivot": { "x": 0.98, "y": 0.36 },
+      "layer": 4
+    }
+  ],
+  "clips": {
+    "idle": {
+      "duration": 1.8,
+      "loop": true,
+      "tracks": {
+        "hips": [
+          {
+            "time": 0,
+            "position": { "x": 0, "y": 2.5 }
+          },
+          {
+            "time": 0.9,
+            "position": { "x": 0, "y": 2 }
+          },
+          {
+            "time": 1.8,
+            "position": { "x": 0, "y": 2.5 }
+          }
+        ],
+        "body": [
+          { "time": 0, "rotation_degrees": 0 }
+        ],
+        "hood": [
+          { "time": 0, "rotation_degrees": 0 },
+          { "time": 0.9, "rotation_degrees": -4 },
+          { "time": 1.8, "rotation_degrees": 0 }
+        ],
+        "scarf": [
+          { "time": 0, "rotation_degrees": 0 },
+          { "time": 0.9, "rotation_degrees": -9 },
+          { "time": 1.8, "rotation_degrees": 0 }
+        ],
+        "scarf-tip": [
+          { "time": 0, "rotation_degrees": 0 },
+          { "time": 0.9, "rotation_degrees": 12 },
+          { "time": 1.8, "rotation_degrees": 0 }
+        ],
+        "near-arm": [
+          { "time": 0, "rotation_degrees": 9 },
+          { "time": 0.9, "rotation_degrees": 12 },
+          { "time": 1.8, "rotation_degrees": 9 }
+        ],
+        "near-forearm": [
+          { "time": 0, "rotation_degrees": -23 }
+        ],
+        "far-arm": [
+          { "time": 0, "rotation_degrees": -11 },
+          { "time": 0.9, "rotation_degrees": -8 },
+          { "time": 1.8, "rotation_degrees": -11 }
+        ],
+        "far-forearm": [
+          { "time": 0, "rotation_degrees": -13 }
+        ],
+        "near-thigh": [
+          { "time": 0, "rotation_degrees": -40.919 },
+          { "time": 0.9, "rotation_degrees": -36.711 },
+          { "time": 1.8, "rotation_degrees": -40.919 }
+        ],
+        "near-shin": [
+          { "time": 0, "rotation_degrees": 70.172 },
+          { "time": 0.9, "rotation_degrees": 62.378 },
+          { "time": 1.8, "rotation_degrees": 70.172 }
+        ],
+        "near-boot": [
+          { "time": 0, "rotation_degrees": -29.253 },
+          { "time": 0.9, "rotation_degrees": -25.667 },
+          { "time": 1.8, "rotation_degrees": -29.253 }
+        ],
+        "far-thigh": [
+          { "time": 0, "rotation_degrees": -30.454 },
+          { "time": 0.9, "rotation_degrees": -26.702 },
+          { "time": 1.8, "rotation_degrees": -30.454 }
+        ],
+        "far-shin": [
+          { "time": 0, "rotation_degrees": 70.172 },
+          { "time": 0.9, "rotation_degrees": 62.378 },
+          { "time": 1.8, "rotation_degrees": 70.172 }
+        ],
+        "far-boot": [
+          { "time": 0, "rotation_degrees": -39.718 },
+          { "time": 0.9, "rotation_degrees": -35.676 },
+          { "time": 1.8, "rotation_degrees": -39.718 }
+        ]
+      }
+    },
+    "walk": {
+      "duration": 0.36,
+      "loop": true,
+      "tracks": {
+        "hips": [
+          {
+            "time": 0,
+            "position": { "x": 0, "y": 2.6 }
+          },
+          {
+            "time": 0.045,
+            "position": { "x": 0, "y": 3.6 }
+          },
+          {
+            "time": 0.09,
+            "position": { "x": 0, "y": 2.3 }
+          },
+          {
+            "time": 0.135,
+            "position": { "x": 0, "y": 1.7 }
+          },
+          {
+            "time": 0.18,
+            "position": { "x": 0, "y": 2.6 }
+          },
+          {
+            "time": 0.225,
+            "position": { "x": 0, "y": 3.6 }
+          },
+          {
+            "time": 0.27,
+            "position": { "x": 0, "y": 2.3 }
+          },
+          {
+            "time": 0.315,
+            "position": { "x": 0, "y": 1.7 }
+          },
+          {
+            "time": 0.36,
+            "position": { "x": 0, "y": 2.6 }
+          }
+        ],
+        "body": [
+          { "time": 0, "rotation_degrees": -9 }
+        ],
+        "hood": [
+          { "time": 0, "rotation_degrees": 5 },
+          { "time": 0.045, "rotation_degrees": 7 },
+          { "time": 0.09, "rotation_degrees": 6 },
+          { "time": 0.135, "rotation_degrees": 4 },
+          { "time": 0.18, "rotation_degrees": 5 },
+          { "time": 0.225, "rotation_degrees": 7 },
+          { "time": 0.27, "rotation_degrees": 6 },
+          { "time": 0.315, "rotation_degrees": 4 },
+          { "time": 0.36, "rotation_degrees": 5 }
+        ],
+        "scarf": [
+          { "time": 0, "rotation_degrees": 9 },
+          { "time": 0.045, "rotation_degrees": 17 },
+          { "time": 0.09, "rotation_degrees": 14 },
+          { "time": 0.135, "rotation_degrees": 5 },
+          { "time": 0.18, "rotation_degrees": 9 },
+          { "time": 0.225, "rotation_degrees": 17 },
+          { "time": 0.27, "rotation_degrees": 14 },
+          { "time": 0.315, "rotation_degrees": 5 },
+          { "time": 0.36, "rotation_degrees": 9 }
+        ],
+        "scarf-tip": [
+          { "time": 0, "rotation_degrees": -7 },
+          { "time": 0.045, "rotation_degrees": -1 },
+          { "time": 0.09, "rotation_degrees": 8 },
+          { "time": 0.135, "rotation_degrees": 13 },
+          { "time": 0.18, "rotation_degrees": -7 },
+          { "time": 0.225, "rotation_degrees": -1 },
+          { "time": 0.27, "rotation_degrees": 8 },
+          { "time": 0.315, "rotation_degrees": 13 },
+          { "time": 0.36, "rotation_degrees": -7 }
+        ],
+        "near-arm": [
+          { "time": 0, "rotation_degrees": 32 },
+          { "time": 0.045, "rotation_degrees": 24 },
+          { "time": 0.09, "rotation_degrees": 9 },
+          { "time": 0.135, "rotation_degrees": -10 },
+          { "time": 0.18, "rotation_degrees": -26 },
+          { "time": 0.225, "rotation_degrees": -21 },
+          { "time": 0.27, "rotation_degrees": -4 },
+          { "time": 0.315, "rotation_degrees": 15 },
+          { "time": 0.36, "rotation_degrees": 32 }
+        ],
+        "near-forearm": [
+          { "time": 0, "rotation_degrees": -38 }
+        ],
+        "far-arm": [
+          { "time": 0, "rotation_degrees": -23 },
+          { "time": 0.045, "rotation_degrees": -14 },
+          { "time": 0.09, "rotation_degrees": 3 },
+          { "time": 0.135, "rotation_degrees": 24 },
+          { "time": 0.18, "rotation_degrees": 29 },
+          { "time": 0.225, "rotation_degrees": 20 },
+          { "time": 0.27, "rotation_degrees": 4 },
+          { "time": 0.315, "rotation_degrees": -16 },
+          { "time": 0.36, "rotation_degrees": -23 }
+        ],
+        "far-forearm": [
+          { "time": 0, "rotation_degrees": -32 }
+        ],
+        "near-thigh": [
+          { "time": 0, "rotation_degrees": -52.294 },
+          { "time": 0.045, "rotation_degrees": -60.521 },
+          { "time": 0.09, "rotation_degrees": -34.496 },
+          { "time": 0.135, "rotation_degrees": 4.572 },
+          { "time": 0.18, "rotation_degrees": 7.198 },
+          { "time": 0.225, "rotation_degrees": -4.654 },
+          { "time": 0.27, "rotation_degrees": -73.827 },
+          { "time": 0.315, "rotation_degrees": -69.568 },
+          { "time": 0.36, "rotation_degrees": -52.294 }
+        ],
+        "near-shin": [
+          { "time": 0, "rotation_degrees": 37.133 },
+          { "time": 0.045, "rotation_degrees": 75.396 },
+          { "time": 0.09, "rotation_degrees": 67.842 },
+          { "time": 0.135, "rotation_degrees": 36.569 },
+          { "time": 0.18, "rotation_degrees": 58.004 },
+          { "time": 0.225, "rotation_degrees": 110.688 },
+          { "time": 0.27, "rotation_degrees": 142.604 },
+          { "time": 0.315, "rotation_degrees": 79.602 },
+          { "time": 0.36, "rotation_degrees": 37.133 }
+        ],
+        "near-boot": [
+          { "time": 0, "rotation_degrees": 3.161 },
+          { "time": 0.045, "rotation_degrees": -14.874 },
+          { "time": 0.09, "rotation_degrees": -33.346 },
+          { "time": 0.135, "rotation_degrees": -34.141 },
+          { "time": 0.18, "rotation_degrees": -46.202 },
+          { "time": 0.225, "rotation_degrees": -81.034 },
+          { "time": 0.27, "rotation_degrees": -63.777 },
+          { "time": 0.315, "rotation_degrees": -22.034 },
+          { "time": 0.36, "rotation_degrees": 3.161 }
+        ],
+        "far-thigh": [
+          { "time": 0, "rotation_degrees": 7.198 },
+          { "time": 0.045, "rotation_degrees": -4.654 },
+          { "time": 0.09, "rotation_degrees": -73.827 },
+          { "time": 0.135, "rotation_degrees": -69.568 },
+          { "time": 0.18, "rotation_degrees": -52.294 },
+          { "time": 0.225, "rotation_degrees": -60.521 },
+          { "time": 0.27, "rotation_degrees": -34.496 },
+          { "time": 0.315, "rotation_degrees": 4.572 },
+          { "time": 0.36, "rotation_degrees": 7.198 }
+        ],
+        "far-shin": [
+          { "time": 0, "rotation_degrees": 58.004 },
+          { "time": 0.045, "rotation_degrees": 110.688 },
+          { "time": 0.09, "rotation_degrees": 142.604 },
+          { "time": 0.135, "rotation_degrees": 79.602 },
+          { "time": 0.18, "rotation_degrees": 37.133 },
+          { "time": 0.225, "rotation_degrees": 75.396 },
+          { "time": 0.27, "rotation_degrees": 67.842 },
+          { "time": 0.315, "rotation_degrees": 36.569 },
+          { "time": 0.36, "rotation_degrees": 58.004 }
+        ],
+        "far-boot": [
+          { "time": 0, "rotation_degrees": -46.202 },
+          { "time": 0.045, "rotation_degrees": -81.034 },
+          { "time": 0.09, "rotation_degrees": -63.777 },
+          { "time": 0.135, "rotation_degrees": -22.034 },
+          { "time": 0.18, "rotation_degrees": 3.161 },
+          { "time": 0.225, "rotation_degrees": -14.874 },
+          { "time": 0.27, "rotation_degrees": -33.346 },
+          { "time": 0.315, "rotation_degrees": -34.141 },
+          { "time": 0.36, "rotation_degrees": -46.202 }
+        ]
+      }
+    },
+    "jump": {
+      "duration": 0.24,
+      "loop": false,
+      "tracks": {
+        "hips": [
+          {
+            "time": 0,
+            "position": { "x": 0, "y": 1.7 }
+          }
+        ],
+        "body": [
+          { "time": 0, "rotation_degrees": -13 }
+        ],
+        "hood": [
+          { "time": 0, "rotation_degrees": -6 },
+          { "time": 0.132, "rotation_degrees": -6 },
+          { "time": 0.24, "rotation_degrees": -2 }
+        ],
+        "scarf": [
+          { "time": 0, "rotation_degrees": 10 },
+          { "time": 0.132, "rotation_degrees": -23 },
+          { "time": 0.24, "rotation_degrees": -33 }
+        ],
+        "scarf-tip": [
+          { "time": 0, "rotation_degrees": 6 },
+          { "time": 0.132, "rotation_degrees": -22 },
+          { "time": 0.24, "rotation_degrees": -27 }
+        ],
+        "near-arm": [
+          { "time": 0, "rotation_degrees": -38 }
+        ],
+        "near-forearm": [
+          { "time": 0, "rotation_degrees": -29 }
+        ],
+        "far-arm": [
+          { "time": 0, "rotation_degrees": 32 }
+        ],
+        "far-forearm": [
+          { "time": 0, "rotation_degrees": -37 }
+        ],
+        "near-thigh": [
+          { "time": 0, "rotation_degrees": -67.339 },
+          { "time": 0.132, "rotation_degrees": -111.347 },
+          { "time": 0.24, "rotation_degrees": -96.075 }
+        ],
+        "near-shin": [
+          { "time": 0, "rotation_degrees": 94.37 },
+          { "time": 0.132, "rotation_degrees": 121.06 },
+          { "time": 0.24, "rotation_degrees": 118.217 }
+        ],
+        "near-boot": [
+          { "time": 0, "rotation_degrees": -31.032 },
+          { "time": 0.132, "rotation_degrees": -18.712 },
+          { "time": 0.24, "rotation_degrees": -30.142 }
+        ],
+        "far-thigh": [
+          { "time": 0, "rotation_degrees": -4.223 },
+          { "time": 0.132, "rotation_degrees": -4.223 },
+          { "time": 0.24, "rotation_degrees": -2.076 }
+        ],
+        "far-shin": [
+          { "time": 0, "rotation_degrees": 58.004 },
+          { "time": 0.132, "rotation_degrees": 58.004 },
+          { "time": 0.24, "rotation_degrees": 68.642 }
+        ],
+        "far-boot": [
+          { "time": 0, "rotation_degrees": -32.781 },
+          { "time": 0.132, "rotation_degrees": -32.781 },
+          { "time": 0.24, "rotation_degrees": -49.566 }
+        ]
+      }
+    },
+    "fall": {
+      "duration": 0.32,
+      "loop": false,
+      "tracks": {
+        "hips": [
+          {
+            "time": 0,
+            "position": { "x": 0, "y": 2.5 }
+          }
+        ],
+        "body": [
+          { "time": 0, "rotation_degrees": 5 }
+        ],
+        "hood": [
+          { "time": 0, "rotation_degrees": 7 },
+          { "time": 0.176, "rotation_degrees": 7 },
+          { "time": 0.32, "rotation_degrees": 11 }
+        ],
+        "scarf": [
+          { "time": 0, "rotation_degrees": 8 },
+          { "time": 0.176, "rotation_degrees": 29 },
+          { "time": 0.32, "rotation_degrees": 43 }
+        ],
+        "scarf-tip": [
+          { "time": 0, "rotation_degrees": 4 },
+          { "time": 0.176, "rotation_degrees": 47 },
+          { "time": 0.32, "rotation_degrees": 30 }
+        ],
+        "near-arm": [
+          { "time": 0, "rotation_degrees": -18 }
+        ],
+        "near-forearm": [
+          { "time": 0, "rotation_degrees": -23 }
+        ],
+        "far-arm": [
+          { "time": 0, "rotation_degrees": 18 }
+        ],
+        "far-forearm": [
+          { "time": 0, "rotation_degrees": -25 }
+        ],
+        "near-thigh": [
+          { "time": 0, "rotation_degrees": -74.369 },
+          { "time": 0.176, "rotation_degrees": -53.698 },
+          { "time": 0.32, "rotation_degrees": -53.698 }
+        ],
+        "near-shin": [
+          { "time": 0, "rotation_degrees": 114.204 },
+          { "time": 0.176, "rotation_degrees": 56.387 },
+          { "time": 0.32, "rotation_degrees": 56.387 }
+        ],
+        "near-boot": [
+          { "time": 0, "rotation_degrees": -47.835 },
+          { "time": 0.176, "rotation_degrees": -14.689 },
+          { "time": 0.32, "rotation_degrees": -14.689 }
+        ],
+        "far-thigh": [
+          { "time": 0, "rotation_degrees": -27.354 }
+        ],
+        "far-shin": [
+          { "time": 0, "rotation_degrees": 89.872 }
+        ],
+        "far-boot": [
+          { "time": 0, "rotation_degrees": -51.518 }
+        ]
+      }
+    },
+    "land": {
+      "duration": 0.15,
+      "loop": false,
+      "tracks": {
+        "hips": [
+          {
+            "time": 0,
+            "position": { "x": 0, "y": 3.2 }
+          },
+          {
+            "time": 0.053,
+            "position": { "x": 0, "y": 6.4 }
+          },
+          {
+            "time": 0.15,
+            "position": { "x": 0, "y": 2.5 }
+          }
+        ],
+        "body": [
+          { "time": 0, "rotation_degrees": 5 },
+          { "time": 0.053, "rotation_degrees": -19 },
+          { "time": 0.15, "rotation_degrees": 0 }
+        ],
+        "hood": [
+          { "time": 0, "rotation_degrees": 7 },
+          { "time": 0.053, "rotation_degrees": 17 },
+          { "time": 0.15, "rotation_degrees": 0 }
+        ],
+        "scarf": [
+          { "time": 0, "rotation_degrees": 29 },
+          { "time": 0.053, "rotation_degrees": 16 },
+          { "time": 0.15, "rotation_degrees": 0 }
+        ],
+        "scarf-tip": [
+          { "time": 0, "rotation_degrees": 47 },
+          { "time": 0.053, "rotation_degrees": 25 },
+          { "time": 0.15, "rotation_degrees": 0 }
+        ],
+        "near-arm": [
+          { "time": 0, "rotation_degrees": -18 },
+          { "time": 0.053, "rotation_degrees": -36 },
+          { "time": 0.15, "rotation_degrees": 9 }
+        ],
+        "near-forearm": [
+          { "time": 0, "rotation_degrees": -23 },
+          { "time": 0.053, "rotation_degrees": -24 },
+          { "time": 0.15, "rotation_degrees": -23 }
+        ],
+        "far-arm": [
+          { "time": 0, "rotation_degrees": 18 },
+          { "time": 0.053, "rotation_degrees": 21 },
+          { "time": 0.15, "rotation_degrees": -11 }
+        ],
+        "far-forearm": [
+          { "time": 0, "rotation_degrees": -25 },
+          { "time": 0.053, "rotation_degrees": -13 },
+          { "time": 0.15, "rotation_degrees": -13 }
+        ],
+        "near-thigh": [
+          { "time": 0, "rotation_degrees": -57.171 },
+          { "time": 0.053, "rotation_degrees": -85.153 },
+          { "time": 0.15, "rotation_degrees": -40.919 }
+        ],
+        "near-shin": [
+          { "time": 0, "rotation_degrees": 70.312 },
+          { "time": 0.053, "rotation_degrees": 103.819 },
+          { "time": 0.15, "rotation_degrees": 70.172 }
+        ],
+        "near-boot": [
+          { "time": 0, "rotation_degrees": -13.141 },
+          { "time": 0.053, "rotation_degrees": -18.666 },
+          { "time": 0.15, "rotation_degrees": -29.253 }
+        ],
+        "far-thigh": [
+          { "time": 0, "rotation_degrees": -14.345 },
+          { "time": 0.053, "rotation_degrees": -33.414 },
+          { "time": 0.15, "rotation_degrees": -30.454 }
+        ],
+        "far-shin": [
+          { "time": 0, "rotation_degrees": 70.312 },
+          { "time": 0.053, "rotation_degrees": 110.749 },
+          { "time": 0.15, "rotation_degrees": 70.172 }
+        ],
+        "far-boot": [
+          { "time": 0, "rotation_degrees": -55.967 },
+          { "time": 0.053, "rotation_degrees": -77.335 },
+          { "time": 0.15, "rotation_degrees": -39.718 }
+        ]
+      }
+    },
+    "air-bloom": {
+      "duration": 0.34,
+      "loop": false,
+      "tracks": {
+        "hips": [
+          {
+            "time": 0,
+            "position": { "x": 0, "y": 3.1 }
+          },
+          {
+            "time": 0.095,
+            "position": { "x": 0, "y": 1.7 }
+          },
+          {
+            "time": 0.214,
+            "position": { "x": 0, "y": 1.7 }
+          },
+          {
+            "time": 0.34,
+            "position": { "x": 0, "y": 1.7 }
+          }
+        ],
+        "body": [
+          { "time": 0, "rotation_degrees": 11 },
+          { "time": 0.095, "rotation_degrees": -17 },
+          { "time": 0.214, "rotation_degrees": -13 },
+          { "time": 0.34, "rotation_degrees": -13 }
+        ],
+        "hood": [
+          { "time": 0, "rotation_degrees": 3 },
+          { "time": 0.095, "rotation_degrees": -16 },
+          { "time": 0.214, "rotation_degrees": -6 },
+          { "time": 0.34, "rotation_degrees": -6 }
+        ],
+        "scarf": [
+          { "time": 0, "rotation_degrees": 30 },
+          { "time": 0.095, "rotation_degrees": -32 },
+          { "time": 0.214, "rotation_degrees": -49 },
+          { "time": 0.34, "rotation_degrees": -19 }
+        ],
+        "scarf-tip": [
+          { "time": 0, "rotation_degrees": 78 },
+          { "time": 0.095, "rotation_degrees": -40 },
+          { "time": 0.214, "rotation_degrees": 54 },
+          { "time": 0.34, "rotation_degrees": 33 }
+        ],
+        "near-arm": [
+          { "time": 0, "rotation_degrees": -8 },
+          { "time": 0.095, "rotation_degrees": -65 },
+          { "time": 0.214, "rotation_degrees": -38 },
+          { "time": 0.34, "rotation_degrees": -38 }
+        ],
+        "near-forearm": [
+          { "time": 0, "rotation_degrees": -56 },
+          { "time": 0.095, "rotation_degrees": -17 },
+          { "time": 0.214, "rotation_degrees": -29 },
+          { "time": 0.34, "rotation_degrees": -29 }
+        ],
+        "far-arm": [
+          { "time": 0, "rotation_degrees": 12 },
+          { "time": 0.095, "rotation_degrees": 45 },
+          { "time": 0.214, "rotation_degrees": 32 },
+          { "time": 0.34, "rotation_degrees": 32 }
+        ],
+        "far-forearm": [
+          { "time": 0, "rotation_degrees": -13 },
+          { "time": 0.095, "rotation_degrees": -37 },
+          { "time": 0.214, "rotation_degrees": -37 },
+          { "time": 0.34, "rotation_degrees": -37 }
+        ],
+        "near-thigh": [
+          { "time": 0, "rotation_degrees": -93.37 },
+          { "time": 0.095, "rotation_degrees": -102.112 },
+          { "time": 0.214, "rotation_degrees": -61.964 },
+          { "time": 0.34, "rotation_degrees": -111.347 }
+        ],
+        "near-shin": [
+          { "time": 0, "rotation_degrees": 115.746 },
+          { "time": 0.095, "rotation_degrees": 105.933 },
+          { "time": 0.214, "rotation_degrees": 52.018 },
+          { "time": 0.34, "rotation_degrees": 121.06 }
+        ],
+        "near-boot": [
+          { "time": 0, "rotation_degrees": -25.375 },
+          { "time": 0.095, "rotation_degrees": -17.82 },
+          { "time": 0.214, "rotation_degrees": -5.054 },
+          { "time": 0.34, "rotation_degrees": -18.712 }
+        ],
+        "far-thigh": [
+          { "time": 0, "rotation_degrees": -24.536 },
+          { "time": 0.095, "rotation_degrees": -23.38 },
+          { "time": 0.214, "rotation_degrees": -6.605 },
+          { "time": 0.34, "rotation_degrees": -4.223 }
+        ],
+        "far-shin": [
+          { "time": 0, "rotation_degrees": 106.964 },
+          { "time": 0.095, "rotation_degrees": 126.626 },
+          { "time": 0.214, "rotation_degrees": 90.326 },
+          { "time": 0.34, "rotation_degrees": 58.004 }
+        ],
+        "far-boot": [
+          { "time": 0, "rotation_degrees": -69.429 },
+          { "time": 0.095, "rotation_degrees": -94.246 },
+          { "time": 0.214, "rotation_degrees": -51.72 },
+          { "time": 0.34, "rotation_degrees": -32.781 }
+        ]
+      }
+    }
+  }
+}

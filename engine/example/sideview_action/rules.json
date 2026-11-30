@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "groups": [],
+  "variables": [
+    {
+      "id": "signals-earned",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "spar-lost",
+      "type": "bool",
+      "default": false
+    }
+  ],
+  "rules": [
+    {
+      "id": "open-signal-house",
+      "name": "Open the signal house after the trial",
+      "when": {
+        "event": "battle.won",
+        "filters": {
+          "id": "harbor-trial"
+        }
+      },
+      "then": [
+        {
+          "type": "door.unlock",
+          "target": "platform/to-waiting"
+        }
+      ]
+    }
+  ],
+  "initial": {
+    "doors": {
+      "platform/to-waiting": false
+    },
+    "enabled": {}
+  },
+  "hooks": [],
+  "capabilities": [
+    "adventure",
+    "combat",
+    "weapons"
+  ],
+  "persistence": "checkpoint"
+}

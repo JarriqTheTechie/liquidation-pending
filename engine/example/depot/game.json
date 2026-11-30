@@ -1,0 +1,14 @@
+{
+  "starter": "depot",
+  "rulesAdapter": 1,
+  "title": "Parcel Depot",
+  "startLevel": "dispatch",
+  "levels": [
+    {"id": "dispatch", "path": "levels/dispatch.json"},
+    {"id": "sorting", "path": "levels/sorting.json"}
+  ],
+  "settings": {"cameraViewHeight": 240, "cameraFollow": 12},
+  "movementPreset": "Depot",
+  "movementPresets": {"Depot": {"speed": 140, "acceleration": 850, "braking": 1050}},
+  "art": {"pickup": "art/parcel.png", "door": "art/door.png"}
+}

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="64" viewBox="0 0 240 64">
+<g id="suspended-bridge">
+<path d="M0 1H240V15L228 22H207L179 49H161L139 29H101L79 49H61L31 23H12L0 15Z" fill="#101f35"/>
+<path d="M0 4H240V10H0Z" fill="#ffdd91"/>
+<rect x="0" y="10" width="240" height="4" fill="#8d674c"/>
+<path d="M0 15H240L232 21H184L168 36L153 22H87L72 36L56 21H9Z" fill="#285368"/>
+</g>
+<g id="fan-inlay">
+<g transform="translate(0 0) scale(1)">
+<path d="M15 18H115L65 48Z" fill="#ad7850"/>
+<path d="M24 20H106L65 43Z" fill="#355969"/>
+<path d="M31 20L65 41L44 20M54 19L65 41V19M65 41L78 20M65 41L90 20M65 41L101 20" fill="none" stroke="#c7a374" stroke-width="1.7"/>
+<path d="M 65 30 l 4 6 -4 6 -4 -6 Z" fill="#f5c776"/>
+</g>
+<g transform="translate(109 0) scale(1)">
+<path d="M15 18H115L65 48Z" fill="#ad7850"/>
+<path d="M24 20H106L65 43Z" fill="#355969"/>
+<path d="M31 20L65 41L44 20M54 19L65 41V19M65 41L78 20M65 41L90 20M65 41L101 20" fill="none" stroke="#c7a374" stroke-width="1.7"/>
+<path d="M 65 30 l 4 6 -4 6 -4 -6 Z" fill="#f5c776"/>
+</g>
+<path d="M103 17H138L131 27H110Z" fill="#1e3749"/>
+<path d="M 121 16.8 l 7 3.2 -7 3.2 -7 -3.2 Z" fill="#80c6bc"/>
+</g>
+<g id="riveted-rim">
+<path d="M0 1h34l-3 4h-30Z" fill="#ffe4a9"/>
+<rect x="33" y="3" width="1.2" height="8" fill="#765a4b"/>
+<circle cx="36" cy="11" r="1.3" fill="#ffe8bf"/>
+<path d="M40 1h34l-3 4h-30Z" fill="#ead09c"/>
+<rect x="73" y="3" width="1.2" height="8" fill="#765a4b"/>
+<circle cx="76" cy="11" r="1.3" fill="#ffe8bf"/>
+<path d="M80 1h34l-3 4h-30Z" fill="#ffe4a9"/>
+<rect x="113" y="3" width="1.2" height="8" fill="#765a4b"/>
+<circle cx="116" cy="11" r="1.3" fill="#ffe8bf"/>
+<path d="M120 1h34l-3 4h-30Z" fill="#ead09c"/>
+<rect x="153" y="3" width="1.2" height="8" fill="#765a4b"/>
+<circle cx="156" cy="11" r="1.3" fill="#ffe8bf"/>
+<path d="M160 1h34l-3 4h-30Z" fill="#ffe4a9"/>
+<rect x="193" y="3" width="1.2" height="8" fill="#765a4b"/>
+<circle cx="196" cy="11" r="1.3" fill="#ffe8bf"/>
+<path d="M200 1h34l-3 4h-30Z" fill="#ead09c"/>
+<rect x="233" y="3" width="1.2" height="8" fill="#765a4b"/>
+<circle cx="236" cy="11" r="1.3" fill="#ffe8bf"/>
+<path d="M0 1H240V3H0Z" fill="#fff1bd"/>
+</g>
+</svg>

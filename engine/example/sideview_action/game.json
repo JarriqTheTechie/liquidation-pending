@@ -1,0 +1,46 @@
+{
+  "starter": "sideview-action",
+  "artProfile": "vector",
+  "rulesAdapter": 1,
+  "rules": "rules.json",
+  "title": "The Harbor Trial",
+  "startLevel": "platform",
+  "levels": [
+    {
+      "id": "platform",
+      "path": "levels/platform.json"
+    },
+    {
+      "id": "waiting",
+      "path": "levels/waiting.json"
+    },
+    {
+      "id": "service-yard",
+      "path": "levels/service-yard.json"
+    },
+    {
+      "id": "signal-workshop",
+      "path": "levels/signal-workshop.json"
+    }
+  ],
+  "movementPreset": "Ferry Terminal",
+  "movementPresets": {
+    "Ferry Terminal": {
+      "speed": 145,
+      "jump": 352,
+      "gravity": 915,
+      "acceleration": 1100,
+      "airAcceleration": 670,
+      "braking": 1450,
+      "releaseSpeed": 135,
+      "maxFallSpeed": 480,
+      "jumpBuffer": 0.12,
+      "coyoteTime": 0.095
+    }
+  },
+  "settings": {
+    "cameraViewHeight": 300,
+    "cameraFollow": 8
+  },
+  "art": {}
+}

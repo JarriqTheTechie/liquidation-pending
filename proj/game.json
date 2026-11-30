@@ -1,0 +1,12 @@
+{
+  "starter": "adventure",
+  "title": "Liquidation Pending",
+  "artProfile": "vector",
+  "adventure": "campaign.json",
+  "saveId": "liquidation-pending-v1",
+  "assetGeneration": {
+    "model": "gpt-6.2-astra",
+    "effort": "ultra",
+    "quality": "High-resolution, high-fidelity assets only."
+  }
+}

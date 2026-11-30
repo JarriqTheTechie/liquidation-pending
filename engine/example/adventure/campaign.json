@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "settings": {
+    "startX": 112,
+    "startY": 152,
+    "startCash": 0,
+    "walkSpeed": 110,
+    "interactionRadius": 28,
+    "investigationPerMinute": 0,
+    "bountyPerMinute": 0,
+    "openingText": "Meet Rowan at the dispatch hut.",
+    "saveAnywhere": true
+  },
+  "presentation": {
+    "cameraHeight": 360
+  },
+  "districts": [
+    {"id": "dispatch-yard", "name": "Dispatch Yard", "x": 0, "y": 0, "width": 420, "height": 360, "color": "#49655c"},
+    {"id": "beacon-head", "name": "Beacon Head", "x": 420, "y": 0, "width": 432, "height": 360, "color": "#526e63"}
+  ],
+  "routes": [
+    {"id": "beacon-footpath", "name": "Beacon Footpath", "kind": "walk", "loop": false, "width": 20, "points": [[74, 173], [310, 173], [480, 232], [650, 232], [752, 184]]},
+    {"id": "shallows", "name": "Shallows", "kind": "water", "loop": false, "width": 94, "points": [[45, 334], [380, 335], [807, 337]]}
+  ],
+  "prefabs": [
+    {"id": "dispatcher", "name": "Dispatcher", "kind": "contact", "width": 20, "height": 26},
+    {"id": "hut", "name": "Dispatch hut", "kind": "decoration", "width": 92, "height": 54, "solid": true, "color": "#253b37"},
+    {"id": "rock", "name": "Rock outcrop", "kind": "decoration", "width": 50, "height": 38, "solid": true, "color": "#354a46"},
+    {"id": "beacon", "name": "Signal beacon", "kind": "decoration", "width": 34, "height": 44, "color": "#ecc18b"}
+  ],
+  "instances": [
+    {"id": "rowan-at-dispatch", "name": "Rowan", "prefab": "dispatcher", "x": 152, "y": 152, "overrides": {"contact": "rowan"}},
+    {"id": "dispatch-hut", "prefab": "hut", "x": 145, "y": 97},
+    {"id": "yard-rock", "prefab": "rock", "x": 301, "y": 221},
+    {"id": "head-rock", "prefab": "rock", "x": 539, "y": 155},
+    {"id": "signal-beacon", "prefab": "beacon", "x": 752, "y": 157}
+  ],
+  "contacts": [
+    {"id": "rowan", "name": "Rowan", "instance": "rowan-at-dispatch", "dialogue": "The evening boats will be here soon. Could you check the beacon's lamp?"}
+  ],
+  "missions": [
+    {"id": "check-signal", "name": "Check the beacon", "kind": "story", "source": "rowan-at-dispatch", "target": "signal-beacon", "objective": "visit", "description": "Follow the footpath east and check the signal beacon.", "acceptText": "Follow the footpath to Beacon Head.", "completeText": "The beacon lamp is burning steadily. Head back to Rowan."},
+    {"id": "report-signal", "name": "Report back to Rowan", "kind": "story", "source": "rowan-at-dispatch", "target": "rowan-at-dispatch", "objective": "visit", "requires": ["check-signal"], "description": "Return to Rowan in the Dispatch Yard.", "acceptText": "Rowan is ready for your report.", "completeText": "Rowan logs your report. The evening boats can come in safely."}
+  ],
+  "holdings": [],
+  "items": [],
+  "vehicles": [],
+  "encounters": [],
+  "endings": [],
+  "screens": [],
+  "rules": []
+}

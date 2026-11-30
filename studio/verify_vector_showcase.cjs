@@ -1,0 +1,108 @@
+const {tab, workflow, projectAction, animationAsset} = require("./verify_navigation.cjs");
+// Exercise the shipped editor and standalone runtime on a disposable copy of Orbital Deco.
+const assert = require("node:assert/strict");
+const {execFile} = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const {promisify} = require("node:util");
+const {_electron} = require("playwright-core");
+
+async function verify(exe, original) {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "orbital-studio-"));
+  const project = path.join(work, "editable"), output = path.join(work, "export");
+  const env = {...process.env, STUDIO_CODEX:path.join(work,"offline.exe")};
+  delete env.ELECTRON_RUN_AS_NODE;
+  fs.cpSync(original, project, {recursive:true});
+  const hood = "art/keeper-hood.svg", rig = "rigs/seedkeeper.json";
+  const sourceRig = () => JSON.parse(fs.readFileSync(path.join(project,rig),"utf8"));
+  const tracks = sourceRig().clips.walk.tracks;
+  const bone = Object.keys(tracks).find(name => /thigh|hip/i.test(name) && tracks[name][0].time === 0);
+  assert(bone,"The keeper's walking cycle must animate its legs");
+  const rotation = (tracks[bone][0].rotation_degrees || 0) + 9;
+  let app;
+  try {
+    const args = ["--user-data-dir="+path.join(work,"profile")];
+    if (!exe) args.push(__dirname);
+    app = await _electron.launch({executablePath:exe || require("electron"),args,env});
+    await app.evaluate(({dialog},{project,output}) => {
+      dialog.showOpenDialog = async () => ({canceled:false,filePaths:[project]});
+      dialog.showSaveDialog = async () => ({canceled:false,filePath:output});
+    },{project,output});
+    const page = await app.firstWindow(), errors = [];
+    page.on("pageerror",e=>errors.push(e.message));
+    const button = name => page.getByRole("button",{name,exact:true});
+    const field = name => page.getByLabel(name,{exact:true});
+    async function open(){
+      await button("Open project").click();
+      await field("Room canvas").waitFor();
+      await page.waitForFunction(()=>document.querySelector("main").dataset.artProfile==="vector");
+    }
+    async function hoodLayer(){
+      await workflow(page, "Art");
+      await page.getByRole("combobox",{name:/^Project artwork/}).selectOption(hood);
+      await tab(page, "Adjust").click();
+      await page.getByRole("combobox",{name:/^SVG layer/}).selectOption({label:"hood-shell · path"});
+    }
+    await open();
+    await hoodLayer();
+    const transform = field("Layer transform");
+    assert(!await transform.isVisible());
+    await page.keyboard.press("Control+k");
+    await page.getByRole("combobox",{name:"Find a command"}).fill("Layer transform");
+    await page.keyboard.press("Enter");
+    assert(await transform.evaluate(el=>el===document.activeElement));
+    const initial = await field("Fill").inputValue();
+    await field("Fill").fill("#ff00ff");
+    await field("Fill").press("Tab");
+    await button("Undo layer edit").click();
+    assert.equal(await field("Fill").inputValue(),initial);
+    await button("Redo layer edit").click();
+    await button("Save SVG").click();
+    await page.waitForFunction(async hood => (await window.studio.invoke("readVector",{target:hood})).source.includes("#ff00ff"),hood);
+    await workflow(page, "Build");
+    await animationAsset(page,"Cutout rigs");
+    await field("Room rig").selectOption({label:"courier"});
+    await tab(page,"Motion").click();
+    await field("Rig clip").selectOption("walk");
+    await field("Bone").selectOption(bone);
+    await page.getByLabel("Pose transforms",{exact:true}).click();
+    await field("Edit pose").selectOption("clip");
+    await field("Rotation (degrees)").fill(String(rotation));
+    await field("Rotation (degrees)").press("Tab");
+    await page.keyboard.press("Control+s");
+    await page.locator(".save-state:visible").filter({hasText:/^Saved$/}).waitFor();
+    assert.equal(sourceRig().clips.walk.tracks[bone][0].rotation_degrees,rotation);
+    await page.getByTitle("Project browser").click();
+    await open();
+    await hoodLayer();
+    assert.equal(await field("Fill").inputValue(),"#ff00ff");
+    await workflow(page, "Build");
+    await projectAction(page,"Export Windows game");
+    await page.getByRole("status").getByText(/Game exported/).waitFor({timeout:120000});
+    assert(fs.existsSync(path.join(output,"Launch.cmd")) && !fs.existsSync(path.join(output,"game",".studio")));
+    const runtime=path.join(output,"runtime","python.exe"), cwd=path.join(output,"game");
+    const shot=path.join(work,"edited-keeper.png"), run=promisify(execFile);
+    await run(runtime,["-B","main.py","--shot","intake","--capture",shot,"--capture-zoom","4","--frames","2","--mute"],{cwd,env,timeout:90000});
+    const confirm = [
+      "import sys, pathlib, engine",
+      "from main import Lumenwake",
+      "from engine.assets import load_png",
+      "g=Lumenwake(save_directory=pathlib.Path(sys.argv[3]),resume=False)",
+      "actor=g.game.player; assert isinstance(actor,engine.CutoutRig)",
+      "actor.play('walk'); actor.seek(0)",
+      "assert abs(actor.bones[sys.argv[1]].rotation_degrees-float(sys.argv[2])) < 1e-6",
+      "buf=load_png(sys.argv[4]).rgba",
+      "assert sum(r>228 and g<22 and b>228 for r,g,b in zip(buf[0::4],buf[1::4],buf[2::4]))>15, 'Recolored hood missing in GPU capture'",
+    ].join("\n");
+    await run(runtime,["-B","-c",confirm,bone,String(rotation),path.join(work,"saves"),shot],{cwd,env});
+    assert.deepEqual(errors,[]);
+    console.log("Packaged Studio recolored hood-shell, edited a walk key, reopened, and exported. Native rendering and playback verified both edits.");
+  } finally {
+    if(app) await app.close();
+    fs.rmSync(work,{recursive:true,force:true,maxRetries:3});
+  }
+}
+const [executable, project] = process.argv.slice(2);
+assert(executable && project, "Pass a Studio executable or --dev and a vector project.");
+verify(executable==="--dev" ? undefined : path.resolve(executable),path.resolve(project)).catch(e=>{console.error(e);process.exitCode=1;});

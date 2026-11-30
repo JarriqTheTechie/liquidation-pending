@@ -1,0 +1,567 @@
+{
+  "version": 1,
+  "rooms": {
+    "platform": {
+      "jump": true,
+      "camera": {
+        "mode": "follow",
+        "x": 0,
+        "y": 0,
+        "width": 960,
+        "height": 300,
+        "shots": [
+          {
+            "id": "catwalk",
+            "x": 640,
+            "y": 35,
+            "width": 195,
+            "height": 103,
+            "priority": 1,
+            "duration": 0.32,
+            "camera": {
+              "mode": "fixed",
+              "x": 373,
+              "y": 0,
+              "width": 560,
+              "height": 300
+            }
+          },
+          {
+            "id": "lamps",
+            "x": 109,
+            "y": 0,
+            "width": 20,
+            "height": 20,
+            "priority": 1,
+            "duration": 0.6,
+            "camera": {
+              "mode": "fixed",
+              "x": 354,
+              "y": 0,
+              "width": 560,
+              "height": 300
+            }
+          }
+        ]
+      },
+      "lighting": {
+        "ambient": {
+          "color": [
+            0.78,
+            0.84,
+            1
+          ],
+          "intensity": 0.63
+        },
+        "lights": [
+          {
+            "id": "pier-lamp",
+            "x": 397,
+            "y": 162,
+            "radius": 148,
+            "color": [
+              1,
+              0.67,
+              0.38
+            ],
+            "intensity": 0.13
+          },
+          {
+            "id": "entry-lamp",
+            "x": 899,
+            "y": 176,
+            "radius": 143,
+            "color": [
+              1,
+              0.73,
+              0.5
+            ],
+            "intensity": 0.35
+          }
+        ]
+      },
+      "weather": {
+        "density": 0.25,
+        "speed": 240,
+        "slant": 0.17,
+        "opacity": 0.68,
+        "wind": 0.42
+      },
+      "scenery": [
+        {
+          "entity": "harbor",
+          "parallaxX": 0.32
+        },
+        {
+          "entity": "wind-tree",
+          "sway": 5,
+          "swaySpeed": 1.35,
+          "pivotX": 0,
+          "pivotY": 62
+        },
+        {
+          "entity": "hanging-sign",
+          "sway": 8,
+          "swaySpeed": 1.8,
+          "pivotX": 0,
+          "pivotY": -22
+        }
+      ],
+      "interactions": [
+        {
+          "id": "meet-ada",
+          "target": "ada",
+          "x": 473,
+          "y": 206,
+          "radius": 44,
+          "flag": "invite-ada",
+          "conversation": "ada"
+        },
+        {
+          "id": "switchboard",
+          "x": 697,
+          "y": 205,
+          "radius": 38,
+          "flag": "lamps-lit",
+          "value": false,
+          "sequence": "weather-turn"
+        },
+        {
+          "id": "challenge-ivo",
+          "target": "ivo",
+          "x": 278,
+          "y": 206,
+          "radius": 36,
+          "label": "Challenge Ivo",
+          "flag": "signals-earned",
+          "value": false,
+          "sequence": "ivo-challenge"
+        },
+        {
+          "id": "speak-to-ivo",
+          "target": "ivo",
+          "x": 278,
+          "y": 206,
+          "radius": 36,
+          "label": "Talk to Ivo",
+          "flag": "signals-earned",
+          "conversation": "ivo-victory"
+        },
+        {
+          "id": "read-crew-log",
+          "target": "crew-log",
+          "x": 330,
+          "y": 206,
+          "radius": 26,
+          "label": "Read the crew log",
+          "flag": "signals-earned",
+          "conversation": "last-watch-log"
+        }
+      ]
+    },
+    "waiting": {
+      "camera": {
+        "mode": "fixed",
+        "x": 0,
+        "y": 0,
+        "width": 560,
+        "height": 300
+      },
+      "lighting": {
+        "ambient": {
+          "color": [
+            0.85,
+            0.87,
+            1
+          ],
+          "intensity": 0.7
+        },
+        "lights": [
+          {
+            "id": "ceiling-lamp",
+            "x": 269,
+            "y": 89,
+            "radius": 199,
+            "color": [
+              1,
+              0.77,
+              0.51
+            ],
+            "intensity": 0.61
+          }
+        ]
+      },
+      "interactions": [
+        {
+          "id": "meet-mara",
+          "target": "mara",
+          "x": 359,
+          "y": 205,
+          "radius": 43,
+          "conversation": "mara"
+        },
+        {
+          "id": "inspect-notice",
+          "target": "notice",
+          "x": 438,
+          "y": 205,
+          "radius": 35,
+          "flag": "invite-ada",
+          "conversation": "notice"
+        }
+      ]
+    },
+    "service-yard": {
+      "jump": true,
+      "camera": {
+        "mode": "fixed",
+        "width": 760,
+        "height": 360
+      },
+      "lighting": {
+        "ambient": { "color": [0.9, 0.95, 1], "intensity": 0.83 },
+        "lights": [
+          { "id": "western-lamp", "x": 167, "y": 201, "radius": 138, "color": [1, 0.74, 0.46], "intensity": 0.39 },
+          { "id": "eastern-lamp", "x": 572, "y": 220, "radius": 126, "color": [1, 0.79, 0.57], "intensity": 0.34 }
+        ]
+      }
+    }
+  },
+  "conversations": {
+    "mara": {
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "speaker": "Mara",
+          "text": "The boat is coming empty. First time in forty years I won't have anybody to wave on.",
+          "choices": [
+            {
+              "id": "invite",
+              "text": "I'll ask Ada to come down.",
+              "next": "invite"
+            },
+            {
+              "id": "quiet",
+              "text": "Let's give the boat a quiet goodbye.",
+              "next": "quiet"
+            }
+          ]
+        },
+        "invite": {
+          "speaker": "Mara",
+          "text": "Tell her she can wait by the old tree. I left the departure notice on the wall.",
+          "next": null
+        },
+        "quiet": {
+          "speaker": "Mara",
+          "text": "All right. I'll leave the lights on until it turns the point.",
+          "next": null
+        }
+      }
+    },
+    "ada": {
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "speaker": "Ada",
+          "text": "My dad took this ferry every Sunday. I wanted to see what he saw when it pulled away.",
+          "next": null
+        }
+      }
+    },
+    "notice": {
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "speaker": "Departure notice",
+          "text": "Last crossing. Weather permitting. Beneath it, someone has written: We'll be here either way.",
+          "next": null
+        }
+      }
+    },
+    "ivo-warmup": {
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "speaker": "Ivo",
+          "text": "One last watch, one last spar. The old crew kept it friendly. Meet me by the catwalks and I'll show you.",
+          "next": null
+        }
+      }
+    },
+    "ivo-victory": {
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "speaker": "Ivo",
+          "text": "Good bout. I set the crew log on the rail. Somebody ought to know how we used to signal the last crossing.",
+          "next": null
+        }
+      }
+    },
+    "last-watch-log": {
+      "start": "opening",
+      "nodes": {
+        "opening": {
+          "speaker": "Crew log",
+          "text": "Two lamps lit at the service yard means the crossing is clear. One lamp left at the rail means someone is still waiting.",
+          "next": null
+        }
+      }
+    }
+  },
+  "sequences": {
+    "weather-turn": [
+      {
+        "kind": "camera",
+        "target": "lamps",
+        "seconds": 0.6
+      },
+      {
+        "kind": "weather",
+        "target": "density",
+        "value": 0.68,
+        "seconds": 0.6
+      },
+      {
+        "kind": "light",
+        "target": "pier-lamp",
+        "value": 0.87,
+        "seconds": 0.65
+      },
+      {
+        "kind": "gust",
+        "value": 1.15,
+        "seconds": 0.55
+      },
+      {
+        "kind": "shake",
+        "target": "hanging-sign",
+        "value": 7,
+        "seconds": 0.4
+      },
+      {
+        "kind": "sound",
+        "target": "sound/harbor-bell.wav"
+      }
+    ],
+    "ivo-challenge": [
+      { "kind": "dialogue", "target": "ivo-warmup" },
+      { "kind": "battle", "target": "service-yard-spar" }
+    ]
+  },
+  "combat": {
+    "fighters": {
+      "courier": {
+        "name": "The Courier",
+        "entity": "player",
+        "health": 100,
+        "energy": 100,
+        "energyRegen": 7,
+        "guardScale": 0.2,
+        "evadeTime": 0.18,
+        "evadeCooldown": 0.54,
+        "moves": {
+          "deck-jab": {
+            "name": "Deck Jab",
+            "kind": "melee",
+            "damage": 10,
+            "startup": 0.08,
+            "active": 0.1,
+            "recovery": 0.14,
+            "offset": 8,
+            "offsetY": -3,
+            "reach": 40,
+            "height": 28,
+            "knockback": 116,
+            "stun": 0.17,
+            "clip": "attack"
+          },
+          "sweep": {
+            "name": "Rail Sweep",
+            "kind": "melee",
+            "damage": 16,
+            "startup": 0.1,
+            "active": 0.11,
+            "recovery": 0.2,
+            "offset": 7,
+            "offsetY": 9,
+            "reach": 45,
+            "height": 31,
+            "knockback": 190,
+            "stun": 0.22,
+            "clip": "attack2"
+          },
+          "air-cut": {
+            "name": "Crosswind",
+            "kind": "melee",
+            "damage": 14,
+            "startup": 0.08,
+            "active": 0.14,
+            "recovery": 0.16,
+            "offset": 8,
+            "offsetY": 1,
+            "reach": 44,
+            "height": 42,
+            "knockback": 130,
+            "stun": 0.18,
+            "clip": "air"
+          },
+          "signal": {
+            "name": "Amber Signal",
+            "kind": "projectile",
+            "damage": 15,
+            "startup": 0.1,
+            "active": 0.08,
+            "recovery": 0.2,
+            "offset": 19,
+            "offsetY": -4,
+            "reach": 14,
+            "height": 8,
+            "speed": 420,
+            "lifetime": 1.4,
+            "knockback": 94,
+            "stun": 0.13,
+            "clip": "throw"
+          },
+          "harbor-light": {
+            "name": "Harbor Light",
+            "kind": "projectile",
+            "damage": 28,
+            "startup": 0.19,
+            "active": 0.14,
+            "recovery": 0.24,
+            "offset": 19,
+            "offsetY": -4,
+            "reach": 33,
+            "height": 21,
+            "speed": 490,
+            "lifetime": 1.4,
+            "knockback": 238,
+            "stun": 0.28,
+            "energy": 42,
+            "clip": "special"
+          }
+        },
+        "combo": [
+          "deck-jab",
+          "sweep"
+        ],
+        "air": "air-cut",
+        "projectile": "signal",
+        "special": "harbor-light"
+      },
+      "ivo": {
+        "name": "Ivo",
+        "entity": "ivo",
+        "health": 72,
+        "energy": 100,
+        "energyRegen": 5,
+        "guardScale": 0.25,
+        "evadeTime": 0.16,
+        "evadeCooldown": 0.62,
+        "moves": {
+          "deck-jab": {
+            "name": "Deck Jab",
+            "kind": "melee",
+            "damage": 7,
+            "startup": 0.19,
+            "active": 0.1,
+            "recovery": 0.26,
+            "offset": 8,
+            "offsetY": -3,
+            "reach": 40,
+            "height": 28,
+            "knockback": 116,
+            "stun": 0.17,
+            "clip": "attack"
+          },
+          "sweep": {
+            "name": "Rail Sweep",
+            "kind": "melee",
+            "damage": 10,
+            "startup": 0.2,
+            "active": 0.11,
+            "recovery": 0.2,
+            "offset": 7,
+            "offsetY": 9,
+            "reach": 45,
+            "height": 31,
+            "knockback": 190,
+            "stun": 0.22,
+            "clip": "attack2"
+          },
+          "air-cut": {
+            "name": "Crosswind",
+            "kind": "melee",
+            "damage": 9,
+            "startup": 0.08,
+            "active": 0.14,
+            "recovery": 0.16,
+            "offset": 8,
+            "offsetY": 1,
+            "reach": 44,
+            "height": 42,
+            "knockback": 130,
+            "stun": 0.18,
+            "clip": "air"
+          },
+          "signal": {
+            "name": "Green Signal",
+            "kind": "projectile",
+            "damage": 8,
+            "startup": 0.2,
+            "active": 0.08,
+            "recovery": 0.27,
+            "offset": 19,
+            "offsetY": -4,
+            "reach": 14,
+            "height": 8,
+            "speed": 280,
+            "lifetime": 1.4,
+            "knockback": 94,
+            "stun": 0.13,
+            "clip": "throw"
+          },
+          "harbor-light": {
+            "name": "Breakwater",
+            "kind": "projectile",
+            "damage": 21,
+            "startup": 0.19,
+            "active": 0.14,
+            "recovery": 0.24,
+            "offset": 19,
+            "offsetY": -4,
+            "reach": 33,
+            "height": 21,
+            "speed": 490,
+            "lifetime": 1.4,
+            "knockback": 238,
+            "stun": 0.28,
+            "energy": 42,
+            "clip": "special"
+          }
+        },
+        "combo": [
+          "deck-jab",
+          "sweep"
+        ],
+        "air": "air-cut",
+        "projectile": "signal",
+        "special": "harbor-light"
+      }
+    },
+    "encounters": {
+      "service-yard-spar": {
+        "name": "Last Watch Spar",
+        "room": "service-yard",
+        "player": "courier",
+        "rival": "ivo",
+        "playerSpawn": "courier-mark",
+        "rivalSpawn": "ivo-mark",
+        "winFlag": "signals-earned",
+        "lossFlag": "spar-lost"
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "rooms": {
+    "avenue": {
+      "jump": false,
+      "camera": {
+        "mode": "follow",
+        "width": 450,
+        "height": 253,
+        "viewHeight": 220
+      }
+    }
+  }
+}

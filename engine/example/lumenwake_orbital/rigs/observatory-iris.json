@@ -1,0 +1,952 @@
+{
+  "version": 1,
+  "bones": [
+    {
+      "id": "hub"
+    },
+    {
+      "id": "hinge-1",
+      "parent": "hub",
+      "position": {
+        "x": 0.0,
+        "y": -16.0
+      },
+      "rotation_degrees": 0
+    },
+    {
+      "id": "hinge-2",
+      "parent": "hub",
+      "position": {
+        "x": 13.856,
+        "y": -8.0
+      },
+      "rotation_degrees": 60
+    },
+    {
+      "id": "hinge-3",
+      "parent": "hub",
+      "position": {
+        "x": 13.856,
+        "y": 8.0
+      },
+      "rotation_degrees": 120
+    },
+    {
+      "id": "hinge-4",
+      "parent": "hub",
+      "position": {
+        "x": 0.0,
+        "y": 16.0
+      },
+      "rotation_degrees": 180
+    },
+    {
+      "id": "hinge-5",
+      "parent": "hub",
+      "position": {
+        "x": -13.856,
+        "y": 8.0
+      },
+      "rotation_degrees": 240
+    },
+    {
+      "id": "hinge-6",
+      "parent": "hub",
+      "position": {
+        "x": -13.856,
+        "y": -8.0
+      },
+      "rotation_degrees": 300
+    }
+  ],
+  "parts": [
+    {
+      "id": "sunward-lens",
+      "bone": "hub",
+      "texture": "art/iris-lens.svg",
+      "size": {
+        "x": 49,
+        "y": 49
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "layer": 0
+    },
+    {
+      "id": "copper-sepal-1",
+      "bone": "hinge-1",
+      "texture": "art/iris-blade.svg",
+      "size": {
+        "x": 38,
+        "y": 34
+      },
+      "pivot": {
+        "x": 0.15789473684210525,
+        "y": 0.38235294117647056
+      },
+      "layer": 1
+    },
+    {
+      "id": "copper-sepal-2",
+      "bone": "hinge-2",
+      "texture": "art/iris-blade.svg",
+      "size": {
+        "x": 38,
+        "y": 34
+      },
+      "pivot": {
+        "x": 0.15789473684210525,
+        "y": 0.38235294117647056
+      },
+      "layer": 1
+    },
+    {
+      "id": "copper-sepal-3",
+      "bone": "hinge-3",
+      "texture": "art/iris-blade.svg",
+      "size": {
+        "x": 38,
+        "y": 34
+      },
+      "pivot": {
+        "x": 0.15789473684210525,
+        "y": 0.38235294117647056
+      },
+      "layer": 1
+    },
+    {
+      "id": "copper-sepal-4",
+      "bone": "hinge-4",
+      "texture": "art/iris-blade.svg",
+      "size": {
+        "x": 38,
+        "y": 34
+      },
+      "pivot": {
+        "x": 0.15789473684210525,
+        "y": 0.38235294117647056
+      },
+      "layer": 1
+    },
+    {
+      "id": "copper-sepal-5",
+      "bone": "hinge-5",
+      "texture": "art/iris-blade.svg",
+      "size": {
+        "x": 38,
+        "y": 34
+      },
+      "pivot": {
+        "x": 0.15789473684210525,
+        "y": 0.38235294117647056
+      },
+      "layer": 1
+    },
+    {
+      "id": "copper-sepal-6",
+      "bone": "hinge-6",
+      "texture": "art/iris-blade.svg",
+      "size": {
+        "x": 38,
+        "y": 34
+      },
+      "pivot": {
+        "x": 0.15789473684210525,
+        "y": 0.38235294117647056
+      },
+      "layer": 1
+    },
+    {
+      "id": "engraved-rim",
+      "bone": "hub",
+      "texture": "art/iris-frame.svg",
+      "size": {
+        "x": 66,
+        "y": 66
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "layer": 2
+    }
+  ],
+  "clips": {
+    "closed": {
+      "duration": 0.1,
+      "loop": false,
+      "tracks": {
+        "hinge-1": [
+          {
+            "time": 0,
+            "position": {
+              "x": 0.0,
+              "y": -16.0
+            },
+            "rotation_degrees": 0,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ],
+        "hinge-2": [
+          {
+            "time": 0,
+            "position": {
+              "x": 13.8564,
+              "y": -8.0
+            },
+            "rotation_degrees": 60,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ],
+        "hinge-3": [
+          {
+            "time": 0,
+            "position": {
+              "x": 13.8564,
+              "y": 8.0
+            },
+            "rotation_degrees": 120,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ],
+        "hinge-4": [
+          {
+            "time": 0,
+            "position": {
+              "x": 0.0,
+              "y": 16.0
+            },
+            "rotation_degrees": 180,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ],
+        "hinge-5": [
+          {
+            "time": 0,
+            "position": {
+              "x": -13.8564,
+              "y": 8.0
+            },
+            "rotation_degrees": 240,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ],
+        "hinge-6": [
+          {
+            "time": 0,
+            "position": {
+              "x": -13.8564,
+              "y": -8.0
+            },
+            "rotation_degrees": 300,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ]
+      }
+    },
+    "open": {
+      "duration": 0.64,
+      "loop": false,
+      "tracks": {
+        "hinge-1": [
+          {
+            "time": 0,
+            "position": {
+              "x": 0.0,
+              "y": -16.0
+            },
+            "rotation_degrees": 0,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": 0.0,
+              "y": -15.792
+            },
+            "rotation_degrees": 2.16,
+            "scale": {
+              "x": 1.018,
+              "y": 1.018
+            }
+          },
+          {
+            "time": 0.33,
+            "position": {
+              "x": 0.0,
+              "y": -18.756
+            },
+            "rotation_degrees": -28.62,
+            "scale": {
+              "x": 0.756,
+              "y": 0.756
+            }
+          },
+          {
+            "time": 0.54,
+            "position": {
+              "x": 0.0,
+              "y": -21.33
+            },
+            "rotation_degrees": -55.35,
+            "scale": {
+              "x": 0.528,
+              "y": 0.528
+            }
+          },
+          {
+            "time": 0.64,
+            "position": {
+              "x": 0.0,
+              "y": -21.2
+            },
+            "rotation_degrees": -54,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          }
+        ],
+        "hinge-2": [
+          {
+            "time": 0,
+            "position": {
+              "x": 13.8564,
+              "y": -8.0
+            },
+            "rotation_degrees": 60,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": 13.6763,
+              "y": -7.896
+            },
+            "rotation_degrees": 62.16,
+            "scale": {
+              "x": 1.018,
+              "y": 1.018
+            }
+          },
+          {
+            "time": 0.33,
+            "position": {
+              "x": 16.2432,
+              "y": -9.378
+            },
+            "rotation_degrees": 31.38,
+            "scale": {
+              "x": 0.756,
+              "y": 0.756
+            }
+          },
+          {
+            "time": 0.54,
+            "position": {
+              "x": 18.4723,
+              "y": -10.665
+            },
+            "rotation_degrees": 4.65,
+            "scale": {
+              "x": 0.528,
+              "y": 0.528
+            }
+          },
+          {
+            "time": 0.64,
+            "position": {
+              "x": 18.3597,
+              "y": -10.6
+            },
+            "rotation_degrees": 6,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          }
+        ],
+        "hinge-3": [
+          {
+            "time": 0,
+            "position": {
+              "x": 13.8564,
+              "y": 8.0
+            },
+            "rotation_degrees": 120,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": 13.6763,
+              "y": 7.896
+            },
+            "rotation_degrees": 122.16,
+            "scale": {
+              "x": 1.018,
+              "y": 1.018
+            }
+          },
+          {
+            "time": 0.33,
+            "position": {
+              "x": 16.2432,
+              "y": 9.378
+            },
+            "rotation_degrees": 91.38,
+            "scale": {
+              "x": 0.756,
+              "y": 0.756
+            }
+          },
+          {
+            "time": 0.54,
+            "position": {
+              "x": 18.4723,
+              "y": 10.665
+            },
+            "rotation_degrees": 64.65,
+            "scale": {
+              "x": 0.528,
+              "y": 0.528
+            }
+          },
+          {
+            "time": 0.64,
+            "position": {
+              "x": 18.3597,
+              "y": 10.6
+            },
+            "rotation_degrees": 66,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          }
+        ],
+        "hinge-4": [
+          {
+            "time": 0,
+            "position": {
+              "x": 0.0,
+              "y": 16.0
+            },
+            "rotation_degrees": 180,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": 0.0,
+              "y": 15.792
+            },
+            "rotation_degrees": 182.16,
+            "scale": {
+              "x": 1.018,
+              "y": 1.018
+            }
+          },
+          {
+            "time": 0.33,
+            "position": {
+              "x": 0.0,
+              "y": 18.756
+            },
+            "rotation_degrees": 151.38,
+            "scale": {
+              "x": 0.756,
+              "y": 0.756
+            }
+          },
+          {
+            "time": 0.54,
+            "position": {
+              "x": 0.0,
+              "y": 21.33
+            },
+            "rotation_degrees": 124.65,
+            "scale": {
+              "x": 0.528,
+              "y": 0.528
+            }
+          },
+          {
+            "time": 0.64,
+            "position": {
+              "x": 0.0,
+              "y": 21.2
+            },
+            "rotation_degrees": 126,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          }
+        ],
+        "hinge-5": [
+          {
+            "time": 0,
+            "position": {
+              "x": -13.8564,
+              "y": 8.0
+            },
+            "rotation_degrees": 240,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": -13.6763,
+              "y": 7.896
+            },
+            "rotation_degrees": 242.16,
+            "scale": {
+              "x": 1.018,
+              "y": 1.018
+            }
+          },
+          {
+            "time": 0.33,
+            "position": {
+              "x": -16.2432,
+              "y": 9.378
+            },
+            "rotation_degrees": 211.38,
+            "scale": {
+              "x": 0.756,
+              "y": 0.756
+            }
+          },
+          {
+            "time": 0.54,
+            "position": {
+              "x": -18.4723,
+              "y": 10.665
+            },
+            "rotation_degrees": 184.65,
+            "scale": {
+              "x": 0.528,
+              "y": 0.528
+            }
+          },
+          {
+            "time": 0.64,
+            "position": {
+              "x": -18.3597,
+              "y": 10.6
+            },
+            "rotation_degrees": 186,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          }
+        ],
+        "hinge-6": [
+          {
+            "time": 0,
+            "position": {
+              "x": -13.8564,
+              "y": -8.0
+            },
+            "rotation_degrees": 300,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": -13.6763,
+              "y": -7.896
+            },
+            "rotation_degrees": 302.16,
+            "scale": {
+              "x": 1.018,
+              "y": 1.018
+            }
+          },
+          {
+            "time": 0.33,
+            "position": {
+              "x": -16.2432,
+              "y": -9.378
+            },
+            "rotation_degrees": 271.38,
+            "scale": {
+              "x": 0.756,
+              "y": 0.756
+            }
+          },
+          {
+            "time": 0.54,
+            "position": {
+              "x": -18.4723,
+              "y": -10.665
+            },
+            "rotation_degrees": 244.65,
+            "scale": {
+              "x": 0.528,
+              "y": 0.528
+            }
+          },
+          {
+            "time": 0.64,
+            "position": {
+              "x": -18.3597,
+              "y": -10.6
+            },
+            "rotation_degrees": 246,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          }
+        ]
+      }
+    },
+    "close": {
+      "duration": 0.46,
+      "loop": false,
+      "tracks": {
+        "hinge-1": [
+          {
+            "time": 0,
+            "position": {
+              "x": 0.0,
+              "y": -21.2
+            },
+            "rotation_degrees": -54,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": 0.0,
+              "y": -21.096
+            },
+            "rotation_degrees": -52.92,
+            "scale": {
+              "x": 0.549,
+              "y": 0.549
+            }
+          },
+          {
+            "time": 0.34,
+            "position": {
+              "x": 0.0,
+              "y": -17.144
+            },
+            "rotation_degrees": -11.88,
+            "scale": {
+              "x": 0.899,
+              "y": 0.899
+            }
+          },
+          {
+            "time": 0.46,
+            "position": {
+              "x": 0.0,
+              "y": -16.0
+            },
+            "rotation_degrees": 0,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ],
+        "hinge-2": [
+          {
+            "time": 0,
+            "position": {
+              "x": 18.3597,
+              "y": -10.6
+            },
+            "rotation_degrees": 6,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": 18.2697,
+              "y": -10.548
+            },
+            "rotation_degrees": 7.08,
+            "scale": {
+              "x": 0.549,
+              "y": 0.549
+            }
+          },
+          {
+            "time": 0.34,
+            "position": {
+              "x": 14.8471,
+              "y": -8.572
+            },
+            "rotation_degrees": 48.12,
+            "scale": {
+              "x": 0.899,
+              "y": 0.899
+            }
+          },
+          {
+            "time": 0.46,
+            "position": {
+              "x": 13.8564,
+              "y": -8.0
+            },
+            "rotation_degrees": 60,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ],
+        "hinge-3": [
+          {
+            "time": 0,
+            "position": {
+              "x": 18.3597,
+              "y": 10.6
+            },
+            "rotation_degrees": 66,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": 18.2697,
+              "y": 10.548
+            },
+            "rotation_degrees": 67.08,
+            "scale": {
+              "x": 0.549,
+              "y": 0.549
+            }
+          },
+          {
+            "time": 0.34,
+            "position": {
+              "x": 14.8471,
+              "y": 8.572
+            },
+            "rotation_degrees": 108.12,
+            "scale": {
+              "x": 0.899,
+              "y": 0.899
+            }
+          },
+          {
+            "time": 0.46,
+            "position": {
+              "x": 13.8564,
+              "y": 8.0
+            },
+            "rotation_degrees": 120,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ],
+        "hinge-4": [
+          {
+            "time": 0,
+            "position": {
+              "x": 0.0,
+              "y": 21.2
+            },
+            "rotation_degrees": 126,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": 0.0,
+              "y": 21.096
+            },
+            "rotation_degrees": 127.08,
+            "scale": {
+              "x": 0.549,
+              "y": 0.549
+            }
+          },
+          {
+            "time": 0.34,
+            "position": {
+              "x": 0.0,
+              "y": 17.144
+            },
+            "rotation_degrees": 168.12,
+            "scale": {
+              "x": 0.899,
+              "y": 0.899
+            }
+          },
+          {
+            "time": 0.46,
+            "position": {
+              "x": 0.0,
+              "y": 16.0
+            },
+            "rotation_degrees": 180,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ],
+        "hinge-5": [
+          {
+            "time": 0,
+            "position": {
+              "x": -18.3597,
+              "y": 10.6
+            },
+            "rotation_degrees": 186,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": -18.2697,
+              "y": 10.548
+            },
+            "rotation_degrees": 187.08,
+            "scale": {
+              "x": 0.549,
+              "y": 0.549
+            }
+          },
+          {
+            "time": 0.34,
+            "position": {
+              "x": -14.8471,
+              "y": 8.572
+            },
+            "rotation_degrees": 228.12,
+            "scale": {
+              "x": 0.899,
+              "y": 0.899
+            }
+          },
+          {
+            "time": 0.46,
+            "position": {
+              "x": -13.8564,
+              "y": 8.0
+            },
+            "rotation_degrees": 240,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ],
+        "hinge-6": [
+          {
+            "time": 0,
+            "position": {
+              "x": -18.3597,
+              "y": -10.6
+            },
+            "rotation_degrees": 246,
+            "scale": {
+              "x": 0.54,
+              "y": 0.54
+            }
+          },
+          {
+            "time": 0.08,
+            "position": {
+              "x": -18.2697,
+              "y": -10.548
+            },
+            "rotation_degrees": 247.08,
+            "scale": {
+              "x": 0.549,
+              "y": 0.549
+            }
+          },
+          {
+            "time": 0.34,
+            "position": {
+              "x": -14.8471,
+              "y": -8.572
+            },
+            "rotation_degrees": 288.12,
+            "scale": {
+              "x": 0.899,
+              "y": 0.899
+            }
+          },
+          {
+            "time": 0.46,
+            "position": {
+              "x": -13.8564,
+              "y": -8.0
+            },
+            "rotation_degrees": 300,
+            "scale": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ]
+      }
+    }
+  }
+}

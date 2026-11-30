@@ -84,6 +84,7 @@ class ScreenMesh:
 
     mesh: MeshData
     _natural: tuple[int, int] = field(default=(1, 1), kw_only=True)
+    _untinted: bool = field(default=False, kw_only=True)
     texture: str | Path | TextureData | None = field(default=None, kw_only=True)
     layout: ScreenLayout = field(default_factory=ScreenLayout, kw_only=True)
 
@@ -119,18 +120,32 @@ class TextAlign(Enum):
 
 @dataclass(frozen=True, slots=True, eq=False)
 class FontAtlas:
-    """Character regions in a project texture. Glyph widths supply their advances."""
+    """Character regions in a project texture with an optional texture-to-layout scale."""
 
     texture: TextureData
     glyphs: Mapping[str, AtlasRegion]
+    scale: int = field(default=1, kw_only=True)
+    untinted: frozenset[str] = field(default_factory=frozenset, kw_only=True)
 
     def __post_init__(self) -> None:
         regions = dict(self.glyphs)
         if not regions or any(len(key) != 1 for key in regions):
             raise ValueError("Expected single characters in the font atlas")
+        if type(self.scale) is not int or self.scale < 1:
+            raise ValueError("Font atlas scale must be a positive integer")
         for region in regions.values():
             region.uv_bounds(self.texture.width, self.texture.height)
+            if region.width % self.scale or region.height % self.scale:
+                raise ValueError("Glyph dimensions must be divisible by the font atlas scale")
+        untinted = frozenset(self.untinted)
+        if untinted.difference(regions):
+            raise ValueError("Untinted glyphs must exist in the font atlas")
         object.__setattr__(self, "glyphs", MappingProxyType(regions))
+        object.__setattr__(self, "untinted", untinted)
+
+    def advance(self, character: str) -> int:
+        """Width of a glyph in layout pixels before letter spacing."""
+        return self.glyphs[character].width // self.scale
 
 
 @lru_cache(maxsize=1)
@@ -144,7 +159,7 @@ type _LabelKey = tuple[str, FontAtlas | None, int, TextAlign, int | None]
 
 @dataclass(eq=False, slots=True)
 class Label:
-    """Mutable text in atlas pixels. Wrap and align lines within wrap_width when supplied."""
+    """Mutable text in layout pixels. Wrap and align lines within wrap_width when supplied."""
 
     text: str
     font: FontAtlas | None = field(default=None, kw_only=True)
@@ -154,6 +169,7 @@ class Label:
     layout: ScreenLayout = field(default_factory=ScreenLayout, kw_only=True)
     _cached: _LabelKey | None = field(default=None, init=False, repr=False)
     _meshes: tuple[MeshData, ...] = field(default=(), init=False, repr=False)
+    _untinted_meshes: tuple[MeshData, ...] = field(default=(), init=False, repr=False)
     _size: tuple[int, int] = field(default=(1, 1), init=False, repr=False)
 
     def _key(self) -> _LabelKey:
@@ -167,14 +183,14 @@ class Label:
         glyphs = font.glyphs
         if self.wrap_width is not None and (type(self.wrap_width) is not int or self.wrap_width < 1):
             raise ValueError("Expected a positive integer wrap width")
-        if type(self.spacing) is not int or min(g.width for g in glyphs.values()) + self.spacing <= 0:
+        if type(self.spacing) is not int or min(g.width for g in glyphs.values()) // font.scale + self.spacing <= 0:
             raise ValueError("Glyph advances must be positive integers")
         missing = set(self.text).difference(glyphs, "\n")
         if missing:
             raise ValueError(f"Font has no glyph for {min(missing)!r}")
 
         def measure(line: str) -> int:
-            return sum(glyphs[ch].width for ch in line) + max(0, len(line)-1) * self.spacing
+            return sum(font.advance(ch) for ch in line) + max(0, len(line)-1) * self.spacing
 
         lines: list[str] = []
         for paragraph in self.text.split("\n"):
@@ -184,7 +200,7 @@ class Label:
             line = ""
             used = 0
             for ch in paragraph:
-                advance = glyphs[ch].width + (self.spacing if line else 0)
+                advance = font.advance(ch) + (self.spacing if line else 0)
                 if line and used + advance > self.wrap_width:
                     if ch == " ":
                         lines.append(line.rstrip(" "))
@@ -198,30 +214,34 @@ class Label:
                         lines.append(line)
                         line = ""
                     used = measure(line)
-                    if line and used + self.spacing + glyphs[ch].width > self.wrap_width:
+                    if line and used + self.spacing + font.advance(ch) > self.wrap_width:
                         lines.append(line)
                         line, used = "", 0
-                    advance = glyphs[ch].width + (self.spacing if line else 0)
+                    advance = font.advance(ch) + (self.spacing if line else 0)
                 line += ch
                 used += advance
             lines.append(line)
 
         widths = [measure(line) for line in lines]
         width = max(1, self.wrap_width or 0, *widths)
-        line_height = max(g.height for g in glyphs.values())
+        line_height = max(g.height for g in glyphs.values()) // font.scale
         height = line_height * len(lines)
         builder = MeshBuilder()
+        untinted_builder = MeshBuilder()
         for row, (line, length) in enumerate(zip(lines, widths)):
             x = (width - length) * self.align.value
             top = 0.5 - row * line_height / height
             for ch in line:
                 glyph = glyphs[ch]
-                left, right = x / width - 0.5, (x + glyph.width) / width - 0.5
-                bottom = top - glyph.height / height
-                builder.add_quad((left, top, 0), (right, top, 0), (right, bottom, 0), (left, bottom, 0),
-                                 region=glyph, texture_size=(font.texture.width, font.texture.height))
-                x += glyph.width + self.spacing
+                advance = font.advance(ch)
+                left, right = x / width - 0.5, (x + advance) / width - 0.5
+                bottom = top - (glyph.height // font.scale) / height
+                layer = untinted_builder if ch in font.untinted else builder
+                layer.add_quad((left, top, 0), (right, top, 0), (right, bottom, 0), (left, bottom, 0),
+                               region=glyph, texture_size=(font.texture.width, font.texture.height))
+                x += advance + self.spacing
         self._size, self._meshes, self._cached = (width, height), builder.build(), key
+        self._untinted_meshes = untinted_builder.build()
 
     def rectangle(self, width: int, height: int) -> tuple[float, float, float, float]:
         self._shape()
@@ -230,7 +250,8 @@ class Label:
     def _drawables(self) -> tuple[ScreenMesh, ...]:
         self._shape()
         texture = (self.font or _default_font()).texture
-        return tuple(ScreenMesh(mesh, texture=texture, layout=self.layout, _natural=self._size) for mesh in self._meshes)
+        return tuple(ScreenMesh(mesh, texture=texture, layout=self.layout, _natural=self._size, _untinted=untinted)
+                     for meshes, untinted in ((self._meshes, False), (self._untinted_meshes, True)) for mesh in meshes)
 
 
 type Overlay = Text | Image | FilledRect | ScreenMesh | Label
@@ -260,6 +281,8 @@ def _screen_uniform(item: Overlay, width: int, height: int, texture: TextureData
             natural = (item.region.width, item.region.height) if item.region else (texture.width, texture.height)
         x, y, w, h = item.layout.rectangle(width, height, natural)
         angle, tint, opacity = radians(item.layout.rotation_degrees), item.layout.tint, item.layout.opacity
+        if isinstance(item, ScreenMesh) and item._untinted:
+            tint = WHITE
         if not 0 <= opacity <= 1:
             raise ValueError("Screen opacity must be between zero and one")
     cosine, sine = cos(angle), sin(angle)

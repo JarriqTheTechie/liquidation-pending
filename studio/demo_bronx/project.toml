@@ -1,0 +1,2 @@
+scenes = ["levels/corner.json", "levels/march.json", "levels/printshop.json", "levels/rail.json", "levels/shelter.json"]
+files = ["art/crossing-veil.svg", "art/hud-38.svg", "art/hud-9mm.svg", "art/hud-tec9.svg", "art/hud-uzi.svg", "art/title.svg", "campaign.json", "game.json", "rules.json", "story.json"]

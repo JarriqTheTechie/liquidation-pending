@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "groups": [],
+  "variables": [
+    {
+      "id": "invite-ada",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "lamps-lit",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "signals-earned",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "spar-lost",
+      "type": "bool",
+      "default": false
+    }
+  ],
+  "rules": [
+    {
+      "id": "refresh-farewell",
+      "name": "Refresh the arrivals and notice",
+      "when": { "event": "room.entered" },
+      "if": {
+        "op": "eq",
+        "left": { "kind": "variable", "key": "invite-ada" },
+        "right": { "kind": "literal", "value": true }
+      },
+      "then": [
+        { "type": "object.enable", "target": "platform/ada" },
+        { "type": "object.enable", "target": "waiting/notice" }
+      ],
+      "else": [
+        { "type": "object.disable", "target": "platform/ada" },
+        { "type": "object.disable", "target": "waiting/notice" }
+      ]
+    },
+    {
+      "id": "reward-winning-spar",
+      "name": "Reveal the crew log after Ivo's spar",
+      "when": {
+        "event": "battle.won",
+        "filters": { "id": "service-yard-spar" }
+      },
+      "then": [
+        { "type": "object.enable", "target": "platform/crew-log" }
+      ]
+    },
+    {
+      "id": "show-crew-log",
+      "name": "Set the crew log by the platform rail after a win",
+      "when": { "event": "room.entered" },
+      "if": {
+        "op": "eq",
+        "left": { "kind": "variable", "key": "signals-earned" },
+        "right": { "kind": "literal", "value": true }
+      },
+      "then": [
+        { "type": "object.enable", "target": "platform/crew-log" }
+      ],
+      "else": [
+        { "type": "object.disable", "target": "platform/crew-log" }
+      ]
+    },
+    {
+      "id": "invite-ada",
+      "name": "Ask Ada to come",
+      "when": {
+        "event": "choice.selected",
+        "filters": {
+          "id": "invite"
+        }
+      },
+      "then": [
+        {
+          "type": "flag.set",
+          "target": "invite-ada"
+        },
+        {
+          "type": "object.enable",
+          "target": "platform/ada"
+        },
+        {
+          "type": "object.enable",
+          "target": "waiting/notice"
+        }
+      ]
+    },
+    {
+      "id": "quiet-goodbye",
+      "name": "Keep the farewell quiet",
+      "when": {
+        "event": "choice.selected",
+        "filters": {
+          "id": "quiet"
+        }
+      },
+      "then": [
+        {
+          "type": "flag.clear",
+          "target": "invite-ada"
+        },
+        {
+          "type": "object.disable",
+          "target": "platform/ada"
+        },
+        {
+          "type": "object.disable",
+          "target": "waiting/notice"
+        }
+      ]
+    },
+    {
+      "id": "lights-up",
+      "name": "Remember the platform lights",
+      "when": {
+        "event": "cutscene.finished",
+        "filters": {
+          "id": "weather-turn"
+        }
+      },
+      "then": [
+        {
+          "type": "flag.set",
+          "target": "lamps-lit"
+        }
+      ]
+    }
+  ],
+  "initial": {
+    "doors": {},
+    "enabled": {
+      "platform/ada": false,
+      "platform/crew-log": false,
+      "waiting/notice": false
+    }
+  },
+  "hooks": [],
+  "capabilities": [
+    "adventure",
+    "combat",
+    "weapons"
+  ],
+  "persistence": "checkpoint"
+}

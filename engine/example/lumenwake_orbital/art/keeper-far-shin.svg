@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="49" viewBox="0 0 24 49">
+<g id="piston">
+<path d="M3 4L13 0L21 5L22 11L15 20L12 40L5 46L1 41L7 17L2 11Z" fill="#172d40"/>
+<path d="M4 5L12 2L18 6L18 12L12 15L5 12Z" fill="#788484"/>
+<circle cx="11" cy="8.5" r="3" fill="#9c9d86"/>
+<path d="M10 17L15 17L11 36L5 40Z" fill="#788484"/>
+<path d="M13 18L15 17L12 30L10 31Z" fill="#9c9d86"/>
+</g>
+</svg>

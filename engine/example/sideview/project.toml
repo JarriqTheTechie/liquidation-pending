@@ -1,0 +1,2 @@
+scenes = ["levels/platform.json", "levels/waiting.json", "levels/service-yard.json"]
+files = ["game.json", "rules.json", "story.json", "sound/harbor-bell.wav"]

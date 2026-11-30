@@ -14,8 +14,7 @@ from engine import _mesh as mesh
 from engine import sdl
 from engine.assets import AssetDirectory, TextureData
 from engine.geometry import Matrix, compose
-from engine.scene import Camera, DirectionalLight, SceneManager, SceneObject, _Resident
-from engine.ui import Overlay
+from engine.scene import Camera, DirectionalLight, SceneManager, SceneObject, _Drawable, _Resident
 
 from ..renderer import _FORMATS, _SHADERS, _Draw, _ForestRenderer, _upload_mipped
 
@@ -150,7 +149,7 @@ class InspectorRenderer(_ForestRenderer):
                 )
             self._detail_bindings[key] = bindings[id(material)]
 
-    def _replace(self, objects: Sequence[SceneObject | Overlay]) -> None:
+    def _replace(self, objects: Sequence[_Drawable]) -> None:
         for obj in objects:
             if (
                 not isinstance(obj, SceneObject)

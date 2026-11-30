@@ -45,6 +45,7 @@ from engine.scene import (
     Scene,
     SceneManager,
     SceneObject,
+    _Drawable,
     _GeometryScene,
     _normal_columns,
     _Resident,
@@ -53,6 +54,7 @@ from engine.scene import (
 )
 from engine.shadows import ShadowMap
 from engine.ui import Text
+from engine.world2d import _ResolvedSprite
 
 from .foliage_texture import treeline_atlas
 from .shore_material import shore_texture
@@ -764,7 +766,7 @@ class _ForestRenderer(_GeometryScene):
         return ready.value
 
     def _stage_chunks(
-        self, objects: Sequence[SceneObject | Overlay], pending: ExitStack
+        self, objects: Sequence[_Drawable], pending: ExitStack
     ) -> None:
         entering: dict[int, PreparedMesh] = {}
         for obj in objects:
@@ -780,14 +782,14 @@ class _ForestRenderer(_GeometryScene):
             self._stream_buffers.stage(tuple(entering.values()), pending)
         )
 
-    def _replace(self, objects: Sequence[SceneObject | Overlay]) -> None:
+    def _replace(self, objects: Sequence[_Drawable]) -> None:
         # Seed the stock residency cache so the engine will bind our mip chain for
         # both passes, retain it across HUD refreshes, and release it on scene exit.
         if self._hud is not None:
-            terrain_and_plants: list[SceneObject] = []
+            terrain_and_plants: list[SceneObject | _ResolvedSprite] = []
             labels: list[Overlay] = []
             for item in objects:
-                if isinstance(item, SceneObject):
+                if isinstance(item, (SceneObject, _ResolvedSprite)):
                     terrain_and_plants.append(item)
                 else:
                     labels.append(item)
@@ -1288,6 +1290,7 @@ class _ForestRenderer(_GeometryScene):
                 )
                 api.SDL_BindGPUIndexBuffer(render_pass, self._rain_buffers.indices, 0)
                 api.SDL_DrawGPUIndexedPrimitives(render_pass, count * 6, 1, 0, 0, 0)
+        self._draw_sprites(command, render_pass)
         self._draw_overlays(command, render_pass)
         if self._hud is not None and self._hud.draws:
             self._hud.size = self.size

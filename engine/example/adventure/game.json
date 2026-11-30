@@ -1,0 +1,7 @@
+{
+  "starter": "adventure",
+  "title": "Beacon Route",
+  "artProfile": "vector",
+  "adventure": "campaign.json",
+  "saveId": "beacon-route"
+}

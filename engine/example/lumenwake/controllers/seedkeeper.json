@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "initial": "idle",
+  "inputs": {"grounded": "bool", "speed": "number", "verticalSpeed": "number"},
+  "events": ["landed", "jumped", "airBloom", "respawned"],
+  "states": {
+    "idle": "idle", "walk": "walk", "jump": "jump", "fall": "fall",
+    "land": "land", "air-bloom": "air-bloom"
+  },
+  "transitions": [
+    {"id": "restore-keeper", "from": "*", "to": "idle", "event": "respawned", "restart": true},
+    {"id": "air-bloom", "from": "*", "to": "air-bloom", "event": "airBloom", "restart": true},
+    {"id": "touchdown", "from": "*", "to": "land", "event": "landed", "restart": true},
+    {"id": "take-off", "from": "*", "to": "jump", "event": "jumped", "restart": true},
+    {"id": "bloom-rising", "from": "air-bloom", "to": "jump", "finished": true,
+     "conditions": [{"input": "verticalSpeed", "op": "<", "value": 0}]},
+    {"id": "bloom-falling", "from": "air-bloom", "to": "fall", "finished": true,
+     "conditions": [{"input": "verticalSpeed", "op": ">=", "value": 0}]},
+    {"id": "reach-apex", "from": "jump", "to": "fall",
+     "conditions": [{"input": "verticalSpeed", "op": ">=", "value": 0}]},
+    {"id": "walk-off-edge", "from": "walk", "to": "fall",
+     "conditions": [{"input": "grounded", "op": "==", "value": false}]},
+    {"id": "lose-footing", "from": "idle", "to": "fall",
+     "conditions": [{"input": "grounded", "op": "==", "value": false}]},
+    {"id": "leave-landing-edge", "from": "land", "to": "fall",
+     "conditions": [{"input": "grounded", "op": "==", "value": false}]},
+    {"id": "land-walking", "from": "land", "to": "walk", "finished": true,
+     "conditions": [{"input": "speed", "op": ">", "value": 5}]},
+    {"id": "land-standing", "from": "land", "to": "idle", "finished": true,
+     "conditions": [{"input": "speed", "op": "<=", "value": 5}]},
+    {"id": "begin-stride", "from": "idle", "to": "walk",
+     "conditions": [{"input": "speed", "op": ">", "value": 5}]},
+    {"id": "come-to-rest", "from": "walk", "to": "idle",
+     "conditions": [{"input": "speed", "op": "<=", "value": 5}]}
+  ]
+}

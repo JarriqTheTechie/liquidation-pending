@@ -129,9 +129,10 @@ class SceneFeatureTests(TestCase):
         audio = engine.Audio()
         api = Mock(spec_set=list(sdl.SDL.__annotations__))
         first, second = h.AudioStream(10), h.AudioStream(11)
-        api.SDL_OpenAudioDeviceStream.side_effect = [first, second]
-        audio._open(AssetDirectory("."))
+        api.SDL_OpenAudioDevice.return_value = 5
+        api.SDL_CreateAudioStream.side_effect = [first, second]
         with patch.object(sdl, "load", return_value=api):
+            audio._open(AssetDirectory("."))
             audio.play("first.wav")
             api.SDL_PutAudioStreamData.side_effect = RuntimeError("upload failed")
             with self.assertRaisesRegex(RuntimeError, "upload failed"):
@@ -142,3 +143,5 @@ class SceneFeatureTests(TestCase):
             audio.stop()
             self.assertEqual(api.SDL_DestroyAudioStream.call_count, 2)
             api.SDL_DestroyAudioStream.assert_called_with(first)
+            api.SDL_BindAudioStream.assert_called_once_with(5, first)
+            api.SDL_CloseAudioDevice.assert_called_once_with(5)

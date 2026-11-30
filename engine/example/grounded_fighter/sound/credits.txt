@@ -1,0 +1,11 @@
+Impact Sounds 1.0 by Kenney
+https://kenney.nl/assets/impact-sounds
+Creative Commons Zero 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The following assets were converted from Ogg Vorbis to PCM WAV.
+
+palm.wav       Audio/impactPunch_medium_000.ogg
+heavy-hit.wav  Audio/impactPunch_heavy_000.ogg
+fall.wav       Audio/impactSoft_heavy_000.ogg
+stone-hit.wav  Audio/impactMining_000.ogg

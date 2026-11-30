@@ -1,0 +1,247 @@
+{
+  "version": 1,
+  "initial": "idle",
+  "inputs": {
+    "speed": "number"
+  },
+  "events": [
+    "dodge",
+    "strike",
+    "interact"
+  ],
+  "states": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "dodge": "dodge",
+    "strike": "strike",
+    "interact": "interact"
+  },
+  "transitions": [
+    {
+      "id": "perform-dodge",
+      "from": "*",
+      "to": "dodge",
+      "event": "dodge",
+      "restart": true
+    },
+    {
+      "id": "perform-strike",
+      "from": "*",
+      "to": "strike",
+      "event": "strike",
+      "restart": true
+    },
+    {
+      "id": "perform-interact",
+      "from": "*",
+      "to": "interact",
+      "event": "interact",
+      "restart": true
+    },
+    {
+      "id": "idle-to-run",
+      "from": "idle",
+      "to": "run",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": ">",
+          "value": 125
+        }
+      ]
+    },
+    {
+      "id": "idle-to-walk",
+      "from": "idle",
+      "to": "walk",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": ">",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "id": "walk-to-idle",
+      "from": "walk",
+      "to": "idle",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": "<=",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "walk-to-run",
+      "from": "walk",
+      "to": "run",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": ">",
+          "value": 125
+        }
+      ]
+    },
+    {
+      "id": "run-to-idle",
+      "from": "run",
+      "to": "idle",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": "<=",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "run-to-walk",
+      "from": "run",
+      "to": "walk",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": "<=",
+          "value": 110
+        }
+      ]
+    },
+    {
+      "id": "dodge-to-run",
+      "from": "dodge",
+      "to": "run",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": ">",
+          "value": 125
+        }
+      ],
+      "finished": true
+    },
+    {
+      "id": "dodge-to-walk",
+      "from": "dodge",
+      "to": "walk",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": ">",
+          "value": 6
+        },
+        {
+          "input": "speed",
+          "op": "<=",
+          "value": 125
+        }
+      ],
+      "finished": true
+    },
+    {
+      "id": "dodge-to-idle",
+      "from": "dodge",
+      "to": "idle",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": "<=",
+          "value": 6
+        }
+      ],
+      "finished": true
+    },
+    {
+      "id": "strike-to-run",
+      "from": "strike",
+      "to": "run",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": ">",
+          "value": 125
+        }
+      ],
+      "finished": true
+    },
+    {
+      "id": "strike-to-walk",
+      "from": "strike",
+      "to": "walk",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": ">",
+          "value": 6
+        },
+        {
+          "input": "speed",
+          "op": "<=",
+          "value": 125
+        }
+      ],
+      "finished": true
+    },
+    {
+      "id": "strike-to-idle",
+      "from": "strike",
+      "to": "idle",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": "<=",
+          "value": 6
+        }
+      ],
+      "finished": true
+    },
+    {
+      "id": "interact-to-run",
+      "from": "interact",
+      "to": "run",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": ">",
+          "value": 125
+        }
+      ],
+      "finished": true
+    },
+    {
+      "id": "interact-to-walk",
+      "from": "interact",
+      "to": "walk",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": ">",
+          "value": 6
+        },
+        {
+          "input": "speed",
+          "op": "<=",
+          "value": 125
+        }
+      ],
+      "finished": true
+    },
+    {
+      "id": "interact-to-idle",
+      "from": "interact",
+      "to": "idle",
+      "conditions": [
+        {
+          "input": "speed",
+          "op": "<=",
+          "value": 6
+        }
+      ],
+      "finished": true
+    }
+  ]
+}

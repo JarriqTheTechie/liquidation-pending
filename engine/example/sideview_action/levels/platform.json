@@ -1,0 +1,263 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "platform",
+  "name": "Signal Pier",
+  "width": 960,
+  "height": 300,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 205,
+      "y": 206
+    },
+    {
+      "id": "from-waiting",
+      "kind": "arrival",
+      "x": 846,
+      "y": 206
+    },
+    {
+      "id": "to-waiting",
+      "kind": "door",
+      "x": 870,
+      "y": 164,
+      "width": 40,
+      "height": 66,
+      "targetLevel": "waiting",
+      "targetArrival": "from-platform"
+    },
+    {
+      "id": "pier-floor",
+      "kind": "solid",
+      "x": 0,
+      "y": 230,
+      "width": 960,
+      "height": 70
+    },
+    {
+      "id": "step-up",
+      "kind": "oneway",
+      "x": 485,
+      "y": 176,
+      "width": 144,
+      "height": 8
+    },
+    {
+      "id": "catwalk",
+      "kind": "oneway",
+      "x": 628,
+      "y": 122,
+      "width": 239,
+      "height": 9
+    }
+  ],
+  "world2d": {
+    "transforms": [
+      {
+        "position": {
+          "x": 572,
+          "y": 150
+        }
+      },
+      {
+        "position": {
+          "x": 480,
+          "y": 150
+        }
+      },
+      {
+        "position": {
+          "x": 163,
+          "y": 166
+        }
+      },
+      {
+        "position": {
+          "x": 590,
+          "y": 146
+        }
+      },
+      {
+        "position": {
+          "x": 473,
+          "y": 205
+        }
+      },
+      {
+        "position": {
+          "x": 74,
+          "y": 206
+        }
+      },
+      {
+        "position": {
+          "x": 278,
+          "y": 206
+        }
+      },
+      {
+        "position": {
+          "x": 330,
+          "y": 201
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "harbor",
+        "transform": 0,
+        "texture": "art/harbor.svg",
+        "size": {
+          "x": 1144,
+          "y": 300
+        },
+        "layer": -20
+      },
+      {
+        "kind": "sprite",
+        "name": "pier",
+        "transform": 1,
+        "texture": "art/platform.svg",
+        "size": {
+          "x": 960,
+          "y": 300
+        },
+        "layer": -10
+      },
+      {
+        "kind": "sprite",
+        "name": "wind-tree",
+        "transform": 2,
+        "texture": "art/tree.svg",
+        "size": {
+          "x": 80,
+          "y": 130
+        },
+        "layer": -5
+      },
+      {
+        "kind": "sprite",
+        "name": "hanging-sign",
+        "transform": 3,
+        "texture": "art/sign.svg",
+        "size": {
+          "x": 69,
+          "y": 44
+        },
+        "layer": -3
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "transform": 5,
+        "texture": "art/rider.png",
+        "size": {
+          "x": 32,
+          "y": 49
+        },
+        "layer": 4,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 32,
+          "height": 56
+        },
+        "clips": {
+          "idle": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.16
+              }
+            ],
+            "loop": true
+          },
+          "walk": {
+            "frames": [
+              {
+                "region": {
+                  "x": 32,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 64,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.13
+              }
+            ],
+            "loop": true
+          },
+          "jump": {
+            "frames": [
+              {
+                "region": {
+                  "x": 96,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.2
+              }
+            ],
+            "loop": true
+          }
+        },
+        "initial_clip": "idle"
+      },
+      {
+        "kind": "sprite",
+        "name": "ivo",
+        "transform": 6,
+        "texture": "art/ivo-spar.png",
+        "size": {
+          "x": 50,
+          "y": 53
+        },
+        "layer": 3,
+        "flip_x": true,
+        "sampling": "nearest",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 52,
+          "height": 60
+        }
+      }
+    ],
+    "colliders": []
+  }
+}

@@ -43,8 +43,9 @@ def _shader(api: SDL, device: h.Device, driver: str, stage: Literal["vertex", "f
         info = t.ShaderCreateInfo(
             code_size=len(data), code=c.addressof(code), entrypoint=f"{stage}_main".encode(),
             format=shader_format, stage=0 if vertex else 1,
-            num_uniform_buffers=(2 if program in ("caster", "masked_depth") else 1) if vertex else int(program == "surface"),
-            num_samplers=(2 if program in ("receiver", "surface") else 1) if not vertex else 0,
+            num_uniform_buffers=(2 if program in ("caster", "masked_depth") else 1) if vertex else
+            int(program in ("surface", "sprite", "vector")),
+            num_samplers=(2 if program in ("receiver", "surface") else 1) if not vertex and program != "vector" else 0,
         )
         return api.SDL_CreateGPUShader(device, info)
     except (OSError, RuntimeError) as error:
@@ -65,25 +66,31 @@ def create_pipeline(api: SDL, device: h.Device, window: h.Window, *, overlay: bo
 
         skin = program.startswith("skinned_")
         extended = skin or program in ("surface", "masked_depth")
-        instanced = program == "instanced"
+        instanced = program in ("instanced", "sprite", "vector")
+        instance_fields = 4 if program in ("sprite","vector") else 5
         layouts = (t.VertexBufferDescription * (2 if instanced else 1))(
             t.VertexBufferDescription(slot=0, pitch=80 if skin else 48 if extended else 44),
-            *((t.VertexBufferDescription(slot=1, pitch=80, input_rate=1),) if instanced else ()))
-        attributes = (t.VertexAttribute * (9 if instanced else 7 if skin else 5 if extended else 4))(
+            *((t.VertexBufferDescription(slot=1, pitch=16*instance_fields, input_rate=1),) if instanced else ()))
+        attributes = (t.VertexAttribute * (4 + instance_fields if instanced else 7 if skin else 5 if extended else 4))(
             t.VertexAttribute(location=0, format=FLOAT3, offset=0),
             t.VertexAttribute(location=1, format=FLOAT3, offset=12),
             t.VertexAttribute(location=2, format=FLOAT2, offset=24),
             t.VertexAttribute(location=3, format=FLOAT3, offset=32),
-            *(t.VertexAttribute(location=4+i, buffer_slot=1, format=12, offset=16*i) for i in range(5) if instanced),
+            *(t.VertexAttribute(location=4+i, buffer_slot=1, format=12, offset=16*i) for i in range(instance_fields) if instanced),
             *((t.VertexAttribute(location=4, format=9, offset=44),) if extended else ()),
             *((t.VertexAttribute(location=5, format=12, offset=48),
                t.VertexAttribute(location=6, format=12, offset=64)) if skin else ()),
         )
+        if program == "vector":
+            layouts[0].pitch = 24
+            attributes = (t.VertexAttribute * 6)(
+                t.VertexAttribute(location=0,format=FLOAT2),t.VertexAttribute(location=1,format=12,offset=8),
+                *(t.VertexAttribute(location=4+i,buffer_slot=1,format=12,offset=16*i) for i in range(4)))
         info.vertex_input_state = t.VertexInputState(layouts, len(layouts), attributes, len(attributes))
         info.rasterizer_state.enable_depth_clip = True
         info.depth_stencil_state = t.DepthStencilState(
             compare_op=2,  # SDL_GPU_COMPAREOP_LESS
-            enable_depth_test=not overlay, enable_depth_write=not (overlay or blend),
+            enable_depth_test=not (overlay or program in ("sprite", "vector")), enable_depth_write=not (overlay or blend),
         )
         color = t.ColorTargetDescription(format=color_format if color_format is not None else
                                         api.SDL_GetGPUSwapchainTextureFormat(device, window))
@@ -128,11 +135,15 @@ def upload_buffer(api: SDL, device: h.Device, usage: int, data: bytes, resources
     info = t.BufferCreateInfo(usage=usage, size=len(data))
     buffer = api.SDL_CreateGPUBuffer(device, info)
     resources.callback(api.SDL_ReleaseGPUBuffer, device, buffer)
+    write_buffer(api, device, buffer, data, cycle=False)
+    return t.BufferBinding(buffer=buffer)
+
+
+def write_buffer(api: SDL, device: h.Device, buffer: h.Buffer, data: bytes, *, cycle: bool) -> None:
     with _staged_copy(api, device, data) as (copy, staging):
         source = t.TransferBufferLocation(transfer_buffer=staging)
         destination = t.BufferRegion(buffer=buffer, size=len(data))
-        api.SDL_UploadToGPUBuffer(copy, source, destination, False)
-    return t.BufferBinding(buffer=buffer)
+        api.SDL_UploadToGPUBuffer(copy, source, destination, cycle)
 
 
 def upload_texture(api: SDL, device: h.Device, image: TextureData, resources: ExitStack) -> h.Texture:

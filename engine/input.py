@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+import ctypes as c
 from dataclasses import dataclass
 from enum import Enum, IntEnum
+from hashlib import blake2s
 from math import hypot, isfinite
 from types import MappingProxyType
 from typing import NamedTuple
 
 from . import _handles as h, sdl
+from .controller_settings import ControllerSettings
 
 
 class Key(IntEnum):
@@ -19,11 +22,15 @@ class Key(IntEnum):
     C = 6
     D = 7
     E = 8
+    F = 9
     G = 10
     I = 12
+    J = 13
     K = 14
     L = 15
+    O = 18
     P = 19
+    Q = 20
     R = 21
     S = 22
     V = 25
@@ -48,12 +55,17 @@ class Key(IntEnum):
     SPACE = 44
     MINUS = 45
     PERIOD = 55
+    F1 = 58
+    F2 = 59
+    F3 = 60
     RIGHT = 79
     LEFT = 80
     DOWN = 81
     UP = 82
     LEFT_CTRL = 224
+    LEFT_SHIFT = 225
     RIGHT_CTRL = 228
+    RIGHT_SHIFT = 229
 
 
 class MouseButton(Enum):
@@ -66,7 +78,12 @@ class GamepadButton(Enum):
     EAST = 1
     WEST = 2
     NORTH = 3
+    BACK = 4
     START = 6
+    LEFT_STICK = 7
+    RIGHT_STICK = 8
+    LEFT_SHOULDER = 9
+    RIGHT_SHOULDER = 10
     DPAD_UP = 11
     DPAD_DOWN = 12
     DPAD_LEFT = 13
@@ -77,6 +94,27 @@ class InputDevice(Enum):
     KEYBOARD = "keyboard"
     MOUSE = "mouse"
     GAMEPAD = "gamepad"
+
+
+class GamepadFamily(Enum):
+    GENERIC = "generic"
+    XBOX = "xbox"
+    PLAYSTATION = "playstation"
+    NINTENDO = "nintendo"
+
+
+_GAMEPAD_FAMILIES = {
+    2: GamepadFamily.XBOX, 3: GamepadFamily.XBOX,
+    4: GamepadFamily.PLAYSTATION, 5: GamepadFamily.PLAYSTATION, 6: GamepadFamily.PLAYSTATION,
+    7: GamepadFamily.NINTENDO, 8: GamepadFamily.NINTENDO, 9: GamepadFamily.NINTENDO, 10: GamepadFamily.NINTENDO,
+}
+_FACE_BUTTONS = (GamepadButton.SOUTH, GamepadButton.EAST, GamepadButton.WEST, GamepadButton.NORTH)
+_BUTTON_LABELS = {1: "A", 2: "B", 3: "X", 4: "Y", 5: "Cross", 6: "Circle", 7: "Square", 8: "Triangle"}
+_GAMEPAD_MENU_LABELS = {
+    3: {GamepadButton.BACK: "View", GamepadButton.START: "Menu"},
+    4: {GamepadButton.BACK: "Select", GamepadButton.START: "Start"},
+    6: {GamepadButton.BACK: "Create"},
+}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -131,6 +169,8 @@ class Keyboard:
         # pressing its second binding (e.g. Up while W is still down).
         self._presses: list[tuple[_ButtonID, frozenset[_ButtonID]]] = []
         self._draw_presses: list[tuple[_ButtonID, frozenset[_ButtonID]]] = []
+        self._releases: list[tuple[_ButtonID, frozenset[_ButtonID]]] = []
+        self._draw_releases: list[tuple[_ButtonID, frozenset[_ButtonID]]] = []
         self._reading_draw = False
         self._focused = True
 
@@ -148,6 +188,11 @@ class Keyboard:
         edges = self._draw_presses if self._reading_draw else self._presses
         return any(key in keys and previous.isdisjoint(keys) for key, previous in edges)
 
+    def released(self, *keys: Button) -> bool:
+        """True once when the last held binding in the group is released, including a quick tap."""
+        edges = self._draw_releases if self._reading_draw else self._releases
+        return any(key in keys and remaining.isdisjoint(keys) for key, remaining in edges)
+
     @contextmanager
     def _draw_input(self) -> Iterator[None]:
         self._reading_draw = True
@@ -156,6 +201,7 @@ class Keyboard:
         finally:
             self._reading_draw = False
             self._draw_presses.clear()
+            self._draw_releases.clear()
 
     def _handle(self, event: sdl.Event) -> None:
         if event.type == sdl.EVENT_WINDOW_FOCUS_LOST:
@@ -169,7 +215,11 @@ class Keyboard:
             self._press(event.keyboard.scancode)
 
     def _release(self, button: _ButtonID) -> None:
-        self._held.discard(button)
+        if button in self._held:
+            self._held.remove(button)
+            edge = (button, frozenset(self._held))
+            self._releases.append(edge)
+            self._draw_releases.append(edge)
 
     def _press(self, button: _ButtonID) -> None:
         if self._focused and button not in self._held:
@@ -181,6 +231,8 @@ class Keyboard:
     def _finish_frame(self) -> None:
         self._presses.clear()
         self._draw_presses.clear()
+        self._releases.clear()
+        self._draw_releases.clear()
 
     def _clear(self) -> None:
         self._held.clear()
@@ -321,23 +373,76 @@ def _stick(raw_x: int, raw_y: int) -> Stick:
     return Stick(x * magnitude / length, y * magnitude / length)
 
 
-class Controls(Keyboard):
-    """Keyboard, mouse, and one active SDL gamepad for a scene."""
+class GamepadState(Keyboard):
+    """Buttons and sticks from a single connected SDL gamepad."""
 
-    def __init__(self, *, mouse_look: bool = False) -> None:
+    def __init__(self, family: GamepadFamily = GamepadFamily.GENERIC,
+                 button_labels: Mapping[GamepadButton, str] | None = None) -> None:
         super().__init__()
+        self.family = family
+        self.name = "Controller"
+        self.identity: str | None = None
+        self.prompt_family: GamepadFamily | None = None
+        self.xbox_colored = True
+        self.button_labels: Mapping[GamepadButton, str] = MappingProxyType(dict(button_labels or {}))
+        self._left_neutral = self._right_neutral = False
+        self._reset_sticks()
+
+    def _clear(self) -> None:
+        super()._clear()
+        self._reset_sticks()
+
+    def _reset_sticks(self) -> None:
+        self.left_stick = self.right_stick = Stick()
+        self._motion_sticks = [Stick(), Stick()]
+
+    def _require_neutral(self) -> None:
+        self._left_neutral = self._right_neutral = False
+        self._reset_sticks()
+
+    def _sample(self, left: Stick, right: Stick) -> float:
+        if not self._left_neutral:
+            self._left_neutral = left == Stick()
+            left = Stick()
+        if not self._right_neutral:
+            self._right_neutral = right == Stick()
+            right = Stick()
+        self.left_stick, self.right_stick = left, right
+        strength = 0.
+        # Tiny changes may move the current player's actor, but should never claim shared input.
+        for index, stick in enumerate((left, right)):
+            previous = self._motion_sticks[index]
+            if hypot(stick.x, stick.y) < .2:
+                self._motion_sticks[index] = stick
+            elif (change := hypot(stick.x - previous.x, stick.y - previous.y)) >= .1:
+                self._motion_sticks[index] = stick
+                strength = max(strength, change)
+        return strength
+
+
+class Controls(Keyboard):
+    """Keyboard, mouse, and individual SDL pads with a default active pad."""
+
+    def __init__(self, *, mouse_look: bool = False, controller_settings: ControllerSettings | None = None) -> None:
+        super().__init__()
+        self.controller_settings = controller_settings or ControllerSettings.from_studio()
         self._routed: Keyboard | None = None
         self._pointer_aim = False
+        self._prompt_device: InputDevice | None = None
         self.active_device = InputDevice.KEYBOARD
         self.pointer: PointerPosition | None = None
         self.pointer_press: PointerPosition | None = None
         self.viewport = Viewport()
         self.mouse_look = mouse_look
+        self.gamepad_connected = False
         self.mouse_captured = False
         self.mouse_delta_x = self.mouse_delta_y = 0.0
         self.left_stick = Stick()
         self.right_stick = Stick()
         self._device_sticks = (Stick(), Stick())
+        self._gamepads: dict[int, GamepadState] = {}
+        self._shared_gamepad: int | None = None
+        self.gamepads: Mapping[int, GamepadState] = MappingProxyType(self._gamepads)
 
     @property
     def active_device(self) -> InputDevice:
@@ -353,9 +458,28 @@ class Controls(Keyboard):
     def aiming_with_pointer(self) -> bool:
         return self._pointer_aim and not self.mouse_captured
 
+    @property
+    def active_gamepad(self) -> GamepadState | None:
+        """The pad supplying input to games that use a single shared controller."""
+        return self._gamepads.get(self._shared_gamepad) if self._shared_gamepad is not None else None
+
+    @property
+    def prompt_device(self) -> InputDevice:
+        """Detected pad until deliberate keyboard or mouse input selects key prompts."""
+        if self.gamepad_connected and self._prompt_device in (None, InputDevice.GAMEPAD):
+            return InputDevice.GAMEPAD
+        return InputDevice.KEYBOARD
+
+    @property
+    def prompt_gamepad(self) -> GamepadState | None:
+        if self.prompt_device is InputDevice.GAMEPAD:
+            return self.active_gamepad or next(iter(self._gamepads.values()), None)
+        return None
+
     def _press(self, button: _ButtonID) -> None:
         if self._focused and button not in self._held:
             self.active_device = _device(button)
+            self._prompt_device = self.active_device
             if self._routed is not None:
                 self._routed._press(button)
         super()._press(button)
@@ -367,12 +491,12 @@ class Controls(Keyboard):
 
     @contextmanager
     def _draw_input(self) -> Iterator[None]:
-        with super()._draw_input():
-            if self._routed is None:
-                yield
-            else:
-                with self._routed._draw_input():
-                    yield
+        with super()._draw_input(), ExitStack() as inputs:
+            if self._routed is not None:
+                inputs.enter_context(self._routed._draw_input())
+            for pad in self._gamepads.values():
+                inputs.enter_context(pad._draw_input())
+            yield
 
     def _set_sticks(self, left: Stick, right: Stick) -> None:
         # A stationary stick may jitter while the player is using the mouse.
@@ -383,12 +507,15 @@ class Controls(Keyboard):
                  hypot(right.x-prior_right.x, right.y-prior_right.y)) >= 0.08:
             self._device_sticks = (left, right)
             self.active_device = InputDevice.GAMEPAD
+            self._prompt_device = InputDevice.GAMEPAD
         self.left_stick, self.right_stick = left, right
 
     def _clear(self) -> None:
         super()._clear()
         if self._routed is not None:
             self._routed._clear()
+        for pad in self._gamepads.values():
+            pad._clear()
         self.mouse_delta_x = self.mouse_delta_y = 0.0
         self.active_device = InputDevice.KEYBOARD
         self.pointer = None
@@ -400,6 +527,8 @@ class Controls(Keyboard):
         self.pointer_press = None
         if self._routed is not None:
             self._routed._finish_frame()
+        for pad in self._gamepads.values():
+            pad._finish_frame()
         self.mouse_delta_x = self.mouse_delta_y = 0.0
 
 
@@ -422,6 +551,8 @@ class InputFrame:
 
     pointer_aim: bool | None = None
     presses: tuple[tuple[Button, frozenset[Button]], ...] | None = None
+    releases: tuple[tuple[Button, frozenset[Button]], ...] | None = None
+    gamepad_connected: bool | None = None
 
     @classmethod
     def capture(cls, controls: Controls) -> InputFrame:
@@ -434,12 +565,17 @@ class InputFrame:
         held = frozenset(key for raw in controls._held if (key := button(raw)) is not None)
         edges = tuple((key, frozenset(b for raw in before if (b := button(raw)) is not None))
                       for raw_key, before in controls._presses if (key := button(raw_key)) is not None)
-        return cls(held=held, presses=edges, mouse_delta_x=controls.mouse_delta_x, mouse_delta_y=controls.mouse_delta_y,
+        releases = tuple((key, frozenset(b for raw in after if (b := button(raw)) is not None))
+                         for raw_key, after in controls._releases if (key := button(raw_key)) is not None)
+        return cls(held=held, presses=edges, releases=releases, gamepad_connected=controls.gamepad_connected,
+                   mouse_delta_x=controls.mouse_delta_x, mouse_delta_y=controls.mouse_delta_y,
                    left_stick=controls.left_stick, right_stick=controls.right_stick,
                    pointer=controls.pointer, pointer_press=controls.pointer_press, viewport=controls.viewport, active_device=controls.active_device,
                    pointer_aim=controls._pointer_aim, focused=controls.focused, mouse_captured=controls.mouse_captured)
 
     def apply(self, controls: Keyboard) -> None:
+        if isinstance(controls, Controls) and self.gamepad_connected is not None:
+            controls.gamepad_connected = self.gamepad_connected
         if isinstance(controls, Controls) and self.viewport is not None:
             controls.viewport = self.viewport
         if self.focused is not None:
@@ -458,6 +594,13 @@ class InputFrame:
             controls._release(released)
         for button in sorted(self.held, key=lambda b: (_device(b).value, b.value)):
             controls._press(button)
+        if self.releases is not None:
+            controls._releases[:] = self.releases
+            controls._draw_releases[:] = self.releases
+            if routed is not None:
+                routed._releases[:] = [(button, remaining - blocked) for button, remaining in self.releases
+                                       if button not in blocked]
+                routed._draw_releases[:] = routed._releases
         if self.presses is not None:
             controls._presses[:] = self.presses
             controls._draw_presses[:] = self.presses
@@ -482,20 +625,71 @@ class InputFrame:
                 controls.mouse_captured = self.mouse_captured
             if self.active_device is not None:
                 controls.active_device = self.active_device
+                controls._prompt_device = self.active_device
             if self.pointer_aim is not None:
                 controls._pointer_aim = self.pointer_aim
 
 
+def _describe_gamepad(api: sdl.SDL, pad: h.Gamepad, state: GamepadState, settings: ControllerSettings) -> None:
+    model = api.SDL_GetGamepadType(pad)
+    state.family = _GAMEPAD_FAMILIES.get(model, GamepadFamily.GENERIC)
+    state.prompt_family = None if settings.layout == "auto" else GamepadFamily(settings.layout)
+    state.xbox_colored = settings.xbox_style == "colored"
+    labels = dict(_GAMEPAD_MENU_LABELS.get(model, {}))
+    for button in _FACE_BUTTONS:
+        label = _BUTTON_LABELS.get(api.SDL_GetGamepadButtonLabel(pad, button.value))
+        if label:
+            labels[button] = label
+    state.button_labels = MappingProxyType(labels)
+
+    name = api.SDL_GetGamepadName(pad)
+    state.name = name.decode("utf-8", errors="replace") if isinstance(name, bytes) and name else "Controller"
+    serial = api.SDL_GetGamepadSerial(pad)
+    path = api.SDL_GetGamepadPath(pad)
+    if isinstance(serial, bytes) and serial:
+        vendor, product = api.SDL_GetGamepadVendor(pad), api.SDL_GetGamepadProduct(pad)
+        key = f"serial:{vendor:04x}:{product:04x}:".encode("ascii") + serial.lower()
+    elif isinstance(path, bytes) and path:
+        key = b"path:" + path.lower()
+    else:
+        state.identity = None
+        return
+    state.identity = blake2s(key, digest_size=16).hexdigest()
+
+
 class _InputDevices:
-    """Own native devices for one window. The most recently connected pad is active."""
+    """Own native devices and route the pad most recently used to shared controls."""
 
     def __init__(self, api: sdl.SDL, window: h.Window, controls: Controls) -> None:
         self.api = api
         self.window = window
         self.controls = controls
         self.pads: dict[int, h.Gamepad] = {}
-        self.wait_for_neutral = True
+        self._button_activity = False
         controls._focused = bool(api.SDL_GetWindowFlags(window) & sdl.WINDOW_INPUT_FOCUS)
+        count = c.c_int()
+        ids = api.SDL_GetGamepads(count)
+        if isinstance(ids, c._Pointer) and ids:
+            try:
+                for index in range(count.value):
+                    self._add_pad(ids[index])
+            finally:
+                api.SDL_free(c.cast(ids, c.c_void_p))
+
+    def _add_pad(self, device_id: int) -> None:
+        if device_id in self.pads:
+            return
+        pad = self.api.SDL_OpenGamepad(device_id)
+        if not pad:
+            return
+        self.pads[device_id] = pad
+        state = GamepadState()
+        _describe_gamepad(self.api, pad, state, self.controls.controller_settings)
+        self.controls._gamepads[device_id] = state
+        if not self.controls.gamepad_connected:
+            self.controls.gamepad_connected = True
+            self.controls._prompt_device = InputDevice.GAMEPAD
+            self._select_pad(device_id)
 
     def _capture(self, enabled: bool) -> None:
         controls = self.controls
@@ -510,31 +704,41 @@ class _InputDevices:
         for state in (controls, controls._routed):
             if state is not None:
                 state._held.difference_update(GamepadButton)
-                for edges in (state._presses, state._draw_presses):
+                for edges in (state._presses, state._draw_presses, state._releases, state._draw_releases):
                     edges[:] = [edge for edge in edges if not isinstance(edge[0], GamepadButton)]
-        self.wait_for_neutral = True
+
+    def _select_pad(self, device_id: int | None) -> None:
+        if device_id != self.controls._shared_gamepad:
+            self._reset_pad()
+            self.controls._shared_gamepad = device_id
 
     def handle(self, event: sdl.Event) -> None:
         controls = self.controls
         kind = event.type
         if kind == sdl.EVENT_GAMEPAD_ADDED:
-            device_id = event.gamepad.which
-            if device_id not in self.pads:
-                pad = self.api.SDL_OpenGamepad(device_id)
-                if pad:
-                    self._reset_pad()
-                    self.pads[device_id] = pad
+            self._add_pad(event.gamepad.which)
         elif kind == sdl.EVENT_GAMEPAD_REMOVED:
             device_id = event.gamepad.which
             if device_id in self.pads:
-                if device_id == next(reversed(self.pads)):
-                    self._reset_pad()
+                if device_id == controls._shared_gamepad:
+                    self._select_pad(None)
+                    self._button_activity = False
                     if controls.active_device is InputDevice.GAMEPAD:
                         controls.active_device = InputDevice.KEYBOARD
                 self.api.SDL_CloseGamepad(self.pads.pop(device_id))
+                controls._gamepads.pop(device_id)._clear()
+                controls.gamepad_connected = bool(self.pads)
+        elif kind == sdl.EVENT_GAMEPAD_REMAPPED:
+            device_id = event.gamepad.which
+            if device_id in self.pads:
+                _describe_gamepad(self.api, self.pads[device_id], controls._gamepads[device_id],
+                                  controls.controller_settings)
         elif kind == sdl.EVENT_WINDOW_FOCUS_LOST:
             self._capture(False)
             self._reset_pad()
+            for state in controls._gamepads.values():
+                state._require_neutral()
+            self._button_activity = False
         elif kind == sdl.EVENT_KEY_DOWN and event.keyboard.scancode == Key.ESCAPE:
             self._capture(False)
         elif kind == sdl.EVENT_WINDOW_MOUSE_LEAVE:
@@ -566,30 +770,46 @@ class _InputDevices:
             if moved:
                 controls.active_device = InputDevice.MOUSE
         elif kind in (sdl.EVENT_GAMEPAD_BUTTON_DOWN, sdl.EVENT_GAMEPAD_BUTTON_UP):
-            if not self.pads or event.gamepad.which != next(reversed(self.pads)):
+            device_id = event.gamepad.which
+            pad_state = controls._gamepads.get(device_id)
+            if pad_state is None or not controls.focused:
                 return
             try:
                 button = GamepadButton(event.gamepad_button.button)
             except ValueError:
                 return
             if kind == sdl.EVENT_GAMEPAD_BUTTON_DOWN:
+                if pad_state.held(button):
+                    return
+                self._select_pad(device_id)
+                self._button_activity = True
+                pad_state._press(button)
                 controls._press(button)
             else:
-                controls._release(button)
+                pad_state._release(button)
+                if device_id == controls._shared_gamepad:
+                    controls._release(button)
 
     def sample(self) -> None:
         if not self.controls.mouse_look:
             self._capture(False)
         if not self.pads or not self.controls._focused:
             return
-        pad = self.pads[next(reversed(self.pads))]
+        controls = self.controls
         axis = self.api.SDL_GetGamepadAxis
-        left = _stick(axis(pad, _Axis.LEFT_X), axis(pad, _Axis.LEFT_Y))
-        right = _stick(axis(pad, _Axis.RIGHT_X), axis(pad, _Axis.RIGHT_Y))
-        if self.wait_for_neutral:
-            self.wait_for_neutral = left != Stick() or right != Stick()
-            return
-        self.controls._set_sticks(left, right)
+        candidate = controls._shared_gamepad
+        best = 0.
+        for device_id, pad in self.pads.items():
+            left = _stick(axis(pad, _Axis.LEFT_X), axis(pad, _Axis.LEFT_Y))
+            right = _stick(axis(pad, _Axis.RIGHT_X), axis(pad, _Axis.RIGHT_Y))
+            strength = controls._gamepads[device_id]._sample(left, right)
+            if strength and (strength > best or strength == best and device_id == controls._shared_gamepad):
+                candidate, best = device_id, strength
+        if not self._button_activity:
+            self._select_pad(candidate)
+        self._button_activity = False
+        if owner := controls.active_gamepad:
+            controls._set_sticks(owner.left_stick, owner.right_stick)
 
     def close(self) -> None:
         try:
@@ -598,4 +818,9 @@ class _InputDevices:
             for pad in self.pads.values():
                 self.api.SDL_CloseGamepad(pad)
             self.pads.clear()
-            self._reset_pad()
+            for state in self.controls._gamepads.values():
+                state._clear()
+            self.controls._gamepads.clear()
+            self.controls.gamepad_connected = False
+            self.controls._prompt_device = None
+            self._select_pad(None)

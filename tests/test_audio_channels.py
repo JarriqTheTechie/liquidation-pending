@@ -4,11 +4,12 @@ from concurrent.futures import ThreadPoolExecutor
 import ctypes as c
 from threading import Event
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from engine import _handles as h, sdl
 from engine.assets import AssetDirectory
 from engine.audio import Audio
+from engine.geometry import Position
 
 
 class AudioChannelTests(TestCase):
@@ -16,7 +17,8 @@ class AudioChannelTests(TestCase):
         api = Mock(spec_set=list(sdl.SDL.__annotations__))
         pcm = c.create_string_buffer(b"abcd")
         music, cue = h.AudioStream(1), h.AudioStream(2)
-        api.SDL_OpenAudioDeviceStream.side_effect = [music, cue]
+        api.SDL_OpenAudioDevice.return_value = 7
+        api.SDL_CreateAudioStream.side_effect = [music, cue]
         decoding, allow_decode, refilled, closing = Event(), Event(), Event(), Event()
 
         def decode(path: bytes, spec: sdl.AudioSpec, samples: c.c_void_p, length: c.c_uint32) -> bool:
@@ -42,9 +44,9 @@ class AudioChannelTests(TestCase):
         api.SDL_GetAudioStreamQueued.return_value = 0
         api.SDL_GetAudioStreamAvailable.return_value = 0
         audio = Audio()
-        audio._open(AssetDirectory("."))
         self.addCleanup(audio._close)
         with patch.object(sdl, "load", return_value=api), ThreadPoolExecutor(2) as executor:
+            audio._open(AssetDirectory("."))
             audio.play("music.wav", loop=True, channel="music")
             play = executor.submit(audio.play, "cue.wav", channel="cue")
             try:
@@ -62,13 +64,16 @@ class AudioChannelTests(TestCase):
         self.assertEqual(api.SDL_DestroyAudioStream.call_count, 2)
         api.SDL_DestroyAudioStream.assert_any_call(music)
         api.SDL_DestroyAudioStream.assert_any_call(cue)
+        api.SDL_CloseAudioDevice.assert_called_once_with(7)
+        self.assertEqual(api.mock_calls[-1], call.SDL_CloseAudioDevice(7))
         self.assertEqual(api.SDL_free.call_count, 2)
 
     def test_loop_cache_and_one_shot_cleanup_without_render_ticks(self) -> None:
         api = Mock(spec_set=list(sdl.SDL.__annotations__))
         pcm = c.create_string_buffer(b"abcd")
-        music, cue = h.AudioStream(1), h.AudioStream(2)
-        api.SDL_OpenAudioDeviceStream.side_effect = [music, cue]
+        music, cue, after_silence = (h.AudioStream(i) for i in range(1, 4))
+        api.SDL_OpenAudioDevice.return_value = 7
+        api.SDL_CreateAudioStream.side_effect = [music, cue, after_silence]
         refilled, completed = Event(), Event()
         blocks: list[bytes] = []
 
@@ -94,9 +99,12 @@ class AudioChannelTests(TestCase):
         api.SDL_GetAudioStreamAvailable.return_value = 0
         api.SDL_DestroyAudioStream.side_effect = destroy
         audio = Audio()
-        audio._open(AssetDirectory("."))
         self.addCleanup(audio._close)
         with patch.object(sdl, "load", return_value=api):
+            audio._open(AssetDirectory("."))
+            api.SDL_OpenAudioDevice.assert_called_once_with(0xFFFFFFFF, None)
+            api.SDL_CreateAudioStream.assert_not_called()
+            api.SDL_PutAudioStreamData.assert_not_called()
             audio.play("clip.wav", loop=True, channel="ambience")
             audio.play("clip.wav", channel="cue")
             self.assertTrue(refilled.wait(2))
@@ -108,6 +116,44 @@ class AudioChannelTests(TestCase):
             audio.stop()
             api.SDL_DestroyAudioStream.assert_called_once_with(cue)
             audio.stop(channel="ambience")
-            api.SDL_DestroyAudioStream.assert_called_with(music)
+            self.assertEqual(api.SDL_DestroyAudioStream.call_args_list, [call(cue), call(music)])
+            api.SDL_CloseAudioDevice.assert_not_called()
+            audio.play("clip.wav", channel="cue")
             audio._close()
-            self.assertEqual(api.SDL_DestroyAudioStream.call_count, 2)
+            self.assertEqual(api.SDL_DestroyAudioStream.call_args_list,
+                             [call(cue), call(music), call(after_silence)])
+            self.assertEqual(api.SDL_BindAudioStream.call_args_list,
+                             [call(7, music), call(7, cue), call(7, after_silence)])
+            api.SDL_OpenAudioDevice.assert_called_once()
+            api.SDL_CloseAudioDevice.assert_called_once_with(7)
+
+    def test_missing_playback_device_is_silent_then_next_session_retries(self) -> None:
+        audio = Audio()
+        api = Mock(spec_set=list(sdl.SDL.__annotations__))
+        assets = AssetDirectory(".")
+        api.SDL_OpenAudioDevice.side_effect = [RuntimeError("No audio device"), 1, 2]
+        self.addCleanup(audio._close)
+        with patch.object(sdl, "load", return_value=api):
+            with self.assertWarnsRegex(RuntimeWarning, "No audio device"):
+                audio._open(assets)
+            audio.play("music.wav", loop=True)
+            inactive = audio.play_at("effect.wav", Position())
+            self.assertFalse(inactive.playing)
+            inactive.stop()
+            audio.stop()
+            audio._close()
+            api.SDL_OpenAudioDevice.assert_called_once()
+            api.SDL_LoadWAV.assert_not_called()
+            api.SDL_CloseAudioDevice.assert_not_called()
+
+            for expected in (1, 2):
+                audio._open(assets)
+                with self.assertRaisesRegex(RuntimeError, "already attached"):
+                    audio._open(assets)
+                audio._close()
+                audio._close()
+                api.SDL_CloseAudioDevice.assert_called_with(expected)
+            self.assertEqual(api.SDL_OpenAudioDevice.call_count, 3)
+            self.assertEqual(api.SDL_CloseAudioDevice.call_args_list, [call(1), call(2)])
+            api.SDL_CreateAudioStream.assert_not_called()
+            api.SDL_PutAudioStreamData.assert_not_called()

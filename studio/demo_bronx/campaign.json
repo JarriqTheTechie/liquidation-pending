@@ -1,0 +1,37 @@
+[
+  {
+    "id": "corner", "name": "The Corner", "seconds": 58, "weapon": "compact", "color": "#d59a63",
+    "opening": "Police shot Marcus Reid on this block. He was unarmed. Isaiah saw it.",
+    "after": "Keep the cassette with you. The march is gathering up the block.",
+    "objectives": [[255, "near", "Get the cassette off the stoop"], [735, "far", "Speak to the laundromat owner"], [1235, "near", "Check the route to the march"]],
+    "hunters": [[1100, "near"], [1590, "far"]], "supply": [1455, "far"], "attack": 9.2
+  },
+  {
+    "id": "march", "name": "The March", "seconds": 62, "weapon": "revolver", "color": "#f0b278",
+    "opening": "Neighbors march for Marcus along the avenue. At the barricade, the protest turns into a riot.",
+    "after": "The marshals are clearing a path. Wait for the print shop shutter.",
+    "objectives": [[552, "far", "Meet the march marshal"], [925, "far", "Pass behind the barricade"], [1400, "near", "Signal to the print shop"]],
+    "hunters": [[520, "near"], [980, "far"], [1660, "near"]], "supply": [770, "near"], "attack": 8.4
+  },
+  {
+    "id": "printshop", "name": "The Print Shop", "seconds": 64, "weapon": "tec", "color": "#efb574",
+    "opening": "Ruth has a blank cassette. If she can make a copy, the story has a chance to get out.",
+    "after": "Ruth is dubbing the tape. Keep the pursuers away until the copy is ready.",
+    "objectives": [[246, "near", "Hand Ruth the cassette"], [788, "far", "Restore power at the back wall"], [1305, "near", "Pick up the duplicate cassette"]],
+    "hunters": [[735, "near"], [1280, "far"], [1690, "near"]], "supply": [1425, "far"], "attack": 7.8
+  },
+  {
+    "id": "rail", "name": "Under the El", "seconds": 65, "weapon": "uzi", "color": "#9ed8cb",
+    "opening": "Ruth keeps the copy. Isaiah takes the original east beneath the elevated tracks.",
+    "after": "A freight gate is opening. Keep moving until there is room to pass.",
+    "objectives": [[644, "far", "Find the far-side passage"], [1180, "near", "Meet the courier under the lamp"], [1710, "far", "Check the freight gate"]],
+    "hunters": [[500, "near"], [950, "far"], [1340, "near"], [1750, "far"]], "supply": [882, "near"], "attack": 7.3
+  },
+  {
+    "id": "shelter", "name": "The Shelter", "seconds": 65, "weapon": "uzi", "color": "#f4c487",
+    "opening": "A community van can get Isaiah and the original tape to the radio station.",
+    "after": "The van is coming around. Stay alive and reach the lit gate when it arrives.",
+    "objectives": [[256, "near", "Confirm the ride at the shelter door"], [732, "far", "Check the service alley"], [1380, "near", "Bring the original tape to the driver"]],
+    "hunters": [[520, "near"], [930, "far"], [1340, "near"], [1715, "far"]], "supply": [1250, "far"], "attack": 6.6
+  }
+]

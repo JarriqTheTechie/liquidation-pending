@@ -1,0 +1,348 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "shelter",
+  "name": "The Shelter",
+  "width": 1920,
+  "height": 480,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 96,
+      "y": 386
+    },
+    {
+      "id": "west-edge",
+      "kind": "solid",
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 480
+    },
+    {
+      "id": "east-edge",
+      "kind": "solid",
+      "x": 1908,
+      "y": 0,
+      "width": 12,
+      "height": 480
+    },
+    {
+      "id": "near-pavement",
+      "kind": "solid",
+      "x": 0,
+      "y": 410,
+      "width": 1920,
+      "height": 70
+    },
+    {
+      "id": "far-pavement",
+      "kind": "solid",
+      "x": 0,
+      "y": 340,
+      "width": 1920,
+      "height": 70
+    }
+  ],
+  "world2d": {
+    "entities": [
+      {
+        "name": "near-streetscape",
+        "kind": "sprite",
+        "transform": 0,
+        "layer": -24,
+        "texture": "art/shelter-near.svg",
+        "size": {
+          "x": 1920,
+          "y": 480
+        },
+        "visible": true
+      },
+      {
+        "name": "far-streetscape",
+        "kind": "sprite",
+        "transform": 1,
+        "layer": -24,
+        "texture": "art/shelter-far.svg",
+        "size": {
+          "x": 1920,
+          "y": 480
+        },
+        "visible": false
+      },
+      {
+        "name": "player",
+        "kind": "rig",
+        "transform": 2,
+        "layer": 22,
+        "rig": "art/isaiah-cole.rig.json",
+        "initial_clip": "idle"
+      },
+      {
+        "name": "crossing-1-near",
+        "kind": "sprite",
+        "transform": 3,
+        "layer": 21,
+        "texture": "art/crossing.svg",
+        "size": {
+          "x": 26,
+          "y": 13
+        }
+      },
+      {
+        "name": "crossing-1-far",
+        "kind": "sprite",
+        "transform": 4,
+        "layer": 15,
+        "texture": "art/crossing.svg",
+        "size": {
+          "x": 26,
+          "y": 13
+        }
+      },
+      {
+        "name": "crossing-2-near",
+        "kind": "sprite",
+        "transform": 5,
+        "layer": 21,
+        "texture": "art/crossing.svg",
+        "size": {
+          "x": 26,
+          "y": 13
+        }
+      },
+      {
+        "name": "crossing-2-far",
+        "kind": "sprite",
+        "transform": 6,
+        "layer": 15,
+        "texture": "art/crossing.svg",
+        "size": {
+          "x": 26,
+          "y": 13
+        }
+      },
+      {
+        "name": "crossing-3-near",
+        "kind": "sprite",
+        "transform": 7,
+        "layer": 21,
+        "texture": "art/crossing.svg",
+        "size": {
+          "x": 26,
+          "y": 13
+        }
+      },
+      {
+        "name": "crossing-3-far",
+        "kind": "sprite",
+        "transform": 8,
+        "layer": 15,
+        "texture": "art/crossing.svg",
+        "size": {
+          "x": 26,
+          "y": 13
+        }
+      },
+      {
+        "name": "objective-1",
+        "kind": "sprite",
+        "transform": 9,
+        "layer": 23,
+        "texture": "art/objective.svg",
+        "size": {
+          "x": 15,
+          "y": 19
+        }
+      },
+      {
+        "name": "objective-2",
+        "kind": "sprite",
+        "transform": 10,
+        "layer": 17,
+        "texture": "art/objective.svg",
+        "size": {
+          "x": 15,
+          "y": 19
+        }
+      },
+      {
+        "name": "objective-3",
+        "kind": "sprite",
+        "transform": 11,
+        "layer": 23,
+        "texture": "art/objective.svg",
+        "size": {
+          "x": 15,
+          "y": 19
+        }
+      },
+      {
+        "name": "escape-marker",
+        "kind": "sprite",
+        "transform": 12,
+        "layer": 23,
+        "texture": "art/exit.svg",
+        "size": {
+          "x": 21,
+          "y": 22
+        }
+      },
+      {
+        "name": "pursuer-1",
+        "kind": "rig",
+        "transform": 13,
+        "layer": 22,
+        "rig": "art/pursuer.rig.json",
+        "initial_clip": "idle"
+      },
+      {
+        "name": "pursuer-2",
+        "kind": "rig",
+        "transform": 14,
+        "layer": 16,
+        "rig": "art/pursuer-alt.rig.json",
+        "initial_clip": "idle"
+      },
+      {
+        "name": "pursuer-3",
+        "kind": "rig",
+        "transform": 15,
+        "layer": 22,
+        "rig": "art/pursuer.rig.json",
+        "initial_clip": "idle"
+      },
+      {
+        "name": "pursuer-4",
+        "kind": "rig",
+        "transform": 16,
+        "layer": 16,
+        "rig": "art/pursuer-alt.rig.json",
+        "initial_clip": "idle"
+      },
+      {
+        "name": "supply-case",
+        "kind": "sprite",
+        "transform": 17,
+        "layer": 16,
+        "texture": "art/supply.svg",
+        "size": {
+          "x": 26,
+          "y": 21
+        }
+      }
+    ],
+    "transforms": [
+      {
+        "position": {
+          "x": 960.0,
+          "y": 240.0
+        }
+      },
+      {
+        "position": {
+          "x": 960.0,
+          "y": 240.0
+        }
+      },
+      {
+        "position": {
+          "x": 96,
+          "y": 386
+        }
+      },
+      {
+        "position": {
+          "x": 380,
+          "y": 403
+        }
+      },
+      {
+        "position": {
+          "x": 445,
+          "y": 333
+        }
+      },
+      {
+        "position": {
+          "x": 1040,
+          "y": 403
+        }
+      },
+      {
+        "position": {
+          "x": 1105,
+          "y": 333
+        }
+      },
+      {
+        "position": {
+          "x": 1540,
+          "y": 403
+        }
+      },
+      {
+        "position": {
+          "x": 1605,
+          "y": 333
+        }
+      },
+      {
+        "position": {
+          "x": 256,
+          "y": 357
+        }
+      },
+      {
+        "position": {
+          "x": 732,
+          "y": 287
+        }
+      },
+      {
+        "position": {
+          "x": 1380,
+          "y": 357
+        }
+      },
+      {
+        "position": {
+          "x": 1815,
+          "y": 357
+        }
+      },
+      {
+        "position": {
+          "x": 520,
+          "y": 386
+        }
+      },
+      {
+        "position": {
+          "x": 930,
+          "y": 316
+        }
+      },
+      {
+        "position": {
+          "x": 1340,
+          "y": 386
+        }
+      },
+      {
+        "position": {
+          "x": 1715,
+          "y": 316
+        }
+      },
+      {
+        "position": {
+          "x": 1250,
+          "y": 320
+        }
+      }
+    ],
+    "colliders": []
+  }
+}

@@ -1,0 +1,601 @@
+{
+  "version": 1,
+  "rooms": {
+    "corner": {
+      "jump": true,
+      "camera": {
+        "mode": "follow",
+        "x": 0,
+        "y": 0,
+        "width": 1920,
+        "height": 480,
+        "viewHeight": 220
+      },
+      "depth": {
+        "nearLayer": 22,
+        "farLayer": 16,
+        "objects": {
+          "spawn": "near",
+          "near-pavement": "near",
+          "far-pavement": "far"
+        },
+        "crossings": [
+          {
+            "id": "crossing-1",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 380,
+              "y": 410
+            },
+            "far": {
+              "x": 445,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          },
+          {
+            "id": "crossing-2",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 1040,
+              "y": 410
+            },
+            "far": {
+              "x": 1105,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          },
+          {
+            "id": "crossing-3",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 1540,
+              "y": 410
+            },
+            "far": {
+              "x": 1605,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          }
+        ]
+      },
+      "shooting": {
+        "targets": [
+          {
+            "id": "threat-1",
+            "entity": "pursuer-1",
+            "path": "near",
+            "x": 1100,
+            "y": 386,
+            "width": 22,
+            "height": 48,
+            "health": 92
+          },
+          {
+            "id": "threat-2",
+            "entity": "pursuer-2",
+            "path": "far",
+            "x": 1590,
+            "y": 316,
+            "width": 22,
+            "height": 48,
+            "health": 99
+          }
+        ],
+        "pickups": [
+          {
+            "id": "supply",
+            "path": "far",
+            "entity": "supply-case",
+            "x": 1455,
+            "y": 320,
+            "radius": 35,
+            "amount": 14
+          }
+        ]
+      }
+    },
+    "march": {
+      "jump": true,
+      "camera": {
+        "mode": "follow",
+        "x": 0,
+        "y": 0,
+        "width": 1920,
+        "height": 480,
+        "viewHeight": 220
+      },
+      "depth": {
+        "nearLayer": 22,
+        "farLayer": 16,
+        "objects": {
+          "spawn": "near",
+          "near-pavement": "near",
+          "far-pavement": "far"
+        },
+        "crossings": [
+          {
+            "id": "crossing-1",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 380,
+              "y": 410
+            },
+            "far": {
+              "x": 445,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          },
+          {
+            "id": "crossing-2",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 1040,
+              "y": 410
+            },
+            "far": {
+              "x": 1105,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          },
+          {
+            "id": "crossing-3",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 1540,
+              "y": 410
+            },
+            "far": {
+              "x": 1605,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          }
+        ]
+      },
+      "shooting": {
+        "targets": [
+          {
+            "id": "threat-1",
+            "entity": "pursuer-1",
+            "path": "near",
+            "x": 520,
+            "y": 386,
+            "width": 22,
+            "height": 48,
+            "health": 92
+          },
+          {
+            "id": "threat-2",
+            "entity": "pursuer-2",
+            "path": "far",
+            "x": 980,
+            "y": 316,
+            "width": 22,
+            "height": 48,
+            "health": 99
+          },
+          {
+            "id": "threat-3",
+            "entity": "pursuer-3",
+            "path": "near",
+            "x": 1660,
+            "y": 386,
+            "width": 22,
+            "height": 48,
+            "health": 106
+          }
+        ],
+        "pickups": [
+          {
+            "id": "supply",
+            "path": "near",
+            "entity": "supply-case",
+            "x": 770,
+            "y": 390,
+            "radius": 35,
+            "amount": 14
+          }
+        ]
+      }
+    },
+    "printshop": {
+      "jump": true,
+      "camera": {
+        "mode": "follow",
+        "x": 0,
+        "y": 0,
+        "width": 1920,
+        "height": 480,
+        "viewHeight": 220
+      },
+      "depth": {
+        "nearLayer": 22,
+        "farLayer": 16,
+        "objects": {
+          "spawn": "near",
+          "near-pavement": "near",
+          "far-pavement": "far"
+        },
+        "crossings": [
+          {
+            "id": "crossing-1",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 380,
+              "y": 410
+            },
+            "far": {
+              "x": 445,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          },
+          {
+            "id": "crossing-2",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 1040,
+              "y": 410
+            },
+            "far": {
+              "x": 1105,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          },
+          {
+            "id": "crossing-3",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 1540,
+              "y": 410
+            },
+            "far": {
+              "x": 1605,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          }
+        ]
+      },
+      "shooting": {
+        "targets": [
+          {
+            "id": "threat-1",
+            "entity": "pursuer-1",
+            "path": "near",
+            "x": 735,
+            "y": 386,
+            "width": 22,
+            "height": 48,
+            "health": 92
+          },
+          {
+            "id": "threat-2",
+            "entity": "pursuer-2",
+            "path": "far",
+            "x": 1280,
+            "y": 316,
+            "width": 22,
+            "height": 48,
+            "health": 99
+          },
+          {
+            "id": "threat-3",
+            "entity": "pursuer-3",
+            "path": "near",
+            "x": 1690,
+            "y": 386,
+            "width": 22,
+            "height": 48,
+            "health": 106
+          }
+        ],
+        "pickups": [
+          {
+            "id": "supply",
+            "path": "far",
+            "entity": "supply-case",
+            "x": 1425,
+            "y": 320,
+            "radius": 35,
+            "amount": 14
+          }
+        ]
+      }
+    },
+    "rail": {
+      "jump": true,
+      "camera": {
+        "mode": "follow",
+        "x": 0,
+        "y": 0,
+        "width": 1920,
+        "height": 480,
+        "viewHeight": 220
+      },
+      "depth": {
+        "nearLayer": 22,
+        "farLayer": 16,
+        "objects": {
+          "spawn": "near",
+          "near-pavement": "near",
+          "far-pavement": "far"
+        },
+        "crossings": [
+          {
+            "id": "crossing-1",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 380,
+              "y": 410
+            },
+            "far": {
+              "x": 445,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          },
+          {
+            "id": "crossing-2",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 1040,
+              "y": 410
+            },
+            "far": {
+              "x": 1105,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          },
+          {
+            "id": "crossing-3",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 1540,
+              "y": 410
+            },
+            "far": {
+              "x": 1605,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          }
+        ]
+      },
+      "shooting": {
+        "targets": [
+          {
+            "id": "threat-1",
+            "entity": "pursuer-1",
+            "path": "near",
+            "x": 500,
+            "y": 386,
+            "width": 22,
+            "height": 48,
+            "health": 92
+          },
+          {
+            "id": "threat-2",
+            "entity": "pursuer-2",
+            "path": "far",
+            "x": 950,
+            "y": 316,
+            "width": 22,
+            "height": 48,
+            "health": 99
+          },
+          {
+            "id": "threat-3",
+            "entity": "pursuer-3",
+            "path": "near",
+            "x": 1340,
+            "y": 386,
+            "width": 22,
+            "height": 48,
+            "health": 106
+          },
+          {
+            "id": "threat-4",
+            "entity": "pursuer-4",
+            "path": "far",
+            "x": 1750,
+            "y": 316,
+            "width": 22,
+            "height": 48,
+            "health": 113
+          }
+        ],
+        "pickups": [
+          {
+            "id": "supply",
+            "path": "near",
+            "entity": "supply-case",
+            "x": 882,
+            "y": 390,
+            "radius": 35,
+            "amount": 14
+          }
+        ]
+      }
+    },
+    "shelter": {
+      "jump": true,
+      "camera": {
+        "mode": "follow",
+        "x": 0,
+        "y": 0,
+        "width": 1920,
+        "height": 480,
+        "viewHeight": 220
+      },
+      "depth": {
+        "nearLayer": 22,
+        "farLayer": 16,
+        "objects": {
+          "spawn": "near",
+          "near-pavement": "near",
+          "far-pavement": "far"
+        },
+        "crossings": [
+          {
+            "id": "crossing-1",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 380,
+              "y": 410
+            },
+            "far": {
+              "x": 445,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          },
+          {
+            "id": "crossing-2",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 1040,
+              "y": 410
+            },
+            "far": {
+              "x": 1105,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          },
+          {
+            "id": "crossing-3",
+            "label": "Cross to the other side",
+            "near": {
+              "x": 1540,
+              "y": 410
+            },
+            "far": {
+              "x": 1605,
+              "y": 340
+            },
+            "radius": 34,
+            "seconds": 0.58
+          }
+        ]
+      },
+      "shooting": {
+        "targets": [
+          {
+            "id": "threat-1",
+            "entity": "pursuer-1",
+            "path": "near",
+            "x": 520,
+            "y": 386,
+            "width": 22,
+            "height": 48,
+            "health": 92
+          },
+          {
+            "id": "threat-2",
+            "entity": "pursuer-2",
+            "path": "far",
+            "x": 930,
+            "y": 316,
+            "width": 22,
+            "height": 48,
+            "health": 99
+          },
+          {
+            "id": "threat-3",
+            "entity": "pursuer-3",
+            "path": "near",
+            "x": 1340,
+            "y": 386,
+            "width": 22,
+            "height": 48,
+            "health": 106
+          },
+          {
+            "id": "threat-4",
+            "entity": "pursuer-4",
+            "path": "far",
+            "x": 1715,
+            "y": 316,
+            "width": 22,
+            "height": 48,
+            "health": 113
+          }
+        ],
+        "pickups": [
+          {
+            "id": "supply",
+            "path": "far",
+            "entity": "supply-case",
+            "x": 1250,
+            "y": 320,
+            "radius": 35,
+            "amount": 14
+          }
+        ]
+      }
+    }
+  },
+  "shooter": {
+    "startingWeapon": "compact",
+    "weapons": {
+      "compact": {
+        "name": "9mm compact",
+        "damage": 34,
+        "range": 408,
+        "magazine": 9,
+        "reserve": 20,
+        "reloadSeconds": 1.1,
+        "fireInterval": 0.24
+      },
+      "revolver": {
+        "name": ".38 revolver",
+        "damage": 55,
+        "range": 430,
+        "magazine": 6,
+        "reserve": 18,
+        "reloadSeconds": 1.36,
+        "fireInterval": 0.43
+      },
+      "tec": {
+        "name": "TEC-9",
+        "damage": 26,
+        "range": 335,
+        "magazine": 16,
+        "reserve": 27,
+        "reloadSeconds": 1.3,
+        "fireInterval": 0.14
+      },
+      "uzi": {
+        "name": "Uzi",
+        "damage": 29,
+        "range": 345,
+        "magazine": 18,
+        "reserve": 35,
+        "reloadSeconds": 1.23,
+        "fireInterval": 0.12
+      }
+    }
+  }
+}

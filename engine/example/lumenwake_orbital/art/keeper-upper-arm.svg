@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="26" height="48" viewBox="0 0 26 48">
+<g id="upper-arm">
+<path d="M3 8Q10 -2 21 5L25 16L17 41L6 47L2 38L7 18Z" fill="#21384b"/>
+<path d="M4 9Q10 1 19 6L21 13L14 19L5 17Z" fill="#d6a76d"/>
+<path d="M9 19L19 17L14 36L7 40Z" fill="#80a798"/>
+<circle cx="12" cy="11" r="4" fill="#f7d896"/>
+</g>
+</svg>

@@ -19,8 +19,7 @@ from engine.assets import AssetDirectory
 from engine.audio import Audio
 from engine.geometry import Matrix, compose, pose_matrix
 from engine.input import Controls
-from engine.scene import (Camera, Scene, SceneManager, SceneObject, _GeometryScene, _UploadedMesh, _normal_columns)
-from engine.ui import Overlay
+from engine.scene import (Camera, Scene, SceneManager, SceneObject, _Drawable, _GeometryScene, _UploadedMesh, _normal_columns)
 
 
 class Surface(IntEnum):
@@ -176,7 +175,7 @@ class PortRenderer(_GeometryScene):
         self._push_contacts = c.CFUNCTYPE(None, h.CommandBuffer, c.c_uint32, c.c_void_p, c.c_uint32)(
             ("SDL_PushGPUFragmentUniformData", cast(c.CDLL, api)))
 
-    def _replace(self, objects: Sequence[SceneObject | Overlay]) -> None:
+    def _replace(self, objects: Sequence[_Drawable]) -> None:
         super()._replace(objects)
         # The engine owns GPU residency. Reuse metadata only while its exact upload
         # is live. HUD label edits can revise the scene without changing city draws.
@@ -278,6 +277,7 @@ class PortRenderer(_GeometryScene):
                 api.SDL_BindGPUIndexBuffer(render_pass, buffers.indices, 0)
                 api.SDL_PushGPUVertexUniformData(command, 0, draw.uniform, c.sizeof(draw.uniform))
                 api.SDL_DrawGPUIndexedPrimitives(render_pass, buffers.index_count, 1, 0, 0, 0)
+        self._draw_sprites(command, render_pass)
         self._draw_overlays(command, render_pass)
 
 

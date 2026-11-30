@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="168" viewBox="0 0 112 168">
+<g id="stepped-portal">
+<path d="M4 166V147H11V75Q12 46 31 33V23H43V14H50V5H62V14H69V23H81V33Q101 52 101 74V147H108V166Z" fill="#172a3e"/>
+<path d="M13 150V74Q15 50 37 36V29H47V20H52V12H60V20H65V29H75V36Q97 51 97 76V150H89V78Q88 57 68 46L56 35L44 46Q24 58 23 78V150Z" fill="#c19364"/>
+<path d="M26 150V79Q26 60 47 46L56 39L66 48Q87 61 86 80V150Z" fill="#235667"/>
+<path d="M22 148V76Q24 51 43 42L56 29L69 42Q91 53 91 77V148 M30 148V79 Q30 64 49 50L56 44L63 50Q82 63 82 79V148" fill="none" stroke="#efd09b" stroke-width="1.8"/>
+<path d="M36 145V83Q36 70 46 64L55 54V146Z" fill="#224454"/>
+<path d="M58 146V55L69 64Q78 73 77 82V146Z" fill="#345d67"/>
+<path d="M38 115L55 97 M58 97L76 113 M38 120L55 103 M58 103L75 119" fill="none" stroke="#b3a280" stroke-width="1.8"/>
+<path d="M 56 66 l 7.5 12 -7.5 12 -7.5 -12 Z" fill="#e7bd76"/>
+<path d="M 56 71 l 3.5 7 -3.5 7 -3.5 -7 Z" fill="#83dec7"/>
+<path d="M9 149H103V155H108V162H111V166H1V162H5V155H9Z" fill="#716e65"/>
+<path d="M8 155H103 M3 163H110" fill="none" stroke="#e8c18c" stroke-width="2"/>
+</g>
+</svg>

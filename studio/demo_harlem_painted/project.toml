@@ -1,0 +1,2 @@
+scenes = ["levels/avenue.json"]
+files = ["game.json", "rules.json", "story.json", "art/avenue.png", "art/isaiah-poses.png"]

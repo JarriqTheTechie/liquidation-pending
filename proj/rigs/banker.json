@@ -1,0 +1,1072 @@
+{
+  "version": 1,
+  "bones": [
+    {
+      "id": "hips",
+      "position": {
+        "x": 0,
+        "y": 6
+      }
+    },
+    {
+      "id": "leg-left",
+      "parent": "hips",
+      "position": {
+        "x": -4,
+        "y": 0
+      }
+    },
+    {
+      "id": "leg-right",
+      "parent": "hips",
+      "position": {
+        "x": 4,
+        "y": 0
+      }
+    },
+    {
+      "id": "body",
+      "parent": "hips",
+      "position": {
+        "x": 0,
+        "y": -15
+      }
+    },
+    {
+      "id": "arm-left",
+      "parent": "body",
+      "position": {
+        "x": -7,
+        "y": 3
+      }
+    },
+    {
+      "id": "arm-right",
+      "parent": "body",
+      "position": {
+        "x": 7,
+        "y": 3
+      }
+    },
+    {
+      "id": "head",
+      "parent": "body",
+      "position": {
+        "x": 0,
+        "y": -3
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "leg-left",
+      "bone": "leg-left",
+      "texture": "art/banker-leg.svg",
+      "size": {
+        "x": 6,
+        "y": 12
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.05
+      },
+      "layer": 0
+    },
+    {
+      "id": "leg-right",
+      "bone": "leg-right",
+      "texture": "art/banker-leg.svg",
+      "size": {
+        "x": 6,
+        "y": 12
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.05
+      },
+      "layer": 0
+    },
+    {
+      "id": "arm-left",
+      "bone": "arm-left",
+      "texture": "art/banker-arm.svg",
+      "size": {
+        "x": 6.4,
+        "y": 14
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.05
+      },
+      "layer": 1
+    },
+    {
+      "id": "body",
+      "bone": "body",
+      "texture": "art/banker-body.svg",
+      "size": {
+        "x": 17,
+        "y": 18
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.07
+      },
+      "layer": 2
+    },
+    {
+      "id": "arm-right",
+      "bone": "arm-right",
+      "texture": "art/banker-arm.svg",
+      "size": {
+        "x": 6.4,
+        "y": 14
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.05
+      },
+      "layer": 3
+    },
+    {
+      "id": "head",
+      "bone": "head",
+      "texture": "art/banker-head.svg",
+      "size": {
+        "x": 13,
+        "y": 15
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.65
+      },
+      "layer": 4
+    }
+  ],
+  "clips": {
+    "idle": {
+      "duration": 1.8,
+      "loop": true,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.22,
+            "rotation_degrees": -0.3
+          },
+          {
+            "time": 0.67,
+            "rotation_degrees": -2.4
+          },
+          {
+            "time": 0.84,
+            "rotation_degrees": -2.6
+          },
+          {
+            "time": 1.31,
+            "rotation_degrees": -0.8
+          },
+          {
+            "time": 1.64,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 1.8,
+            "rotation_degrees": 0
+          }
+        ],
+        "head": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.3,
+            "rotation_degrees": 0.2
+          },
+          {
+            "time": 0.78,
+            "rotation_degrees": 1.5
+          },
+          {
+            "time": 0.96,
+            "rotation_degrees": 1.6
+          },
+          {
+            "time": 1.46,
+            "rotation_degrees": 0.3
+          },
+          {
+            "time": 1.8,
+            "rotation_degrees": 0
+          }
+        ],
+        "arm-left": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.26,
+            "rotation_degrees": 0.2
+          },
+          {
+            "time": 0.79,
+            "rotation_degrees": 3.8
+          },
+          {
+            "time": 0.94,
+            "rotation_degrees": 4
+          },
+          {
+            "time": 1.47,
+            "rotation_degrees": 0.6
+          },
+          {
+            "time": 1.8,
+            "rotation_degrees": 0
+          }
+        ],
+        "arm-right": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.32,
+            "rotation_degrees": -0.2
+          },
+          {
+            "time": 0.85,
+            "rotation_degrees": -2.9
+          },
+          {
+            "time": 1.02,
+            "rotation_degrees": -3
+          },
+          {
+            "time": 1.53,
+            "rotation_degrees": -0.4
+          },
+          {
+            "time": 1.8,
+            "rotation_degrees": 0
+          }
+        ]
+      }
+    },
+    "walk": {
+      "duration": 0.58,
+      "loop": true,
+      "tracks": {
+        "leg-left": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.1,
+            "rotation_degrees": -21
+          },
+          {
+            "time": 0.14,
+            "rotation_degrees": -24
+          },
+          {
+            "time": 0.2,
+            "rotation_degrees": -18
+          },
+          {
+            "time": 0.39,
+            "rotation_degrees": 22
+          },
+          {
+            "time": 0.45,
+            "rotation_degrees": 26
+          },
+          {
+            "time": 0.58,
+            "rotation_degrees": 0
+          }
+        ],
+        "leg-right": [
+          {
+            "time": 0,
+            "rotation_degrees": 1
+          },
+          {
+            "time": 0.1,
+            "rotation_degrees": 22
+          },
+          {
+            "time": 0.16,
+            "rotation_degrees": 26
+          },
+          {
+            "time": 0.29,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.39,
+            "rotation_degrees": -21
+          },
+          {
+            "time": 0.43,
+            "rotation_degrees": -24
+          },
+          {
+            "time": 0.58,
+            "rotation_degrees": 1
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "rotation_degrees": 2.4
+          },
+          {
+            "time": 0.105,
+            "rotation_degrees": 0.7
+          },
+          {
+            "time": 0.165,
+            "rotation_degrees": 0.3
+          },
+          {
+            "time": 0.255,
+            "rotation_degrees": 2.9
+          },
+          {
+            "time": 0.4,
+            "rotation_degrees": 5.2
+          },
+          {
+            "time": 0.455,
+            "rotation_degrees": 5
+          },
+          {
+            "time": 0.58,
+            "rotation_degrees": 2.4
+          }
+        ],
+        "head": [
+          {
+            "time": 0,
+            "rotation_degrees": -1.4
+          },
+          {
+            "time": 0.145,
+            "rotation_degrees": -0.3
+          },
+          {
+            "time": 0.19,
+            "rotation_degrees": -0.2
+          },
+          {
+            "time": 0.32,
+            "rotation_degrees": -1.9
+          },
+          {
+            "time": 0.435,
+            "rotation_degrees": -3.4
+          },
+          {
+            "time": 0.49,
+            "rotation_degrees": -3.2
+          },
+          {
+            "time": 0.58,
+            "rotation_degrees": -1.4
+          }
+        ],
+        "arm-left": [
+          {
+            "time": 0,
+            "rotation_degrees": -4
+          },
+          {
+            "time": 0.12,
+            "rotation_degrees": 14
+          },
+          {
+            "time": 0.17,
+            "rotation_degrees": 17
+          },
+          {
+            "time": 0.23,
+            "rotation_degrees": 13
+          },
+          {
+            "time": 0.415,
+            "rotation_degrees": -19
+          },
+          {
+            "time": 0.465,
+            "rotation_degrees": -21
+          },
+          {
+            "time": 0.58,
+            "rotation_degrees": -4
+          }
+        ],
+        "arm-right": [
+          {
+            "time": 0,
+            "rotation_degrees": 3
+          },
+          {
+            "time": 0.125,
+            "rotation_degrees": -18
+          },
+          {
+            "time": 0.175,
+            "rotation_degrees": -21
+          },
+          {
+            "time": 0.24,
+            "rotation_degrees": -16
+          },
+          {
+            "time": 0.415,
+            "rotation_degrees": 17
+          },
+          {
+            "time": 0.47,
+            "rotation_degrees": 19
+          },
+          {
+            "time": 0.58,
+            "rotation_degrees": 3
+          }
+        ]
+      }
+    },
+    "run": {
+      "duration": 0.36,
+      "loop": true,
+      "tracks": {
+        "leg-left": [
+          {
+            "time": 0,
+            "rotation_degrees": -3
+          },
+          {
+            "time": 0.062,
+            "rotation_degrees": -34
+          },
+          {
+            "time": 0.084,
+            "rotation_degrees": -39
+          },
+          {
+            "time": 0.12,
+            "rotation_degrees": -25
+          },
+          {
+            "time": 0.24,
+            "rotation_degrees": 40
+          },
+          {
+            "time": 0.273,
+            "rotation_degrees": 43
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": -3
+          }
+        ],
+        "leg-right": [
+          {
+            "time": 0,
+            "rotation_degrees": 7
+          },
+          {
+            "time": 0.06,
+            "rotation_degrees": 40
+          },
+          {
+            "time": 0.093,
+            "rotation_degrees": 43
+          },
+          {
+            "time": 0.18,
+            "rotation_degrees": -3
+          },
+          {
+            "time": 0.242,
+            "rotation_degrees": -34
+          },
+          {
+            "time": 0.264,
+            "rotation_degrees": -39
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": 7
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "rotation_degrees": 10
+          },
+          {
+            "time": 0.07,
+            "rotation_degrees": 6.5
+          },
+          {
+            "time": 0.106,
+            "rotation_degrees": 12
+          },
+          {
+            "time": 0.18,
+            "rotation_degrees": 10
+          },
+          {
+            "time": 0.25,
+            "rotation_degrees": 6.5
+          },
+          {
+            "time": 0.286,
+            "rotation_degrees": 12
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": 10
+          }
+        ],
+        "head": [
+          {
+            "time": 0,
+            "rotation_degrees": -7
+          },
+          {
+            "time": 0.08,
+            "rotation_degrees": -4.5
+          },
+          {
+            "time": 0.125,
+            "rotation_degrees": -8.5
+          },
+          {
+            "time": 0.18,
+            "rotation_degrees": -7
+          },
+          {
+            "time": 0.26,
+            "rotation_degrees": -4.5
+          },
+          {
+            "time": 0.305,
+            "rotation_degrees": -8.5
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": -7
+          }
+        ],
+        "arm-left": [
+          {
+            "time": 0,
+            "rotation_degrees": -13
+          },
+          {
+            "time": 0.076,
+            "rotation_degrees": 21
+          },
+          {
+            "time": 0.105,
+            "rotation_degrees": 25
+          },
+          {
+            "time": 0.15,
+            "rotation_degrees": 8
+          },
+          {
+            "time": 0.254,
+            "rotation_degrees": -45
+          },
+          {
+            "time": 0.286,
+            "rotation_degrees": -47
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": -13
+          }
+        ],
+        "arm-right": [
+          {
+            "time": 0,
+            "rotation_degrees": -7
+          },
+          {
+            "time": 0.075,
+            "rotation_degrees": -45
+          },
+          {
+            "time": 0.104,
+            "rotation_degrees": -49
+          },
+          {
+            "time": 0.15,
+            "rotation_degrees": -32
+          },
+          {
+            "time": 0.256,
+            "rotation_degrees": 23
+          },
+          {
+            "time": 0.285,
+            "rotation_degrees": 27
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": -7
+          }
+        ]
+      }
+    },
+    "dodge": {
+      "duration": 0.34,
+      "loop": false,
+      "tracks": {
+        "hips": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.049,
+            "rotation_degrees": 3
+          },
+          {
+            "time": 0.105,
+            "rotation_degrees": -7
+          },
+          {
+            "time": 0.137,
+            "rotation_degrees": -8
+          },
+          {
+            "time": 0.216,
+            "rotation_degrees": -4
+          },
+          {
+            "time": 0.283,
+            "rotation_degrees": 1
+          },
+          {
+            "time": 0.34,
+            "rotation_degrees": 0
+          }
+        ],
+        "leg-left": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.049,
+            "rotation_degrees": -3
+          },
+          {
+            "time": 0.105,
+            "rotation_degrees": 7
+          },
+          {
+            "time": 0.137,
+            "rotation_degrees": 8
+          },
+          {
+            "time": 0.216,
+            "rotation_degrees": 4
+          },
+          {
+            "time": 0.283,
+            "rotation_degrees": -1
+          },
+          {
+            "time": 0.34,
+            "rotation_degrees": 0
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.044,
+            "rotation_degrees": 5
+          },
+          {
+            "time": 0.104,
+            "rotation_degrees": -20
+          },
+          {
+            "time": 0.141,
+            "rotation_degrees": -25
+          },
+          {
+            "time": 0.187,
+            "rotation_degrees": -23
+          },
+          {
+            "time": 0.274,
+            "rotation_degrees": 4
+          },
+          {
+            "time": 0.34,
+            "rotation_degrees": 0
+          }
+        ],
+        "head": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.038,
+            "rotation_degrees": -3
+          },
+          {
+            "time": 0.092,
+            "rotation_degrees": 1
+          },
+          {
+            "time": 0.147,
+            "rotation_degrees": 13
+          },
+          {
+            "time": 0.203,
+            "rotation_degrees": 15
+          },
+          {
+            "time": 0.285,
+            "rotation_degrees": -3
+          },
+          {
+            "time": 0.34,
+            "rotation_degrees": 0
+          }
+        ],
+        "arm-left": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.053,
+            "rotation_degrees": -4
+          },
+          {
+            "time": 0.112,
+            "rotation_degrees": 18
+          },
+          {
+            "time": 0.161,
+            "rotation_degrees": 40
+          },
+          {
+            "time": 0.209,
+            "rotation_degrees": 35
+          },
+          {
+            "time": 0.296,
+            "rotation_degrees": -4
+          },
+          {
+            "time": 0.34,
+            "rotation_degrees": 0
+          }
+        ],
+        "arm-right": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.055,
+            "rotation_degrees": -9
+          },
+          {
+            "time": 0.123,
+            "rotation_degrees": -33
+          },
+          {
+            "time": 0.178,
+            "rotation_degrees": -42
+          },
+          {
+            "time": 0.226,
+            "rotation_degrees": -28
+          },
+          {
+            "time": 0.305,
+            "rotation_degrees": 3
+          },
+          {
+            "time": 0.34,
+            "rotation_degrees": 0
+          }
+        ]
+      }
+    },
+    "strike": {
+      "duration": 0.35,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.065,
+            "rotation_degrees": -9
+          },
+          {
+            "time": 0.105,
+            "rotation_degrees": -11
+          },
+          {
+            "time": 0.157,
+            "rotation_degrees": 15
+          },
+          {
+            "time": 0.18,
+            "rotation_degrees": 17
+          },
+          {
+            "time": 0.28,
+            "rotation_degrees": -2
+          },
+          {
+            "time": 0.35,
+            "rotation_degrees": 0
+          }
+        ],
+        "arm-right": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.075,
+            "rotation_degrees": 23
+          },
+          {
+            "time": 0.112,
+            "rotation_degrees": 28
+          },
+          {
+            "time": 0.164,
+            "rotation_degrees": -101
+          },
+          {
+            "time": 0.184,
+            "rotation_degrees": -103
+          },
+          {
+            "time": 0.294,
+            "rotation_degrees": 5
+          },
+          {
+            "time": 0.35,
+            "rotation_degrees": 0
+          }
+        ],
+        "arm-left": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.086,
+            "rotation_degrees": -17
+          },
+          {
+            "time": 0.119,
+            "rotation_degrees": -19
+          },
+          {
+            "time": 0.173,
+            "rotation_degrees": 21
+          },
+          {
+            "time": 0.202,
+            "rotation_degrees": 24
+          },
+          {
+            "time": 0.295,
+            "rotation_degrees": -3
+          },
+          {
+            "time": 0.35,
+            "rotation_degrees": 0
+          }
+        ],
+        "head": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.079,
+            "rotation_degrees": 5
+          },
+          {
+            "time": 0.121,
+            "rotation_degrees": 6
+          },
+          {
+            "time": 0.165,
+            "rotation_degrees": -11
+          },
+          {
+            "time": 0.204,
+            "rotation_degrees": -9
+          },
+          {
+            "time": 0.295,
+            "rotation_degrees": 1
+          },
+          {
+            "time": 0.35,
+            "rotation_degrees": 0
+          }
+        ]
+      }
+    },
+    "interact": {
+      "duration": 0.55,
+      "loop": false,
+      "tracks": {
+        "head": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.065,
+            "rotation_degrees": 5
+          },
+          {
+            "time": 0.13,
+            "rotation_degrees": 8
+          },
+          {
+            "time": 0.23,
+            "rotation_degrees": 4
+          },
+          {
+            "time": 0.34,
+            "rotation_degrees": 4
+          },
+          {
+            "time": 0.47,
+            "rotation_degrees": -1
+          },
+          {
+            "time": 0.55,
+            "rotation_degrees": 0
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.065,
+            "rotation_degrees": -1.5
+          },
+          {
+            "time": 0.18,
+            "rotation_degrees": 5
+          },
+          {
+            "time": 0.245,
+            "rotation_degrees": 7
+          },
+          {
+            "time": 0.32,
+            "rotation_degrees": 6.5
+          },
+          {
+            "time": 0.465,
+            "rotation_degrees": 0.8
+          },
+          {
+            "time": 0.55,
+            "rotation_degrees": 0
+          }
+        ],
+        "arm-right": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.07,
+            "rotation_degrees": 4
+          },
+          {
+            "time": 0.205,
+            "rotation_degrees": -64
+          },
+          {
+            "time": 0.26,
+            "rotation_degrees": -52
+          },
+          {
+            "time": 0.302,
+            "rotation_degrees": -60
+          },
+          {
+            "time": 0.475,
+            "rotation_degrees": -4
+          },
+          {
+            "time": 0.55,
+            "rotation_degrees": 0
+          }
+        ],
+        "arm-left": [
+          {
+            "time": 0,
+            "rotation_degrees": 0
+          },
+          {
+            "time": 0.095,
+            "rotation_degrees": -2
+          },
+          {
+            "time": 0.223,
+            "rotation_degrees": 8
+          },
+          {
+            "time": 0.284,
+            "rotation_degrees": 10
+          },
+          {
+            "time": 0.394,
+            "rotation_degrees": 4
+          },
+          {
+            "time": 0.492,
+            "rotation_degrees": -0.8
+          },
+          {
+            "time": 0.55,
+            "rotation_degrees": 0
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,320 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+<defs>
+<linearGradient id="estuary" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#091730"/>
+<stop offset="0.37" stop-color="#17465e"/>
+<stop offset="0.73" stop-color="#599a9e"/>
+<stop offset="1" stop-color="#e7bd8b"/>
+</linearGradient>
+<linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#589f9d"/>
+<stop offset="0.44" stop-color="#286575"/>
+<stop offset="1" stop-color="#122e4b"/>
+</linearGradient>
+<linearGradient id="turbine-metal" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#f4d39a"/>
+<stop offset="0.38" stop-color="#b47b50"/>
+<stop offset="0.65" stop-color="#5d5960"/>
+<stop offset="1" stop-color="#826451"/>
+</linearGradient>
+<linearGradient id="glazing" x1="0" y1="0" x2="0.6" y2="1">
+<stop offset="0" stop-color="#26465d"/>
+<stop offset="0.67" stop-color="#85c6bc"/>
+<stop offset="1" stop-color="#f5d7a7"/>
+</linearGradient>
+</defs>
+<g id="tidal-sky">
+<rect x="0" y="0" width="960" height="540" fill="url(#estuary)"/>
+</g>
+<g id="star-map">
+<path d="M 461.76 204.22 l 2.358 3.93 -2.358 3.93 -2.358 -3.93 Z" fill="#87b7b7"/>
+<circle cx="59.72" cy="203.81" r="0.72" fill="#87b7b7"/>
+<circle cx="728.77" cy="223.8" r="0.47" fill="#87b7b7"/>
+<circle cx="853.68" cy="190.21" r="1.29" fill="#87b7b7"/>
+<circle cx="950.53" cy="149.68" r="0.93" fill="#87b7b7"/>
+<circle cx="83.46" cy="172.91" r="1.87" fill="#87b7b7"/>
+<circle cx="85.67" cy="31.08" r="0.9" fill="#87b7b7"/>
+<circle cx="239.55" cy="340.64" r="1.33" fill="#87b7b7"/>
+<circle cx="199.47" cy="169.06" r="1.63" fill="#87b7b7"/>
+<path d="M 387.6 94.03 l 1.584 2.64 -1.584 2.64 -1.584 -2.64 Z" fill="#87b7b7"/>
+<circle cx="680.33" cy="20.51" r="0.74" fill="#87b7b7"/>
+<circle cx="592.2" cy="45.39" r="1.69" fill="#87b7b7"/>
+<circle cx="925.74" cy="233.64" r="1.68" fill="#87b7b7"/>
+<circle cx="157.28" cy="57.31" r="0.96" fill="#87b7b7"/>
+<circle cx="242.73" cy="195.67" r="1.64" fill="#87b7b7"/>
+<circle cx="577.08" cy="342.41" r="0.98" fill="#87b7b7"/>
+<circle cx="524.08" cy="103.82" r="1.51" fill="#87b7b7"/>
+<circle cx="546.68" cy="268.54" r="1.14" fill="#87b7b7"/>
+<path d="M 49.86 155.01999999999998 l 1.9440000000000002 3.24 -1.9440000000000002 3.24 -1.9440000000000002 -3.24 Z" fill="#87b7b7"/>
+<circle cx="257.85" cy="41.5" r="0.79" fill="#87b7b7"/>
+<circle cx="64.65" cy="325.59" r="1.8" fill="#87b7b7"/>
+<circle cx="606.03" cy="213.33" r="0.9" fill="#87b7b7"/>
+<circle cx="534.65" cy="253.06" r="0.55" fill="#87b7b7"/>
+<circle cx="76.3" cy="68.85" r="1.07" fill="#87b7b7"/>
+<circle cx="954.29" cy="270.7" r="0.5" fill="#87b7b7"/>
+<circle cx="660.74" cy="339.77" r="1.67" fill="#87b7b7"/>
+<circle cx="870.83" cy="70.51" r="1.24" fill="#87b7b7"/>
+<path d="M 407.04 313.35 l 3.384 5.64 -3.384 5.64 -3.384 -5.64 Z" fill="#87b7b7"/>
+<circle cx="346.21" cy="162.14" r="1.71" fill="#87b7b7"/>
+<circle cx="167.76" cy="207.68" r="1.68" fill="#87b7b7"/>
+<circle cx="778.71" cy="252.73" r="1.34" fill="#87b7b7"/>
+<circle cx="351.75" cy="27.16" r="0.82" fill="#87b7b7"/>
+<circle cx="463.18" cy="309" r="1.84" fill="#87b7b7"/>
+<circle cx="354.13" cy="174.33" r="1.49" fill="#87b7b7"/>
+<circle cx="156.93" cy="180.04" r="1.35" fill="#87b7b7"/>
+<circle cx="438.23" cy="341.32" r="1.8" fill="#87b7b7"/>
+<path d="M 199.09 172.96 l 1.764 2.94 -1.764 2.94 -1.764 -2.94 Z" fill="#87b7b7"/>
+<circle cx="102.68" cy="339.55" r="0.52" fill="#87b7b7"/>
+<circle cx="65.16" cy="71.45" r="1.49" fill="#87b7b7"/>
+<circle cx="689.05" cy="269.54" r="0.52" fill="#87b7b7"/>
+<circle cx="3.93" cy="343.45" r="1.03" fill="#87b7b7"/>
+</g>
+<g id="morning-orbit">
+<circle cx="741" cy="119" r="58" fill="#d7c398"/>
+<circle cx="741" cy="119" r="68" fill="none" stroke="#9dbcb2" stroke-width="1"/>
+<path d="M632 140 Q762 127 841 86 Q789 128 632 140Z" fill="#a5c3b5"/>
+</g>
+<g id="tidal-vault">
+<path d="M0 540 V268 L93 265 121 248 239 253 336 227 441 246 531 216 644 244 709 215 789 222 850 193 960 217 V540Z" fill="#407d89"/>
+<path d="M0 540 V307 Q91 285 206 296 L271 275 378 290 489 263 559 268 602 251 682 267 758 245 859 260 960 237 V540Z" fill="#539397"/>
+<g transform="translate(386 248) scale(1)">
+<path d="M0 132 V30 H6.24 V20 H11.7 V10 H16.77 V0 H22.229999999999997 V10 H27.299999999999997 V20 H32.76 V30 H39 V132Z" fill="#44858b"/>
+<path d="M19.5 5 L21.840000000000003 10 V132 H19.5Z" fill="#76b0aa"/>
+<rect x="7.800000000000001" y="35" width="1.3650000000000002" height="52.800000000000004" fill="#a1c4b3"/>
+</g>
+<g transform="translate(495 236) scale(1)">
+<path d="M0 132 V30 H6.24 V20 H11.7 V10 H16.77 V0 H22.229999999999997 V10 H27.299999999999997 V20 H32.76 V30 H39 V132Z" fill="#44858b"/>
+<path d="M19.5 5 L21.840000000000003 10 V132 H19.5Z" fill="#76b0aa"/>
+<rect x="7.800000000000001" y="35" width="1.3650000000000002" height="52.800000000000004" fill="#a1c4b3"/>
+</g>
+<g transform="translate(604 224) scale(1)">
+<path d="M0 132 V30 H6.24 V20 H11.7 V10 H16.77 V0 H22.229999999999997 V10 H27.299999999999997 V20 H32.76 V30 H39 V132Z" fill="#44858b"/>
+<path d="M19.5 5 L21.840000000000003 10 V132 H19.5Z" fill="#76b0aa"/>
+<rect x="7.800000000000001" y="35" width="1.3650000000000002" height="52.800000000000004" fill="#a1c4b3"/>
+</g>
+<g transform="translate(713 248) scale(1)">
+<path d="M0 132 V30 H6.24 V20 H11.7 V10 H16.77 V0 H22.229999999999997 V10 H27.299999999999997 V20 H32.76 V30 H39 V132Z" fill="#44858b"/>
+<path d="M19.5 5 L21.840000000000003 10 V132 H19.5Z" fill="#76b0aa"/>
+<rect x="7.800000000000001" y="35" width="1.3650000000000002" height="52.800000000000004" fill="#a1c4b3"/>
+</g>
+<g transform="translate(822 236) scale(1)">
+<path d="M0 132 V30 H6.24 V20 H11.7 V10 H16.77 V0 H22.229999999999997 V10 H27.299999999999997 V20 H32.76 V30 H39 V132Z" fill="#44858b"/>
+<path d="M19.5 5 L21.840000000000003 10 V132 H19.5Z" fill="#76b0aa"/>
+<rect x="7.800000000000001" y="35" width="1.3650000000000002" height="52.800000000000004" fill="#a1c4b3"/>
+</g>
+<g transform="translate(931 224) scale(1)">
+<path d="M0 132 V30 H6.24 V20 H11.7 V10 H16.77 V0 H22.229999999999997 V10 H27.299999999999997 V20 H32.76 V30 H39 V132Z" fill="#44858b"/>
+<path d="M19.5 5 L21.840000000000003 10 V132 H19.5Z" fill="#76b0aa"/>
+<rect x="7.800000000000001" y="35" width="1.3650000000000002" height="52.800000000000004" fill="#a1c4b3"/>
+</g>
+<path d="M419 374 V264 Q468 135 513 263 V375 h-7 V265 Q468 161 427 265 V374Z" fill="#4c8b90"/>
+<path d="M424 275 Q466 133 511 270" fill="none" stroke="#a2c7b8" stroke-width="2"/>
+<path d="M525 374 V264 Q574 135 619 263 V375 h-7 V265 Q574 161 533 265 V374Z" fill="#4c8b90"/>
+<path d="M530 275 Q572 133 617 270" fill="none" stroke="#a2c7b8" stroke-width="2"/>
+<path d="M631 374 V264 Q680 135 725 263 V375 h-7 V265 Q680 161 639 265 V374Z" fill="#4c8b90"/>
+<path d="M636 275 Q678 133 723 270" fill="none" stroke="#a2c7b8" stroke-width="2"/>
+<path d="M737 374 V264 Q786 135 831 263 V375 h-7 V265 Q786 161 745 265 V374Z" fill="#4c8b90"/>
+<path d="M742 275 Q784 133 829 270" fill="none" stroke="#a2c7b8" stroke-width="2"/>
+<path d="M843 374 V264 Q892 135 937 263 V375 h-7 V265 Q892 161 851 265 V374Z" fill="#4c8b90"/>
+<path d="M848 275 Q890 133 935 270" fill="none" stroke="#a2c7b8" stroke-width="2"/>
+<path d="M949 374 V264 Q998 135 1043 263 V375 h-7 V265 Q998 161 957 265 V374Z" fill="#4c8b90"/>
+<path d="M954 275 Q996 133 1041 270" fill="none" stroke="#a2c7b8" stroke-width="2"/>
+<path d="M0 338 L960 302 V312 L0 354Z" fill="#81b0a4"/>
+<path d="M0 368 L960 331 V338 L0 378Z" fill="#4d8d91"/>
+</g>
+<g id="stepped-pump-hall">
+<path d="M-38 299 V100 L-3 67 V42 H36 V26 H86 V8 H157 V20 H183 V37 H219 L256 70 V100H220L199 77H172V62H109V68H76V82H49L21 117V318Z" fill="url(#turbine-metal)"/>
+<path d="M-10 249 V127L39 81H64 M1 111L39 71H75V58H98V47H161V55H183" fill="#263b4b"/>
+<path d="M405 -12 L438 0 489 48H539 L561 72H601 L620 96H960 V107H611L589 83H554L531 60H483L419 1Z" fill="#435361"/>
+<path d="M396 -8 L475 67H524L548 90H584L608 113H960" fill="none" stroke="#d0ac79" stroke-width="2"/>
+<path d="M0 323 L164 301 272 319 437 307 V329L0 364Z" fill="#335969"/>
+</g>
+<g id="turbine-gantry">
+<path d="M199 385 L193 229 H219 L243 376 H257 L250 189 H272 L296 371 L321 372 L341 212 H358 L349 383Z" fill="#4a595f"/>
+<path d="M207 375 L205 240 M259 367 L257 229 M341 364 L352 239" fill="none" stroke="#d2a678" stroke-width="3"/>
+<path d="M92 374 Q201 323 360 337 L419 357 423 374 378 357 317 364 218 352 125 386Z" fill="#597679"/>
+</g>
+<g id="tide-intake-turbine" transform="translate(217 137) scale(1.03)">
+<circle cx="0" cy="0" r="150" fill="#303d50"/>
+<circle cx="0" cy="0" r="143" fill="url(#turbine-metal)"/>
+<circle cx="0" cy="0" r="129" fill="#152f43"/>
+<circle cx="0" cy="0" r="146" fill="none" stroke="#e0bc87" stroke-width="2"/>
+<circle cx="0" cy="0" r="136" fill="none" stroke="#514657" stroke-width="3"/>
+<circle cx="0" cy="0" r="124" fill="none" stroke="#ba976f" stroke-width="2"/>
+<circle cx="0" cy="0" r="109" fill="none" stroke="#587a7f" stroke-width="1"/>
+<g id="turbine-vane-1" transform="rotate(0 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-2" transform="rotate(30 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-3" transform="rotate(60 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-4" transform="rotate(90 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-5" transform="rotate(120 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-6" transform="rotate(150 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-7" transform="rotate(180 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-8" transform="rotate(210 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-9" transform="rotate(240 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-10" transform="rotate(270 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-11" transform="rotate(300 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<g id="turbine-vane-12" transform="rotate(330 0 0)">
+<path d="M-4 -30 C-27 -51 -44 -86 -26 -115 Q2 -127 32 -114 C1 -104 1 -64 12 -32Z" fill="#83938b"/>
+<path d="M-26 -115 Q1 -126 32 -114 C4 -109 -7 -94 -9 -72 Q-20 -99 -26 -115Z" fill="#bdaf91"/>
+<path d="M-25 -113 C-36 -79 -14 -55 -4 -36" fill="none" stroke="#d9c4a1" stroke-width="1.6"/>
+</g>
+<circle cx="0" cy="0" r="37" fill="#292e40"/>
+<circle cx="0" cy="0" r="31" fill="none" stroke="#c49b70" stroke-width="6"/>
+<circle cx="0" cy="0" r="22" fill="#497682"/>
+<path d="M 0 -21 l 13 21 -13 21 -13 -21 Z" fill="#e3c88e"/>
+<g transform="rotate(0 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(15 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(30 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(45 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(60 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(75 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(90 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(105 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(120 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(135 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(150 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(165 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(180 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(195 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(210 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(225 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(240 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(255 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(270 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(285 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(300 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(315 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(330 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+<g transform="rotate(345 0 0)">
+<circle cx="0" cy="-135" r="2.6" fill="#f4d19b"/>
+</g>
+</g>
+<g id="overhead-brass-ribs">
+<path d="M0 0 H960V11H668Q547 24 432 106L422 101 Q516 32 594 8H497Q407 21 334 74L324 66 Q389 18 451 0Z" fill="#183448"/>
+<path d="M960 53 Q761 51 606 199 L596 196 Q754 30 960 37Z" fill="#304f60"/>
+<path d="M960 47 Q771 40 604 198" fill="none" stroke="#b8a37e" stroke-width="2"/>
+</g>
+<g id="tidal-pool">
+<path d="M0 376 Q196 353 360 370 T682 363 Q786 370 960 351V540H0Z" fill="url(#water)"/>
+<path d="M-25 380 h65 l-9 2 h-46Z" fill="#92b9a4"/>
+<path d="M112 397 h82 l-9 2 h-63Z" fill="#4c8a92"/>
+<path d="M249 414 h99 l-9 2 h-80Z" fill="#4c8a92"/>
+<path d="M386 431 h116 l-9 2 h-97Z" fill="#92b9a4"/>
+<path d="M523 448 h67 l-9 2 h-48Z" fill="#4c8a92"/>
+<path d="M660 465 h84 l-9 2 h-65Z" fill="#4c8a92"/>
+<path d="M-3 482 h101 l-9 2 h-82Z" fill="#92b9a4"/>
+<path d="M134 499 h118 l-9 2 h-99Z" fill="#4c8a92"/>
+<path d="M271 516 h69 l-9 2 h-50Z" fill="#4c8a92"/>
+<path d="M408 389 h86 l-9 2 h-67Z" fill="#92b9a4"/>
+<path d="M545 406 h103 l-9 2 h-84Z" fill="#4c8a92"/>
+<path d="M682 423 h120 l-9 2 h-101Z" fill="#4c8a92"/>
+<path d="M19 440 h71 l-9 2 h-52Z" fill="#92b9a4"/>
+<path d="M156 457 h88 l-9 2 h-69Z" fill="#4c8a92"/>
+<path d="M293 474 h105 l-9 2 h-86Z" fill="#4c8a92"/>
+<path d="M430 491 h122 l-9 2 h-103Z" fill="#92b9a4"/>
+<path d="M567 508 h73 l-9 2 h-54Z" fill="#4c8a92"/>
+<path d="M704 381 h90 l-9 2 h-71Z" fill="#4c8a92"/>
+<path d="M41 398 h107 l-9 2 h-88Z" fill="#92b9a4"/>
+<path d="M178 415 h124 l-9 2 h-105Z" fill="#4c8a92"/>
+<path d="M315 432 h75 l-9 2 h-56Z" fill="#4c8a92"/>
+<path d="M452 449 h92 l-9 2 h-73Z" fill="#92b9a4"/>
+<path d="M589 466 h109 l-9 2 h-90Z" fill="#4c8a92"/>
+<path d="M726 483 h126 l-9 2 h-107Z" fill="#4c8a92"/>
+<path d="M63 500 h77 l-9 2 h-58Z" fill="#92b9a4"/>
+<path d="M200 517 h94 l-9 2 h-75Z" fill="#4c8a92"/>
+<path d="M337 390 h111 l-9 2 h-92Z" fill="#4c8a92"/>
+<path d="M474 407 h128 l-9 2 h-109Z" fill="#92b9a4"/>
+<path d="M11 447 Q147 423 301 435 Q171 439 0 470Z" fill="#3b7d87"/>
+<path d="M619 433Q758 404 960 415V423Q778 411 619 436Z" fill="#7da9a0"/>
+</g>
+</svg>

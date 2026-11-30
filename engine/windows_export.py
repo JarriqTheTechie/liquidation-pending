@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 from zipfile import ZipFile
 
-from .native import COLLISION_LIBRARY
+from .native import COLLISION_LIBRARY, VECTOR_LIBRARY
 from .project import project_manifest
 
 
@@ -47,7 +47,9 @@ def _install_engine(destination: Path) -> None:
     shaders = package / "shaders"
     stages = {"vertex", "fragment"} | {p.stem for p in shaders.iterdir() if p.suffix in {".dxil", ".spv"}}
     required = [shaders / f"{stage}.{suffix}" for stage in sorted(stages) for suffix in ("dxil", "spv")]
-    required += [package / ".native" / "SDL3.dll", package / ".native" / "LICENSE.txt", COLLISION_LIBRARY]
+    required += [package / ".native" / "SDL3.dll", package / ".native" / "LICENSE.txt", COLLISION_LIBRARY, VECTOR_LIBRARY]
+    required.append(package / "control_art" / "default.svg")
+    required += [package / "native" / "vector_vendor" / library / "LICENSE.txt" for library in ("nanosvg", "libtess2")]
     for source in [*package.glob("*.py"), *(package / "native").glob("*.py"), *required]:
         target = destination / source.relative_to(package)
         target.parent.mkdir(parents=True, exist_ok=True)

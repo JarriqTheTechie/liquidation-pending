@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="102" viewBox="0 0 132 102">
+<g id="hinged-crest">
+<path d="M55 60Q25 46 5 14Q33 17 49 28Q46 15 43 4Q66 13 85 35L93 59Z" fill="#192b42"/>
+<path d="M51 48Q26 35 11 18Q30 21 50 32L46 10Q62 16 77 35Z" fill="#d7a56f"/>
+<path d="M20 23L51 40L53 44Z" fill="#f5d398"/>
+</g>
+<g id="visor">
+<path d="M44 47Q71 24 110 36L121 50L117 73L102 83L92 95L66 100L45 85L37 71Z" fill="#11263a"/>
+<path d="M69 68Q89 49 118 49L113 64L97 70L88 82L77 85Z" fill="#30566a"/>
+<path d="M83 68L96 58L113 53L106 64L96 70Z" fill="#8be9ce"/>
+<path d="M94 64L107 58L105 61L96 67Z" fill="#fff2bb"/>
+<path d="M65 79L78 92L92 90" fill="none" stroke="#bc8b57" stroke-width="2"/>
+</g>
+<path d="M23 69Q30 45 53 32Q73 22 91 24Q112 25 130 38Q110 39 96 50Q77 62 69 78L58 95Q52 87 47 78L29 83Z" fill="#f3d39b" id="hood-shell" stroke="#172c40" stroke-width="4" stroke-linejoin="round"/>
+<g id="brass-facets">
+<path d="M28 68Q44 39 76 30L92 28Q65 42 47 68L33 77Z" fill="#fff0c5"/>
+<path d="M53 74Q75 42 113 36Q82 55 68 74L58 90Z" fill="#b39070"/>
+<path d="M31 70Q51 41 82 31 M64 69Q80 47 103 39" fill="none" stroke="#b48c62" stroke-width="1.7"/>
+<path d="M39 66L48 70L42 77L34 74Z" fill="#304657"/>
+<circle cx="42" cy="71" r="2" fill="#e6ad65"/>
+</g>
+</svg>

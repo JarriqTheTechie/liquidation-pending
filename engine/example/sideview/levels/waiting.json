@@ -1,0 +1,199 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "waiting",
+  "name": "Waiting Room",
+  "width": 560,
+  "height": 300,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 122,
+      "y": 206
+    },
+    {
+      "id": "from-platform",
+      "kind": "arrival",
+      "x": 121,
+      "y": 206
+    },
+    {
+      "id": "to-platform",
+      "kind": "door",
+      "x": 46,
+      "y": 164,
+      "width": 40,
+      "height": 66,
+      "targetLevel": "platform",
+      "targetArrival": "from-waiting"
+    },
+    {
+      "id": "floor",
+      "kind": "solid",
+      "x": 0,
+      "y": 230,
+      "width": 560,
+      "height": 70
+    }
+  ],
+  "world2d": {
+    "transforms": [
+      {
+        "position": {
+          "x": 280,
+          "y": 150
+        }
+      },
+      {
+        "position": {
+          "x": 359,
+          "y": 205
+        }
+      },
+      {
+        "position": {
+          "x": 438,
+          "y": 185
+        }
+      },
+      {
+        "position": {
+          "x": 122,
+          "y": 206
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "waiting-room",
+        "transform": 0,
+        "texture": "art/waiting-room.svg",
+        "size": {
+          "x": 560,
+          "y": 300
+        },
+        "layer": -20
+      },
+      {
+        "kind": "sprite",
+        "name": "mara",
+        "transform": 1,
+        "texture": "art/clerk.png",
+        "size": {
+          "x": 32,
+          "y": 49
+        },
+        "layer": 3,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 32,
+          "height": 56
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "notice",
+        "transform": 2,
+        "texture": "art/notice.svg",
+        "size": {
+          "x": 25,
+          "y": 31
+        },
+        "layer": 1
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "transform": 3,
+        "texture": "art/rider.png",
+        "size": {
+          "x": 32,
+          "y": 49
+        },
+        "layer": 4,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 32,
+          "height": 56
+        },
+        "clips": {
+          "idle": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.16
+              }
+            ],
+            "loop": true
+          },
+          "walk": {
+            "frames": [
+              {
+                "region": {
+                  "x": 32,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 64,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.13
+              }
+            ],
+            "loop": true
+          },
+          "jump": {
+            "frames": [
+              {
+                "region": {
+                  "x": 96,
+                  "y": 0,
+                  "width": 32,
+                  "height": 56
+                },
+                "seconds": 0.2
+              }
+            ],
+            "loop": true
+          }
+        },
+        "initial_clip": "idle"
+      }
+    ],
+    "colliders": []
+  }
+}

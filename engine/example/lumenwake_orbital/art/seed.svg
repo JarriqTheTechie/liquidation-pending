@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="84" viewBox="0 0 64 84">
+<defs>
+<linearGradient id="nectar" x1="0" y1="0" x2="0.8" y2="1">
+<stop offset="0" stop-color="#feea9d"/>
+<stop offset="0.45" stop-color="#f6ab52"/>
+<stop offset="1" stop-color="#f27d4c"/>
+</linearGradient>
+</defs>
+<g id="lumen-capsule">
+<path d="M33 1 Q35 13 46 21 Q59 33 56 51 Q54 67 32 80 Q10 68 8 51Q6 34 19 22Q30 12 33 1Z" fill="#2a3540"/>
+<path d="M33 7Q38 20 45 26Q63 50 42 66L32 75L20 64Q4 47 20 29Q31 16 33 7Z" fill="url(#nectar)"/>
+<path d="M32 16Q14 39 20 54Q24 62 32 65Q22 44 33 29Z" fill="#fff3ad"/>
+<path d="M32 66Q50 54 47 36Q57 50 44 64L32 74Z" fill="#bd7047"/>
+<path d="M16 29Q8 54 32 71Q57 53 49 29 M32 71V77" fill="none" stroke="#83594c" stroke-width="2.1"/>
+<path d="M 35 30 l 7 12 -7 12 -7 -12 Z" fill="#fff9c9"/>
+</g>
+</svg>

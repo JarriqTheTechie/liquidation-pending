@@ -1,0 +1,629 @@
+{
+  "version": 1,
+  "rooms": {
+    "kiln-yard": {
+      "jump": true,
+      "camera": {
+        "mode": "fixed",
+        "width": 640,
+        "height": 360
+      }
+    }
+  },
+  "conversations": {},
+  "sequences": {},
+  "combat": {
+    "fighters": {
+      "tess": {
+        "name": "Tess",
+        "entity": "player",
+        "health": 110,
+        "meter": 100,
+        "moves": {
+          "palm": {
+            "clip": "palm",
+            "damage": 9,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 5,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 4,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 11,
+                    "y": -24,
+                    "width": 40,
+                    "height": 27
+                  }
+                ],
+                "effect": "spark",
+                "hitstop": 3,
+                "sound": "sound/palm.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 11,
+                "pose": 2
+              }
+            ],
+            "name": "Kiln palm",
+            "stun": 0.33,
+            "knockback": 77,
+            "cancels": {
+              "heavy": "uppercut",
+              "special": "stoke"
+            }
+          },
+          "uppercut": {
+            "clip": "uppercut",
+            "damage": 16,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 7,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 5,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 8,
+                    "y": -54,
+                    "width": 42,
+                    "height": 64
+                  }
+                ],
+                "effect": "slash",
+                "hitstop": 3,
+                "sound": "sound/heavy-hit.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 15,
+                "pose": 2
+              }
+            ],
+            "name": "Rising elbow",
+            "guardLevel": "high",
+            "launchY": 282,
+            "stun": 0.36,
+            "knockback": 86
+          },
+          "sweep": {
+            "clip": "sweep",
+            "damage": 10,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 7,
+                "pose": 0,
+                "hurtboxes": [
+                  {
+                    "x": -15,
+                    "y": -12,
+                    "width": 30,
+                    "height": 47
+                  }
+                ]
+              },
+              {
+                "phase": "active",
+                "ticks": 5,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 8,
+                    "y": 11,
+                    "width": 53,
+                    "height": 25
+                  }
+                ],
+                "effect": "dust",
+                "hitstop": 3,
+                "hurtboxes": [
+                  {
+                    "x": -15,
+                    "y": -12,
+                    "width": 30,
+                    "height": 47
+                  }
+                ],
+                "sound": "sound/fall.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 13,
+                "pose": 2,
+                "hurtboxes": [
+                  {
+                    "x": -15,
+                    "y": -12,
+                    "width": 30,
+                    "height": 47
+                  }
+                ]
+              }
+            ],
+            "name": "Low kiln sweep",
+            "guardLevel": "low",
+            "stun": 0.18,
+            "knockback": 91
+          },
+          "air-heel": {
+            "clip": "air-heel",
+            "damage": 11,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 5,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 6,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 10,
+                    "y": -17,
+                    "width": 55,
+                    "height": 43
+                  }
+                ],
+                "effect": "spark",
+                "hitstop": 3,
+                "sound": "sound/heavy-hit.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 12,
+                "pose": 2
+              }
+            ],
+            "name": "Air heel",
+            "guardLevel": "high",
+            "stun": 0.24,
+            "knockback": 99
+          },
+          "clinch": {
+            "clip": "throw",
+            "damage": 14,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 6,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 3,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 7,
+                    "y": -23,
+                    "width": 33,
+                    "height": 55
+                  }
+                ],
+                "effect": "dust",
+                "hitstop": 3,
+                "sound": "sound/fall.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 14,
+                "pose": 2
+              }
+            ],
+            "name": "Clinch throw",
+            "kind": "throw",
+            "reach": 36,
+            "stun": 0.27,
+            "knockback": 128
+          },
+          "ember": {
+            "clip": "shot",
+            "damage": 11,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 12,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 4,
+                "pose": 1
+              },
+              {
+                "phase": "recovery",
+                "ticks": 20,
+                "pose": 2
+              }
+            ],
+            "name": "Ember shot",
+            "kind": "projectile",
+            "speed": 472,
+            "reach": 32,
+            "height": 19,
+            "offset": 21,
+            "offsetY": -12,
+            "stun": 0.21
+          },
+          "stoke": {
+            "clip": "stoke",
+            "damage": 27,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 7,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 6,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 5,
+                    "y": -29,
+                    "width": 70,
+                    "height": 58
+                  }
+                ],
+                "effect": "slash",
+                "hitstop": 3,
+                "sound": "sound/heavy-hit.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 22,
+                "pose": 2
+              }
+            ],
+            "name": "Kiln burst",
+            "meterCost": 50,
+            "stun": 0.38,
+            "knockback": 161,
+            "launchY": 150
+          }
+        },
+        "combo": [
+          "palm"
+        ],
+        "heavy": "uppercut",
+        "low": "sweep",
+        "air": "air-heel",
+        "airHeavy": "air-heel",
+        "throw": "clinch",
+        "projectile": "ember",
+        "special": "stoke"
+      },
+      "bram": {
+        "name": "Bram",
+        "entity": "bram",
+        "health": 125,
+        "meter": 100,
+        "moves": {
+          "strike": {
+            "clip": "strike",
+            "damage": 12,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 8,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 6,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 11,
+                    "y": -25,
+                    "width": 48,
+                    "height": 43
+                  }
+                ],
+                "effect": "dust",
+                "hitstop": 3,
+                "sound": "sound/stone-hit.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 13,
+                "pose": 2
+              }
+            ],
+            "name": "Hammer fist",
+            "stun": 0.36,
+            "knockback": 81,
+            "cancels": {
+              "heavy": "breaker"
+            }
+          },
+          "breaker": {
+            "clip": "strike",
+            "damage": 17,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 12,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 7,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 9,
+                    "y": -22,
+                    "width": 62,
+                    "height": 53
+                  }
+                ],
+                "effect": "spark",
+                "hitstop": 3,
+                "sound": "sound/stone-hit.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 20,
+                "pose": 2
+              }
+            ],
+            "name": "Stone breaker",
+            "launchY": 229,
+            "stun": 0.42,
+            "knockback": 118
+          },
+          "sweep": {
+            "clip": "low",
+            "damage": 10,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 9,
+                "pose": 0,
+                "hurtboxes": [
+                  {
+                    "x": -17,
+                    "y": -13,
+                    "width": 34,
+                    "height": 48
+                  }
+                ]
+              },
+              {
+                "phase": "active",
+                "ticks": 6,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 10,
+                    "y": 14,
+                    "width": 56,
+                    "height": 23
+                  }
+                ],
+                "effect": "dust",
+                "hitstop": 3,
+                "hurtboxes": [
+                  {
+                    "x": -17,
+                    "y": -13,
+                    "width": 34,
+                    "height": 48
+                  }
+                ],
+                "sound": "sound/fall.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 15,
+                "pose": 2,
+                "hurtboxes": [
+                  {
+                    "x": -17,
+                    "y": -13,
+                    "width": 34,
+                    "height": 48
+                  }
+                ]
+              }
+            ],
+            "name": "Low strike",
+            "guardLevel": "low",
+            "knockback": 87
+          },
+          "air": {
+            "clip": "air",
+            "damage": 13,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 6,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 7,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 7,
+                    "y": -17,
+                    "width": 56,
+                    "height": 47
+                  }
+                ],
+                "effect": "dust",
+                "hitstop": 3,
+                "sound": "sound/stone-hit.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 14,
+                "pose": 2
+              }
+            ],
+            "name": "Falling fist",
+            "guardLevel": "high"
+          },
+          "clinch": {
+            "clip": "strike",
+            "damage": 16,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 7,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 4,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 5,
+                    "y": -22,
+                    "width": 36,
+                    "height": 54
+                  }
+                ],
+                "effect": "dust",
+                "hitstop": 3,
+                "sound": "sound/fall.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 16,
+                "pose": 2
+              }
+            ],
+            "name": "Mason throw",
+            "kind": "throw",
+            "reach": 39,
+            "knockback": 145
+          },
+          "shale": {
+            "clip": "strike",
+            "damage": 10,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 17,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 5,
+                "pose": 1
+              },
+              {
+                "phase": "recovery",
+                "ticks": 24,
+                "pose": 2
+              }
+            ],
+            "name": "Shale shot",
+            "kind": "projectile",
+            "speed": 295,
+            "height": 26,
+            "offset": 23,
+            "offsetY": -8,
+            "stun": 0.23
+          },
+          "fault": {
+            "clip": "strike",
+            "damage": 26,
+            "timeline": [
+              {
+                "phase": "startup",
+                "ticks": 13,
+                "pose": 0
+              },
+              {
+                "phase": "active",
+                "ticks": 8,
+                "pose": 1,
+                "hitboxes": [
+                  {
+                    "x": 7,
+                    "y": -22,
+                    "width": 85,
+                    "height": 50
+                  }
+                ],
+                "effect": "slash",
+                "hitstop": 3,
+                "sound": "sound/stone-hit.wav"
+              },
+              {
+                "phase": "recovery",
+                "ticks": 23,
+                "pose": 2
+              }
+            ],
+            "name": "Fault line",
+            "meterCost": 50,
+            "stun": 0.36,
+            "knockback": 178
+          }
+        },
+        "combo": [
+          "strike"
+        ],
+        "heavy": "breaker",
+        "low": "sweep",
+        "air": "air",
+        "airHeavy": "air",
+        "throw": "clinch",
+        "projectile": "shale",
+        "special": "fault"
+      }
+    },
+    "encounters": {
+      "kiln-yard": {
+        "name": "Kiln Yard",
+        "room": "kiln-yard",
+        "player": "tess",
+        "rival": "bram",
+        "rivalSpawn": "east",
+        "style": "grounded"
+      }
+    },
+    "matches": {
+      "solo": {
+        "name": "Kiln Duel",
+        "encounter": "kiln-yard",
+        "mode": "solo",
+        "seconds": 75,
+        "roundsToWin": 2
+      },
+      "local": {
+        "name": "Local versus",
+        "encounter": "kiln-yard",
+        "mode": "local",
+        "seconds": 75,
+        "roundsToWin": 2
+      },
+      "training": {
+        "name": "Training",
+        "encounter": "kiln-yard",
+        "mode": "training",
+        "dummy": "stand"
+      }
+    }
+  }
+}

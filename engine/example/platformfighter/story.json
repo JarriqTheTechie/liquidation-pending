@@ -1,0 +1,334 @@
+{
+  "version": 1,
+  "rooms": {
+    "service-yard": {
+      "jump": true,
+      "camera": {
+        "mode": "fixed",
+        "width": 760,
+        "height": 360
+      },
+      "lighting": {
+        "ambient": {
+          "color": [
+            0.9,
+            0.95,
+            1
+          ],
+          "intensity": 0.83
+        },
+        "lights": [
+          {
+            "id": "western-lamp",
+            "x": 167,
+            "y": 201,
+            "radius": 138,
+            "color": [
+              1,
+              0.74,
+              0.46
+            ],
+            "intensity": 0.39
+          },
+          {
+            "id": "eastern-lamp",
+            "x": 572,
+            "y": 220,
+            "radius": 126,
+            "color": [
+              1,
+              0.79,
+              0.57
+            ],
+            "intensity": 0.34
+          }
+        ]
+      }
+    },
+    "signal-catwalks": {
+      "jump": true,
+      "lighting": {
+        "ambient": {
+          "color": [
+            0.74,
+            0.87,
+            1
+          ],
+          "intensity": 0.87
+        },
+        "lights": [
+          {
+            "id": "signal-lamp",
+            "x": 428,
+            "y": 149,
+            "radius": 174,
+            "color": [
+              0.69,
+              1,
+              0.82
+            ],
+            "intensity": 0.37
+          }
+        ]
+      }
+    }
+  },
+  "conversations": {},
+  "sequences": {},
+  "combat": {
+    "fighters": {
+      "courier": {
+        "name": "Mara",
+        "entity": "player",
+        "health": 100,
+        "energy": 100,
+        "energyRegen": 7,
+        "guardScale": 0.2,
+        "evadeTime": 0.18,
+        "evadeCooldown": 0.54,
+        "moves": {
+          "deck-jab": {
+            "name": "Quick Step",
+            "kind": "melee",
+            "damage": 8,
+            "startup": 0.063,
+            "active": 0.075,
+            "recovery": 0.1,
+            "offset": 8,
+            "offsetY": -3,
+            "reach": 40,
+            "height": 28,
+            "knockback": 41,
+            "stun": 0.31,
+            "clip": "attack",
+            "links": {
+              "heavy": "sweep"
+            }
+          },
+          "sweep": {
+            "name": "Updraft",
+            "kind": "melee",
+            "damage": 13,
+            "startup": 0.1,
+            "active": 0.08,
+            "recovery": 0.1,
+            "offset": 7,
+            "offsetY": -4,
+            "reach": 45,
+            "height": 42,
+            "knockback": 44,
+            "stun": 0.19,
+            "clip": "attack2",
+            "launchY": 324
+          },
+          "air-cut": {
+            "name": "Crosswind",
+            "kind": "melee",
+            "damage": 11,
+            "startup": 0.06,
+            "active": 0.09,
+            "recovery": 0.11,
+            "offset": 8,
+            "offsetY": -8,
+            "reach": 44,
+            "height": 64,
+            "knockback": 34,
+            "stun": 0.17,
+            "clip": "air",
+            "links": {
+              "light": "air-cut"
+            }
+          },
+          "signal": {
+            "name": "Amber Signal",
+            "kind": "projectile",
+            "damage": 11,
+            "startup": 0.12,
+            "active": 0.08,
+            "recovery": 0.2,
+            "offset": 19,
+            "offsetY": -4,
+            "reach": 14,
+            "height": 8,
+            "speed": 420,
+            "lifetime": 1.4,
+            "knockback": 50,
+            "stun": 0.13,
+            "clip": "throw"
+          },
+          "harbor-light": {
+            "name": "Harbor Light",
+            "kind": "projectile",
+            "damage": 22,
+            "startup": 0.19,
+            "active": 0.14,
+            "recovery": 0.24,
+            "offset": 19,
+            "offsetY": -4,
+            "reach": 33,
+            "height": 21,
+            "speed": 490,
+            "lifetime": 1.4,
+            "knockback": 154,
+            "stun": 0.28,
+            "energy": 45,
+            "clip": "special"
+          }
+        },
+        "combo": [
+          "deck-jab"
+        ],
+        "air": "air-cut",
+        "projectile": "signal",
+        "special": "harbor-light",
+        "heavy": "sweep",
+        "airHeavy": "air-cut"
+      },
+      "ivo": {
+        "name": "Ivo",
+        "entity": "ivo",
+        "health": 112,
+        "energy": 100,
+        "energyRegen": 5,
+        "guardScale": 0.25,
+        "evadeTime": 0.16,
+        "evadeCooldown": 0.62,
+        "moves": {
+          "deck-jab": {
+            "name": "Dockhand Jab",
+            "kind": "melee",
+            "damage": 11,
+            "startup": 0.094,
+            "active": 0.075,
+            "recovery": 0.13,
+            "offset": 8,
+            "offsetY": -3,
+            "reach": 40,
+            "height": 28,
+            "knockback": 57,
+            "stun": 0.38,
+            "clip": "attack",
+            "links": {
+              "heavy": "sweep"
+            }
+          },
+          "sweep": {
+            "name": "Tow-Hook",
+            "kind": "melee",
+            "damage": 17,
+            "startup": 0.14,
+            "active": 0.08,
+            "recovery": 0.1,
+            "offset": 7,
+            "offsetY": -4,
+            "reach": 45,
+            "height": 42,
+            "knockback": 69,
+            "stun": 0.19,
+            "clip": "attack2",
+            "launchY": 299
+          },
+          "air-cut": {
+            "name": "Crosswind",
+            "kind": "melee",
+            "damage": 14,
+            "startup": 0.08,
+            "active": 0.09,
+            "recovery": 0.11,
+            "offset": 8,
+            "offsetY": -8,
+            "reach": 44,
+            "height": 64,
+            "knockback": 52,
+            "stun": 0.17,
+            "clip": "air",
+            "links": {
+              "light": "air-cut"
+            }
+          },
+          "signal": {
+            "name": "Green Signal",
+            "kind": "projectile",
+            "damage": 10,
+            "startup": 0.12,
+            "active": 0.08,
+            "recovery": 0.27,
+            "offset": 19,
+            "offsetY": -4,
+            "reach": 14,
+            "height": 8,
+            "speed": 280,
+            "lifetime": 1.4,
+            "knockback": 50,
+            "stun": 0.13,
+            "clip": "throw"
+          },
+          "harbor-light": {
+            "name": "Breakwater",
+            "kind": "projectile",
+            "damage": 25,
+            "startup": 0.19,
+            "active": 0.14,
+            "recovery": 0.24,
+            "offset": 19,
+            "offsetY": -4,
+            "reach": 33,
+            "height": 21,
+            "speed": 490,
+            "lifetime": 1.4,
+            "knockback": 154,
+            "stun": 0.28,
+            "energy": 45,
+            "clip": "special"
+          }
+        },
+        "combo": [
+          "deck-jab"
+        ],
+        "air": "air-cut",
+        "projectile": "signal",
+        "special": "harbor-light",
+        "heavy": "sweep",
+        "airHeavy": "air-cut"
+      }
+    },
+    "encounters": {
+      "yard": {
+        "name": "Service Deck",
+        "room": "service-yard",
+        "player": "courier",
+        "rival": "ivo",
+        "playerSpawn": "courier-mark",
+        "rivalSpawn": "ivo-mark"
+      },
+      "catwalks": {
+        "name": "Signal Catwalks",
+        "room": "signal-catwalks",
+        "player": "courier",
+        "rival": "ivo",
+        "playerSpawn": "courier-mark",
+        "rivalSpawn": "ivo-mark"
+      }
+    },
+    "matches": {
+      "yard-duel": {
+        "name": "Yard Duel",
+        "encounter": "yard",
+        "seconds": 75,
+        "mode": "solo"
+      },
+      "catwalk-duel": {
+        "name": "Catwalk Duel",
+        "encounter": "catwalks",
+        "seconds": 60,
+        "mode": "local"
+      },
+      "training": {
+        "name": "Training",
+        "encounter": "yard",
+        "mode": "training",
+        "dummy": "stand"
+      }
+    }
+  }
+}

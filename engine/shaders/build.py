@@ -6,7 +6,7 @@ import subprocess
 
 def main() -> None:
     directory = Path(__file__).resolve().parent
-    for program in ("mesh", "instanced", "overlay", "caster", "receiver", "surface", "masked_depth", "skinned_surface", "skinned_masked_depth"):
+    for program in ("mesh", "instanced", "overlay", "sprite", "vector", "caster", "receiver", "surface", "masked_depth", "skinned_surface", "skinned_masked_depth"):
         compile_program(directory, program)
 
 

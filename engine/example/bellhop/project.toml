@@ -1,0 +1,23 @@
+scenes = ["levels/rooftops.json", "levels/tower.json"]
+files = [
+  "game.json",
+  "campaign.py",
+  "game.py",
+  "presentation.py",
+  "art/beetle.png",
+  "art/bell_tower.png",
+  "art/chime.png",
+  "art/courier.png",
+  "art/facade.png",
+  "art/platform.png",
+  "art/roof.png",
+  "art/sky.png",
+  "art/skyline.png",
+  "art/vent.png",
+  "sound/checkpoint.wav",
+  "sound/finish.wav",
+  "sound/jump.wav",
+  "sound/pickup.wav",
+  "sound/respawn.wav",
+  "ui/title.png",
+]

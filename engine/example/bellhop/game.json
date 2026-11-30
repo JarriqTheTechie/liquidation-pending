@@ -1,0 +1,46 @@
+{
+  "starter": "bellhop",
+  "artProfile": "pixel-art",
+  "rulesAdapter": 1,
+  "title": "Bellhop on the Breeze",
+  "startLevel": "rooftops",
+  "levels": [
+    {
+      "id": "rooftops",
+      "path": "levels/rooftops.json"
+    },
+    {
+      "id": "tower",
+      "path": "levels/tower.json"
+    }
+  ],
+  "movementPreset": "Bellhop",
+  "movementPresets": {
+    "Bellhop": {
+      "speed": 194,
+      "jump": 366,
+      "gravity": 900,
+      "acceleration": 1180,
+      "airAcceleration": 740,
+      "braking": 1600,
+      "releaseSpeed": 145,
+      "maxFallSpeed": 500,
+      "jumpBuffer": 0.13,
+      "coyoteTime": 0.095
+    }
+  },
+  "settings": {
+    "cameraViewHeight": 288,
+    "cameraFollow": 9
+  },
+  "art": {
+    "sky": "art/sky.png",
+    "skyline": "art/skyline.png",
+    "platform": "art/platform.png",
+    "chime": "art/chime.png",
+    "vent": "art/vent.png",
+    "beetle": "art/beetle.png",
+    "bell_tower": "art/bell_tower.png",
+    "logo": "ui/title.png"
+  }
+}

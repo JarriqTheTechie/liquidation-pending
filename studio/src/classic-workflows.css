@@ -1,0 +1,54 @@
+.classic-purpose-bar {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 12px;background:var(--side);border-bottom:1px solid var(--line);flex:none}
+.classic-purpose-bar:empty {display:none}
+.classic-purpose-bar .wf-purpose-tabs {flex:1}
+.classic-purpose-bar .classic-ai {margin-left:auto}
+.classic-task-surface {flex:1;min-height:0;overflow:auto;padding:20px clamp(18px,4vw,72px)}
+.classic-task-surface > :is(.field,.two-col,.reorder,.movement-panel) {max-width:660px}
+.classic-task-surface h2 {font-size:20px;margin:0 0 16px}
+.classic-task-surface > .field {margin:12px 0}
+.classic-editor.rooms {grid-template-columns:clamp(170px,19vw,260px) minmax(0,1fr)}
+.classic-editor.assets {grid-template-columns:minmax(0,1fr)}
+.classic-editor.assets > .left {display:none}
+.classic-editor .left,.classic-editor .inspector,.classic-editor .center {min-width:0}
+.classic-ai-tools,.classic-editor .inspector details {margin:8px 0}
+.classic-ai-tools summary,.classic-editor .inspector details summary {padding:6px 0;cursor:pointer}
+.classic-editor .author-tools {flex-wrap:wrap}
+.classic-editor .asset-actions {flex-wrap:wrap}
+
+.classic-settings-head {display:flex;align-items:center;gap:8px;max-width:660px;margin-bottom:14px}
+.classic-settings-head h2 {margin:0;flex:1}
+.classic-state-body {min-height:0;overflow:auto}
+.classic-state-body .rule-scroll {max-width:740px}
+
+.classic-drawer-switch {display:none}
+@media(max-width:1199px){
+  .classic-drawer-switch {display:block}
+  .classic-editor.editing {grid-template-columns:minmax(220px,30vw) minmax(0,1fr)}
+  .classic-editor.editing > .center {grid-column:2;grid-row:1}
+  .classic-editor.editing > :is(.inspector,.left) {grid-column:1;grid-row:1;border-right:1px solid var(--line);border-left:0}
+  .classic-editor.editing[data-drawer="Browser"] > .inspector,.classic-editor.editing[data-drawer="Inspector"] > .left {display:none}
+}
+
+.classic-editor .classic-asset-library {flex:1;height:auto;min-height:0;border-top:0}
+.classic-asset-library .dock-head {min-height:46px;gap:8px;padding:0 16px}
+.classic-asset-library .dock-head input {width:clamp(110px,20vw,280px)}
+.classic-asset-library .asset-tray {display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));align-content:start;gap:12px;padding:16px}
+.classic-asset-library .asset-tray>button {width:100%;max-width:none;font-size:12px;padding:5px}
+.classic-asset-library .asset-tray .checker {width:100%;height:84px}
+.classic-asset-library .asset-actions {padding:10px 16px;border-top:1px solid var(--line)}
+
+.classic-debug-tools {padding:8px 0;border-top:1px solid var(--line)}
+.classic-debug-tools summary {cursor:pointer;font-weight:600;margin:4px 0}
+.tool-strip .build-task-tool {display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding:4px 7px}
+.canvas-instruction {display:flex;align-items:center;gap:12px;flex-shrink:0;padding:4px 12px;background:var(--panel);border-bottom:1px solid var(--line);color:var(--muted);font-size:12px}
+.canvas-instruction button {margin-left:auto}
+.draft-checks {max-width:720px;padding:15px 0;border-top:1px solid var(--line);margin-top:18px}
+.draft-check-head {display:flex;align-items:center;justify-content:space-between;gap:14px}
+.draft-check-head h3,.draft-check-head p,.draft-check-failure p {margin:4px 0}
+.draft-checks p {font-size:13px}
+.draft-check-head p,.draft-checks details p {color:var(--muted)}
+.draft-check-failure {padding:9px 0;border-top:1px solid var(--line)}
+.draft-check-failure strong {color:var(--warm)}
+.draft-checks summary {cursor:pointer}
+.adv-maptools input[type="search"] {min-width:95px;max-width:145px}
+.adv-maptools .adv-toolset button {width:auto;min-width:28px;gap:4px}

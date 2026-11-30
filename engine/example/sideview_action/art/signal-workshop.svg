@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="340" viewBox="0 0 720 340">
+  <defs>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#425774"/><stop offset=".66" stop-color="#b78c85"/><stop offset="1" stop-color="#efbd94"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#798b98"/><stop offset="1" stop-color="#3e6575"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 0h720v340H0z" fill="url(#dusk)"/>
+  <circle cx="539" cy="69" r="34" fill="#f4c792"/>
+  <path d="M0 117l62-21 36 11 44-29 31 16 56-38 83 46 57-19 44 17 81-30 83 36 75-28 68 19v64H0z" fill="#827c8b"/>
+  <path d="M0 137l48-8 23-11 27 9 46-8 43 7 69-21 67 22 72-11 56 13 77-21 66 13 63-17 63 13v39H0z" fill="#637385"/>
+  <path d="M0 137q114-7 260 0t260 1 200-2v88H0z" fill="url(#sea)"/>
+  <path d="M11 149h70m28 6h40m27-10h62m39 14h87m40-7h51m38-7h80m39 10h62M41 168h34m54 8h74m40-12h64m23 5h65m101-4h57m23 12h95"
+        fill="none" stroke="#bbabb0" stroke-width="1.4" opacity=".64"/>
+  <path d="M0 127l26-19h74l23 23v65H0zM619 124l33-25h68v93H619z" fill="#46576a"/>
+  <path d="M13 137h18v14H13zm25 0h18v14H38zm25 0h18v14H63zm577-4h21v13h-21zm28 0h21v13h-21z" fill="#d5b398"/>
+  <path d="M0 168h720m-696-14v34m47-34v34m47-34v34m47-34v34m47-34v34m47-34v34m47-34v34m47-34v34m47-34v34m47-34v34m47-34v34m47-34v34m47-34v34m47-34v34m47-34v34"
+        fill="none" stroke="#465764" stroke-width="3"/>
+  <path d="M0 188h720v22H0z" fill="#a3a6a0"/>
+  <path d="M0 211h720v17H0z" fill="#45636a"/>
+  <path d="M0 210h720" fill="none" stroke="#e1cda3" stroke-width="3"/>
+  <path d="M0 228h720v48H0z" fill="#576573"/>
+  <path d="M0 228h720M0 249h720" fill="none" stroke="#485967" stroke-width="2"/>
+  <path d="M0 272h720v11H0z" fill="#a4aaa5"/>
+  <path d="M0 283h720v57H0z" fill="#384e59"/>
+  <path d="M0 282h720" fill="none" stroke="#f2ce89" stroke-width="3"/>
+  <path d="M0 291h720M0 315h720M42 291v24m78-24v24m78-24v24m78-24v24m78-24v24m78-24v24m78-24v24m78-24v24m78-24v24" fill="none" stroke="#536975" stroke-width="2"/>
+  <!-- Both ramps meet the walkable deck edges. Brass nosings mark each step. -->
+  <path d="M257 282l56-71h34l-56 71zm361 0l-52-71h34l52 71z" fill="#657c7f" stroke="#d8bb86" stroke-width="3"/>
+  <path d="M268 272h31m-23-11h32m-24-11h32m-22-11h32m-24-12h32m-24-11h31M611 272h31m-38-11h31m-39-11h31m-39-11h31m-40-12h32m-40-11h32" fill="none" stroke="#ced0b9" stroke-width="2"/>
+  <!-- The near-deck winch is solid and blocks signal flashes on that path. -->
+  <path d="M441 282v-62l5-4h38l4 4v62z" fill="#704e4d" stroke="#354854" stroke-width="2"/>
+  <path d="M441 219h47v8h-47zm-1 55h49v8h-49z" fill="#e1b67a"/>
+  <rect x="447" y="234" width="35" height="33" rx="3" fill="#53626a"/>
+  <path d="M452 241h25m-25 6h25m-25 6h25m-25 6h25" fill="none" stroke="#354651" stroke-width="2"/>
+</svg>

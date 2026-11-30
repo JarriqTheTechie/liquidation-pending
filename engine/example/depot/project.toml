@@ -1,0 +1,2 @@
+scenes = ["levels/dispatch.json", "levels/sorting.json"]
+files = ["game.json", "art/crate.png", "art/door.png", "art/parcel.png"]

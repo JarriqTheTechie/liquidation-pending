@@ -1,0 +1,357 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "sorting",
+  "name": "Sorting Office",
+  "width": 384,
+  "height": 240,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 62,
+      "y": 136
+    },
+    {
+      "id": "to-dispatch",
+      "kind": "door",
+      "x": 16,
+      "y": 112,
+      "width": 22,
+      "height": 32,
+      "targetLevel": "dispatch",
+      "targetArrival": "from-sorting"
+    },
+    {
+      "id": "from-dispatch",
+      "kind": "arrival",
+      "x": 51,
+      "y": 132
+    },
+    {
+      "id": "parcel-1",
+      "kind": "pickup",
+      "x": 110,
+      "y": 133
+    },
+    {
+      "id": "parcel-2",
+      "kind": "pickup",
+      "x": 299,
+      "y": 163
+    },
+    {
+      "id": "parcel-3",
+      "kind": "pickup",
+      "x": 160,
+      "y": 100
+    },
+    {
+      "id": "crate-1",
+      "kind": "solid",
+      "x": 313,
+      "y": 180,
+      "width": 19,
+      "height": 18
+    },
+    {
+      "id": "crate-2",
+      "kind": "solid",
+      "x": 331,
+      "y": 184,
+      "width": 19,
+      "height": 18
+    },
+    {
+      "id": "crate-3",
+      "kind": "solid",
+      "x": 316,
+      "y": 198,
+      "width": 19,
+      "height": 18
+    }
+  ],
+  "world2d": {
+    "transforms": [
+      {},
+      {
+        "position": {
+          "x": 62,
+          "y": 136
+        }
+      },
+      {
+        "position": {
+          "x": 190,
+          "y": 40
+        }
+      },
+      {
+        "position": {
+          "x": 68,
+          "y": 72
+        }
+      },
+      {
+        "position": {
+          "x": 210,
+          "y": 68
+        }
+      },
+      {
+        "position": {
+          "x": 274,
+          "y": 68
+        }
+      },
+      {
+        "position": {
+          "x": 134,
+          "y": 194
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "tile_layer",
+        "name": "floor",
+        "transform": 0,
+        "tileset": {
+          "texture": "art/tiles.png",
+          "tile_width": 16,
+          "tile_height": 16,
+          "tiles": [
+            {
+              "region": {
+                "x": 0,
+                "y": 0,
+                "width": 16,
+                "height": 16
+              },
+              "collision": "empty"
+            },
+            {
+              "region": {
+                "x": 16,
+                "y": 0,
+                "width": 16,
+                "height": 16
+              },
+              "collision": "empty"
+            },
+            {
+              "region": {
+                "x": 32,
+                "y": 0,
+                "width": 16,
+                "height": 16
+              },
+              "collision": "empty"
+            },
+            {
+              "region": {
+                "x": 48,
+                "y": 0,
+                "width": 16,
+                "height": 16
+              },
+              "collision": "empty"
+            },
+            {
+              "region": {
+                "x": 64,
+                "y": 0,
+                "width": 16,
+                "height": 16
+              },
+              "collision": "solid"
+            },
+            {
+              "region": {
+                "x": 80,
+                "y": 0,
+                "width": 16,
+                "height": 16
+              },
+              "collision": "solid"
+            }
+          ]
+        },
+        "rows": [
+          [6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5],
+          [5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5],
+          [5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6],
+          [5, 1, 6, 6, 6, 6, 1, 1, 1, 1, 1, 6, 6, 6, 6, 6, 6, 6, 6, 1, 1, 3, 1, 5],
+          [5, 1, 6, 6, 6, 6, 1, 1, 1, 1, 1, 6, 6, 6, 6, 6, 6, 6, 6, 1, 3, 1, 1, 5],
+          [6, 1, 6, 6, 6, 6, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 5],
+          [5, 1, 3, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 5],
+          [5, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 6],
+          [5, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 5],
+          [5, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 5],
+          [6, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 3, 5],
+          [5, 1, 1, 1, 1, 4, 6, 6, 6, 6, 1, 1, 1, 3, 1, 4, 1, 1, 1, 1, 1, 3, 1, 5],
+          [5, 1, 1, 1, 3, 1, 6, 6, 6, 6, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 6],
+          [5, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 5],
+          [5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5, 5, 5, 6, 5, 5]
+        ],
+        "collision_layer": 2,
+        "collision_mask": 1,
+        "layer": -2
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "transform": 1,
+        "texture": "art/porter.png",
+        "size": {
+          "x": 24,
+          "y": 24
+        },
+        "layer": 4,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16
+        },
+        "clips": {
+          "idle": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16
+                },
+                "seconds": 0.14
+              }
+            ],
+            "loop": true
+          },
+          "walk": {
+            "frames": [
+              {
+                "region": {
+                  "x": 16,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16
+                },
+                "seconds": 0.14
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16
+                },
+                "seconds": 0.14
+              },
+              {
+                "region": {
+                  "x": 32,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16
+                },
+                "seconds": 0.14
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 16,
+                  "height": 16
+                },
+                "seconds": 0.14
+              }
+            ],
+            "loop": true
+          }
+        },
+        "initial_clip": "idle"
+      },
+      {
+        "kind": "sprite",
+        "name": "station-sign",
+        "transform": 2,
+        "texture": "art/sorting-sign.png",
+        "size": {
+          "x": 112,
+          "y": 15
+        },
+        "layer": 1
+      },
+      {
+        "kind": "sprite",
+        "name": "fixture-1",
+        "transform": 3,
+        "texture": "art/fixtures.png",
+        "size": {
+          "x": 64,
+          "y": 32
+        },
+        "layer": 1,
+        "region": {
+          "x": 0,
+          "y": 32,
+          "width": 64,
+          "height": 32
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "fixture-2",
+        "transform": 4,
+        "texture": "art/fixtures.png",
+        "size": {
+          "x": 64,
+          "y": 32
+        },
+        "layer": 1,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 64,
+          "height": 32
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "fixture-3",
+        "transform": 5,
+        "texture": "art/fixtures.png",
+        "size": {
+          "x": 64,
+          "y": 32
+        },
+        "layer": 1,
+        "region": {
+          "x": 64,
+          "y": 0,
+          "width": 64,
+          "height": 32
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "fixture-4",
+        "transform": 6,
+        "texture": "art/fixtures.png",
+        "size": {
+          "x": 64,
+          "y": 32
+        },
+        "layer": 1,
+        "region": {
+          "x": 64,
+          "y": 32,
+          "width": 64,
+          "height": 32
+        }
+      }
+    ]
+  }
+}

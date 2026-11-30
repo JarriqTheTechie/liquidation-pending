@@ -14,6 +14,30 @@ from engine.scene import SceneObject
 
 
 class GameEntryPointTests(TestCase):
+    def test_audio_backend_failure_keeps_window_running(self) -> None:
+        api = Mock(spec_set=list(sdl.SDL.__annotations__))
+        api.SDL_GetGPUDeviceDriver.return_value = b"test"
+        audio = engine.Audio()
+
+        def initialize(flags: int) -> bool:
+            if flags == sdl.INIT_AUDIO:
+                raise RuntimeError("audio driver unavailable")
+            return True
+
+        def quit_event(event: sdl.Event) -> bool:
+            audio.play("cue.wav")
+            event.type = sdl.EVENT_QUIT
+            return True
+
+        api.SDL_Init.side_effect = initialize
+        api.SDL_PollEvent.side_effect = quit_event
+        with patch.object(sdl, "load", return_value=api), self.assertWarnsRegex(RuntimeWarning, "audio driver unavailable"):
+            engine.run(audio=audio)
+        api.SDL_DestroyWindow.assert_called_once()
+        api.SDL_OpenAudioDevice.assert_not_called()
+        api.SDL_CreateAudioStream.assert_not_called()
+        api.SDL_Quit.assert_called_once()
+
     def test_requested_quit_finishes_one_frame_and_allows_a_fresh_run(self) -> None:
         api = Mock(spec_set=list(sdl.SDL.__annotations__))
         api.SDL_GetGPUDeviceDriver.return_value = b"test"

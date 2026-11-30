@@ -8,10 +8,15 @@ from ctypes.util import find_library
 from functools import cache
 from pathlib import Path
 import sys
-from typing import Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from . import _gpu_types as gpu
 from . import _handles as h
+
+if TYPE_CHECKING:
+    _GamepadIds = c._Pointer[c.c_uint32]
+else:
+    _GamepadIds = c.POINTER(c.c_uint32)
 
 
 INIT_AUDIO = 0x10
@@ -36,6 +41,7 @@ EVENT_GAMEPAD_BUTTON_DOWN = 0x651
 EVENT_GAMEPAD_BUTTON_UP = 0x652
 EVENT_GAMEPAD_ADDED = 0x653
 EVENT_GAMEPAD_REMOVED = 0x654
+EVENT_GAMEPAD_REMAPPED = 0x655
 
 
 class AudioSpec(c.Structure):
@@ -47,6 +53,12 @@ class SurfacePixels(c.Structure):
 
     _fields_ = [("flags", c.c_uint32), ("format", c.c_uint32), ("width", c.c_int),
                 ("height", c.c_int), ("pitch", c.c_int), ("pixels", c.c_void_p)]
+
+
+class RenderVertex(c.Structure):
+    """Position, color and UV fields of SDL_Vertex."""
+
+    _fields_ = [(name, c.c_float) for name in ("x", "y", "r", "g", "b", "a", "u", "v")]
 
 
 class KeyboardEvent(c.Structure):
@@ -120,9 +132,11 @@ class SDL(Protocol):
     # and output slots by reference when argtypes declares a pointer.
     SDL_GetError: Callable[[], bytes]
     SDL_SetMainReady: Callable[[], None]
+    SDL_SetHint: Callable[[bytes, bytes], bool]
     SDL_Init: Callable[[int], bool]
     SDL_Quit: Callable[[], None]
     SDL_CreateWindow: Callable[[bytes, int, int, int], h.Window]
+    SDL_RaiseWindow: Callable[[h.Window], bool]
     SDL_DestroyWindow: Callable[[h.Window], None]
     SDL_IOFromConstMem: Callable[[bytes, int], h.IOStream]
     SDL_LoadPNG_IO: Callable[[h.IOStream, bool], h.Surface]
@@ -132,6 +146,10 @@ class SDL(Protocol):
     SDL_LoadWAV: Callable[[bytes, AudioSpec, c.c_void_p, c.c_uint32], bool]
     SDL_free: Callable[[c.c_void_p], None]
     SDL_ConvertAudioSamples: Callable[[AudioSpec, c.c_void_p, int, AudioSpec, c.c_void_p, c.c_int], bool]
+    SDL_OpenAudioDevice: Callable[[int, AudioSpec | None], int]
+    SDL_CloseAudioDevice: Callable[[int], None]
+    SDL_CreateAudioStream: Callable[[AudioSpec, AudioSpec], h.AudioStream]
+    SDL_BindAudioStream: Callable[[int, h.AudioStream], bool]
     SDL_OpenAudioDeviceStream: Callable[[int, AudioSpec, None, None], h.AudioStream]
     SDL_PutAudioStreamData: Callable[[h.AudioStream, c.c_void_p, int], bool]
     SDL_GetAudioStreamQueued: Callable[[h.AudioStream], int]
@@ -144,8 +162,10 @@ class SDL(Protocol):
     SDL_CreateSurface: Callable[[int, int, int], h.Surface]
     SDL_CreateSoftwareRenderer: Callable[[h.Surface], h.Renderer]
     SDL_SetRenderDrawColor: Callable[[h.Renderer, int, int, int, int], bool]
+    SDL_SetRenderDrawBlendMode: Callable[[h.Renderer, int], bool]
     SDL_RenderClear: Callable[[h.Renderer], bool]
     SDL_RenderDebugText: Callable[[h.Renderer, float, float, bytes], bool]
+    SDL_RenderGeometry: Callable[[h.Renderer, None, c.Array[RenderVertex], int, None, int], bool]
     SDL_RenderPresent: Callable[[h.Renderer], bool]
     SDL_DestroyRenderer: Callable[[h.Renderer], None]
     SDL_SetWindowSize: Callable[[h.Window, int, int], bool]
@@ -153,10 +173,21 @@ class SDL(Protocol):
     SDL_GetWindowSize: Callable[[h.Window, c.c_int, c.c_int], bool]
     SDL_GetWindowFlags: Callable[[h.Window], int]
     SDL_SetWindowRelativeMouseMode: Callable[[h.Window, bool], bool]
+    SDL_GetGamepads: Callable[[c.c_int], _GamepadIds]
     SDL_OpenGamepad: Callable[[int], h.Gamepad]
     SDL_CloseGamepad: Callable[[h.Gamepad], None]
     SDL_GetGamepadAxis: Callable[[h.Gamepad, int], int]
+    SDL_GetGamepadButton: Callable[[h.Gamepad, int], bool]
+    SDL_GetGamepadName: Callable[[h.Gamepad], bytes | None]
+    SDL_GetGamepadPath: Callable[[h.Gamepad], bytes | None]
+    SDL_GetGamepadSerial: Callable[[h.Gamepad], bytes | None]
+    SDL_GetGamepadVendor: Callable[[h.Gamepad], int]
+    SDL_GetGamepadProduct: Callable[[h.Gamepad], int]
+    SDL_GetGamepadType: Callable[[h.Gamepad], int]
+    SDL_GetGamepadButtonLabel: Callable[[h.Gamepad, int], int]
     SDL_PollEvent: Callable[[Event], bool]
+    SDL_PumpEvents: Callable[[], None]
+    SDL_HasEvent: Callable[[int], bool]
     SDL_WaitEventTimeout: Callable[[Event | None, int], bool]
     SDL_CreateGPUDevice: Callable[[int, bool, bytes | None], h.Device]
     SDL_GetGPUDeviceDriver: Callable[[h.Device], bytes]
@@ -196,6 +227,7 @@ class SDL(Protocol):
     SDL_PushGPUFragmentUniformData: Callable[[h.CommandBuffer, int, c.Array[c.c_float], int], None]
     SDL_PushGPUVertexUniformData: Callable[[h.CommandBuffer, int, c.Array[c.c_float], int], None]
     SDL_DrawGPUIndexedPrimitives: Callable[[h.RenderPass, int, int, int, int, int], None]
+    SDL_DrawGPUPrimitives: Callable[[h.RenderPass, int, int, int, int], None]
 
 
 @cache
@@ -227,9 +259,11 @@ def load() -> SDL:
 
     bind("SDL_GetError", c.c_char_p)
     bind("SDL_SetMainReady", None)
+    bind("SDL_SetHint", c.c_bool, c.c_char_p, c.c_char_p)
     bind("SDL_Init", c.c_bool, c.c_uint32, checked=True)
     bind("SDL_Quit", None)
     bind("SDL_CreateWindow", h.Window, c.c_char_p, c.c_int, c.c_int, c.c_uint64, checked=True)
+    bind("SDL_RaiseWindow", c.c_bool, h.Window)
     bind("SDL_DestroyWindow", None, h.Window)
     bind("SDL_IOFromConstMem", h.IOStream, c.c_char_p, c.c_size_t, checked=True)
     bind("SDL_LoadPNG_IO", h.Surface, h.IOStream, c.c_bool, checked=True)
@@ -240,6 +274,10 @@ def load() -> SDL:
     bind("SDL_free", None, c.c_void_p)
     bind("SDL_ConvertAudioSamples", c.c_bool, c.POINTER(AudioSpec), c.c_void_p, c.c_int, c.POINTER(AudioSpec),
          c.POINTER(c.c_void_p), c.POINTER(c.c_int), checked=True)
+    bind("SDL_OpenAudioDevice", c.c_uint32, c.c_uint32, c.POINTER(AudioSpec), checked=True)
+    bind("SDL_CloseAudioDevice", None, c.c_uint32)
+    bind("SDL_CreateAudioStream", h.AudioStream, c.POINTER(AudioSpec), c.POINTER(AudioSpec), checked=True)
+    bind("SDL_BindAudioStream", c.c_bool, c.c_uint32, h.AudioStream, checked=True)
     bind("SDL_OpenAudioDeviceStream", h.AudioStream, c.c_uint32, c.POINTER(AudioSpec), c.c_void_p, c.c_void_p, checked=True)
     bind("SDL_PutAudioStreamData", c.c_bool, h.AudioStream, c.c_void_p, c.c_int, checked=True)
     bind("SDL_GetAudioStreamQueued", c.c_int, h.AudioStream)
@@ -252,8 +290,11 @@ def load() -> SDL:
     bind("SDL_CreateSurface", h.Surface, c.c_int, c.c_int, c.c_uint32, checked=True)
     bind("SDL_CreateSoftwareRenderer", h.Renderer, h.Surface, checked=True)
     bind("SDL_SetRenderDrawColor", c.c_bool, h.Renderer, *([c.c_uint8] * 4), checked=True)
+    bind("SDL_SetRenderDrawBlendMode", c.c_bool, h.Renderer, c.c_uint32, checked=True)
     bind("SDL_RenderClear", c.c_bool, h.Renderer, checked=True)
     bind("SDL_RenderDebugText", c.c_bool, h.Renderer, c.c_float, c.c_float, c.c_char_p, checked=True)
+    bind("SDL_RenderGeometry", c.c_bool, h.Renderer, c.c_void_p, c.POINTER(RenderVertex), c.c_int,
+         c.POINTER(c.c_int), c.c_int, checked=True)
     bind("SDL_RenderPresent", c.c_bool, h.Renderer, checked=True)
     bind("SDL_DestroyRenderer", None, h.Renderer)
     bind("SDL_SetWindowSize", c.c_bool, h.Window, c.c_int, c.c_int, checked=True)
@@ -261,10 +302,21 @@ def load() -> SDL:
     bind("SDL_GetWindowSize", c.c_bool, h.Window, c.POINTER(c.c_int), c.POINTER(c.c_int), checked=True)
     bind("SDL_GetWindowFlags", c.c_uint64, h.Window)
     bind("SDL_SetWindowRelativeMouseMode", c.c_bool, h.Window, c.c_bool, checked=True)
+    bind("SDL_GetGamepads", _GamepadIds, c.POINTER(c.c_int))
     bind("SDL_OpenGamepad", h.Gamepad, c.c_uint32)
     bind("SDL_CloseGamepad", None, h.Gamepad)
     bind("SDL_GetGamepadAxis", c.c_int16, h.Gamepad, c.c_int)
+    bind("SDL_GetGamepadButton", c.c_bool, h.Gamepad, c.c_int)
+    bind("SDL_GetGamepadName", c.c_char_p, h.Gamepad)
+    bind("SDL_GetGamepadPath", c.c_char_p, h.Gamepad)
+    bind("SDL_GetGamepadSerial", c.c_char_p, h.Gamepad)
+    bind("SDL_GetGamepadVendor", c.c_uint16, h.Gamepad)
+    bind("SDL_GetGamepadProduct", c.c_uint16, h.Gamepad)
+    bind("SDL_GetGamepadType", c.c_int, h.Gamepad)
+    bind("SDL_GetGamepadButtonLabel", c.c_int, h.Gamepad, c.c_int)
     bind("SDL_PollEvent", c.c_bool, c.POINTER(Event))
+    bind("SDL_PumpEvents", None)
+    bind("SDL_HasEvent", c.c_bool, c.c_uint32)
     bind("SDL_WaitEventTimeout", c.c_bool, c.POINTER(Event), c.c_int32)
     bind("SDL_CreateGPUDevice", h.Device, c.c_uint32, c.c_bool, c.c_char_p, checked=True)
     bind("SDL_GetGPUDeviceDriver", c.c_char_p, h.Device, checked=True)
@@ -307,4 +359,5 @@ def load() -> SDL:
     bind("SDL_PushGPUFragmentUniformData", None, h.CommandBuffer, c.c_uint32, c.c_void_p, c.c_uint32)
     bind("SDL_PushGPUVertexUniformData", None, h.CommandBuffer, c.c_uint32, c.c_void_p, c.c_uint32)
     bind("SDL_DrawGPUIndexedPrimitives", None, h.RenderPass, c.c_uint32, c.c_uint32, c.c_uint32, c.c_int32, c.c_uint32)
+    bind("SDL_DrawGPUPrimitives", None, h.RenderPass, c.c_uint32, c.c_uint32, c.c_uint32, c.c_uint32)
     return cast(SDL, sdl)

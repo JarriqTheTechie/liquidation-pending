@@ -1,6 +1,6 @@
 # Liquidation Pending
 
-1. Build a 3D game engine in `engine/`. Python provides the engine API and runs the main loop. It calls a small C library we write through Python's `ctypes` module.
+1. Build a 2D and 3D game engine in `engine/`. Python provides the engine API and runs the main loop. It calls a small C library we write through Python's `ctypes` module.
 2. Once the engine is ready, build **Liquidation Pending** in `proj/`. The game owns its rules, scenes, and assets and uses the engine through its Python API.
 
 Use the [engine checklist](engine/CHECKLIST.md) to track progress. Standalone samples verify the public API as the engine grows. The engine workshop exercises 3D transforms, fixed-step updates, scene switching, native collision queries, lighting, audio and screen-space text.
@@ -23,6 +23,139 @@ From an environment with the development wheel installed, `python -m engine new 
 Keep this two-line startup working as the engine grows. Give new features defaults, make game-specific configuration optional, and keep SDL, GPU setup, the event loop, and resource cleanup inside the engine.
 
 The engine provides rendering, transforms, collision queries, input, and asset loading. Runnable samples import those capabilities from `engine/`. Keep each sample's gameplay rules, scene format, artwork, and input bindings together under `engine/example/`. For example, the room decides how close a player must be to open a door and where its signs go. The engine rotates the attached meshes and checks the collider. Future game-specific code belongs in `proj/`.
+
+### Build a 2D game
+
+**Bellhop on the Breeze** is a two-level platformer built on the 2D runtime. Collect eight chimes on the rooftops, then climb the clocktower's one-way platforms for six more. Flags mark respawn points. The campaign order, movement settings, tilemaps, animation clips and gameplay placements are editable project data. [Platformer source](engine/example/bellhop/main.py)
+
+```powershell
+.\.venv\Scripts\python.exe -m engine.example.bellhop.main
+```
+
+Move with the arrows or A/D and jump with Space. Tap for a short hop or hold for a higher arc. Land on the clockwork beetle to bounce. R restarts the delivery and Escape closes the game. On a controller, use the left stick or D-pad, the south face button to jump, and Start to restart.
+
+**Parcel Depot** is a top-down collection game with two linked rooms. Move with WASD, the arrow keys, the D-pad or the left stick. Overlap a marked door and press E or the west face button to enter. Collected parcels stay collected on return trips. Run `python -m engine.example.depot.main` from the repository root. [Top-down starter](engine/example/depot/main.py)
+
+**The Last Crossing** is the Side-view Adventure starter. Walk a rainy ferry platform, visit the waiting room, and decide who will see the terminal's last departure. Move with A/D, the arrow keys, or the left stick. Jump outdoors with Space or the south face button. Interact with E or the west face button. Use Up and Down to select a dialogue choice and Enter or the south face button to advance. Run `python -m engine.example.sideview.main` from the repository root, or create a **Side-view Adventure** project in Studio. [Side-view starter](engine/example/sideview/main.py)
+
+Open **Build → Scene** to set the room camera, place lights and interactions, and tune rain, wind, and scenery motion. Under **Gameplay**, use **Conversations** to edit and preview a branch, and **Sequences** to order camera, actor, audio, lighting, and weather cues. Select dialogue lines or choice labels and choose **Draft selected text** to review a revision from the local signed-in Codex client. In **Playtest → Run**, use a story preset to start at a specific arrival with chosen flags and inventory.
+
+Challenge Ivo on the ferry platform to try **Last Watch Spar**, a short fight with two levels of catwalks. Press J to strike, K to throw, L to use a special, hold Shift to guard, and press Q to evade. On a controller, use the west, north, and east face buttons for the attacks, the left shoulder to guard, and the right shoulder to evade. Winning reveals the crew log and changes Ivo's dialogue. Defeat returns you to the platform for a rematch.
+
+Open **Gameplay → Combat** to author a fighter's moves, animation clips, hitboxes, and attack timings. Under **Encounters**, choose an arena room, an AI rival, arrivals for both fighters, and the story flags to set on victory or defeat. Use **Playtest fight** to try the encounter directly. Add a **Start fight** cue in **Sequences** to run it in the adventure, and use the **Battle won** or **Battle lost** events in Rules to author the aftermath. The engine's [2D combat API](engine/combat2d.py) also supports Python projects directly.
+
+### Edit and export a 2D game in Liquidation Studio
+
+Extract the Windows x64 Studio ZIP and open **Launch.cmd**. On first launch, choose **Create a platformer** to start with a playable Bellhop game. Give it a name and choose a parent folder. Expand **Starter and art style** to change the defaults. Use **Open project** for an existing game, expand **Example projects** to explore a showcase, or use **New** to browse the starters and create from an idea. The five workflows are **Build**, **Gameplay**, **Art**, **Animation** and **Playtest**.
+
+Under **New**, choose **Blank project** or **Playable example** for any of the six project types. A blank project opens with one playable room, arena, or district. Use **Start with** in the creation dialog to change your choice before selecting a folder.
+
+**Signal Yard** is the Platform Fighter example. Use **Gameplay → Combat** to edit fighters, launch and combo links, encounters, and match presets. From **Playtest**, run a solo match against the AI, a local 1v1 match, or training with a standing, guarding, or jumping dummy. Local 1v1 supports keyboard plus a gamepad or two gamepads. The game shows controls and pauses if a claimed gamepad disconnects.
+
+Select **Grounded** in **Fighter rules** to start on a flat stage. The **Kiln Duel** example adds dashes, crouching, high and low defense, throws, and round wins. Tess uses a full set of drawn combat clips. Bram uses prototype poses. Under **Gameplay → Combat**, use the move timeline to place the artwork, contact boxes, and impact effects on simulation ticks. In training, pause to advance one tick at a time and inspect active frames.
+
+The six starter types show keyboard or gamepad glyphs for the active input. Xbox-style layouts use colored A, B, X, and Y rings and white symbols for the other controls. Local versus shows controls for each assigned player. In an engine game, create `ControlPrompt` entries from your game's bindings and pass them to `PromptRow.show()` to reuse the built-in artwork in playtests and exports. [Shared prompt API](engine/control_prompts.py) · [Kiln Duel art studies](studio/design/grounded-fighter)
+
+Open **Controllers** in Studio to see connected devices, test buttons and sticks, choose a prompt layout and assign local players. These Studio engine settings apply when you next choose **Play game**. Windows exports include the shared SVG art and use automatic controller detection. Python games can supply engine defaults through `Controls(controller_settings=...)`. [Engine controller settings](engine/controller_settings.py)
+
+**The Harbor Trial** is the Side-view Action Adventure example. Speak to Ivo on the pier, win a practice bout, and report to Mara in the signal house. The encounter result feeds the story and opens the door through a Rule. **Beacon Route**, the Continuous Top-down Adventure example, demonstrates a contact, a destination across connected districts, and a return objective.
+
+Choose **Appearance** in the project browser or the editor’s **Project** menu. **System** follows Windows, and **Light** and **Dark** stay selected across projects and restarts.
+
+Point to a project or focus it with the keyboard to preview its cover. Click the row or press Enter to open it. To give a game a custom cover, save a PNG named `cover.png` beside its `game.json`. Studio accepts covers up to 32 MiB and 40 megapixels.
+
+Open **Build** to start editing. Use **Paint tiles** or **Place object** beside the room canvas. In Liquidation Pending, **Place object** lets you search for a prefab by name and click the map to place it. Use **Cancel** to leave the tool. In windows narrower than 1200 pixels, use the workflow picker in the top bar.
+
+Advanced controls sit beside the task that uses them. Studio remembers expanded sections for that kind of project on your computer. **Find** or **Ctrl+K** opens a field directly. For example, search for **Release duration** to open a holding in Liquidation Pending, or **Artwork format** to open an asset’s output settings.
+
+Under **Playtest → Run**, use **Run checks** to check your current edits. Open a reported failure to inspect its source when available. For room-based games you can choose the current room, another room, or the whole game as the Play target. Open the menu beside the project name to export a Windows game with its runtime and `Launch.cmd`. Editing, play and export work offline.
+
+Studio uses a borderless window. Drag an empty part of the top bar to move it, drag an edge or corner to resize it, and use the top-right **Window menu** to minimize, maximize, restore or close. **Back** shows the destination and restores the previous room, selection or tool. Alt+Left and the mouse Back button follow the same history. Escape closes the active dialog.
+
+For an AI-assisted start, choose **New → Create from idea**, select a starter and art profile, and describe the game. For example, ask for a moonbase courier game with an airlock, a sample vault and a return trip. Review both room layouts, revise the draft or create the project. The game runs immediately with starter art. Open **Art requests** under **Build → Assets** to generate requested PNGs, review drafts and adopt the ones you want to ship. Generation uses the local signed-in Codex installation.
+
+Inside an existing project, generate a room, tiles, objects, doors, movement presets or animation clips. Preview the proposed edits before applying them. A linked edit to several rooms takes one Undo. If a room changes while a proposal is pending, Studio asks you to review the updated draft.
+
+Open **Gameplay → Rules** in a room-based project and choose **New rule**. Choose the event that starts your rule or use a template, then edit **When**, **If** and **Then**. The **Event catalog** supports search by event, everyday wording or system. An entry shows who publishes it, when it fires, the event fields and an example that should leave the rule idle. Availability follows the starter, persistence mode and game providers. For example, Bellhop produces jump events, and a game with a combat provider can publish damage events.
+
+In **Templates**, choose **Collectible gate**, bind the three distinct pickups in the starting room, select its outgoing door and write the locked-door hint. The resulting event sheet, initial door state and test scenario are editable. In **Playtest → Scenarios**, run the example, then try collecting the same pickup three times. A rule uses qualified object IDs such as `dispatch/parcel-1`, so a pickup in the other room can share its local ID. **Playtest → Live Trace → Rules** lets you stop at a rule, inspect its conditions and actions, and step the native simulation. **Draft rule** can propose rules and scenarios from the same catalog. Review the proposed changes and their test outcomes before applying them.
+
+The **Moonbase Courier Rules** project contains a three-sample vault and a maintenance switch that briefly disables a vent. **Bellhop Rules** uses the same gate template for the tower door. In either project, open **Rules** to inspect the logic or run the standalone game's `Launch.cmd` to play. Editable projects keep scenarios, image references and revision history under `.studio/`. Windows games include the runtime rule sheet and its referenced game assets.
+
+**Lumenwake** is the ink-and-watercolor showcase. Collect lumen seeds in the Tide Intake, learn Air Bloom in the Hanging Arboretum, and restore the Lens Crown. Open **Lumenwake** under **Example projects** in the Windows release, or use **Open project** if you moved its folder. Select the keeper in **Clips** to scrub its eight-pose walk. In the Lens Crown, open **Rigs** to inspect the moving iris blades. **Bellhop** demonstrates the same tools with pixel art. Play Lumenwake from the checkout with `python -m engine.example.lumenwake.main`. [Game and controls](engine/example/lumenwake/README.md)
+
+**Lumenwake: Orbital Deco** plays the same three-room campaign with editable SVG scenery, tiles and articulated characters. Open it from **Example projects** in the same Studio, or play its standalone Windows build with `dist/Lumenwake-Orbital-Deco-Windows-x64/Launch.cmd`. It has its own save slot. In **Art → Adjust**, open `art/keeper-hood.svg` to change its paths, fills or transforms. In **Animation → Clips & Poses → Rigs**, select the keeper and scrub its walk or Air Bloom animation. [Vector edition and controls](engine/example/lumenwake_orbital/README.md)
+
+For a custom game, declare typed events and actions in `rules.json`, construct `RuleRuntime(sheet, rooms, starter=...)`, and call `runtime.emit(event_id, room=room_id, source=object_id, data=fields)` after the gameplay change commits. Register declared custom actions with `runtime.register_action(hook_id, handler)`. Optional genre events require a producer in the game and its capability in the sheet. A scenario using a custom action supplies a test double. New projects use session state by default. Choose checkpoint persistence to save the rule state with the game, including collected IDs, timers and once-per-run rules. Studio playtests use isolated save slots. The two shipped starters show how to connect this to the game loop. [Rule evaluator](engine/rules.py) · [Starter integration](engine/rule_play.py)
+
+Open **Animation → Controller** in either Lumenwake edition and select the courier. Both editions bind the same controller design to their own artwork. In **Transitions**, choose `land-walking` and toggle **Wait for clip to finish**. With this turned off, a moving keeper resumes walking on the next grounded tick. **Preview** lets you try input values, **Playtest → Live Trace → Animation** shows the transition taken in a running game, and **AI draft** proposes edits for review. Save the change and use **Apply to another project…** to apply it to the other edition’s editable project. Each project keeps its own controller for offline play and export.
+
+For a custom actor, attach a controller JSON asset to its sprite or rig. After updating movement on each fixed tick, call `actor.animation_controller.step(inputs, events)` with the signals declared in that asset. Numeric and boolean inputs retain their latest values. Event pulses last for one tick. The first matching transition selects the clip, and the scene advances its playback. [Controller runtime](engine/animation2d.py) · [Seedkeeper controller](engine/example/lumenwake/controllers/seedkeeper.json)
+
+Choose **Pixel Art**, **Hand Painted** or **Vector** in project settings. The profile supplies the project's default sampling and artwork workflow. Individual sprite and tile layers can mix PNG and SVG assets. The native renderer tessellates SVG paths for the current zoom, and each tile has an artwork source rectangle and a size in world units. **Clips** accepts sprite sheets and ordered frames with adjustable durations, pivots and onion skinning. **Rigs** animates layered cutouts with parented bones and a pose timeline. Save with Ctrl+S.
+
+In **Gameplay → Settings → Movement**, open **Manage presets** to duplicate **Bellhop**. Change the jump speed, choose **Use preset**, and play the room to try it. **Fine movement settings** includes braking, short-hop release speed, and the timing windows for early and late jump presses. Under **Manage presets**, export a preset as JSON and import it into another project to reuse the same controls. The clocktower's left-hand lift is a one-way moving platform. Choose **lift** in **Build → Objects** to place another and edit its travel and speed.
+
+In Python, construct `PlatformerController2D(world, collider, settings=PlatformerSettings2D(jump=420))` and call `step(seconds, horizontal=axis, jump_pressed=pressed, jump_held=held)` once per fixed tick. Its result reports travel, velocity, floor, wall, ceiling and the supporting collider. For custom movement, pass your own velocity to `CharacterController2D.move(velocity, seconds)`. Register a translating platform with `world.track_platform(collider)`, then advance its transform before stepping the rider. This also lets a rising platform catch an airborne character between ticks. [Bellhop's controller and lift](engine/example/bellhop/game.py)
+
+In **Art → Create & Revise**, choose **New artwork** and give it a name, or choose **Edit existing**. Describe the change and attach any reference images. Generate a PNG or editable SVG draft with your signed-in local Codex installation. You can continue editing while generation runs and use **Review draft** to return when it finishes. Review the preview and choose whether to use the draft in the game. Use **Adjust** to crop a sprite or edit SVG layers, **Styles & References** for the project's art direction, and **History** to compare or restore revisions. Studio keeps drafts and pinned style references under `.studio/` outside the exported game.
+
+The Art viewer fits each image when you open it. Drag to pan and use **−** or **+** to zoom. Click the zoom percentage for **100%**, **Center** to keep your zoom and recenter, or **Frame** to fit the whole image again. Each revision comparison pane has its own controls.
+
+Use **Add reference images…** in Art or Art requests to attach PNG, JPEG or WebP files from your computer. You can also select existing project artwork. Review the thumbnails and remove individual images before generating or revising a draft. Art shows the current stage and elapsed time. When the image provider supplies a numeric percentage, Studio displays it. Batch requests also show how many items have finished.
+
+For top-down movement, tune speed, acceleration and braking in **Gameplay → Settings → Movement**. In Python, create `TopDownController2D(world, collider, settings=TopDownSettings2D(speed=140))` and pass a two-axis `Vec2` to `step(seconds, direction=axis)` on each fixed tick. Diagonals respect the speed limit and partial stick deflection produces slower movement. To connect rooms in either starter, place an arrival in the destination and set a door's destination room and arrival in the object inspector.
+
+To build Studio from source, use Windows x64 with Node.js 22.12 or later, the repository's Python environment, and the native engine libraries. The first build downloads the pinned embeddable Python runtime. Subsequent packages reuse its verified archive.
+
+```powershell
+cd studio
+npm ci
+..\.venv\Scripts\python.exe package_studio.py
+```
+
+The build writes the executable folder and ZIP to `dist/` at the repository root. Use `--output <new-folder>` for another build. From `studio/`, run `node verify_editor.cjs` to drive the packaged editor through an edit, export and game launch. To exercise image generation with your signed-in account, run `.\node_modules\electron\dist\electron.exe verify_art.cjs --real`. This submits an original image request and a revision, then checks adoption and restoration in a temporary project.
+
+Run `node verify_depot.cjs` to exercise the top-down workflow with the provider offline. Add `--real` to create a two-room game and preview, apply and undo an in-project request through the packaged editor using your signed-in account.
+
+Run `node verify_rules.cjs` to bind and test a gate and step a live native breakpoint. Add `--real` to generate rules and scenarios and explain a trace with your signed-in account. From the repository root, run `python studio/package_rule_examples.py --output <new-folder>` to rebuild both editable projects and their Windows exports from the original Moonbase project and the current Bellhop starter.
+
+Launch the scrolling depot from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m engine.example.scrolling_room.main
+```
+
+Use the arrows to walk around the crates. Follow the aisle to the right and click the striped door to enter the next room. The camera follows the player while the instructions stay pinned to the window. The workshop is also an exportable project. [Workshop code](engine/example/scrolling_room/main.py) · [Authored room](engine/example/scrolling_room/room.json)
+
+For a new project, put `player.png` in its assets directory. This example pans the camera, moves the player with the arrow keys, and stops movement at an invisible wall.
+
+```python
+import engine
+from engine.input import Controls, Key
+
+controls = Controls()
+world = engine.CollisionWorld2D()
+scene = engine.Scene(collision2d=world)
+pose = engine.Transform2D(position=engine.Vec2(80, 80))
+player = scene.add(engine.Sprite("player.png", transform=pose), name="player")
+body = scene.add_collider(player, engine.Circle2D(radius=10))
+wall = scene.add(engine.Transform2D(position=engine.Vec2(400, 80)), name="wall")
+scene.add_collider(wall, engine.Box2D(width=16, height=160))
+
+def update(seconds: float) -> None:
+    direction = int(controls.held(Key.RIGHT)) - int(controls.held(Key.LEFT))
+    world.move_and_slide(body, engine.Vec2(direction * 160 * seconds, 0))
+    scene.camera2d.position = engine.Vec2(max(0, pose.position.x - 160), 0)
+
+engine.run(scene=scene, controls=controls, on_update=update)
+```
+
+- Coordinates use logical pixels. Positive X points right, positive Y points down, and positive rotation is clockwise. The camera position is the world point at the top left. At zoom 1, a sprite defaults to the source image or atlas region's dimensions.
+- Change `sprite.region` to select an atlas frame, `sprite.pivot` to set its normalized origin, and `sprite.layer` to control draw order. Higher layers draw later. Equal layers follow insertion order. HUD elements draw over the world.
+- For picking, pass a logical window pointer to `scene.camera2d.screen_to_world(pointer, scene.viewport)`, then call `world.point(point)`. Each matching collider carries its owning entity. Raycasts and sweeps also return contact distance and normal.
+- Box and circle colliders share the placement transform, including its parents. Boxes support rotation. Circles require uniform world scale. Set `sensor=True` for triggers and use layer and mask bitsets to filter contacts. Read `world.events` in an update for transitions from the previous completed tick. Attaching a collision world enables fixed-step simulation.
+- Save file-backed sprites, shared transforms, the camera and colliders with `save_scene()`. Format 14 adds tile layers and named sprite clips to the existing `world2d` section. The scene validator and Windows exporter discover their textures. Edit a tile with `TileLayer.set_cell()` to update its collision and the affected render chunk.
 
 ### Give a project its own update and assets
 
@@ -85,7 +218,7 @@ engine.run(scene=scene, on_update=update, fixed_step=engine.FixedStep(hz=64))
 - **Scene lifetime.** Call `scene.add(obj)`, `scene.remove(obj)`, or `scene.replace(objects)` in the update. To keep two editable scenes, pass `engine.SceneManager(first_scene)` as `scene=` and call `manager.switch_to(second_scene)`. The renderer commits the active contents before drawing and releases GPU resources after their last active user.
 - **Queries.** Use `world.raycast(Ray(origin=camera.position, direction=camera.forward()))` to select the nearest wall or collider. Use `world.sweep(bounds, at=start, displacement=movement)` for continuous box movement. A hit reports distance in meters, a world-space surface normal and the ray or moving box center at contact. Starting inside gives distance zero. A clear path returns `None`. Import `Ray` from `engine.raycast`.
 - **Lighting.** Use `engine.Material(lit=True)` on a mesh or file-backed model and pass `light=engine.DirectionalLight(...)` to set the direction toward the light and its ambient floor. Meshes without authored normals derive them from triangle winding. The default material is unlit.
-- **Sound and text.** Pass `audio=engine.Audio()` and keep the instance to call `audio.play("sound.wav")` or `audio.stop()` during an update. Filenames resolve under `asset_dir`. Each named channel plays one sound at a time. Text supports one line of printable ASCII, an anchor, pixel insets, integer scale and color. It draws over the scene in drawable pixels. [SDL bitmap text](https://wiki.libsdl.org/SDL3/SDL_RenderDebugText) and [SDL playback stream](https://wiki.libsdl.org/SDL3/SDL_OpenAudioDeviceStream)
+- **Sound and text.** Pass `audio=engine.Audio()` and keep the instance to call `audio.play("sound.wav")` or `audio.stop()` during an update. Filenames resolve under `asset_dir`. Each named channel plays one sound at a time. Text supports one line of printable ASCII, an anchor, pixel insets, integer scale and color. It draws over the scene in drawable pixels. [SDL bitmap text](https://wiki.libsdl.org/SDL3/SDL_RenderDebugText) and [SDL playback devices](https://wiki.libsdl.org/SDL3/SDL_OpenAudioDevice)
 
 ### Screen graphics, input, and audio
 
@@ -106,6 +239,8 @@ Images also accept in-memory RGBA textures. `ScreenLayout.fit` sets the maximum 
 Read `controls.mouse_delta_x` and `controls.mouse_delta_y` for relative motion while captured. Positive Y means downward mouse movement. Capture or replay both using `InputFrame`. The deltas accumulate until a simulation tick consumes them.
 
 Pass an `Audio` instance to `engine.run(audio=...)`. From an update, use `audio.play("woods.wav", loop=True, channel="ambience")` for a continuous bed and `audio.play("recorder.wav", channel="cue")` for an independent one-shot. Stop just the ambience with `audio.stop(channel="ambience")`. Unnamed plays share the default channel. Clips are decoded once per resolved file per session, and playback continues while simulation is paused. [Forest audio use](engine/example/forest/game.py)
+
+The engine opens the default playback device during startup. Named channels and spatial voices share that device across scene changes and periods of silence. The engine closes it when the run ends. If the audio driver or device is unavailable at startup, the game continues silently and reports a warning.
 
 ### Static geometry, visibility, and shadows
 
@@ -477,21 +612,29 @@ actions.rebind_axis(Action.MOVE, arrows)
 
 Pass `controls=actions.controls` to the runner and read `axis()` each tick. The returned `Stick` has named `x` and `y` values. Digital diagonals have unit length. A nonzero digital direction takes precedence over the stick. Analog input retains its deflection after the device dead zone. Use `actions.rebind(action, binding)` to change button actions during play.
 
+## Liquidation Pending in Studio
+
+Open the editable game folder in Liquidation Studio. **Build → World** edits districts, placements, routes and prefabs. **Build → Screens** edits HUD and menu layouts. Under **Gameplay**, use **Story** for missions, contacts and endings, or **Economy** for holdings, purchases and vehicles. A mission inspector has tabs for **Overview**, **Requirements** and **Outcomes**. **Playtest → Scenarios** checks campaign behavior and **Playtest → Live Trace** shows events from inspected play.
+
+The runtime stores spendable cash, pending releases, remaining holdings and the reserved escape fund separately. A safehouse checkpoint records the active release, its due time and the campaign state together. Open a holding at the bank, watch its countdown during travel, and visit a safehouse to move cash into the escape fund.
+
+The Art workspace uses the project's reference gallery when generating new artwork. The supplied Nassau project pins Astra Ultra for creative generation and keeps editable SVG drawings. The standalone Windows export includes the runtime assets. The editable project also carries reference images and generation records under `.studio/asset-generation`.
+
 ## Install the Windows x64 wheel
 
-The 0.17.0 wheel contains the navigation release. The current checkout builds 0.18.0.dev0 with the follow-up rollouts. The wheel verifier compares the installed files to the checkout that built them.
+The current checkout builds 0.26.0.dev0 with pixel-art, hand-painted and vector rendering profiles, frame animation, hierarchical cutout rigs and data-authored animation controllers. The wheel verifier compares the installed files to the checkout that built them and renders an installed SVG scene.
 
-Build from the repository root after the SDL3 setup below. The build compiles the C collision library and bundles it with SDL3, its license, shaders and Python type information. The installed runtime requires 64-bit Python 3.12 or newer.
+Build from the repository root after the SDL3 setup below. The build compiles the native collision and vector libraries and bundles them with SDL3, licenses, shaders and Python type information. The installed runtime requires 64-bit Python 3.12 or newer.
 
 ```powershell
 py -3.12 -m pip wheel . --no-deps -w dist
-py -3.12 -m pip install .\dist\liquidation_engine-0.18.0.dev0-py3-none-win_amd64.whl
+py -3.12 -m pip install .\dist\liquidation_engine-0.26.0.dev0-py3-none-win_amd64.whl
 ```
 
 The wheel acceptance check creates a fresh environment in a temporary directory, opens and closes the two-line window, renders three cube frames, checks native collision and trigger callbacks, round-trips a scene marker, validates named prefabs and required clips, plays an authored animation on one of two textured model instances, and checks that removing the other instance clears its lane. It also exercises two-axis input replay, HUD drawing, mesh batching, shadows, and simultaneous looped and one-shot audio from the installed package.
 
 ```powershell
-py -3.12 tests/verify_wheel.py dist/liquidation_engine-0.18.0.dev0-py3-none-win_amd64.whl
+py -3.12 tests/verify_wheel.py dist/liquidation_engine-0.26.0.dev0-py3-none-win_amd64.whl
 ```
 
 Collision ABI version 3 checks the native box, vector, oriented box, hit and triangle layouts. The loader checks the DLL before binding query functions. To rebuild a local checkout after an ABI change, run `python -m engine.native.build`.
@@ -562,7 +705,7 @@ py -3.12 -m unittest discover -s tests
 | Reset position, heading, and doors | Space | South face button (Xbox A or PlayStation Cross) |
 | Release the cursor | Escape or switch windows | |
 
-Turn toward a side wall, hold forward to reach it, then add a sideways direction to slide along it. Returning to the window requires a fresh click to capture the mouse. Sticks must return to center after a focus change or controller swap. The room accepts SDL-mapped gamepads at startup or during play. The most recently connected pad takes control, and unplugging it returns control to the previous pad.
+Turn toward a side wall, hold forward to reach it, then add a sideways direction to slide along it. Returning to the window requires a fresh click to capture the mouse. After a focus change, return the sticks to center before moving again. The room accepts SDL-mapped gamepads at startup or during play. Shared controls follow the pad you use, and adding an idle pad leaves the current player in control.
 
 The [room example](engine/example/room.py) defines a typed `ROOM_BINDINGS` table. For example, bind `Action.RESET` to `(Key.R, GamepadButton.SOUTH)` to use R and the controller's south button. Pass the same `Controls` to `ActionMap` and `show_scene()`. Read `actions.held()` for movement, `actions.pressed()` for a one-time action, and `controls.left_stick`, `controls.right_stick`, or the captured mouse deltas `controls.mouse_delta_x` and `controls.mouse_delta_y` for analog input. Mouse motion accumulates per frame. Stick values use a radial dead zone and preserve partial deflection for slower movement.
 

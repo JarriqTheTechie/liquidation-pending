@@ -5,7 +5,7 @@ from engine import _handles, sdl
 from engine.collision import Bounds, CollisionWorld, Wall
 from engine.example.room import Action, Player, ROOM_BINDINGS
 from engine.geometry import Position
-from engine.input import ActionMap, Controls, InputFrame, Key, MouseButton, Stick, _InputDevices
+from engine.input import ActionMap, Controls, GamepadButton, InputFrame, Key, MouseButton, Stick, _InputDevices
 
 
 class DeviceTests(TestCase):
@@ -67,14 +67,23 @@ class DeviceTests(TestCase):
     def test_pad_selection_buttons_and_unplug(self) -> None:
         actions = ActionMap(ROOM_BINDINGS, controls=self.controls)
         self.device_event(sdl.EVENT_GAMEPAD_ADDED, 1)
-        self.device_event(sdl.EVENT_GAMEPAD_ADDED, 2)
         self.device_event(sdl.EVENT_GAMEPAD_BUTTON_DOWN, 1)
-        self.assertFalse(actions.held(Action.RESET))
+        self.assertTrue(actions.pressed(Action.RESET))
+        self.device_event(sdl.EVENT_GAMEPAD_ADDED, 2)
+        self.assertIs(self.controls.active_gamepad, self.controls.gamepads[1])
+        self.assertTrue(actions.held(Action.RESET))
+        self.controls._finish_frame()
         self.device_event(sdl.EVENT_GAMEPAD_BUTTON_DOWN, 2)
         self.assertTrue(actions.pressed(Action.RESET))
+        self.assertIs(self.controls.active_gamepad, self.controls.gamepads[2])
         self.controls._finish_frame()
         self.device_event(sdl.EVENT_GAMEPAD_BUTTON_DOWN, 2)
         self.assertFalse(actions.pressed(Action.RESET))
+        self.device_event(sdl.EVENT_GAMEPAD_BUTTON_UP, 1)
+        self.assertTrue(actions.held(Action.RESET))
+        self.assertFalse(self.controls.released(GamepadButton.SOUTH))
+        self.device_event(sdl.EVENT_GAMEPAD_BUTTON_UP, 2)
+        self.assertTrue(self.controls.released(GamepadButton.SOUTH))
         self.device_event(sdl.EVENT_GAMEPAD_REMOVED, 2)
         self.assertFalse(actions.held(Action.RESET))
         self.device_event(sdl.EVENT_GAMEPAD_BUTTON_DOWN, 1)
@@ -82,6 +91,37 @@ class DeviceTests(TestCase):
         self.device_event(sdl.EVENT_GAMEPAD_REMOVED, 1)
         self.assertFalse(actions.pressed(Action.RESET))
         self.assertEqual(self.api.SDL_CloseGamepad.call_count, 2)
+
+    def test_deliberate_stick_input_claims_shared_controls(self) -> None:
+        axes = {1: [0, 0, 0, 0], 2: [0, 0, 0, 0]}
+        self.api.SDL_GetGamepadAxis.side_effect = lambda pad, axis: axes[pad.value][axis]
+        self.device_event(sdl.EVENT_GAMEPAD_ADDED, 1)
+        self.device_event(sdl.EVENT_GAMEPAD_ADDED, 2)
+        first, second = self.controls.gamepads.values()
+        self.devices.sample()
+        axes[2][0] = 7000
+        self.devices.sample()
+        self.assertIs(self.controls.active_gamepad, first)
+        axes[2][0] = 32767
+        self.devices.sample()
+        self.assertEqual(self.controls.left_stick, Stick(x=1))
+        self.assertIs(self.controls.active_gamepad, second)
+        self.device_event(sdl.EVENT_GAMEPAD_BUTTON_DOWN, 1)
+        self.devices.sample()
+        self.assertEqual(self.controls.left_stick, Stick())
+        self.assertIs(self.controls.active_gamepad, first)
+        self.devices.sample()
+        self.assertIs(self.controls.active_gamepad, first)
+        self.assertEqual(second.left_stick, Stick(x=1))
+
+    def test_one_stick_can_move_while_other_waits_for_neutral(self) -> None:
+        self.device_event(sdl.EVENT_GAMEPAD_ADDED, 1)
+        self.axes[2] = 12000
+        self.devices.sample()
+        self.axes[0] = 32767
+        self.devices.sample()
+        self.assertEqual(self.controls.left_stick, Stick(x=1))
+        self.assertEqual(self.controls.right_stick, Stick())
 
     def test_stick_dead_zone_and_refocus(self) -> None:
         self.device_event(sdl.EVENT_GAMEPAD_ADDED, 1)
@@ -103,6 +143,34 @@ class DeviceTests(TestCase):
         self.devices.sample()
         self.assertGreater(self.controls.left_stick.x, 0)
         self.assertLess(self.controls.left_stick.x, 1)
+
+    def test_local_pads_keep_independent_buttons_and_axis_samples(self) -> None:
+        self.device_event(sdl.EVENT_GAMEPAD_ADDED, 1)
+        self.device_event(sdl.EVENT_GAMEPAD_ADDED, 2)
+        first, second = self.controls.gamepads.values()
+        self.devices.sample()
+
+        def axis_sample(pad: _handles.Gamepad, axis: int) -> int:
+            if axis == 0:
+                return -32768 if pad.value == 1 else 32767
+            return 0
+
+        self.api.SDL_GetGamepadAxis.side_effect = axis_sample
+        self.devices.sample()
+        self.assertEqual(first.left_stick, Stick(x=-1))
+        self.assertEqual(second.left_stick, Stick(x=1))
+        self.device_event(sdl.EVENT_GAMEPAD_BUTTON_DOWN, 1, GamepadButton.SOUTH.value)
+        self.device_event(sdl.EVENT_GAMEPAD_BUTTON_DOWN, 2, GamepadButton.WEST.value)
+        self.assertTrue(first.pressed(GamepadButton.SOUTH))
+        self.assertFalse(second.pressed(GamepadButton.SOUTH))
+        self.assertTrue(second.pressed(GamepadButton.WEST))
+        self.controls._finish_frame()
+        self.assertFalse(first.pressed(GamepadButton.SOUTH))
+        self.assertTrue(first.held(GamepadButton.SOUTH))
+        self.device_event(sdl.EVENT_GAMEPAD_REMOVED, 2)
+        self.assertEqual(tuple(self.controls.gamepads), (1,))
+        self.assertFalse(second.held(GamepadButton.WEST))
+        self.assertTrue(first.held(GamepadButton.SOUTH))
 
     def test_walk_into_side_wall_after_quarter_turn(self) -> None:
         wall = Wall(center=Position(x=4), bounds=Bounds(width=1, height=1, depth=9))

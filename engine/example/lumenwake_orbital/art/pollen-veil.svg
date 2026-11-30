@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="120" viewBox="0 0 48 120">
+<g id="pollen-field">
+<path d="M19 1L31 1L40 48L26 118L12 118L21 53Z" fill="#d69b64" fill-opacity="0.25"/>
+<path d="M19 1Q35 24 20 46Q8 65 23 85Q34 101 23 119" fill="none" stroke="#f0b46e" stroke-width="2.2"/>
+<path d="M31 2Q13 26 28 47Q42 67 26 86Q15 102 29 119" fill="none" stroke="#e6d39d" stroke-width="1.7"/>
+<path d="M 24 6 l 4 5 -4 5 -4 -5 Z" fill="#d9ba78"/>
+<path d="M 24 29 l 4 5 -4 5 -4 -5 Z" fill="#d9ba78"/>
+<path d="M 24 52 l 4 5 -4 5 -4 -5 Z" fill="#d9ba78"/>
+<path d="M 24 75 l 4 5 -4 5 -4 -5 Z" fill="#d9ba78"/>
+<path d="M 24 98 l 4 5 -4 5 -4 -5 Z" fill="#d9ba78"/>
+</g>
+</svg>

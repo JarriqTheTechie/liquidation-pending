@@ -1,0 +1,51 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "signal-workshop",
+  "name": "Signal Workshop",
+  "width": 720,
+  "height": 340,
+  "objects": [
+    {"id": "spawn", "kind": "spawn", "x": 94, "y": 258},
+    {"id": "west-entrance", "kind": "arrival", "x": 94, "y": 258},
+    {"id": "near-deck", "kind": "solid", "x": 0, "y": 282, "width": 720, "height": 58},
+    {"id": "far-deck", "kind": "solid", "x": 0, "y": 211, "width": 720, "height": 10},
+    {"id": "winch-housing", "kind": "solid", "x": 441, "y": 218, "width": 47, "height": 64}
+  ],
+  "world2d": {
+    "transforms": [
+      {"position": {"x": 360, "y": 170}},
+      {"position": {"x": 94, "y": 258}},
+      {"position": {"x": 372, "y": 174}},
+      {"position": {"x": 186, "y": 255}},
+      {"position": {"x": 485, "y": 184}},
+      {"position": {"x": 562, "y": 255}},
+      {"position": {"x": 413, "y": 192}}
+    ],
+    "entities": [
+      {"name": "signal-deck", "kind": "sprite", "transform": 0, "texture": "art/signal-workshop.svg", "size": {"x": 720, "y": 340}, "layer": -20},
+      {
+        "name": "player", "kind": "sprite", "transform": 1, "texture": "art/rider.png",
+        "size": {"x": 32, "y": 49}, "layer": 4, "sampling": "nearest",
+        "region": {"x": 0, "y": 0, "width": 32, "height": 56},
+        "clips": {
+          "idle": {"loop": true, "frames": [{"region": {"x": 0, "y": 0, "width": 32, "height": 56}, "seconds": 0.16}]},
+          "walk": {"loop": true, "frames": [
+            {"region": {"x": 32, "y": 0, "width": 32, "height": 56}, "seconds": 0.13},
+            {"region": {"x": 0, "y": 0, "width": 32, "height": 56}, "seconds": 0.13},
+            {"region": {"x": 64, "y": 0, "width": 32, "height": 56}, "seconds": 0.13},
+            {"region": {"x": 0, "y": 0, "width": 32, "height": 56}, "seconds": 0.13}
+          ]},
+          "jump": {"loop": true, "frames": [{"region": {"x": 96, "y": 0, "width": 32, "height": 56}, "seconds": 0.2}]}
+        },
+        "initial_clip": "idle"
+      },
+      {"name": "gantry-pier", "kind": "sprite", "transform": 2, "texture": "art/gantry-pier.svg", "size": {"x": 57, "y": 164}, "layer": 3},
+      {"name": "west-signal", "kind": "sprite", "transform": 3, "texture": "art/signal-target.svg", "size": {"x": 32, "y": 52}, "layer": 4},
+      {"name": "loft-signal", "kind": "sprite", "transform": 4, "texture": "art/signal-target.svg", "size": {"x": 32, "y": 52}, "layer": 2},
+      {"name": "east-signal", "kind": "sprite", "transform": 5, "texture": "art/signal-target.svg", "size": {"x": 32, "y": 52}, "layer": 4},
+      {"name": "cell-case", "kind": "sprite", "transform": 6, "texture": "art/signal-cells.svg", "size": {"x": 28, "y": 32}, "layer": 2}
+    ],
+    "colliders": []
+  }
+}

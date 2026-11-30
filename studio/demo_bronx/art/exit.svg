@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="103" viewBox="0 0 100 103">
+  <title>Transit-green enamel sign marking the way out</title>
+  <path fill="#2d3933" stroke="#211c1a" stroke-width="3.1" stroke-linejoin="round" d="M9 9 L88 6 L94 12 L94 84 L89 89 L62 91 L52 101 L45 91 L10 92 L5 88 L4 17Z"/>
+  <path fill="#477468" stroke="#211c1a" stroke-width="2" stroke-linejoin="round" d="M8 13 L13 10 L86 8 L91 12 L90 82 L86 86 L12 89 L8 86Z"/>
+  <path fill="none" stroke="#b9cdb1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M10 21 L11 15 L15 13 L82 11 M88 23 L88 79 L84 83 L16 86"/>
+  <path fill="#263a33" d="M17 76 L17 26 L20 23 L46 22 L49 24 L49 31 L45 31 L44 28 L24 29 L24 71 L40 70 L41 77Z M30 46 L57 45 L57 33 L83 50 L58 72 L57 59 L30 60Z"/>
+  <path fill="#c0ddbe" d="M16 72 L16 23 L19 21 L46 20 L47 22 L47 28 L42 28 L42 25 L23 26 L23 67 L38 66 L39 73Z"/>
+  <path fill="#d6e5c4" stroke="#211c1a" stroke-width="1.5" stroke-linejoin="round" d="M30 43 L57 42 L56 30 L82 47 L58 67 L58 55 L30 56Z"/>
+  <path fill="#94b79f" d="M31 52 L60 51 L61 60 L78 47 L80 47 L59 65 L59 54 L31 55Z"/>
+  <path fill="none" stroke="#7d9b87" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" d="M12 62 L15 60 M11 67 L15 63 M76 71 L81 68 M77 74 L83 70 M19 83 L30 82 M57 18 L65 17"/>
+  <path fill="#2c3933" d="M11 15 L14 14 L16 16 L14 19 L11 18Z M83 14 L86 13 L87 16 L85 18 L83 17Z M12 79 L15 78 L16 80 L14 82 L12 82Z M82 77 L85 76 L86 79 L84 81 L81 80Z"/>
+</svg>

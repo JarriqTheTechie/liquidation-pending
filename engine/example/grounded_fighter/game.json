@@ -1,0 +1,27 @@
+{
+  "starter": "platformfighter",
+  "fighterRules": "grounded",
+  "artProfile": "hand-painted",
+  "rulesAdapter": 1,
+  "rules": "rules.json",
+  "title": "Kiln Duel",
+  "startLevel": "kiln-yard",
+  "levels": [{"id": "kiln-yard", "path": "levels/kiln-yard.json"}],
+  "movementPreset": "Grounded",
+  "movementPresets": {
+    "Grounded": {
+      "speed": 172,
+      "jump": 331,
+      "gravity": 920,
+      "acceleration": 1600,
+      "airAcceleration": 760,
+      "braking": 1920,
+      "releaseSpeed": 195,
+      "maxFallSpeed": 540,
+      "jumpBuffer": 0.095,
+      "coyoteTime": 0.065
+    }
+  },
+  "settings": {"cameraViewHeight": 360, "cameraFollow": 8},
+  "art": {}
+}

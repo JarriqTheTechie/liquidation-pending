@@ -1,0 +1,97 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { _electron } = require("playwright-core");
+const { tab, workflow } = require("./verify_navigation.cjs");
+
+const dev = process.argv[2] === "--dev";
+const executablePath = dev ? require("electron") : process.argv[2] ? path.resolve(process.argv[2]) :
+  path.join(__dirname, "../dist/Liquidation-Studio-Windows-x64/Liquidation Studio.exe");
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const field = (page, name) => page.getByLabel(name, { exact: true });
+const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
+
+async function main() {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "studio-drawn-move-"));
+  const { ELECTRON_RUN_AS_NODE, ...env } = process.env;
+  const app = await _electron.launch({ executablePath, env,
+    args: [...(dev ? [__dirname] : []), "--user-data-dir=" + path.join(work, "profile")], timeout: 45000 });
+  let passed = false;
+  try {
+    await app.evaluate(({ dialog }, parent) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [parent] });
+    }, work);
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(15000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await tab(page,"New").click();
+    await button(page,"Create platform fighter").click();
+    await field(page,"Fighter rules").selectOption("grounded");
+    await field(page,"Project name").fill("Drawn move QA");
+    await button(page,"Choose folder").click();
+    await field(page,"Room canvas").waitFor();
+    const root = path.join(work,"Drawn move QA");
+    const levelFile = path.join(root,"levels/kiln-yard.json");
+    const player = () => read(levelFile).world2d.entities.find(node => node.name === "player");
+    const palm = () => read(path.join(root,"story.json")).combat.fighters.tess.moves.palm;
+    const source = player();
+    const oldFrames = source.clips.palm.frames;
+    const frames = await app.evaluate(({ nativeImage }, { work, art, oldFrames }) => {
+      const fs = process.mainModule.require("node:fs");
+      const path = process.mainModule.require("node:path");
+      const sheet = nativeImage.createFromPath(art);
+      return oldFrames.map(({region}, index) => {
+        const name = path.join(work, `test-frame-${index+1}.png`);
+        fs.writeFileSync(name, sheet.crop(region).toPNG());
+        return name;
+      });
+    }, {work, art:path.join(root,source.texture), oldFrames});
+    await workflow(page,"Gameplay");
+    await tab(page,"Combat","Gameplay purposes").click();
+    await field(page,"Fighter").selectOption("tess");
+    await field(page,"Move").selectOption("palm");
+    await field(page,"Timeline segment").selectOption("1");
+    await field(page,"Hold ticks").fill("6");
+    await button(page,"Face left").click();
+    await page.getByRole("img",{name:/pose 2 facing left with combat boxes/}).waitFor();
+    await button(page,"Save project").click();
+    await field(page,"Unsaved changes").waitFor({state:"hidden"});
+    assert.equal(palm().timeline[1].ticks,6);
+    const authored = palm();
+    await button(page,"Open animation clip").click();
+    const disclose = page.getByLabel("Import drawn frames", { exact: true });
+    await disclose.click();
+    async function reimport(files) {
+      await app.evaluate(({dialog}, choices) => {
+        dialog.showOpenDialog = async () => ({canceled:false,filePaths:choices});
+      },files);
+      await button(page,"Import PNG sequence").click();
+      await field(page,"Unsaved changes").waitFor();
+      await button(page,"Save project").click();
+      await field(page,"Unsaved changes").waitFor({state:"hidden"});
+      assert.deepEqual(palm(),authored);
+    }
+    await reimport(frames);
+    assert.deepEqual(player().clips.palm.frames.map(row=>row.seconds),oldFrames.map(row=>row.seconds));
+    assert.notEqual(player().texture,source.texture);
+    const replacement = player().clips.palm;
+    await reimport(frames.slice(0,2));
+    assert.deepEqual(player().clips.palm,replacement);
+    const revision = Object.entries(player().clips).find(([name])=>name.startsWith("palm-revision-"));
+    assert.equal(revision?.[1].frames.length,2);
+    const validation = await page.evaluate(() => window.studio.invoke("validate"));
+    assert.equal(validation.valid,true);
+    assert.deepEqual(errors,[]);
+    passed = true;
+    console.log("Verified grounded move preview, timeline edit, orientation, and both frame reimport workflows.");
+  } finally {
+    await app.close();
+    if (passed && path.dirname(fs.realpathSync(work)) === fs.realpathSync(os.tmpdir()))
+      fs.rmSync(work,{recursive:true,maxRetries:3});
+    else console.log("Verification workspace:",work);
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

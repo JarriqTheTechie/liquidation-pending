@@ -13,7 +13,7 @@ from .scene_file import _field, _record, _records, _string, load_scene
 
 _STARTUP = "import engine\nengine.run()\n"
 _CONFIG = """# Paths are relative to this file. main.py is always included.
-# List scene JSON files to include their referenced prefabs, GLBs and textures.
+# List scene JSON files to include their referenced prefabs, GLBs and sprite/model textures.
 scenes = []
 # List any additional game modules, audio, data or licenses loaded by game code.
 files = []
@@ -102,7 +102,31 @@ def discover(scenes: Iterable[Path], *, files: Iterable[Path] = (), project: Pat
             if root.anchor:
                 raise ValueError("asset_root must be relative to the scene")
             assets = AssetDirectory(_check_project_path(source.parent / root, project))
-            for index, entry in enumerate(_records(scene["models"], "models")):
+            if "world2d" in scene:
+                with _field("world2d"):
+                    section = _record(scene["world2d"])
+                    for index, node in enumerate(_records(section.get("entities", []), "entities")):
+                        if "animation_controller" in node:
+                            name = node.get("name", f"entities[{index}]")
+                            origin = f"{label} -> {node.get('kind')} {name!r} -> animation controller"
+                            with _field(origin):
+                                add_asset(assets, Path(_string(node["animation_controller"])), origin)
+                        if node.get("kind") in ("sprite", "tile_layer"):
+                            name = node.get("name", f"entities[{index}]")
+                            origin = f"{label} -> {node['kind']} {name!r}"
+                            with _field(origin):
+                                source_row = _record(node["tileset"]) if node["kind"] == "tile_layer" else node
+                                add_asset(assets, Path(_string(source_row["texture"])), origin)
+                        elif node.get("kind") == "rig":
+                            name = node.get("name", f"entities[{index}]")
+                            origin = f"{label} -> rig {name!r}"
+                            with _field(origin):
+                                definition = add_asset(assets, Path(_string(node["rig"])), origin)
+                                if definition.is_file():
+                                    rig = _record(json.loads(definition.read_bytes()))
+                                    for part in _records(rig["parts"], "parts"):
+                                        add_asset(assets, Path(_string(part["texture"])), f"{origin} -> part {part['id']!r}")
+            for index, entry in enumerate(_records(scene.get("models", []) if scene.get("version") in (13, 14, 15, 16) else scene["models"], "models")):
                 placement = str(entry.get("name", f"models[{index}]"))
                 origin = f"{label} -> placement {placement!r}"
                 with _field(origin):
@@ -156,4 +180,22 @@ def project_manifest(directory: Path) -> Manifest:
             result.append(root / relative)
         return result
 
-    return discover(paths("scenes"), files=[root / "main.py", *paths("files")], project=root)
+    files = paths("files")
+    if root / "game.json" in files:
+        from .rule_assets import validate_sheet
+        from .starters import STARTERS, STORY_STARTERS
+        try:
+            game = json.loads((root / "game.json").read_text(encoding="utf-8"))
+        except (ValueError, UnicodeError):
+            game = None  # Generic projects own the contents of their loose files.
+        if isinstance(game, dict) and game.get("starter") in STARTERS and "rules" in game:
+            files.extend(root / name for name in validate_sheet(root, game))
+        if isinstance(game, dict) and game.get("starter") in STORY_STARTERS:
+            from .sideview_project import story_dependencies
+            files.extend(story_dependencies(root, game))
+        if isinstance(game, dict) and game.get("starter") == "adventure":
+            from .adventure_assets import inspect_adventure
+            loose = tuple(path.relative_to(root).as_posix() for path in files)
+            _, dependencies = inspect_adventure(root,game,loose_files=loose)
+            files.extend(root / name for name in dependencies)
+    return discover(paths("scenes"), files=[root / "main.py", *files], project=root)

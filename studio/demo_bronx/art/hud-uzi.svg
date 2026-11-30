@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48" viewBox="0 0 96 48">
+  <title>Box-frame machine pistol, inventory illustration</title>
+  <path fill="#4d5757" stroke="#211c1a" stroke-width="2.15" stroke-linejoin="round" d="M4 18 L12 17 L14 12 L20 12 L22 7 L25 6 L29 9 L29 11 L53 10 L56 7 L63 7 L66 10 L73 10 L76 7 L80 8 L81 11 L90 11 L92 14 L91 18 L80 20 L79 23 L54 24 L50 30 Q47 34 40 32 L36 29 L33 41 L30 44 L19 43 L18 40 L22 26 L18 25 L8 32 L5 31 L6 28 L13 22 L5 23Z"/>
+  <path fill="#85908c" d="M16 14 L24 12 L29 13 L66 11 L74 12 L77 11 L79 14 L76 18 L15 20Z"/>
+  <path fill="#c7bda3" d="M19 13 L24 11 L29 12 L59 10 L64 11 L33 14 L25 13 L18 15Z M78 13 L88 12 L90 13 L88 14 L79 15Z"/>
+  <path fill="#30393b" d="M15 18 L24 17 L25 19 L15 21Z M31 16 L46 15 L46 18 L31 19Z M51 15 L55 15 L55 19 L50 19Z M59 15 L63 14 L62 18 L58 18Z M67 14 L71 14 L70 18 L66 18Z M17 22 L54 20 L75 19 L77 20 L76 22 L52 23 L49 28 L44 32 L39 30 L36 27 L33 31 L29 41 L21 41 L24 24Z"/>
+  <path fill="#7f6a52" stroke="#211c1a" stroke-width="1.2" stroke-linejoin="round" d="M25 24 L34 23 L34 27 L30 40 L21 41 L22 38Z"/>
+  <path fill="#b6a586" d="M38 24 L41 23 L41 26 L44 27 L42 28 L39 27Z M44 30 L47 27 L49 24 L51 24 L48 29Z"/>
+  <path fill="none" stroke="#b8a17f" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" d="M24 30 L29 26 M23 33 L30 28 M22 36 L29 31 M22 38 L28 34 M20 42 L29 42 M7 29 L15 23"/>
+  <path fill="none" stroke="#5e6867" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" d="M35 14 L41 13 M15 16 L17 15 M73 15 L75 14 M80 17 L87 16"/>
+</svg>

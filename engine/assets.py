@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 from . import _handles as h, sdl
 from .animation import _ModelClip, _NodeTrack, _Path
 from .geometry import WHITE, Color, Matrix, MeshData, Position, Scale, SkinWeights, Transform, Vertex
+from .vector import VectorArtwork, load_svg
 
 
 class AssetError(ValueError):
@@ -32,6 +33,7 @@ class AssetDirectory:
         self._root = Path(root).resolve()
         self._meshes: dict[Path, _ModelAsset] = {}
         self._textures: dict[Path, TextureData] = {}
+        self._vectors: dict[Path, VectorArtwork] = {}
 
         self._part_owners: WeakValueDictionary[tuple[Path, int], _PartBoxes] = WeakValueDictionary()
         self._stage_draw: Callable[[SceneObject, ExitStack], None] | None = None
@@ -46,6 +48,7 @@ class AssetDirectory:
         """Decode a group once and keep it available across scene transitions."""
         meshes = self._meshes.copy()
         textures = self._textures.copy()
+        vectors = self._vectors.copy()
         paths = {self._path(name) for name in names}
         for path in paths:
             if path.suffix.lower() == ".glb":
@@ -54,23 +57,29 @@ class AssetDirectory:
             elif path.suffix.lower() == ".png":
                 if path not in textures:
                     textures[path] = load_png(path)
+            elif path.suffix.lower() == ".svg":
+                if path not in vectors:
+                    vectors[path] = load_svg(path)
             else:
-                raise AssetError(f"{path}: expected a GLB mesh or PNG texture")
-        self._meshes, self._textures = meshes, textures
+                raise AssetError(f"{path}: expected a GLB mesh, PNG texture or SVG artwork")
+        self._meshes, self._textures, self._vectors = meshes, textures, vectors
         self._preloaded.update(paths)
 
     def reload(self, name: str | Path) -> None:
         """Replace a cached asset and its active GPU bindings together on the game thread."""
         path = self._path(name)
-        meshes, textures = self._meshes, self._textures
+        meshes, textures, vectors = self._meshes, self._textures, self._vectors
         staged_meshes, staged_textures = meshes.copy(), textures.copy()
+        staged_vectors = vectors.copy()
         if path in meshes:
             staged_meshes[path] = _load_model(path)
         elif path in textures:
             staged_textures[path] = load_png(path)
+        elif path in vectors:
+            staged_vectors[path] = load_svg(path)
         else:
             raise AssetError(f"{path}: load or preload the asset before reloading it")
-        self._meshes, self._textures = staged_meshes, staged_textures
+        self._meshes, self._textures, self._vectors = staged_meshes, staged_textures, staged_vectors
         try:
             with ExitStack() as changes:
                 if path in staged_meshes:
@@ -80,14 +89,15 @@ class AssetDirectory:
                 if self._refresh is not None:
                     self._refresh()
         except BaseException:
-            self._meshes, self._textures = meshes, textures
+            self._meshes, self._textures, self._vectors = meshes, textures, vectors
             raise
 
-    def _retain(self, meshes: set[int], textures: set["TextureData | None"]) -> None:
+    def _retain(self, meshes: set[int], textures: set["TextureData | None"], vectors: set[VectorArtwork] | None = None) -> None:
         attached = {source for source, _ in self._part_owners}
         self._meshes = {path: asset for path, asset in self._meshes.items()
                         if path in self._preloaded or path in attached or asset.uses_mesh(meshes)}
         self._textures = {path: t for path, t in self._textures.items() if t in textures or path in self._preloaded}
+        self._vectors = {path: v for path, v in self._vectors.items() if path in self._preloaded or vectors and v in vectors}
 
     def _path(self, name: str | Path) -> Path:
         relative = Path(name)
@@ -110,6 +120,15 @@ class AssetDirectory:
         if path not in self._textures:
             self._textures[path] = load_png(path)
         return self._textures[path]
+
+    def artwork(self, name: str | Path) -> "TextureData | VectorArtwork":
+        """Resolve world-space artwork by its source format."""
+        if Path(name).suffix.lower() != ".svg":
+            return self.texture(name)
+        path = self._path(name)
+        if path not in self._vectors:
+            self._vectors[path] = load_svg(path)
+        return self._vectors[path]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)

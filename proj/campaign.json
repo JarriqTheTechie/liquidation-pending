@@ -1,0 +1,4755 @@
+{
+  "version": 1,
+  "title": "Liquidation Pending",
+  "settings": {
+    "startCash": 1950,
+    "startX": 1434,
+    "startY": 215,
+    "daySeconds": 1200,
+    "openingHour": 8,
+    "escapeFare": 14000,
+    "comfortable": 100000,
+    "millionaire": 1000000,
+    "interactionRadius": 38,
+    "encounterInterval": 95,
+    "investigationPerMinute": 0.54,
+    "bountyPerMinute": 0.58,
+    "escapeMission": "open-berth",
+    "saveId": "liquidation-pending-v1",
+    "openingText": "The stolen portfolio is still on the books. Enter First Tide, release a holding, and meet Mara before the inquiry reaches you."
+  },
+  "stages": [
+    {
+      "id": "theft",
+      "name": "The Theft",
+      "description": "A quiet transfer on the banker’s last shift."
+    },
+    {
+      "id": "discovery",
+      "name": "Discovery",
+      "description": "Two envelopes arrive. Only one bears the bank’s seal."
+    },
+    {
+      "id": "hunt",
+      "name": "The Hunt",
+      "description": "The city remembers both favours and debts."
+    },
+    {
+      "id": "breaking",
+      "name": "The Breaking Point",
+      "description": "Learn whose names were left on the books."
+    },
+    {
+      "id": "release",
+      "name": "Liquidation Complete",
+      "description": "Every additional day buys a little more and costs a little more."
+    }
+  ],
+  "districts": [
+    {
+      "id": "resort",
+      "name": "Cable Gardens",
+      "x": 0,
+      "y": 0,
+      "width": 640,
+      "height": 480,
+      "color": "#e3d9a8",
+      "streets": [
+        [
+          0,
+          211,
+          640,
+          68
+        ],
+        [
+          279,
+          30,
+          82,
+          450
+        ]
+      ]
+    },
+    {
+      "id": "downtown",
+      "name": "Bay Street",
+      "x": 640,
+      "y": 0,
+      "width": 640,
+      "height": 480,
+      "color": "#efc799",
+      "streets": [
+        [
+          640,
+          211,
+          640,
+          68
+        ],
+        [
+          919,
+          30,
+          82,
+          450
+        ]
+      ]
+    },
+    {
+      "id": "financial",
+      "name": "Parliament Ward",
+      "x": 1280,
+      "y": 0,
+      "width": 640,
+      "height": 480,
+      "color": "#dfd3b2",
+      "streets": [
+        [
+          1280,
+          211,
+          640,
+          68
+        ],
+        [
+          1559,
+          30,
+          82,
+          450
+        ]
+      ]
+    },
+    {
+      "id": "harbour",
+      "name": "Potter Quay",
+      "x": 1920,
+      "y": 0,
+      "width": 640,
+      "height": 480,
+      "color": "#d5bd91",
+      "streets": [
+        [
+          1920,
+          211,
+          640,
+          68
+        ],
+        [
+          2199,
+          118,
+          82,
+          362
+        ]
+      ]
+    },
+    {
+      "id": "residential",
+      "name": "Palm Grove",
+      "x": 640,
+      "y": 480,
+      "width": 640,
+      "height": 480,
+      "color": "#c6c89a",
+      "streets": [
+        [
+          640,
+          691,
+          640,
+          68
+        ],
+        [
+          919,
+          480,
+          82,
+          480
+        ]
+      ]
+    },
+    {
+      "id": "commercial",
+      "name": "Market Cross",
+      "x": 1280,
+      "y": 480,
+      "width": 640,
+      "height": 480,
+      "color": "#e8c396",
+      "streets": [
+        [
+          1280,
+          691,
+          640,
+          68
+        ],
+        [
+          1559,
+          480,
+          82,
+          480
+        ]
+      ]
+    },
+    {
+      "id": "industrial",
+      "name": "East Yard",
+      "x": 1920,
+      "y": 480,
+      "width": 640,
+      "height": 480,
+      "color": "#b1b7a2",
+      "streets": [
+        [
+          1920,
+          691,
+          640,
+          68
+        ],
+        [
+          2199,
+          480,
+          82,
+          480
+        ]
+      ]
+    }
+  ],
+  "prefabs": [
+    {
+      "id": "ground-resort",
+      "name": "Cable Gardens streets",
+      "kind": "decoration",
+      "art": "art/district-resort.svg",
+      "width": 640,
+      "height": 480,
+      "layer": -20
+    },
+    {
+      "id": "ground-downtown",
+      "name": "Bay Street streets",
+      "kind": "decoration",
+      "art": "art/district-downtown.svg",
+      "width": 640,
+      "height": 480,
+      "layer": -20
+    },
+    {
+      "id": "ground-financial",
+      "name": "Parliament Ward streets",
+      "kind": "decoration",
+      "art": "art/district-financial.svg",
+      "width": 640,
+      "height": 480,
+      "layer": -20
+    },
+    {
+      "id": "ground-harbour",
+      "name": "Potter Quay streets",
+      "kind": "decoration",
+      "art": "art/district-harbour.svg",
+      "width": 640,
+      "height": 480,
+      "layer": -20
+    },
+    {
+      "id": "ground-residential",
+      "name": "Palm Grove streets",
+      "kind": "decoration",
+      "art": "art/district-residential.svg",
+      "width": 640,
+      "height": 480,
+      "layer": -20
+    },
+    {
+      "id": "ground-commercial",
+      "name": "Market Cross streets",
+      "kind": "decoration",
+      "art": "art/district-commercial.svg",
+      "width": 640,
+      "height": 480,
+      "layer": -20
+    },
+    {
+      "id": "ground-industrial",
+      "name": "East Yard streets",
+      "kind": "decoration",
+      "art": "art/district-industrial.svg",
+      "width": 640,
+      "height": 480,
+      "layer": -20
+    },
+    {
+      "id": "bld-bank",
+      "name": "FIRST TIDE BANK",
+      "kind": "decoration",
+      "art": "art/building-bank.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-assembly",
+      "name": "ASSEMBLY HOUSE",
+      "kind": "decoration",
+      "art": "art/building-assembly.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-gallery",
+      "name": "GALLERY 27",
+      "kind": "decoration",
+      "art": "art/building-gallery.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-inn",
+      "name": "SEABIRD INN",
+      "kind": "decoration",
+      "art": "art/building-inn.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-cafe",
+      "name": "MANGO ROOM",
+      "kind": "decoration",
+      "art": "art/building-cafe.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-fish",
+      "name": "FISH FRY",
+      "kind": "decoration",
+      "art": "art/building-fish.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-merchant",
+      "name": "STRAW MARKET",
+      "kind": "decoration",
+      "art": "art/building-merchant.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-garage",
+      "name": "CROSS MOTOR CO",
+      "kind": "decoration",
+      "art": "art/building-garage.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-boathouse",
+      "name": "QUAY & SONS",
+      "kind": "decoration",
+      "art": "art/building-boathouse.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-brew",
+      "name": "SALT & LIME",
+      "kind": "decoration",
+      "art": "art/building-brew.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-flat",
+      "name": "PALM HOUSE",
+      "kind": "decoration",
+      "art": "art/building-flat.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-villa",
+      "name": "CORAL HOUSE",
+      "kind": "decoration",
+      "art": "art/building-villa.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-clinic",
+      "name": "CORAL CLINIC",
+      "kind": "decoration",
+      "art": "art/building-clinic.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-yard",
+      "name": "EASTERN WORKS",
+      "kind": "decoration",
+      "art": "art/building-yard.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-coldstore",
+      "name": "COLD STORE",
+      "kind": "decoration",
+      "art": "art/building-coldstore.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-resort",
+      "name": "GARDEN HOTEL",
+      "kind": "decoration",
+      "art": "art/building-resort.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-archive",
+      "name": "LEDGER ARCHIVE",
+      "kind": "decoration",
+      "art": "art/building-archive.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "bld-studio",
+      "name": "PALM RADIO",
+      "kind": "decoration",
+      "art": "art/building-studio.svg",
+      "width": 206,
+      "height": 134,
+      "layer": 0,
+      "solid": true
+    },
+    {
+      "id": "palm",
+      "name": "palm",
+      "kind": "decoration",
+      "art": "art/palm.svg",
+      "width": 57,
+      "height": 57,
+      "layer": 6
+    },
+    {
+      "id": "planter",
+      "name": "planter",
+      "kind": "decoration",
+      "art": "art/planter.svg",
+      "width": 29,
+      "height": 18,
+      "layer": 3
+    },
+    {
+      "id": "bench",
+      "name": "bench",
+      "kind": "decoration",
+      "art": "art/bench.svg",
+      "width": 27,
+      "height": 13,
+      "layer": 3
+    },
+    {
+      "id": "bollard",
+      "name": "bollard",
+      "kind": "decoration",
+      "art": "art/bollard.svg",
+      "width": 14,
+      "height": 28,
+      "layer": 4
+    },
+    {
+      "id": "vendor-stand",
+      "name": "vendor stand",
+      "kind": "decoration",
+      "art": "art/vendor-stand.svg",
+      "width": 46,
+      "height": 34,
+      "layer": 2
+    },
+    {
+      "id": "service-bank",
+      "name": "bank",
+      "kind": "bank",
+      "art": "art/marker.svg",
+      "width": 17,
+      "height": 22,
+      "layer": 8,
+      "interior": true,
+      "interiorArt": "art/interior-bank.svg",
+      "interiorActor": {
+        "x": 342,
+        "y": 362,
+        "scale": 1.9
+      }
+    },
+    {
+      "id": "service-safehouse",
+      "name": "safehouse",
+      "kind": "safehouse",
+      "art": "art/marker.svg",
+      "width": 17,
+      "height": 22,
+      "layer": 8,
+      "interior": true,
+      "interiorArt": "art/interior-safehouse.svg",
+      "interiorActor": {
+        "x": 371,
+        "y": 346,
+        "scale": 1.92
+      }
+    },
+    {
+      "id": "service-shop",
+      "name": "shop",
+      "kind": "shop",
+      "art": "art/marker.svg",
+      "width": 17,
+      "height": 22,
+      "layer": 8,
+      "interior": true,
+      "interiorArt": "art/interior-shop.svg",
+      "interiorActor": {
+        "x": 349,
+        "y": 362,
+        "scale": 1.85
+      }
+    },
+    {
+      "id": "service-garage",
+      "name": "garage",
+      "kind": "garage",
+      "art": "art/marker.svg",
+      "width": 17,
+      "height": 22,
+      "layer": 8
+    },
+    {
+      "id": "service-dock",
+      "name": "dock",
+      "kind": "dock",
+      "art": "art/marker.svg",
+      "width": 17,
+      "height": 22,
+      "layer": 8
+    },
+    {
+      "id": "service-escape",
+      "name": "escape",
+      "kind": "escape",
+      "art": "art/marker.svg",
+      "width": 17,
+      "height": 22,
+      "layer": 8
+    },
+    {
+      "id": "service-surrender",
+      "name": "surrender",
+      "kind": "surrender",
+      "art": "art/marker.svg",
+      "width": 17,
+      "height": 22,
+      "layer": 8
+    },
+    {
+      "id": "npc-mara",
+      "name": "Mara",
+      "kind": "contact",
+      "art": "art/person-mara.svg",
+      "width": 20,
+      "height": 30,
+      "layer": 5
+    },
+    {
+      "id": "npc-jules",
+      "name": "Jules",
+      "kind": "contact",
+      "art": "art/person-jules.svg",
+      "width": 20,
+      "height": 30,
+      "layer": 5
+    },
+    {
+      "id": "npc-inez",
+      "name": "Inez",
+      "kind": "contact",
+      "art": "art/person-inez.svg",
+      "width": 20,
+      "height": 30,
+      "layer": 5
+    },
+    {
+      "id": "npc-cal",
+      "name": "Cal",
+      "kind": "contact",
+      "art": "art/person-cal.svg",
+      "width": 20,
+      "height": 30,
+      "layer": 5
+    },
+    {
+      "id": "npc-ben",
+      "name": "Ben",
+      "kind": "contact",
+      "art": "art/person-ben.svg",
+      "width": 20,
+      "height": 30,
+      "layer": 5
+    },
+    {
+      "id": "npc-sol",
+      "name": "Sol",
+      "kind": "contact",
+      "art": "art/person-sol.svg",
+      "width": 20,
+      "height": 30,
+      "layer": 5
+    },
+    {
+      "id": "npc-pursuer",
+      "name": "Pursuer",
+      "kind": "contact",
+      "art": "art/person-pursuer.svg",
+      "width": 20,
+      "height": 30,
+      "layer": 5
+    },
+    {
+      "id": "npc-boss",
+      "name": "Boss",
+      "kind": "contact",
+      "art": "art/person-boss.svg",
+      "width": 20,
+      "height": 30,
+      "layer": 5
+    },
+    {
+      "id": "npc-pedestrian",
+      "name": "Pedestrian",
+      "kind": "contact",
+      "art": "art/person-pedestrian.svg",
+      "width": 20,
+      "height": 30,
+      "layer": 5
+    },
+    {
+      "id": "parked-compact",
+      "name": "Pinwheel Compact",
+      "kind": "vehicle",
+      "art": "art/vehicle-compact.svg",
+      "width": 51,
+      "height": 22,
+      "layer": 2,
+      "vehicle": "compact"
+    },
+    {
+      "id": "parked-sedan",
+      "name": "Sovereign Sedan",
+      "kind": "vehicle",
+      "art": "art/vehicle-sedan.svg",
+      "width": 56,
+      "height": 23,
+      "layer": 2,
+      "vehicle": "sedan"
+    },
+    {
+      "id": "parked-suv",
+      "name": "Cayman Utility",
+      "kind": "vehicle",
+      "art": "art/vehicle-suv.svg",
+      "width": 56,
+      "height": 25,
+      "layer": 2,
+      "vehicle": "suv"
+    },
+    {
+      "id": "parked-pickup",
+      "name": "Crosswind Pickup",
+      "kind": "vehicle",
+      "art": "art/vehicle-pickup.svg",
+      "width": 59,
+      "height": 25,
+      "layer": 2,
+      "vehicle": "pickup"
+    },
+    {
+      "id": "parked-motorcycle",
+      "name": "Reef Runner",
+      "kind": "vehicle",
+      "art": "art/vehicle-motorcycle.svg",
+      "width": 32,
+      "height": 15,
+      "layer": 2,
+      "vehicle": "motorcycle"
+    },
+    {
+      "id": "parked-boat",
+      "name": "Bluewater Skiff",
+      "kind": "vehicle",
+      "art": "art/vehicle-boat.svg",
+      "width": 61,
+      "height": 23,
+      "layer": 2,
+      "vehicle": "boat"
+    },
+    {
+      "id": "coastal-water",
+      "name": "Southwestern shallows",
+      "kind": "decoration",
+      "art": "art/district-harbour.svg",
+      "sourceRegion": [
+        12,
+        8,
+        180,
+        58
+      ],
+      "width": 640,
+      "height": 480,
+      "layer": -30
+    },
+    {
+      "id": "quay-causeway",
+      "name": "Potter Quay bridge deck",
+      "kind": "decoration",
+      "art": "art/district-harbour.svg",
+      "sourceRegion": [
+        264,
+        0,
+        112,
+        126
+      ],
+      "width": 112,
+      "height": 126,
+      "waterOverpass": true,
+      "layer": -10
+    }
+  ],
+  "instances": [
+    {
+      "id": "street-resort",
+      "name": "Cable Gardens plan",
+      "prefab": "ground-resort",
+      "x": 320,
+      "y": 240
+    },
+    {
+      "id": "resort-block-0",
+      "name": "GARDEN HOTEL",
+      "prefab": "bld-resort",
+      "x": 142,
+      "y": 128,
+      "overrides": {
+        "width": 221,
+        "height": 137
+      }
+    },
+    {
+      "id": "resort-block-1",
+      "name": "SEABIRD INN",
+      "prefab": "bld-inn",
+      "x": 496,
+      "y": 125,
+      "overrides": {
+        "width": 215,
+        "height": 134
+      }
+    },
+    {
+      "id": "resort-block-2",
+      "name": "GALLERY 27",
+      "prefab": "bld-gallery",
+      "x": 132,
+      "y": 375,
+      "overrides": {
+        "width": 187,
+        "height": 128
+      }
+    },
+    {
+      "id": "resort-block-3",
+      "name": "SALT & LIME",
+      "prefab": "bld-brew",
+      "x": 496,
+      "y": 373,
+      "overrides": {
+        "width": 206,
+        "height": 131
+      }
+    },
+    {
+      "id": "resort-palm-0",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 31,
+      "y": 188,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "resort-palm-1",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 244,
+      "y": 154,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "resort-palm-2",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 395,
+      "y": 178,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "resort-palm-3",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 610,
+      "y": 142,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "resort-palm-4",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 42,
+      "y": 348,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "resort-palm-5",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 235,
+      "y": 419,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "resort-palm-6",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 383,
+      "y": 331,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "resort-palm-7",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 599,
+      "y": 432,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "resort-lamp-0",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 38,
+      "y": 200
+    },
+    {
+      "id": "resort-lamp-1",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 241,
+      "y": 201
+    },
+    {
+      "id": "resort-lamp-2",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 393,
+      "y": 200
+    },
+    {
+      "id": "resort-lamp-3",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 590,
+      "y": 200
+    },
+    {
+      "id": "resort-lamp-4",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 222,
+      "y": 287
+    },
+    {
+      "id": "resort-lamp-5",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 476,
+      "y": 289
+    },
+    {
+      "id": "resort-flower-0",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 26,
+      "y": 304
+    },
+    {
+      "id": "resort-flower-1",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 263,
+      "y": 101
+    },
+    {
+      "id": "resort-flower-2",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 412,
+      "y": 199
+    },
+    {
+      "id": "resort-flower-3",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 575,
+      "y": 294
+    },
+    {
+      "id": "resort-bench-0",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 194,
+      "y": 201
+    },
+    {
+      "id": "resort-bench-1",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 393,
+      "y": 284
+    },
+    {
+      "id": "resort-bench-2",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 544,
+      "y": 201
+    },
+    {
+      "id": "resort-vendor",
+      "name": "Produce stall",
+      "prefab": "vendor-stand",
+      "x": 68,
+      "y": 302
+    },
+    {
+      "id": "street-downtown",
+      "name": "Bay Street plan",
+      "prefab": "ground-downtown",
+      "x": 960,
+      "y": 240
+    },
+    {
+      "id": "downtown-block-0",
+      "name": "STRAW MARKET",
+      "prefab": "bld-merchant",
+      "x": 782,
+      "y": 128,
+      "overrides": {
+        "width": 221,
+        "height": 137
+      }
+    },
+    {
+      "id": "downtown-block-1",
+      "name": "ASSEMBLY HOUSE",
+      "prefab": "bld-assembly",
+      "x": 1136,
+      "y": 125,
+      "overrides": {
+        "width": 215,
+        "height": 134
+      }
+    },
+    {
+      "id": "downtown-block-2",
+      "name": "MANGO ROOM",
+      "prefab": "bld-cafe",
+      "x": 772,
+      "y": 375,
+      "overrides": {
+        "width": 187,
+        "height": 128
+      }
+    },
+    {
+      "id": "downtown-block-3",
+      "name": "PALM RADIO",
+      "prefab": "bld-studio",
+      "x": 1136,
+      "y": 373,
+      "overrides": {
+        "width": 206,
+        "height": 131
+      }
+    },
+    {
+      "id": "downtown-palm-0",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 671,
+      "y": 188,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "downtown-palm-1",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 884,
+      "y": 154,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "downtown-palm-2",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1035,
+      "y": 178,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "downtown-palm-3",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1250,
+      "y": 142,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "downtown-palm-4",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 682,
+      "y": 348,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "downtown-palm-5",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 875,
+      "y": 419,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "downtown-palm-6",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1023,
+      "y": 331,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "downtown-palm-7",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1239,
+      "y": 432,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "downtown-lamp-0",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 678,
+      "y": 200
+    },
+    {
+      "id": "downtown-lamp-1",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 881,
+      "y": 201
+    },
+    {
+      "id": "downtown-lamp-2",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1033,
+      "y": 200
+    },
+    {
+      "id": "downtown-lamp-3",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1230,
+      "y": 200
+    },
+    {
+      "id": "downtown-lamp-4",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 862,
+      "y": 287
+    },
+    {
+      "id": "downtown-lamp-5",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1116,
+      "y": 289
+    },
+    {
+      "id": "downtown-flower-0",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 666,
+      "y": 304
+    },
+    {
+      "id": "downtown-flower-1",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 903,
+      "y": 101
+    },
+    {
+      "id": "downtown-flower-2",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1052,
+      "y": 199
+    },
+    {
+      "id": "downtown-flower-3",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1215,
+      "y": 294
+    },
+    {
+      "id": "downtown-bench-0",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 834,
+      "y": 201
+    },
+    {
+      "id": "downtown-bench-1",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 1033,
+      "y": 284
+    },
+    {
+      "id": "downtown-bench-2",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 1184,
+      "y": 201
+    },
+    {
+      "id": "downtown-vendor",
+      "name": "Produce stall",
+      "prefab": "vendor-stand",
+      "x": 708,
+      "y": 302
+    },
+    {
+      "id": "street-financial",
+      "name": "Parliament Ward plan",
+      "prefab": "ground-financial",
+      "x": 1600,
+      "y": 240
+    },
+    {
+      "id": "financial-block-0",
+      "name": "FIRST TIDE BANK",
+      "prefab": "bld-bank",
+      "x": 1422,
+      "y": 128,
+      "overrides": {
+        "width": 221,
+        "height": 137
+      }
+    },
+    {
+      "id": "financial-block-1",
+      "name": "LEDGER ARCHIVE",
+      "prefab": "bld-archive",
+      "x": 1776,
+      "y": 125,
+      "overrides": {
+        "width": 215,
+        "height": 134
+      }
+    },
+    {
+      "id": "financial-block-2",
+      "name": "CORAL CLINIC",
+      "prefab": "bld-clinic",
+      "x": 1412,
+      "y": 375,
+      "overrides": {
+        "width": 187,
+        "height": 128
+      }
+    },
+    {
+      "id": "financial-block-3",
+      "name": "MANGO ROOM",
+      "prefab": "bld-cafe",
+      "x": 1776,
+      "y": 373,
+      "overrides": {
+        "width": 206,
+        "height": 131
+      }
+    },
+    {
+      "id": "financial-palm-0",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1311,
+      "y": 188,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "financial-palm-1",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1524,
+      "y": 154,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "financial-palm-2",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1675,
+      "y": 178,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "financial-palm-3",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1890,
+      "y": 142,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "financial-palm-4",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1322,
+      "y": 348,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "financial-palm-5",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1515,
+      "y": 419,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "financial-palm-6",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1663,
+      "y": 331,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "financial-palm-7",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1879,
+      "y": 432,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "financial-lamp-0",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1318,
+      "y": 200
+    },
+    {
+      "id": "financial-lamp-1",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1521,
+      "y": 201
+    },
+    {
+      "id": "financial-lamp-2",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1673,
+      "y": 200
+    },
+    {
+      "id": "financial-lamp-3",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1870,
+      "y": 200
+    },
+    {
+      "id": "financial-lamp-4",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1502,
+      "y": 287
+    },
+    {
+      "id": "financial-lamp-5",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1756,
+      "y": 289
+    },
+    {
+      "id": "financial-flower-0",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1306,
+      "y": 304
+    },
+    {
+      "id": "financial-flower-1",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1543,
+      "y": 101
+    },
+    {
+      "id": "financial-flower-2",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1692,
+      "y": 199
+    },
+    {
+      "id": "financial-flower-3",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1855,
+      "y": 294
+    },
+    {
+      "id": "financial-bench-0",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 1474,
+      "y": 201
+    },
+    {
+      "id": "financial-bench-1",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 1673,
+      "y": 284
+    },
+    {
+      "id": "financial-bench-2",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 1824,
+      "y": 201
+    },
+    {
+      "id": "financial-vendor",
+      "name": "Produce stall",
+      "prefab": "vendor-stand",
+      "x": 1348,
+      "y": 302
+    },
+    {
+      "id": "street-harbour",
+      "name": "Potter Quay plan",
+      "prefab": "ground-harbour",
+      "x": 2240,
+      "y": 240
+    },
+    {
+      "id": "harbour-block-0",
+      "name": "QUAY & SONS",
+      "prefab": "bld-boathouse",
+      "x": 2032,
+      "y": 169,
+      "overrides": {
+        "width": 134,
+        "height": 87
+      }
+    },
+    {
+      "id": "harbour-block-1",
+      "name": "FISH FRY",
+      "prefab": "bld-fish",
+      "x": 2437,
+      "y": 164,
+      "overrides": {
+        "width": 118,
+        "height": 78
+      }
+    },
+    {
+      "id": "harbour-block-2",
+      "name": "SALT & LIME",
+      "prefab": "bld-brew",
+      "x": 2033,
+      "y": 376,
+      "overrides": {
+        "width": 178,
+        "height": 114
+      }
+    },
+    {
+      "id": "harbour-block-3",
+      "name": "CROSS MOTOR CO",
+      "prefab": "bld-garage",
+      "x": 2432,
+      "y": 372,
+      "overrides": {
+        "width": 185,
+        "height": 119
+      }
+    },
+    {
+      "id": "harbour-palm-0",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1951,
+      "y": 188,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "harbour-palm-1",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2164,
+      "y": 154,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "harbour-palm-2",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2315,
+      "y": 178,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "harbour-palm-4",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1962,
+      "y": 348,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "harbour-palm-5",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2155,
+      "y": 419,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "harbour-palm-6",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2303,
+      "y": 331,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "harbour-palm-7",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2519,
+      "y": 432,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "harbour-lamp-0",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1958,
+      "y": 200
+    },
+    {
+      "id": "harbour-lamp-1",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 2161,
+      "y": 201
+    },
+    {
+      "id": "harbour-lamp-2",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 2313,
+      "y": 200
+    },
+    {
+      "id": "harbour-lamp-3",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 2510,
+      "y": 200
+    },
+    {
+      "id": "harbour-lamp-4",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 2142,
+      "y": 287
+    },
+    {
+      "id": "harbour-lamp-5",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 2396,
+      "y": 289
+    },
+    {
+      "id": "harbour-flower-0",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1946,
+      "y": 304
+    },
+    {
+      "id": "harbour-flower-1",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 2183,
+      "y": 101
+    },
+    {
+      "id": "harbour-flower-2",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 2332,
+      "y": 199
+    },
+    {
+      "id": "harbour-flower-3",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 2495,
+      "y": 294
+    },
+    {
+      "id": "harbour-bench-0",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 2114,
+      "y": 201
+    },
+    {
+      "id": "harbour-bench-1",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 2313,
+      "y": 284
+    },
+    {
+      "id": "harbour-bench-2",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 2464,
+      "y": 201
+    },
+    {
+      "id": "harbour-vendor",
+      "name": "Produce stall",
+      "prefab": "vendor-stand",
+      "x": 1988,
+      "y": 302
+    },
+    {
+      "id": "street-residential",
+      "name": "Palm Grove plan",
+      "prefab": "ground-residential",
+      "x": 960,
+      "y": 720
+    },
+    {
+      "id": "residential-block-0",
+      "name": "PALM HOUSE",
+      "prefab": "bld-flat",
+      "x": 782,
+      "y": 608,
+      "overrides": {
+        "width": 221,
+        "height": 137
+      }
+    },
+    {
+      "id": "residential-block-1",
+      "name": "CORAL HOUSE",
+      "prefab": "bld-villa",
+      "x": 1136,
+      "y": 605,
+      "overrides": {
+        "width": 215,
+        "height": 134
+      }
+    },
+    {
+      "id": "residential-block-2",
+      "name": "SEABIRD INN",
+      "prefab": "bld-inn",
+      "x": 772,
+      "y": 855,
+      "overrides": {
+        "width": 187,
+        "height": 128
+      }
+    },
+    {
+      "id": "residential-block-3",
+      "name": "GALLERY 27",
+      "prefab": "bld-gallery",
+      "x": 1136,
+      "y": 853,
+      "overrides": {
+        "width": 206,
+        "height": 131
+      }
+    },
+    {
+      "id": "residential-palm-0",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 671,
+      "y": 668,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "residential-palm-1",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 884,
+      "y": 634,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "residential-palm-2",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1035,
+      "y": 658,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "residential-palm-3",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1250,
+      "y": 622,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "residential-palm-4",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 682,
+      "y": 828,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "residential-palm-5",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 875,
+      "y": 899,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "residential-palm-6",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1023,
+      "y": 811,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "residential-palm-7",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1239,
+      "y": 912,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "residential-lamp-0",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 678,
+      "y": 680
+    },
+    {
+      "id": "residential-lamp-1",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 881,
+      "y": 681
+    },
+    {
+      "id": "residential-lamp-2",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1033,
+      "y": 680
+    },
+    {
+      "id": "residential-lamp-3",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1230,
+      "y": 680
+    },
+    {
+      "id": "residential-lamp-4",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 862,
+      "y": 767
+    },
+    {
+      "id": "residential-lamp-5",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1116,
+      "y": 769
+    },
+    {
+      "id": "residential-flower-0",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 666,
+      "y": 784
+    },
+    {
+      "id": "residential-flower-1",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 903,
+      "y": 581
+    },
+    {
+      "id": "residential-flower-2",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1052,
+      "y": 679
+    },
+    {
+      "id": "residential-flower-3",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1215,
+      "y": 774
+    },
+    {
+      "id": "residential-bench-0",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 834,
+      "y": 681
+    },
+    {
+      "id": "residential-bench-1",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 1033,
+      "y": 764
+    },
+    {
+      "id": "residential-bench-2",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 1184,
+      "y": 681
+    },
+    {
+      "id": "residential-vendor",
+      "name": "Produce stall",
+      "prefab": "vendor-stand",
+      "x": 708,
+      "y": 782
+    },
+    {
+      "id": "street-commercial",
+      "name": "Market Cross plan",
+      "prefab": "ground-commercial",
+      "x": 1600,
+      "y": 720
+    },
+    {
+      "id": "commercial-block-0",
+      "name": "CROSS MOTOR CO",
+      "prefab": "bld-garage",
+      "x": 1422,
+      "y": 608,
+      "overrides": {
+        "width": 221,
+        "height": 137
+      }
+    },
+    {
+      "id": "commercial-block-1",
+      "name": "STRAW MARKET",
+      "prefab": "bld-merchant",
+      "x": 1776,
+      "y": 605,
+      "overrides": {
+        "width": 215,
+        "height": 134
+      }
+    },
+    {
+      "id": "commercial-block-2",
+      "name": "FISH FRY",
+      "prefab": "bld-fish",
+      "x": 1412,
+      "y": 855,
+      "overrides": {
+        "width": 187,
+        "height": 128
+      }
+    },
+    {
+      "id": "commercial-block-3",
+      "name": "CORAL CLINIC",
+      "prefab": "bld-clinic",
+      "x": 1776,
+      "y": 853,
+      "overrides": {
+        "width": 206,
+        "height": 131
+      }
+    },
+    {
+      "id": "commercial-palm-0",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1311,
+      "y": 668,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "commercial-palm-1",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1524,
+      "y": 634,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "commercial-palm-2",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1675,
+      "y": 658,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "commercial-palm-3",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1890,
+      "y": 622,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "commercial-palm-4",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1322,
+      "y": 828,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "commercial-palm-5",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1515,
+      "y": 899,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "commercial-palm-6",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1663,
+      "y": 811,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "commercial-palm-7",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1879,
+      "y": 912,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "commercial-lamp-0",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1318,
+      "y": 680
+    },
+    {
+      "id": "commercial-lamp-1",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1521,
+      "y": 681
+    },
+    {
+      "id": "commercial-lamp-2",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1673,
+      "y": 680
+    },
+    {
+      "id": "commercial-lamp-3",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1870,
+      "y": 680
+    },
+    {
+      "id": "commercial-lamp-4",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1502,
+      "y": 767
+    },
+    {
+      "id": "commercial-lamp-5",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1756,
+      "y": 769
+    },
+    {
+      "id": "commercial-flower-0",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1306,
+      "y": 784
+    },
+    {
+      "id": "commercial-flower-1",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1543,
+      "y": 581
+    },
+    {
+      "id": "commercial-flower-2",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1692,
+      "y": 679
+    },
+    {
+      "id": "commercial-flower-3",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1855,
+      "y": 774
+    },
+    {
+      "id": "commercial-bench-0",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 1474,
+      "y": 681
+    },
+    {
+      "id": "commercial-bench-1",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 1673,
+      "y": 764
+    },
+    {
+      "id": "commercial-bench-2",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 1824,
+      "y": 681
+    },
+    {
+      "id": "commercial-vendor",
+      "name": "Produce stall",
+      "prefab": "vendor-stand",
+      "x": 1348,
+      "y": 782
+    },
+    {
+      "id": "street-industrial",
+      "name": "East Yard plan",
+      "prefab": "ground-industrial",
+      "x": 2240,
+      "y": 720
+    },
+    {
+      "id": "industrial-block-0",
+      "name": "EASTERN WORKS",
+      "prefab": "bld-yard",
+      "x": 2062,
+      "y": 608,
+      "overrides": {
+        "width": 221,
+        "height": 137
+      }
+    },
+    {
+      "id": "industrial-block-1",
+      "name": "COLD STORE",
+      "prefab": "bld-coldstore",
+      "x": 2416,
+      "y": 605,
+      "overrides": {
+        "width": 215,
+        "height": 134
+      }
+    },
+    {
+      "id": "industrial-block-2",
+      "name": "CROSS MOTOR CO",
+      "prefab": "bld-garage",
+      "x": 2052,
+      "y": 855,
+      "overrides": {
+        "width": 187,
+        "height": 128
+      }
+    },
+    {
+      "id": "industrial-block-3",
+      "name": "QUAY & SONS",
+      "prefab": "bld-boathouse",
+      "x": 2416,
+      "y": 853,
+      "overrides": {
+        "width": 206,
+        "height": 131
+      }
+    },
+    {
+      "id": "industrial-palm-0",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1951,
+      "y": 668,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "industrial-palm-1",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2164,
+      "y": 634,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "industrial-palm-2",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2315,
+      "y": 658,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "industrial-palm-3",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2530,
+      "y": 622,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "industrial-palm-4",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 1962,
+      "y": 828,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "industrial-palm-5",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2155,
+      "y": 899,
+      "overrides": {
+        "width": 64,
+        "height": 62
+      }
+    },
+    {
+      "id": "industrial-palm-6",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2303,
+      "y": 811,
+      "overrides": {
+        "width": 48,
+        "height": 48
+      }
+    },
+    {
+      "id": "industrial-palm-7",
+      "name": "Coconut palm",
+      "prefab": "palm",
+      "x": 2519,
+      "y": 912,
+      "overrides": {
+        "width": 56,
+        "height": 55
+      }
+    },
+    {
+      "id": "industrial-lamp-0",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 1958,
+      "y": 680
+    },
+    {
+      "id": "industrial-lamp-1",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 2161,
+      "y": 681
+    },
+    {
+      "id": "industrial-lamp-2",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 2313,
+      "y": 680
+    },
+    {
+      "id": "industrial-lamp-3",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 2510,
+      "y": 680
+    },
+    {
+      "id": "industrial-lamp-4",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 2142,
+      "y": 767
+    },
+    {
+      "id": "industrial-lamp-5",
+      "name": "Promenade lantern",
+      "prefab": "bollard",
+      "x": 2396,
+      "y": 769
+    },
+    {
+      "id": "industrial-flower-0",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 1946,
+      "y": 784
+    },
+    {
+      "id": "industrial-flower-1",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 2183,
+      "y": 581
+    },
+    {
+      "id": "industrial-flower-2",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 2332,
+      "y": 679
+    },
+    {
+      "id": "industrial-flower-3",
+      "name": "Roadside flowers",
+      "prefab": "planter",
+      "x": 2495,
+      "y": 774
+    },
+    {
+      "id": "industrial-bench-0",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 2114,
+      "y": 681
+    },
+    {
+      "id": "industrial-bench-1",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 2313,
+      "y": 764
+    },
+    {
+      "id": "industrial-bench-2",
+      "name": "Painted bench",
+      "prefab": "bench",
+      "x": 2464,
+      "y": 681
+    },
+    {
+      "id": "industrial-vendor",
+      "name": "Produce stall",
+      "prefab": "vendor-stand",
+      "x": 1988,
+      "y": 782
+    },
+    {
+      "id": "bank",
+      "name": "First Tide Private Bank",
+      "prefab": "service-bank",
+      "x": 1426,
+      "y": 202
+    },
+    {
+      "id": "archive",
+      "name": "Registrar window",
+      "prefab": "service-bank",
+      "x": 1783,
+      "y": 199
+    },
+    {
+      "id": "safehouse",
+      "name": "Palm House · upstairs flat",
+      "prefab": "service-safehouse",
+      "x": 789,
+      "y": 680
+    },
+    {
+      "id": "coral-house",
+      "name": "Coral House · garden apartment",
+      "prefab": "service-safehouse",
+      "x": 1145,
+      "y": 679,
+      "overrides": {
+        "price": 18000
+      }
+    },
+    {
+      "id": "garden-suite",
+      "name": "Garden Hotel · harbour suite",
+      "prefab": "service-safehouse",
+      "x": 153,
+      "y": 201,
+      "overrides": {
+        "price": 68000
+      }
+    },
+    {
+      "id": "grocery",
+      "name": "Market Cross provisions",
+      "prefab": "service-shop",
+      "x": 1771,
+      "y": 685,
+      "overrides": {
+        "items": [
+          "provisions",
+          "tonic",
+          "shoes",
+          "bag",
+          "linen"
+        ],
+        "openHour": 6,
+        "closeHour": 22,
+        "contact": "jules"
+      }
+    },
+    {
+      "id": "night-shop",
+      "name": "Salt & Lime night window",
+      "prefab": "service-shop",
+      "x": 2066,
+      "y": 447,
+      "overrides": {
+        "items": [
+          "provisions",
+          "tonic",
+          "shoes"
+        ],
+        "openHour": 17,
+        "closeHour": 7,
+        "closeAtInvestigation": 68,
+        "contact": "sol"
+      }
+    },
+    {
+      "id": "first-aid",
+      "name": "Coral Clinic",
+      "prefab": "service-shop",
+      "x": 1410,
+      "y": 448,
+      "overrides": {
+        "items": [
+          "tonic",
+          "kit",
+          "training",
+          "linen"
+        ],
+        "openHour": 7,
+        "closeHour": 22,
+        "contact": "ben"
+      }
+    },
+    {
+      "id": "garage",
+      "name": "Cross Motor Co.",
+      "prefab": "service-garage",
+      "x": 1426,
+      "y": 680,
+      "overrides": {
+        "contact": "cal"
+      }
+    },
+    {
+      "id": "dock",
+      "name": "Potter Quay boatyard",
+      "prefab": "service-dock",
+      "x": 2180,
+      "y": 133,
+      "overrides": {
+        "contact": "inez"
+      }
+    },
+    {
+      "id": "escape",
+      "name": "Blue Post departure desk",
+      "prefab": "service-escape",
+      "x": 2302,
+      "y": 139
+    },
+    {
+      "id": "surrender",
+      "name": "Public Counsel reception",
+      "prefab": "service-surrender",
+      "x": 1137,
+      "y": 202
+    },
+    {
+      "id": "mara",
+      "name": "Mara Beck",
+      "prefab": "npc-mara",
+      "x": 1558,
+      "y": 199,
+      "overrides": {
+        "contact": "mara"
+      }
+    },
+    {
+      "id": "jules",
+      "name": "Jules Adderley",
+      "prefab": "npc-jules",
+      "x": 807,
+      "y": 298,
+      "overrides": {
+        "contact": "jules"
+      }
+    },
+    {
+      "id": "inez",
+      "name": "Inez Knowles",
+      "prefab": "npc-inez",
+      "x": 2130,
+      "y": 209,
+      "overrides": {
+        "contact": "inez"
+      }
+    },
+    {
+      "id": "cal",
+      "name": "Cal Rolle",
+      "prefab": "npc-cal",
+      "x": 1478,
+      "y": 687,
+      "overrides": {
+        "contact": "cal"
+      }
+    },
+    {
+      "id": "ben",
+      "name": "Ben Bain",
+      "prefab": "npc-ben",
+      "x": 978,
+      "y": 786,
+      "overrides": {
+        "contact": "ben"
+      }
+    },
+    {
+      "id": "sol",
+      "name": "Sol Mackey",
+      "prefab": "npc-sol",
+      "x": 2080,
+      "y": 775,
+      "overrides": {
+        "contact": "sol"
+      }
+    },
+    {
+      "id": "mara-home",
+      "name": "Mara at Palm House",
+      "prefab": "npc-mara",
+      "x": 822,
+      "y": 680,
+      "overrides": {
+        "contact": "mara"
+      }
+    },
+    {
+      "id": "jules-home",
+      "name": "Jules after hours",
+      "prefab": "npc-jules",
+      "x": 845,
+      "y": 674,
+      "overrides": {
+        "contact": "jules"
+      }
+    },
+    {
+      "id": "cal-home",
+      "name": "Cal after hours",
+      "prefab": "npc-cal",
+      "x": 1086,
+      "y": 788,
+      "overrides": {
+        "contact": "cal"
+      }
+    },
+    {
+      "id": "bank-car",
+      "name": "Pinwheel Compact",
+      "prefab": "parked-compact",
+      "x": 1490,
+      "y": 228,
+      "overrides": {
+        "vehicle": "compact",
+        "owned": true,
+        "angle": 0
+      }
+    },
+    {
+      "id": "family-car",
+      "name": "Sovereign Sedan",
+      "prefab": "parked-sedan",
+      "x": 861,
+      "y": 712,
+      "overrides": {
+        "vehicle": "sedan",
+        "owned": true,
+        "angle": 0
+      }
+    },
+    {
+      "id": "market-truck",
+      "name": "Crosswind Pickup",
+      "prefab": "parked-pickup",
+      "x": 1750,
+      "y": 747,
+      "overrides": {
+        "vehicle": "pickup",
+        "owned": false,
+        "angle": 0
+      }
+    },
+    {
+      "id": "courtyard-car",
+      "name": "Cayman Utility",
+      "prefab": "parked-suv",
+      "x": 412,
+      "y": 230,
+      "overrides": {
+        "vehicle": "suv",
+        "owned": false,
+        "angle": 0
+      }
+    },
+    {
+      "id": "market-bike",
+      "name": "Reef Runner",
+      "prefab": "parked-motorcycle",
+      "x": 1022,
+      "y": 275,
+      "overrides": {
+        "vehicle": "motorcycle",
+        "owned": false,
+        "angle": 0
+      }
+    },
+    {
+      "id": "mail-launch",
+      "name": "Bluewater Skiff",
+      "prefab": "parked-boat",
+      "x": 2175,
+      "y": 100,
+      "overrides": {
+        "vehicle": "boat",
+        "owned": true,
+        "angle": 0
+      }
+    },
+    {
+      "id": "yard-car",
+      "name": "Pinwheel Compact",
+      "prefab": "parked-compact",
+      "x": 2055,
+      "y": 734,
+      "overrides": {
+        "vehicle": "compact",
+        "owned": false,
+        "angle": 0
+      }
+    },
+    {
+      "id": "cable-shallows",
+      "name": "Cable Gardens shallows",
+      "prefab": "coastal-water",
+      "x": 320,
+      "y": 720
+    },
+    {
+      "id": "potter-causeway",
+      "name": "Potter Quay causeway",
+      "prefab": "quay-causeway",
+      "x": 2240,
+      "y": 63
+    }
+  ],
+  "routes": [
+    {
+      "id": "resort-walk-0",
+      "name": "Cable Gardens pedestrian 1",
+      "kind": "walk",
+      "speed": 11,
+      "art": "art/person-pedestrian.svg",
+      "points": [
+        [
+          120,
+          192
+        ],
+        [
+          158,
+          193
+        ],
+        [
+          177,
+          196
+        ],
+        [
+          125,
+          195
+        ]
+      ],
+      "openHour": 6,
+      "closeHour": 20
+    },
+    {
+      "id": "resort-walk-1",
+      "name": "Cable Gardens pedestrian 2",
+      "kind": "walk",
+      "speed": 14,
+      "art": "art/person-ben.svg",
+      "points": [
+        [
+          545,
+          288
+        ],
+        [
+          583,
+          289
+        ],
+        [
+          602,
+          292
+        ],
+        [
+          550,
+          291
+        ]
+      ]
+    },
+    {
+      "id": "resort-walk-2",
+      "name": "Cable Gardens pedestrian 3",
+      "kind": "walk",
+      "speed": 17,
+      "art": "art/person-sol.svg",
+      "points": [
+        [
+          256,
+          310
+        ],
+        [
+          294,
+          311
+        ],
+        [
+          313,
+          314
+        ],
+        [
+          261,
+          313
+        ]
+      ]
+    },
+    {
+      "id": "downtown-walk-0",
+      "name": "Bay Street pedestrian 1",
+      "kind": "walk",
+      "speed": 11,
+      "art": "art/person-ben.svg",
+      "points": [
+        [
+          760,
+          192
+        ],
+        [
+          798,
+          193
+        ],
+        [
+          817,
+          196
+        ],
+        [
+          765,
+          195
+        ]
+      ]
+    },
+    {
+      "id": "downtown-walk-1",
+      "name": "Bay Street pedestrian 2",
+      "kind": "walk",
+      "speed": 14,
+      "art": "art/person-sol.svg",
+      "points": [
+        [
+          1185,
+          288
+        ],
+        [
+          1223,
+          289
+        ],
+        [
+          1242,
+          292
+        ],
+        [
+          1190,
+          291
+        ]
+      ]
+    },
+    {
+      "id": "downtown-walk-2",
+      "name": "Bay Street pedestrian 3",
+      "kind": "walk",
+      "speed": 17,
+      "art": "art/person-pedestrian.svg",
+      "points": [
+        [
+          896,
+          310
+        ],
+        [
+          934,
+          311
+        ],
+        [
+          953,
+          314
+        ],
+        [
+          901,
+          313
+        ]
+      ]
+    },
+    {
+      "id": "financial-walk-0",
+      "name": "Parliament Ward pedestrian 1",
+      "kind": "walk",
+      "speed": 11,
+      "art": "art/person-sol.svg",
+      "points": [
+        [
+          1400,
+          192
+        ],
+        [
+          1438,
+          193
+        ],
+        [
+          1457,
+          196
+        ],
+        [
+          1405,
+          195
+        ]
+      ],
+      "openHour": 6,
+      "closeHour": 20
+    },
+    {
+      "id": "financial-walk-1",
+      "name": "Parliament Ward pedestrian 2",
+      "kind": "walk",
+      "speed": 14,
+      "art": "art/person-pedestrian.svg",
+      "points": [
+        [
+          1825,
+          288
+        ],
+        [
+          1863,
+          289
+        ],
+        [
+          1882,
+          292
+        ],
+        [
+          1830,
+          291
+        ]
+      ]
+    },
+    {
+      "id": "financial-walk-2",
+      "name": "Parliament Ward pedestrian 3",
+      "kind": "walk",
+      "speed": 17,
+      "art": "art/person-ben.svg",
+      "points": [
+        [
+          1536,
+          310
+        ],
+        [
+          1574,
+          311
+        ],
+        [
+          1593,
+          314
+        ],
+        [
+          1541,
+          313
+        ]
+      ]
+    },
+    {
+      "id": "harbour-walk-0",
+      "name": "Potter Quay pedestrian 1",
+      "kind": "walk",
+      "speed": 11,
+      "art": "art/person-pedestrian.svg",
+      "points": [
+        [
+          2040,
+          192
+        ],
+        [
+          2078,
+          193
+        ],
+        [
+          2097,
+          196
+        ],
+        [
+          2045,
+          195
+        ]
+      ]
+    },
+    {
+      "id": "harbour-walk-1",
+      "name": "Potter Quay pedestrian 2",
+      "kind": "walk",
+      "speed": 14,
+      "art": "art/person-ben.svg",
+      "points": [
+        [
+          2465,
+          288
+        ],
+        [
+          2503,
+          289
+        ],
+        [
+          2522,
+          292
+        ],
+        [
+          2470,
+          291
+        ]
+      ]
+    },
+    {
+      "id": "harbour-walk-2",
+      "name": "Potter Quay pedestrian 3",
+      "kind": "walk",
+      "speed": 17,
+      "art": "art/person-sol.svg",
+      "points": [
+        [
+          2176,
+          310
+        ],
+        [
+          2214,
+          311
+        ],
+        [
+          2233,
+          314
+        ],
+        [
+          2181,
+          313
+        ]
+      ]
+    },
+    {
+      "id": "residential-walk-0",
+      "name": "Palm Grove pedestrian 1",
+      "kind": "walk",
+      "speed": 11,
+      "art": "art/person-ben.svg",
+      "points": [
+        [
+          760,
+          672
+        ],
+        [
+          798,
+          673
+        ],
+        [
+          817,
+          676
+        ],
+        [
+          765,
+          675
+        ]
+      ]
+    },
+    {
+      "id": "residential-walk-1",
+      "name": "Palm Grove pedestrian 2",
+      "kind": "walk",
+      "speed": 14,
+      "art": "art/person-sol.svg",
+      "points": [
+        [
+          1185,
+          768
+        ],
+        [
+          1223,
+          769
+        ],
+        [
+          1242,
+          772
+        ],
+        [
+          1190,
+          771
+        ]
+      ]
+    },
+    {
+      "id": "residential-walk-2",
+      "name": "Palm Grove pedestrian 3",
+      "kind": "walk",
+      "speed": 17,
+      "art": "art/person-pedestrian.svg",
+      "points": [
+        [
+          896,
+          790
+        ],
+        [
+          934,
+          791
+        ],
+        [
+          953,
+          794
+        ],
+        [
+          901,
+          793
+        ]
+      ]
+    },
+    {
+      "id": "commercial-walk-0",
+      "name": "Market Cross pedestrian 1",
+      "kind": "walk",
+      "speed": 11,
+      "art": "art/person-sol.svg",
+      "points": [
+        [
+          1400,
+          672
+        ],
+        [
+          1438,
+          673
+        ],
+        [
+          1457,
+          676
+        ],
+        [
+          1405,
+          675
+        ]
+      ]
+    },
+    {
+      "id": "commercial-walk-1",
+      "name": "Market Cross pedestrian 2",
+      "kind": "walk",
+      "speed": 14,
+      "art": "art/person-pedestrian.svg",
+      "points": [
+        [
+          1825,
+          768
+        ],
+        [
+          1863,
+          769
+        ],
+        [
+          1882,
+          772
+        ],
+        [
+          1830,
+          771
+        ]
+      ],
+      "openHour": 6,
+      "closeHour": 20
+    },
+    {
+      "id": "commercial-walk-2",
+      "name": "Market Cross pedestrian 3",
+      "kind": "walk",
+      "speed": 17,
+      "art": "art/person-ben.svg",
+      "points": [
+        [
+          1536,
+          790
+        ],
+        [
+          1574,
+          791
+        ],
+        [
+          1593,
+          794
+        ],
+        [
+          1541,
+          793
+        ]
+      ]
+    },
+    {
+      "id": "industrial-walk-0",
+      "name": "East Yard pedestrian 1",
+      "kind": "walk",
+      "speed": 11,
+      "art": "art/person-pedestrian.svg",
+      "points": [
+        [
+          2040,
+          672
+        ],
+        [
+          2078,
+          673
+        ],
+        [
+          2097,
+          676
+        ],
+        [
+          2045,
+          675
+        ]
+      ]
+    },
+    {
+      "id": "industrial-walk-1",
+      "name": "East Yard pedestrian 2",
+      "kind": "walk",
+      "speed": 14,
+      "art": "art/person-ben.svg",
+      "points": [
+        [
+          2465,
+          768
+        ],
+        [
+          2503,
+          769
+        ],
+        [
+          2522,
+          772
+        ],
+        [
+          2470,
+          771
+        ]
+      ]
+    },
+    {
+      "id": "industrial-walk-2",
+      "name": "East Yard pedestrian 3",
+      "kind": "walk",
+      "speed": 17,
+      "art": "art/person-sol.svg",
+      "points": [
+        [
+          2176,
+          790
+        ],
+        [
+          2214,
+          791
+        ],
+        [
+          2233,
+          794
+        ],
+        [
+          2181,
+          793
+        ]
+      ]
+    },
+    {
+      "id": "bay-road",
+      "name": "Bay Street eastbound",
+      "kind": "road",
+      "speed": 43,
+      "vehicle": "sedan",
+      "art": "art/vehicle-sedan.svg",
+      "points": [
+        [
+          38,
+          258
+        ],
+        [
+          2502,
+          258
+        ],
+        [
+          2502,
+          228
+        ],
+        [
+          38,
+          228
+        ]
+      ]
+    },
+    {
+      "id": "bank-run",
+      "name": "The banking quarter",
+      "kind": "road",
+      "speed": 32,
+      "vehicle": "compact",
+      "art": "art/vehicle-compact.svg",
+      "points": [
+        [
+          987,
+          225
+        ],
+        [
+          1548,
+          225
+        ],
+        [
+          1584,
+          208
+        ],
+        [
+          1584,
+          66
+        ],
+        [
+          1609,
+          66
+        ],
+        [
+          1609,
+          224
+        ],
+        [
+          1620,
+          258
+        ],
+        [
+          992,
+          258
+        ]
+      ]
+    },
+    {
+      "id": "market-loop",
+      "name": "Market service loop",
+      "kind": "road",
+      "speed": 28,
+      "vehicle": "pickup",
+      "art": "art/vehicle-pickup.svg",
+      "points": [
+        [
+          969,
+          737
+        ],
+        [
+          2206,
+          737
+        ],
+        [
+          2206,
+          452
+        ],
+        [
+          2234,
+          452
+        ],
+        [
+          2234,
+          713
+        ],
+        [
+          969,
+          713
+        ]
+      ]
+    },
+    {
+      "id": "seawall",
+      "name": "Harbour shipping channel",
+      "kind": "water",
+      "speed": 26,
+      "vehicle": "boat",
+      "art": "art/vehicle-boat.svg",
+      "points": [
+        [
+          114,
+          18
+        ],
+        [
+          927,
+          18
+        ],
+        [
+          1812,
+          18
+        ],
+        [
+          2093,
+          61
+        ],
+        [
+          2180,
+          86
+        ],
+        [
+          2470,
+          76
+        ],
+        [
+          2352,
+          28
+        ],
+        [
+          1594,
+          18
+        ],
+        [
+          600,
+          12
+        ]
+      ]
+    },
+    {
+      "id": "harbour-hop",
+      "name": "Ferry slip traffic",
+      "kind": "water",
+      "speed": 15,
+      "vehicle": "boat",
+      "art": "art/vehicle-boat.svg",
+      "points": [
+        [
+          2006,
+          82
+        ],
+        [
+          2165,
+          72
+        ],
+        [
+          2478,
+          94
+        ],
+        [
+          2469,
+          56
+        ],
+        [
+          2157,
+          42
+        ],
+        [
+          2015,
+          55
+        ]
+      ]
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "compact",
+      "name": "Pinwheel Compact",
+      "speed": 187,
+      "acceleration": 108,
+      "handling": 144,
+      "durability": 80,
+      "capacity": 2,
+      "price": 3800,
+      "water": false,
+      "art": "art/vehicle-compact.svg",
+      "width": 51,
+      "height": 22
+    },
+    {
+      "id": "sedan",
+      "name": "Sovereign Sedan",
+      "speed": 222,
+      "acceleration": 117,
+      "handling": 136,
+      "durability": 106,
+      "capacity": 4,
+      "price": 9500,
+      "water": false,
+      "art": "art/vehicle-sedan.svg",
+      "width": 56,
+      "height": 23
+    },
+    {
+      "id": "suv",
+      "name": "Cayman Utility",
+      "speed": 197,
+      "acceleration": 100,
+      "handling": 112,
+      "durability": 158,
+      "capacity": 7,
+      "price": 17500,
+      "water": false,
+      "art": "art/vehicle-suv.svg",
+      "width": 56,
+      "height": 25
+    },
+    {
+      "id": "pickup",
+      "name": "Crosswind Pickup",
+      "speed": 206,
+      "acceleration": 98,
+      "handling": 125,
+      "durability": 145,
+      "capacity": 8,
+      "price": 13750,
+      "water": false,
+      "art": "art/vehicle-pickup.svg",
+      "width": 59,
+      "height": 25
+    },
+    {
+      "id": "motorcycle",
+      "name": "Reef Runner",
+      "speed": 245,
+      "acceleration": 165,
+      "handling": 174,
+      "durability": 52,
+      "capacity": 1,
+      "price": 4600,
+      "water": false,
+      "art": "art/vehicle-motorcycle.svg",
+      "width": 32,
+      "height": 15
+    },
+    {
+      "id": "boat",
+      "name": "Bluewater Skiff",
+      "speed": 203,
+      "acceleration": 106,
+      "handling": 112,
+      "durability": 116,
+      "capacity": 6,
+      "price": 12500,
+      "water": true,
+      "art": "art/vehicle-boat.svg",
+      "width": 61,
+      "height": 23
+    }
+  ],
+  "holdings": [
+    {
+      "id": "a",
+      "name": "Marlowe income notes",
+      "value": 15000,
+      "seconds": 180,
+      "stage": 1
+    },
+    {
+      "id": "b",
+      "name": "North Sound units",
+      "value": 45000,
+      "seconds": 300,
+      "stage": 1
+    },
+    {
+      "id": "c",
+      "name": "Cairn preferred shares",
+      "value": 120000,
+      "seconds": 480,
+      "stage": 2
+    },
+    {
+      "id": "d",
+      "name": "Saffron growth fund",
+      "value": 350000,
+      "seconds": 720,
+      "stage": 3
+    },
+    {
+      "id": "e",
+      "name": "Opal infrastructure trust",
+      "value": 720000,
+      "seconds": 960,
+      "stage": 3
+    },
+    {
+      "id": "f",
+      "name": "Low Tide partnership",
+      "value": 1280000,
+      "seconds": 1260,
+      "stage": 4
+    },
+    {
+      "id": "g",
+      "name": "Crown Meridian reserve",
+      "value": 2000000,
+      "seconds": 1500,
+      "stage": 5
+    }
+  ],
+  "items": [
+    {
+      "id": "provisions",
+      "name": "Produce basket",
+      "kind": "food",
+      "price": 2400,
+      "power": 35
+    },
+    {
+      "id": "tonic",
+      "name": "Clinic first-aid tin",
+      "kind": "medical",
+      "price": 800,
+      "power": 44
+    },
+    {
+      "id": "kit",
+      "name": "Family medical kit",
+      "kind": "medical",
+      "price": 2100,
+      "power": 88
+    },
+    {
+      "id": "training",
+      "name": "Sparring session",
+      "kind": "equipment",
+      "price": 4200,
+      "power": 11
+    },
+    {
+      "id": "shoes",
+      "name": "Promenade trainers",
+      "kind": "recovery",
+      "price": 2400,
+      "power": 8
+    },
+    {
+      "id": "bag",
+      "name": "Deck carryall",
+      "kind": "capacity",
+      "price": 1600,
+      "power": 3
+    },
+    {
+      "id": "linen",
+      "name": "Island linen shirt",
+      "kind": "clothing",
+      "price": 650,
+      "power": 1
+    }
+  ],
+  "contacts": [
+    {
+      "id": "mara",
+      "name": "Mara Beck",
+      "role": "Former colleague",
+      "instance": "mara",
+      "dialogue": "A line can balance and still be wrong. Look me in the eye, Adrian. Who pays for the days you buy?",
+      "choices": [
+        {
+          "id": "truth",
+          "label": "Tell Mara the truth",
+          "text": "She takes a moment before she reaches for your hand. \"Then we start with who might get hurt.\"",
+          "relationship": 2,
+          "flag": "mara-trust",
+          "price": 0
+        },
+        {
+          "id": "silence",
+          "label": "Keep it business",
+          "text": "\"I thought we were past counter glass.\" She folds the letter into her pocket.",
+          "relationship": -1,
+          "flag": "mara-distance",
+          "price": 0
+        }
+      ],
+      "schedule": [
+        {
+          "from": 7,
+          "to": 18,
+          "instance": "mara"
+        },
+        {
+          "from": 18,
+          "to": 7,
+          "instance": "mara-home"
+        }
+      ]
+    },
+    {
+      "id": "jules",
+      "name": "Jules Adderley",
+      "role": "Market steward",
+      "instance": "jules",
+      "dialogue": "Everybody on Bay Street has a tab. Most of us remember the hands that carried ours.",
+      "choices": [
+        {
+          "id": "market",
+          "label": "Cover the stallholders’ deliveries",
+          "text": "\"Your shoes are too nice for this work.\" Jules puts the first basket in your hands.",
+          "relationship": 2,
+          "flag": "market-ally",
+          "price": 0
+        },
+        {
+          "id": "terms",
+          "label": "Ask what the job pays",
+          "text": "He writes a number on the back of a fruit label. \"Now we understand each other.\"",
+          "relationship": 0,
+          "flag": "market-contract",
+          "price": 0
+        }
+      ],
+      "schedule": [
+        {
+          "from": 7,
+          "to": 18,
+          "instance": "jules"
+        },
+        {
+          "from": 18,
+          "to": 7,
+          "instance": "jules-home"
+        }
+      ]
+    },
+    {
+      "id": "inez",
+      "name": "Inez Knowles",
+      "role": "Harbour captain",
+      "instance": "inez",
+      "dialogue": "My boat has no first class. When the sun comes up we all see the same horizon.",
+      "choices": [
+        {
+          "id": "berth",
+          "label": "Reserve a seat for someone else",
+          "text": "Inez chalks one more mark on her board. \"Good. Nobody gets left on my pier.\"",
+          "relationship": 2,
+          "flag": "extra-berth",
+          "price": 0
+        },
+        {
+          "id": "alone",
+          "label": "Request passage alone",
+          "text": "\"One name then.\" Her pencil pauses, then moves on.",
+          "relationship": -1,
+          "flag": "solo-berth",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "id": "cal",
+      "name": "Cal Rolle",
+      "role": "Garage owner",
+      "instance": "cal",
+      "dialogue": "Listen to the engine before you open the hood. Most trouble is loud long before it stops you.",
+      "choices": [
+        {
+          "id": "parts",
+          "label": "Pay for apprentice parts",
+          "text": "Cal sends his apprentice out front to turn the painted OPEN sign.",
+          "relationship": 2,
+          "flag": "apprentice",
+          "price": 900
+        },
+        {
+          "id": "hand",
+          "label": "Offer to carry the crate",
+          "text": "\"That suit really is done for.\" He slides the crate across the counter.",
+          "relationship": 1,
+          "flag": "helped-cal",
+          "price": 0
+        }
+      ],
+      "schedule": [
+        {
+          "from": 7,
+          "to": 18,
+          "instance": "cal"
+        },
+        {
+          "from": 18,
+          "to": 7,
+          "instance": "cal-home"
+        }
+      ]
+    },
+    {
+      "id": "ben",
+      "name": "Ben Bain",
+      "role": "Neighbour",
+      "instance": "ben",
+      "dialogue": "At Palm House we keep a light over the stairs. Even when the person climbing them has been foolish.",
+      "choices": [
+        {
+          "id": "tea",
+          "label": "Stay for tea",
+          "text": "For a moment no one mentions numbers. Outside, a bus sighs at the corner.",
+          "relationship": 2,
+          "flag": "palm-home",
+          "price": 0
+        },
+        {
+          "id": "hurry",
+          "label": "Decline and keep moving",
+          "text": "Ben leaves a second cup on the table anyway.",
+          "relationship": 0,
+          "flag": "palm-away",
+          "price": 0
+        }
+      ]
+    },
+    {
+      "id": "sol",
+      "name": "Sol Mackey",
+      "role": "Yard supervisor",
+      "instance": "sol",
+      "dialogue": "Those cranes are old enough to vote. They know when to move and when to let things settle.",
+      "choices": [
+        {
+          "id": "crew",
+          "label": "Stand with the yard crew",
+          "text": "\"We will remember your face for a better reason now,\" Sol says.",
+          "relationship": 2,
+          "flag": "yard-ally",
+          "price": 0
+        },
+        {
+          "id": "offer",
+          "label": "Buy the crew supper",
+          "text": "The night shift pulls another chair into the circle.",
+          "relationship": 1,
+          "flag": "yard-supper",
+          "price": 1200
+        }
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "closing-bell",
+      "name": "01 · The closing bell",
+      "stage": 1,
+      "kind": "story",
+      "source": "bank",
+      "target": "mara",
+      "reward": 800,
+      "description": "Mara is waiting outside First Tide with the tally from your last shift. Find her before the office closes.",
+      "acceptText": "Mara is waiting outside First Tide with the tally from your last shift. Find her before the office closes.",
+      "completeText": "Mara puts a sealed payslip in your hand. The name on it belongs to the client whose money you took.",
+      "objective": "visit",
+      "relationship": "mara"
+    },
+    {
+      "id": "market-favour",
+      "name": "02 · An old promise",
+      "stage": 1,
+      "kind": "story",
+      "source": "mara",
+      "target": "jules",
+      "reward": 1450,
+      "description": "Take Mara’s message to Jules at the produce stall on Bay Street. He helped you find your first banking job.",
+      "acceptText": "Take Mara’s message to Jules at the produce stall on Bay Street. He helped you find your first banking job.",
+      "completeText": "Jules knows a captain. For the first time since the transfer, leaving feels possible.",
+      "objective": "visit",
+      "requires": [
+        "closing-bell"
+      ],
+      "advanceStage": true
+    },
+    {
+      "id": "the-letter",
+      "name": "03 · Two blue envelopes",
+      "stage": 2,
+      "kind": "story",
+      "source": "jules",
+      "target": "archive",
+      "reward": 2200,
+      "description": "A courier left two letters under the market till. Bring the one addressed to you to the registrar in Parliament Ward.",
+      "acceptText": "A courier left two letters under the market till. Bring the one addressed to you to the registrar in Parliament Ward.",
+      "completeText": "The bank has opened its inquiry. A second envelope contains a threat with no return address.",
+      "objective": "visit",
+      "requires": [
+        "market-favour"
+      ],
+      "requiresHolding": "a"
+    },
+    {
+      "id": "open-berth",
+      "name": "04 · Blue Post",
+      "stage": 2,
+      "kind": "story",
+      "source": "archive",
+      "target": "inez",
+      "reward": 1900,
+      "description": "Bring the registrar’s release letter to Captain Inez at Potter Quay. She can quote a fare for passage.",
+      "acceptText": "Bring the registrar’s release letter to Captain Inez at Potter Quay. She can quote a fare for passage.",
+      "completeText": "Blue Post is accepting passengers. You can reserve the fare at a safehouse and leave now, or stay for more.",
+      "objective": "visit",
+      "requires": [
+        "the-letter"
+      ],
+      "relationship": "inez",
+      "advanceStage": true
+    },
+    {
+      "id": "garage-night",
+      "name": "05 · The second key",
+      "stage": 3,
+      "kind": "story",
+      "source": "inez",
+      "target": "cal",
+      "reward": 3600,
+      "description": "Meet Cal at Market Cross. Take a road vehicle there while it is still running.",
+      "acceptText": "Meet Cal at Market Cross. Take a road vehicle there while it is still running.",
+      "completeText": "Cal finds a cut in the old tire and chalks a number on the dashboard. Someone has begun asking after the car.",
+      "objective": "drive",
+      "requires": [
+        "open-berth"
+      ]
+    },
+    {
+      "id": "after-hours",
+      "name": "06 · A place at the table",
+      "stage": 3,
+      "kind": "story",
+      "source": "cal",
+      "target": "safehouse",
+      "reward": 4700,
+      "description": "Return to Palm House with Cal’s note. Your neighbours have set aside the upstairs room.",
+      "acceptText": "Return to Palm House with Cal’s note. Your neighbours have set aside the upstairs room.",
+      "completeText": "A room, a kettle and a second set of keys. The stairwell light is on. For tonight, that is enough.",
+      "objective": "visit",
+      "requires": [
+        "garage-night"
+      ],
+      "requiresHolding": "c",
+      "relationship": "ben"
+    },
+    {
+      "id": "yard-light",
+      "name": "07 · Shift change",
+      "stage": 3,
+      "kind": "story",
+      "source": "safehouse",
+      "target": "sol",
+      "reward": 6200,
+      "description": "Visit the night crew in East Yard. Get through an arcade encounter before you meet Sol at the shift board.",
+      "acceptText": "Visit the night crew in East Yard. Get through an arcade encounter before you meet Sol at the shift board.",
+      "completeText": "The crew holds the gate open. Sol tells you the person behind the bounty is already on the island.",
+      "objective": "fight",
+      "requires": [
+        "after-hours"
+      ],
+      "advanceStage": true
+    },
+    {
+      "id": "high-water",
+      "name": "08 · High-water mark",
+      "stage": 4,
+      "kind": "story",
+      "source": "sol",
+      "target": "dock",
+      "reward": 8500,
+      "description": "Take a boat along the harbour channel and return to Potter Quay with Sol’s tide ledger.",
+      "acceptText": "Take a boat along the harbour channel and return to Potter Quay with Sol’s tide ledger.",
+      "completeText": "Inez turns the ledger sideways to the sun. A whole page bears the same repeating stamp.",
+      "objective": "boat",
+      "requires": [
+        "yard-light"
+      ],
+      "requiresHolding": "d",
+      "relationship": "inez"
+    },
+    {
+      "id": "old-accounts",
+      "name": "09 · Everybody’s account",
+      "stage": 4,
+      "kind": "story",
+      "source": "dock",
+      "target": "ben",
+      "reward": 7200,
+      "description": "Ben has the names on the ledger. Visit him in Palm Grove while another release clears.",
+      "acceptText": "Ben has the names on the ledger. Visit him in Palm Grove while another release clears.",
+      "completeText": "The money bought silence in a dozen small places. Ben asks what you mean to do with the names.",
+      "objective": "visit",
+      "requires": [
+        "high-water"
+      ],
+      "requiresHolding": "e",
+      "relationship": "ben"
+    },
+    {
+      "id": "return-receipt",
+      "name": "10 · Return receipt",
+      "stage": 4,
+      "kind": "story",
+      "source": "ben",
+      "target": "mara",
+      "reward": 10500,
+      "description": "Take Ben’s testimony back to Mara at First Tide. She offers you a choice about what happens next.",
+      "acceptText": "Take Ben’s testimony back to Mara at First Tide. She offers you a choice about what happens next.",
+      "completeText": "Whether she stays to testify or comes to Blue Post, the choice you made when you first saw her matters now.",
+      "objective": "visit",
+      "requires": [
+        "old-accounts"
+      ],
+      "advanceStage": true
+    },
+    {
+      "id": "crown-call",
+      "name": "11 · The last caller",
+      "stage": 5,
+      "kind": "story",
+      "source": "mara",
+      "target": "sol",
+      "reward": 13500,
+      "description": "A final summons takes you back to East Yard. Survive the confrontation, then collect the crew’s ledger.",
+      "acceptText": "A final summons takes you back to East Yard. Survive the confrontation, then collect the crew’s ledger.",
+      "completeText": "The yard falls quiet. The final holding is yours to claim. You are free to walk away from it.",
+      "objective": "fight",
+      "requires": [
+        "return-receipt"
+      ],
+      "requiresHolding": "f",
+      "boss": true
+    },
+    {
+      "id": "last-boat",
+      "name": "12 · What stays behind",
+      "stage": 5,
+      "kind": "story",
+      "source": "sol",
+      "target": "escape",
+      "reward": 18000,
+      "description": "Return to the departure desk. Decide whether the last release is worth another day in Nassau.",
+      "acceptText": "Return to the departure desk. Decide whether the last release is worth another day in Nassau.",
+      "completeText": "Inez keeps the engine running. The final decision is yours.",
+      "objective": "visit",
+      "requires": [
+        "crown-call"
+      ],
+      "relationship": "inez"
+    },
+    {
+      "id": "market-basket",
+      "name": "The school basket",
+      "stage": 1,
+      "kind": "side",
+      "source": "jules",
+      "target": "ben",
+      "reward": 1600,
+      "description": "Carry the market’s closing basket to Ben in Palm Grove.",
+      "acceptText": "Carry the market’s closing basket to Ben in Palm Grove.",
+      "completeText": "A kitchen window glows long after closing time.",
+      "objective": "visit",
+      "relationship": "jules"
+    },
+    {
+      "id": "air-check",
+      "name": "Radio check",
+      "stage": 1,
+      "kind": "side",
+      "source": "ben",
+      "target": "jules",
+      "reward": 1200,
+      "description": "Jules has been waiting for the community radio schedule. Bring the blue card downtown.",
+      "acceptText": "Jules has been waiting for the community radio schedule. Bring the blue card downtown.",
+      "completeText": "Market Radio plays Ben’s request that afternoon.",
+      "objective": "visit",
+      "relationship": "ben"
+    },
+    {
+      "id": "eastbound",
+      "name": "Eastbound freight",
+      "stage": 2,
+      "kind": "side",
+      "source": "cal",
+      "target": "sol",
+      "reward": 2500,
+      "description": "Drive the workshop manifest to East Yard.",
+      "acceptText": "Drive the workshop manifest to East Yard.",
+      "completeText": "The next garage job goes to Cal’s apprentice.",
+      "objective": "drive",
+      "relationship": "cal"
+    },
+    {
+      "id": "lantern",
+      "name": "A light for the ferry",
+      "stage": 2,
+      "kind": "side",
+      "source": "inez",
+      "target": "dock",
+      "reward": 2600,
+      "description": "Take a launch out on the bay and test the repaired ferry lantern at the slip.",
+      "acceptText": "Take a launch out on the bay and test the repaired ferry lantern at the slip.",
+      "completeText": "Inez hoists the green light for the first time in a week.",
+      "objective": "boat",
+      "relationship": "inez"
+    },
+    {
+      "id": "lost-ledger",
+      "name": "A book of recipes",
+      "stage": 3,
+      "kind": "side",
+      "source": "ben",
+      "target": "jules",
+      "reward": 3200,
+      "description": "Bring the old recipe ledger to the market office. Ben wants the original cook credited.",
+      "acceptText": "Bring the old recipe ledger to the market office. Ben wants the original cook credited.",
+      "completeText": "Jules writes her name on the board in white chalk.",
+      "objective": "visit",
+      "relationship": "ben",
+      "minRelationship": 1
+    },
+    {
+      "id": "late-delivery",
+      "name": "Shift supper",
+      "stage": 3,
+      "kind": "side",
+      "source": "jules",
+      "target": "sol",
+      "reward": 3000,
+      "description": "The crew’s supper goes cold at nightfall. Take a vehicle to the industrial yard.",
+      "acceptText": "The crew’s supper goes cold at nightfall. Take a vehicle to the industrial yard.",
+      "completeText": "Sol lays out the food along a length of clean packing wood.",
+      "objective": "drive",
+      "relationship": "jules"
+    },
+    {
+      "id": "quiet-seat",
+      "name": "The spare seat",
+      "stage": 4,
+      "kind": "side",
+      "source": "mara",
+      "target": "inez",
+      "reward": 5200,
+      "description": "Mara wants to know if Inez’s promise of another berth is still good.",
+      "acceptText": "Mara wants to know if Inez’s promise of another berth is still good.",
+      "completeText": "The captain clips a second ticket to her board.",
+      "objective": "visit",
+      "requiresChoice": "extra-berth",
+      "relationship": "mara"
+    },
+    {
+      "id": "apprentice",
+      "name": "Grease under the nails",
+      "stage": 4,
+      "kind": "side",
+      "source": "cal",
+      "target": "ben",
+      "reward": 4100,
+      "description": "Bring Cal’s apprentice badge to Palm Grove.",
+      "acceptText": "Bring Cal’s apprentice badge to Palm Grove.",
+      "completeText": "Ben hangs the badge on the wall beside the family photographs.",
+      "objective": "visit",
+      "requiresChoice": "apprentice",
+      "relationship": "cal"
+    }
+  ],
+  "encounters": [
+    {
+      "id": "market-shadow",
+      "name": "The long shadow",
+      "kind": "pursuit",
+      "duration": 27,
+      "damage": 9,
+      "art": "art/person-pursuer.svg"
+    },
+    {
+      "id": "red-light",
+      "name": "Across Bay Street",
+      "kind": "pursuit",
+      "duration": 31,
+      "damage": 10,
+      "art": "art/person-pursuer.svg",
+      "target": "surrender",
+      "districts": [
+        "downtown"
+      ]
+    },
+    {
+      "id": "quay-siren",
+      "name": "Last call at the quay",
+      "kind": "pursuit",
+      "duration": 39,
+      "damage": 12,
+      "art": "art/person-pursuer.svg",
+      "target": "dock",
+      "districts": [
+        "harbour"
+      ]
+    },
+    {
+      "id": "empty-street",
+      "name": "An empty street",
+      "kind": "combat",
+      "duration": 24,
+      "damage": 8,
+      "art": "art/person-pursuer.svg"
+    },
+    {
+      "id": "closed-door",
+      "name": "After closing",
+      "kind": "combat",
+      "duration": 32,
+      "damage": 11,
+      "art": "art/person-pursuer.svg"
+    },
+    {
+      "id": "yard-boss",
+      "name": "The yard foreman",
+      "kind": "boss",
+      "duration": 47,
+      "damage": 15,
+      "art": "art/person-boss.svg",
+      "minStage": 4
+    }
+  ],
+  "endings": [
+    {
+      "id": "desperate",
+      "name": "Desperate Escape",
+      "text": "The last receipt pays for your berth and little more. You step into the salt wind with a clean shirt and an uncertain morning.",
+      "variations": [
+        {
+          "flag": "extra-berth",
+          "text": "Inez kept a second place clear on the deck."
+        },
+        {
+          "flag": "mara-trust",
+          "text": "Mara promised to tell the whole story."
+        }
+      ]
+    },
+    {
+      "id": "comfortable",
+      "name": "Comfortable Escape",
+      "text": "As Nassau slips below the horizon, you can afford time to decide what happens next. Money bought distance. People bought the chance to use it.",
+      "variations": [
+        {
+          "flag": "extra-berth",
+          "text": "Inez kept a second place clear on the deck."
+        },
+        {
+          "flag": "mara-trust",
+          "text": "Mara promised to tell the whole story."
+        }
+      ]
+    },
+    {
+      "id": "millionaire",
+      "name": "Millionaire",
+      "text": "Seven figures survive the crossing. On a deck chair far from the bank, you still recognize the sound of an incoming settlement.",
+      "variations": [
+        {
+          "flag": "extra-berth",
+          "text": "Inez kept a second place clear on the deck."
+        },
+        {
+          "flag": "mara-trust",
+          "text": "Mara promised to tell the whole story."
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "name": "Liquidation Complete",
+      "text": "Every holding cleared. No number remains on the ledger. The island recedes in the wake, and the question of what it all cost stays with you.",
+      "variations": [
+        {
+          "flag": "extra-berth",
+          "text": "Inez kept a second place clear on the deck."
+        },
+        {
+          "flag": "mara-trust",
+          "text": "Mara promised to tell the whole story."
+        }
+      ]
+    },
+    {
+      "id": "apprehended",
+      "name": "Apprehended",
+      "text": "The inquiry catches up with the ledger. At the old courthouse, a familiar face waits on the far side of the steps.",
+      "variations": [
+        {
+          "flag": "extra-berth",
+          "text": "Inez kept a second place clear on the deck."
+        },
+        {
+          "flag": "mara-trust",
+          "text": "Mara promised to tell the whole story."
+        }
+      ]
+    },
+    {
+      "id": "eliminated",
+      "name": "Eliminated",
+      "text": "The pursuit ends in Nassau. On Bay Street, tomorrow’s stalls open and the morning ferry keeps its time.",
+      "variations": [
+        {
+          "flag": "extra-berth",
+          "text": "Inez kept a second place clear on the deck."
+        },
+        {
+          "flag": "mara-trust",
+          "text": "Mara promised to tell the whole story."
+        }
+      ]
+    },
+    {
+      "id": "surrender",
+      "name": "Surrender",
+      "text": "You walk past the departure board and give your name. For the first time in days, the next move belongs to someone else.",
+      "variations": [
+        {
+          "flag": "extra-berth",
+          "text": "Inez kept a second place clear on the deck."
+        },
+        {
+          "flag": "mara-trust",
+          "text": "Mara promised to tell the whole story."
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "first-settlement",
+      "name": "First settlement",
+      "event": "holding.settled",
+      "once": true,
+      "message": "Your first release has cleared. At a safehouse, move cash into your escape fund."
+    },
+    {
+      "id": "first-crossing",
+      "name": "Cross-district travel",
+      "event": "vehicle.entered",
+      "once": true,
+      "message": "Your vehicle travels across district boundaries. A garage can repair it."
+    }
+  ],
+  "screens": [
+    {
+      "id": "location",
+      "name": "District & time",
+      "kind": "hud",
+      "x": 18,
+      "y": 143,
+      "width": 255,
+      "height": 25,
+      "accent": "#F4CA79",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "District",
+          "binding": "district"
+        },
+        {
+          "label": "Local time",
+          "binding": "clock"
+        }
+      ],
+      "layout": "line"
+    },
+    {
+      "id": "accounts",
+      "name": "Day & accounts",
+      "kind": "hud",
+      "x": 18,
+      "y": 16,
+      "width": 255,
+      "height": 94,
+      "accent": "#F4CA79",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Day",
+          "binding": "day"
+        },
+        {
+          "label": "Cash",
+          "binding": "cash"
+        },
+        {
+          "label": "Next release",
+          "binding": "countdown"
+        }
+      ],
+      "layout": "ledger"
+    },
+    {
+      "id": "vitals",
+      "name": "Health & stamina",
+      "kind": "hud",
+      "layout": "bars",
+      "x": 18,
+      "y": 111,
+      "width": 255,
+      "height": 31,
+      "accent": "#81DCBC",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "HP",
+          "binding": "health"
+        },
+        {
+          "label": "STA",
+          "binding": "stamina"
+        }
+      ]
+    },
+    {
+      "id": "minimap",
+      "name": "Local map",
+      "kind": "hud",
+      "layout": "map",
+      "x": 1060,
+      "y": 16,
+      "width": 200,
+      "height": 157,
+      "accent": "#E8C87D",
+      "background": "#112F35",
+      "fields": []
+    },
+    {
+      "id": "pressure",
+      "name": "City pressure",
+      "kind": "hud",
+      "x": 18,
+      "y": 169,
+      "width": 255,
+      "height": 24,
+      "accent": "#8CCCBB",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Inquiry",
+          "binding": "investigation"
+        },
+        {
+          "label": "Bounty",
+          "binding": "bounty"
+        }
+      ],
+      "layout": "pressures"
+    },
+    {
+      "id": "objective",
+      "name": "CURRENT OBJECTIVE",
+      "kind": "hud",
+      "x": 18,
+      "y": 635,
+      "width": 443,
+      "height": 65,
+      "accent": "#F4CA79",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Destination",
+          "binding": "mission"
+        }
+      ]
+    },
+    {
+      "id": "portfolio",
+      "name": "Portfolio",
+      "kind": "menu",
+      "x": 205,
+      "y": 83,
+      "width": 870,
+      "height": 548,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Portfolio",
+          "binding": "remaining"
+        },
+        {
+          "label": "In release",
+          "binding": "pending"
+        },
+        {
+          "label": "Spendable",
+          "binding": "cash"
+        },
+        {
+          "label": "Reserved",
+          "binding": "fund"
+        }
+      ]
+    },
+    {
+      "id": "journal",
+      "name": "City map & journal",
+      "kind": "menu",
+      "x": 205,
+      "y": 83,
+      "width": 870,
+      "height": 548,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Current stage",
+          "binding": "stage"
+        },
+        {
+          "label": "Objective",
+          "binding": "mission"
+        }
+      ]
+    },
+    {
+      "id": "pause",
+      "name": "Paused",
+      "kind": "menu",
+      "x": 205,
+      "y": 83,
+      "width": 870,
+      "height": 548,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Location",
+          "binding": "district"
+        },
+        {
+          "label": "Local time",
+          "binding": "clock"
+        }
+      ]
+    },
+    {
+      "id": "ending",
+      "name": "Campaign outcome",
+      "kind": "menu",
+      "x": 205,
+      "y": 83,
+      "width": 870,
+      "height": 548,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Retained",
+          "binding": "escapeNet"
+        },
+        {
+          "label": "Liquidated",
+          "binding": "settled"
+        },
+        {
+          "label": "Relationships",
+          "binding": "relationships"
+        }
+      ]
+    },
+    {
+      "id": "bank",
+      "name": "Private banking",
+      "kind": "menu",
+      "x": 700,
+      "y": 74,
+      "width": 555,
+      "height": 578,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "In release",
+          "binding": "pending"
+        },
+        {
+          "label": "Next payout",
+          "binding": "countdown"
+        },
+        {
+          "label": "Cash",
+          "binding": "cash"
+        },
+        {
+          "label": "Reserved",
+          "binding": "fund"
+        }
+      ]
+    },
+    {
+      "id": "shop",
+      "name": "Shop counter",
+      "kind": "menu",
+      "x": 700,
+      "y": 74,
+      "width": 555,
+      "height": 578,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Available cash",
+          "binding": "cash"
+        },
+        {
+          "label": "Inventory",
+          "binding": "inventory"
+        }
+      ]
+    },
+    {
+      "id": "garage",
+      "name": "Motor pool",
+      "kind": "menu",
+      "x": 205,
+      "y": 83,
+      "width": 870,
+      "height": 548,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Available cash",
+          "binding": "cash"
+        },
+        {
+          "label": "Transport",
+          "binding": "vehicle"
+        }
+      ]
+    },
+    {
+      "id": "safehouse",
+      "name": "Safehouse",
+      "kind": "menu",
+      "x": 700,
+      "y": 74,
+      "width": 555,
+      "height": 578,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Available cash",
+          "binding": "cash"
+        },
+        {
+          "label": "Escape fund",
+          "binding": "fund"
+        },
+        {
+          "label": "Health",
+          "binding": "health"
+        },
+        {
+          "label": "Storage",
+          "binding": "inventory"
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "name": "Conversation",
+      "kind": "menu",
+      "x": 205,
+      "y": 83,
+      "width": 870,
+      "height": 548,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Relationship",
+          "binding": "relationships"
+        },
+        {
+          "label": "Objective",
+          "binding": "mission"
+        }
+      ]
+    },
+    {
+      "id": "escape",
+      "name": "Departure",
+      "kind": "menu",
+      "x": 205,
+      "y": 83,
+      "width": 870,
+      "height": 548,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "Departure fare",
+          "binding": "fare"
+        },
+        {
+          "label": "Reserved",
+          "binding": "fund"
+        },
+        {
+          "label": "After departure",
+          "binding": "escapeNet"
+        }
+      ]
+    },
+    {
+      "id": "interaction",
+      "name": "Nearby",
+      "kind": "menu",
+      "x": 205,
+      "y": 83,
+      "width": 870,
+      "height": 548,
+      "accent": "#E6B45F",
+      "background": "#112F35",
+      "fields": [
+        {
+          "label": "District",
+          "binding": "district"
+        },
+        {
+          "label": "Available cash",
+          "binding": "cash"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "cameraHeight": 280,
+    "rig": "rigs/banker.json",
+    "controller": "controllers/banker.json",
+    "pursuer": "art/person-pursuer.svg",
+    "font": {
+      "art": "ui/letterforms.png",
+      "metrics": "ui/advances.json"
+    },
+    "outfitArt": [
+      {
+        "art": "art/banker-body-casual.svg"
+      },
+      {
+        "art": "art/banker-arm-casual.svg"
+      }
+    ],
+    "audio": [
+      {
+        "id": "payout",
+        "sound": "sound/payout.wav"
+      },
+      {
+        "id": "ui",
+        "sound": "sound/ui.wav"
+      },
+      {
+        "id": "footstep",
+        "sound": "sound/footstep.wav"
+      },
+      {
+        "id": "drive",
+        "sound": "sound/drive.wav"
+      },
+      {
+        "id": "alert",
+        "sound": "sound/alert.wav"
+      },
+      {
+        "id": "impact",
+        "sound": "sound/impact.wav"
+      },
+      {
+        "id": "harbour",
+        "sound": "sound/harbour.wav"
+      }
+    ]
+  }
+}

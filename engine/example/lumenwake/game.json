@@ -1,0 +1,58 @@
+{
+  "starter": "bellhop",
+  "rulesAdapter": 1,
+  "title": "Lumenwake",
+  "startLevel": "intake",
+  "levels": [
+    {
+      "id": "intake",
+      "path": "levels/intake.json"
+    },
+    {
+      "id": "arboretum",
+      "path": "levels/arboretum.json"
+    },
+    {
+      "id": "lens",
+      "path": "levels/lens.json"
+    }
+  ],
+  "movementPreset": "Seedkeeper",
+  "movementPresets": {
+    "Seedkeeper": {
+      "speed": 190,
+      "jump": 371,
+      "gravity": 900,
+      "acceleration": 1180,
+      "airAcceleration": 830,
+      "braking": 1600,
+      "releaseSpeed": 145,
+      "maxFallSpeed": 500,
+      "jumpBuffer": 0.13,
+      "coyoteTime": 0.095
+    }
+  },
+  "settings": {
+    "cameraViewHeight": 278,
+    "cameraFollow": 9
+  },
+  "art": {
+    "sky": "art/intake.png",
+    "skyline": "art/arboretum.png",
+    "platform": "art/platform.png",
+    "chime": "art/seed.png",
+    "vent": "art/iris.png",
+    "beetle": "art/seed.png",
+    "bell_tower": "art/iris.png",
+    "logo": "art/iris.png",
+    "door": "art/iris.png",
+    "iris_lens": "art/iris-lens.png",
+    "shutter_leaf": "art/iris-leaf.png",
+    "shutter_frame": "art/iris-frame.png",
+    "foliage": "art/foliage.png",
+    "reeds": "art/reeds.png"
+  },
+  "saveId": "lumenwake-garden-v1",
+  "rules": "rules.json",
+  "artProfile": "hand-painted"
+}

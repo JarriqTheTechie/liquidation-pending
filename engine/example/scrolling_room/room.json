@@ -1,0 +1,307 @@
+{
+  "version": 13,
+  "asset_root": ".",
+  "world2d": {
+    "camera": {
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "zoom": 2
+    },
+    "transforms": [
+      {
+        "position": {
+          "x": 320,
+          "y": 120
+        }
+      },
+      {
+        "position": {
+          "x": 88,
+          "y": 140
+        }
+      },
+      {
+        "position": {
+          "x": 595,
+          "y": 80
+        }
+      },
+      {
+        "position": {
+          "x": 238,
+          "y": 105
+        }
+      },
+      {
+        "position": {
+          "x": 238,
+          "y": 147
+        }
+      },
+      {
+        "position": {
+          "x": 415,
+          "y": 65
+        }
+      },
+      {
+        "position": {
+          "x": 335,
+          "y": 132
+        }
+      },
+      {
+        "position": {
+          "x": -4,
+          "y": 120
+        }
+      },
+      {
+        "position": {
+          "x": 644,
+          "y": 120
+        }
+      },
+      {
+        "position": {
+          "x": 320,
+          "y": 17
+        }
+      },
+      {
+        "position": {
+          "x": 320,
+          "y": 236
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "floor",
+        "transform": 0,
+        "texture": "floor.png",
+        "size": {
+          "x": 640,
+          "y": 240
+        },
+        "layer": -2
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "transform": 1,
+        "texture": "depot.png",
+        "size": {
+          "x": 30,
+          "y": 30
+        },
+        "layer": 1,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "door",
+        "transform": 2,
+        "texture": "depot.png",
+        "size": {
+          "x": 45,
+          "y": 55
+        },
+        "layer": 0,
+        "region": {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "crate1",
+        "transform": 3,
+        "texture": "depot.png",
+        "size": {
+          "x": 42,
+          "y": 42
+        },
+        "layer": 0,
+        "region": {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "crate2",
+        "transform": 4,
+        "texture": "depot.png",
+        "size": {
+          "x": 42,
+          "y": 42
+        },
+        "layer": 0,
+        "region": {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "crate3",
+        "transform": 5,
+        "texture": "depot.png",
+        "size": {
+          "x": 42,
+          "y": 42
+        },
+        "layer": 0,
+        "region": {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "gantry",
+        "transform": 6,
+        "texture": "depot.png",
+        "size": {
+          "x": 90,
+          "y": 38
+        },
+        "layer": 2,
+        "region": {
+          "x": 48,
+          "y": 0,
+          "width": 16,
+          "height": 16
+        }
+      },
+      {
+        "kind": "transform",
+        "name": "west",
+        "transform": 7
+      },
+      {
+        "kind": "transform",
+        "name": "east",
+        "transform": 8
+      },
+      {
+        "kind": "transform",
+        "name": "north",
+        "transform": 9
+      },
+      {
+        "kind": "transform",
+        "name": "south",
+        "transform": 10
+      }
+    ],
+    "colliders": [
+      {
+        "entity": 1,
+        "transform": 1,
+        "shape": {
+          "kind": "circle",
+          "radius": 9
+        },
+        "sensor": false
+      },
+      {
+        "entity": 2,
+        "transform": 2,
+        "shape": {
+          "kind": "box",
+          "width": 45,
+          "height": 55
+        },
+        "sensor": true
+      },
+      {
+        "entity": 3,
+        "transform": 3,
+        "shape": {
+          "kind": "box",
+          "width": 42,
+          "height": 42
+        },
+        "sensor": false
+      },
+      {
+        "entity": 4,
+        "transform": 4,
+        "shape": {
+          "kind": "box",
+          "width": 42,
+          "height": 42
+        },
+        "sensor": false
+      },
+      {
+        "entity": 5,
+        "transform": 5,
+        "shape": {
+          "kind": "box",
+          "width": 42,
+          "height": 42
+        },
+        "sensor": false
+      },
+      {
+        "entity": 7,
+        "transform": 7,
+        "shape": {
+          "kind": "box",
+          "width": 8,
+          "height": 240
+        },
+        "sensor": false
+      },
+      {
+        "entity": 8,
+        "transform": 8,
+        "shape": {
+          "kind": "box",
+          "width": 8,
+          "height": 240
+        },
+        "sensor": false
+      },
+      {
+        "entity": 9,
+        "transform": 9,
+        "shape": {
+          "kind": "box",
+          "width": 640,
+          "height": 12
+        },
+        "sensor": false
+      },
+      {
+        "entity": 10,
+        "transform": 10,
+        "shape": {
+          "kind": "box",
+          "width": 640,
+          "height": 12
+        },
+        "sensor": false
+      }
+    ]
+  }
+}

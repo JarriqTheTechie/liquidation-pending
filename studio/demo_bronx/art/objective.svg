@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="68" height="86" viewBox="0 0 68 86">
+  <title>Amber enamel objective marker with a downward pointer</title>
+  <path fill="#3c3029" stroke="#211c1a" stroke-width="2.5" stroke-linejoin="round" d="M34 2 L65 29 L65 37 L35 65 L3 36 L3 29Z"/>
+  <path fill="#c17a41" stroke="#211c1a" stroke-width="3" stroke-linejoin="round" d="M34 3 L64 30 L34 59 L4 31Z"/>
+  <path fill="#efbc70" stroke="#211c1a" stroke-width="1.3" stroke-linejoin="round" d="M34 8 L59 30 L34 54 L10 31Z"/>
+  <path fill="#f5d69a" d="M33 10 L51 25 L43 23 L34 16 L15 32 L12 31Z"/>
+  <path fill="#71503b" d="M47 38 L55 31 L57 31 L48 40Z M40 45 L44 41 L46 41 L42 45Z M15 29 L18 26 L19 27 L16 30Z M30 15 L33 12 L35 14 L33 15Z"/>
+  <path fill="#392e28" d="M31 19 Q34 16 37 19 L36 34 L31 35 L30 27Z M31 39 L35 37 L38 40 L36 44 L32 44 L30 42Z"/>
+  <path fill="#f0c37b" stroke="#211c1a" stroke-width="3" stroke-linejoin="round" d="M15 57 L31 68 L35 69 L51 56 L54 59 L36 83 L32 84 L13 60Z"/>
+  <path fill="#be854f" d="M18 61 L33 72 L37 72 L46 65 L34 79Z"/>
+  <path fill="none" stroke="#f7de9f" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M21 62 L31 69 M15 27 L26 17"/>
+</svg>

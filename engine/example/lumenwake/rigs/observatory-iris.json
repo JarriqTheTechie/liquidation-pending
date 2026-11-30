@@ -1,0 +1,472 @@
+{
+  "version": 1,
+  "bones": [
+    {
+      "id": "hub"
+    },
+    {
+      "id": "hinge-1",
+      "parent": "hub",
+      "position": {
+        "x": 0.0,
+        "y": -16.0
+      },
+      "rotation_degrees": 146
+    },
+    {
+      "id": "hinge-2",
+      "parent": "hub",
+      "position": {
+        "x": 13.856,
+        "y": -8.0
+      },
+      "rotation_degrees": 206
+    },
+    {
+      "id": "hinge-3",
+      "parent": "hub",
+      "position": {
+        "x": 13.856,
+        "y": 8.0
+      },
+      "rotation_degrees": 266
+    },
+    {
+      "id": "hinge-4",
+      "parent": "hub",
+      "position": {
+        "x": 0.0,
+        "y": 16.0
+      },
+      "rotation_degrees": 326
+    },
+    {
+      "id": "hinge-5",
+      "parent": "hub",
+      "position": {
+        "x": -13.856,
+        "y": 8.0
+      },
+      "rotation_degrees": 386
+    },
+    {
+      "id": "hinge-6",
+      "parent": "hub",
+      "position": {
+        "x": -13.856,
+        "y": -8.0
+      },
+      "rotation_degrees": 446
+    }
+  ],
+  "parts": [
+    {
+      "id": "sunward-lens",
+      "bone": "hub",
+      "texture": "art/iris-lens.png",
+      "size": {
+        "x": 49,
+        "y": 49
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "layer": 0
+    },
+    {
+      "id": "copper-sepal-1",
+      "bone": "hinge-1",
+      "texture": "art/iris-leaf.png",
+      "size": {
+        "x": 16,
+        "y": 22
+      },
+      "pivot": {
+        "x": 0.25,
+        "y": 0.81
+      },
+      "layer": 1
+    },
+    {
+      "id": "copper-sepal-2",
+      "bone": "hinge-2",
+      "texture": "art/iris-leaf.png",
+      "size": {
+        "x": 16,
+        "y": 22
+      },
+      "pivot": {
+        "x": 0.25,
+        "y": 0.81
+      },
+      "layer": 1
+    },
+    {
+      "id": "copper-sepal-3",
+      "bone": "hinge-3",
+      "texture": "art/iris-leaf.png",
+      "size": {
+        "x": 16,
+        "y": 22
+      },
+      "pivot": {
+        "x": 0.25,
+        "y": 0.81
+      },
+      "layer": 1
+    },
+    {
+      "id": "copper-sepal-4",
+      "bone": "hinge-4",
+      "texture": "art/iris-leaf.png",
+      "size": {
+        "x": 16,
+        "y": 22
+      },
+      "pivot": {
+        "x": 0.25,
+        "y": 0.81
+      },
+      "layer": 1
+    },
+    {
+      "id": "copper-sepal-5",
+      "bone": "hinge-5",
+      "texture": "art/iris-leaf.png",
+      "size": {
+        "x": 16,
+        "y": 22
+      },
+      "pivot": {
+        "x": 0.25,
+        "y": 0.81
+      },
+      "layer": 1
+    },
+    {
+      "id": "copper-sepal-6",
+      "bone": "hinge-6",
+      "texture": "art/iris-leaf.png",
+      "size": {
+        "x": 16,
+        "y": 22
+      },
+      "pivot": {
+        "x": 0.25,
+        "y": 0.81
+      },
+      "layer": 1
+    },
+    {
+      "id": "engraved-rim",
+      "bone": "hub",
+      "texture": "art/iris-frame.png",
+      "size": {
+        "x": 66,
+        "y": 66
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "layer": 2
+    }
+  ],
+  "clips": {
+    "closed": {
+      "duration": 0.1,
+      "loop": false,
+      "tracks": {
+        "hinge-1": [
+          {
+            "time": 0,
+            "rotation_degrees": 146
+          }
+        ],
+        "hinge-2": [
+          {
+            "time": 0,
+            "rotation_degrees": 206
+          }
+        ],
+        "hinge-3": [
+          {
+            "time": 0,
+            "rotation_degrees": 266
+          }
+        ],
+        "hinge-4": [
+          {
+            "time": 0,
+            "rotation_degrees": 326
+          }
+        ],
+        "hinge-5": [
+          {
+            "time": 0,
+            "rotation_degrees": 386
+          }
+        ],
+        "hinge-6": [
+          {
+            "time": 0,
+            "rotation_degrees": 446
+          }
+        ]
+      }
+    },
+    "open": {
+      "duration": 0.64,
+      "loop": false,
+      "tracks": {
+        "hinge-1": [
+          {
+            "time": 0,
+            "rotation_degrees": 146
+          },
+          {
+            "time": 0.09,
+            "rotation_degrees": 143
+          },
+          {
+            "time": 0.38,
+            "rotation_degrees": 199
+          },
+          {
+            "time": 0.56,
+            "rotation_degrees": 215
+          },
+          {
+            "time": 0.64,
+            "rotation_degrees": 212
+          }
+        ],
+        "hinge-2": [
+          {
+            "time": 0,
+            "rotation_degrees": 206
+          },
+          {
+            "time": 0.09,
+            "rotation_degrees": 203
+          },
+          {
+            "time": 0.38,
+            "rotation_degrees": 259
+          },
+          {
+            "time": 0.56,
+            "rotation_degrees": 275
+          },
+          {
+            "time": 0.64,
+            "rotation_degrees": 272
+          }
+        ],
+        "hinge-3": [
+          {
+            "time": 0,
+            "rotation_degrees": 266
+          },
+          {
+            "time": 0.09,
+            "rotation_degrees": 263
+          },
+          {
+            "time": 0.38,
+            "rotation_degrees": 319
+          },
+          {
+            "time": 0.56,
+            "rotation_degrees": 335
+          },
+          {
+            "time": 0.64,
+            "rotation_degrees": 332
+          }
+        ],
+        "hinge-4": [
+          {
+            "time": 0,
+            "rotation_degrees": 326
+          },
+          {
+            "time": 0.09,
+            "rotation_degrees": 323
+          },
+          {
+            "time": 0.38,
+            "rotation_degrees": 379
+          },
+          {
+            "time": 0.56,
+            "rotation_degrees": 395
+          },
+          {
+            "time": 0.64,
+            "rotation_degrees": 392
+          }
+        ],
+        "hinge-5": [
+          {
+            "time": 0,
+            "rotation_degrees": 386
+          },
+          {
+            "time": 0.09,
+            "rotation_degrees": 383
+          },
+          {
+            "time": 0.38,
+            "rotation_degrees": 439
+          },
+          {
+            "time": 0.56,
+            "rotation_degrees": 455
+          },
+          {
+            "time": 0.64,
+            "rotation_degrees": 452
+          }
+        ],
+        "hinge-6": [
+          {
+            "time": 0,
+            "rotation_degrees": 446
+          },
+          {
+            "time": 0.09,
+            "rotation_degrees": 443
+          },
+          {
+            "time": 0.38,
+            "rotation_degrees": 499
+          },
+          {
+            "time": 0.56,
+            "rotation_degrees": 515
+          },
+          {
+            "time": 0.64,
+            "rotation_degrees": 512
+          }
+        ]
+      }
+    },
+    "close": {
+      "duration": 0.46,
+      "loop": false,
+      "tracks": {
+        "hinge-1": [
+          {
+            "time": 0,
+            "rotation_degrees": 212
+          },
+          {
+            "time": 0.12,
+            "rotation_degrees": 210
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": 154
+          },
+          {
+            "time": 0.46,
+            "rotation_degrees": 146
+          }
+        ],
+        "hinge-2": [
+          {
+            "time": 0,
+            "rotation_degrees": 272
+          },
+          {
+            "time": 0.12,
+            "rotation_degrees": 270
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": 214
+          },
+          {
+            "time": 0.46,
+            "rotation_degrees": 206
+          }
+        ],
+        "hinge-3": [
+          {
+            "time": 0,
+            "rotation_degrees": 332
+          },
+          {
+            "time": 0.12,
+            "rotation_degrees": 330
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": 274
+          },
+          {
+            "time": 0.46,
+            "rotation_degrees": 266
+          }
+        ],
+        "hinge-4": [
+          {
+            "time": 0,
+            "rotation_degrees": 392
+          },
+          {
+            "time": 0.12,
+            "rotation_degrees": 390
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": 334
+          },
+          {
+            "time": 0.46,
+            "rotation_degrees": 326
+          }
+        ],
+        "hinge-5": [
+          {
+            "time": 0,
+            "rotation_degrees": 452
+          },
+          {
+            "time": 0.12,
+            "rotation_degrees": 450
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": 394
+          },
+          {
+            "time": 0.46,
+            "rotation_degrees": 386
+          }
+        ],
+        "hinge-6": [
+          {
+            "time": 0,
+            "rotation_degrees": 512
+          },
+          {
+            "time": 0.12,
+            "rotation_degrees": 510
+          },
+          {
+            "time": 0.36,
+            "rotation_degrees": 454
+          },
+          {
+            "time": 0.46,
+            "rotation_degrees": 446
+          }
+        ]
+      }
+    }
+  }
+}

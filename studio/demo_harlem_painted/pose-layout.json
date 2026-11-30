@@ -1,0 +1,25 @@
+{
+  "bodyHeight": 352,
+  "clips": {
+    "idle": [
+      { "x": 29, "y": 711, "width": 320, "height": 373, "groundY": 1078 },
+      { "x": 387, "y": 708, "width": 320, "height": 376, "groundY": 1078 }
+    ],
+    "walk": [
+      { "x": 45, "y": 0, "width": 320, "height": 356, "groundY": 353 },
+      { "x": 405, "y": 0, "width": 320, "height": 356, "groundY": 348 },
+      { "x": 751, "y": 0, "width": 320, "height": 356, "groundY": 348 },
+      { "x": 1094, "y": 0, "width": 320, "height": 356, "groundY": 348 }
+    ],
+    "run": [
+      { "x": 35, "y": 357, "width": 320, "height": 352, "groundY": 696 },
+      { "x": 362, "y": 357, "width": 320, "height": 352, "groundY": 696 },
+      { "x": 735, "y": 357, "width": 320, "height": 352, "groundY": 696 },
+      { "x": 1071, "y": 357, "width": 320, "height": 352, "groundY": 696 }
+    ],
+    "aim": [
+      { "x": 718, "y": 710, "width": 320, "height": 374, "groundY": 1078 },
+      { "x": 1078, "y": 710, "width": 320, "height": 374, "groundY": 1078 }
+    ]
+  }
+}

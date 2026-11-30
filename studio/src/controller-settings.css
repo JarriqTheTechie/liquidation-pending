@@ -1,0 +1,34 @@
+.appearance-dialog.controller-dialog { width: min(660px, calc(100vw - 36px)); }
+.controller-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.controller-header .iconbtn { border-color: transparent; background: transparent; }
+.controller-dialog .controller-help { margin-top: 5px; }
+.controller-dialog-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin-top: 18px; }
+.controller-devices { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 13px; }
+.controller-devices h3, .controller-options legend { margin: 0; font-size: 14px; font-weight: 650; }
+.controller-devices .field, .controller-options .field { margin-top: 8px; }
+.controller-devices select, .controller-options select { min-width: 0; width: 100%; }
+.controller-dialog .controller-device-layout { margin-top: 6px; }
+.controller-device-layout strong { margin-left: 5px; color: var(--ink); }
+.controller-signals { display: flex; gap: 7px 12px; flex-wrap: wrap; margin-top: 12px; }
+.controller-stick { display: flex; align-items: center; gap: 6px; }
+.controller-stick strong, .controller-stick small { display: block; font-size: 11px; }
+.controller-stick small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.controller-stick-scope { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); position: relative; }
+.controller-stick-scope::before, .controller-stick-scope::after { content: ""; position: absolute; background: var(--line); }
+.controller-stick-scope::before { width: 1px; height: 80%; }
+.controller-stick-scope::after { width: 80%; height: 1px; }
+.controller-stick-scope span { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); z-index: 1; }
+.controller-pressed { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; min-height: 29px; margin-top: 10px; color: var(--muted); }
+.controller-pressed kbd { border: 1px solid var(--teal); border-radius: 3px; color: var(--ink); background: var(--selected); padding: 2px 6px; }
+.controller-dialog .controller-options fieldset { display: grid; gap: 1px; min-width: 0; margin: 0 0 14px; }
+.controller-dialog .controller-options fieldset:last-child { margin-bottom: 0; }
+.controller-face-preview { display: flex; gap: 5px; margin-top: 8px; }
+.controller-face-preview svg { display: block; overflow: hidden; }
+.controller-footer { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-top: 17px; padding-top: 12px; border-top: 1px solid var(--line); }
+.controller-dialog .controller-footer p { margin: 0; flex: 1; }
+.controller-footer > div { display: flex; gap: 6px; }
+@media (max-width: 600px) {
+  .controller-dialog-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .controller-footer p { flex-basis: 100%; }
+  .controller-footer > div { margin-left: auto; }
+}

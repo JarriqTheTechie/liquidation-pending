@@ -7,6 +7,7 @@ from contextlib import ExitStack, contextmanager
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from math import isfinite
+from os import environ
 from threading import Event, Lock
 from time import perf_counter
 from typing import TYPE_CHECKING
@@ -140,12 +141,15 @@ class _Loop:
                 break
             self.selection = self.manager._selection
             self.active = self.manager.current
-            if self.active.physics is not None and self.clock is None:
-                self.clock = _FixedClock(FixedStep(), self.tick, self.controls, self.quit)
+            if self.viewport is not None:
+                self.active.viewport = self.viewport
             if self.viewport is not None and self.manager.level is not None:
                 self.manager.level.viewport = self.viewport
             if self.active.on_enter:
                 self.active.on_enter()
+        if (self.active is not None and self.clock is None
+                and (self.active.physics is not None or self.active.collision2d is not None or self.active._animated)):
+            self.clock = _FixedClock(FixedStep(), self.tick, self.controls, self.quit)
 
     def close(self) -> None:
         outgoing, self.active = self.active, None
@@ -156,6 +160,8 @@ class _Loop:
             self.render_poses.clear()
         if outgoing is not None and outgoing.on_exit:
             outgoing.on_exit()
+        if outgoing is not None and outgoing.collision2d is not None:
+            outgoing.collision2d.reset_sensors()
 
     def tick(self, seconds: float) -> None:
         self.settle()
@@ -163,6 +169,8 @@ class _Loop:
         if self.render_poses is not None:
             self.render_poses.capture()
         if previous is not None:
+            if isinstance(self.controls, Controls):
+                previous.viewport = self.controls.viewport
             previous._advance_animations(seconds)
             if previous.physics is not None:
                 previous.physics.step(seconds)
@@ -176,6 +184,9 @@ class _Loop:
         if (not self.quit.is_set() and previous is not None and self.manager is not None
                 and selection is self.manager._selection and previous.on_update):
             previous.on_update(seconds)
+        if (not self.quit.is_set() and previous is not None and self.manager is not None
+                and selection is self.manager._selection and previous.collision2d is not None):
+            previous.collision2d.step_sensors()
         self.settle()
         if self.clock and (self.selection is not selection or self.simulation._epoch != self.epoch):
             self.clock.remaining = 0
@@ -251,17 +262,22 @@ def _run_window(title: str, create_scene: SceneFactory | None = None, keyboard: 
         subsystems = sdl.INIT_VIDEO
         if isinstance(keyboard, Controls):
             subsystems |= sdl.INIT_GAMEPAD
-        if audio is not None:
-            subsystems |= sdl.INIT_AUDIO
         api.SDL_Init(subsystems)
         if audio is not None and assets is not None:
-            audio._open(assets)
+            try:
+                api.SDL_Init(sdl.INIT_AUDIO)
+            except RuntimeError as error:
+                audio._open(assets, unavailable=error)
+            else:
+                audio._open(assets)
             resources.callback(audio._close)
         flags = sdl.WINDOW_RESIZABLE | sdl.WINDOW_HIGH_PIXEL_DENSITY
         if fullscreen:
             flags |= sdl.WINDOW_FULLSCREEN
         window = api.SDL_CreateWindow(title.encode("utf-8"), width, height, flags)
         resources.callback(api.SDL_DestroyWindow, window)
+        if environ.get("STUDIO_FOCUS_PLAYTEST") == "1":
+            api.SDL_RaiseWindow(window)
         devices = None
         if isinstance(keyboard, Controls):
             devices = _InputDevices(api, window, keyboard)
@@ -284,6 +300,8 @@ def _run_window(title: str, create_scene: SceneFactory | None = None, keyboard: 
                 loop.viewport = Viewport(window_size=(width.value, height.value), drawable_size=(pixel_width, pixel_height))
                 if isinstance(keyboard, Controls):
                     keyboard.viewport = loop.viewport
+                if manager is not None:
+                    manager.current.viewport = loop.viewport
                 if manager is not None and manager.level is not None:
                     manager.level.viewport = loop.viewport
 

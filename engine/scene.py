@@ -17,6 +17,7 @@ from . import _handles as h
 from ._interpolation import _RenderPoses
 from .physics import PhysicsWorld
 from . import _mesh as mesh
+from ._sprite_render import _SpriteRenderer
 from . import _visibility as visibility
 from .shadows import ShadowMap, ShadowSettings
 from ._runtime import FixedStep as FixedStep, SceneFactory, Simulation, _Loop, _run_session, _run_window
@@ -34,6 +35,12 @@ from .navmesh import NavigationMesh, NavigationProfile
 from .picking import FocusTracker, PickHit
 from .raycast import Ray
 from .sdl import SDL
+from .world2d import ArtProfile, Camera2D, Lighting2D, Sprite, Transform2D, _ResolvedSprite
+from .world2d import art_profile as _check_art_profile
+from .vector import VectorArtwork
+from .cutout import CutoutRig
+from .tiles import TileLayer
+from .collision2d import Collider2D, CollisionWorld2D, Shape2D
 
 
 def _clip_range(near: float, far: float) -> None:
@@ -319,7 +326,7 @@ class ModelInstance:
         return matches[0]
 
 
-type Drawable = SceneObject | Model | Overlay
+type Drawable = SceneObject | Model | Overlay | Sprite | Transform2D | TileLayer | CutoutRig
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -333,14 +340,22 @@ class Scene:
 
     def __init__(self, objects: Sequence[Drawable] = (), *, on_enter: Callable[[], None] | None = None,
                  on_update: Callable[[float], None] | None = None, on_exit: Callable[[], None] | None = None,
-                 physics: PhysicsWorld | None = None) -> None:
+                 physics: PhysicsWorld | None = None, camera2d: Camera2D | None = None,
+                 collision2d: CollisionWorld2D | None = None, art_profile: ArtProfile = "pixel-art",
+                 lighting2d: Lighting2D | None = None) -> None:
         self.physics = physics
+        self.art_profile = _check_art_profile(art_profile)
+        self.camera2d = camera2d if camera2d is not None else Camera2D()
+        self.lighting2d = lighting2d
+        self.collision2d = collision2d
+        self.viewport = Viewport()
         self.on_enter, self.on_update, self.on_exit = on_enter, on_update, on_exit
         self._revision = 0
         self._entities: dict[Entity, Drawable] = {}
         self._objects: tuple[Drawable, ...] | None = None
         self._names: dict[str, Entity] = {}
         self._models: dict[Entity, ModelInstance] = {}
+        self._animated: dict[Sprite | CutoutRig, int] = {}
         self._on_remove: dict[Entity, list[Callable[[], None]]] = {}
         self.replace(objects)
 
@@ -364,6 +379,8 @@ class Scene:
             raise KeyError(f"missing scene entity {name!r}") from None
 
     def _advance_animations(self, seconds: float) -> None:
+        for sprite in self._animated:
+            sprite._advance(seconds)
         for instance in self._models.values():
             if instance.playback is not None:
                 instance.playback.update(seconds)
@@ -393,13 +410,42 @@ class Scene:
         for entity, item in self._entities.items():
             if isinstance(item, Model):
                 self._resources_for(entity, item, assets)
+            elif isinstance(item, (Sprite, TileLayer)):
+                self._sprite_pixels(item, assets)
+            elif isinstance(item, CutoutRig):
+                for part in item.parts.values():
+                    self._sprite_pixels(part, assets)
             elif isinstance(item, (Image, ScreenMesh)) and isinstance(item.texture, (str, Path)):
                 assets.texture(item.texture)
 
-    def _resolve(self, assets: AssetDirectory) -> tuple[list[SceneObject | Overlay], dict[Entity, ModelInstance]]:
-        objects: list[SceneObject | Overlay] = []
+    @staticmethod
+    def _sprite_pixels(sprite: Sprite | TileLayer, assets: AssetDirectory) -> TextureData | VectorArtwork:
+        pixels = sprite.texture if isinstance(sprite.texture, (TextureData,VectorArtwork)) else assets.artwork(sprite.texture)
+        if isinstance(sprite, TileLayer):
+            sprite._origin()
+            sprite.tileset._check_texture(pixels)
+            return pixels
+        sprite._validate()
+        sprite.transform.world_matrix()
+        for clip in sprite.clips.values():
+            for frame in clip.frames:
+                frame.region.uv_bounds(pixels.width, pixels.height)
+        if sprite.region is not None:
+            sprite.region.uv_bounds(pixels.width, pixels.height)
+        return pixels
+
+    def _resolve(self, assets: AssetDirectory) -> tuple[list[SceneObject | Overlay | _ResolvedSprite], dict[Entity, ModelInstance]]:
+        objects: list[SceneObject | Overlay | _ResolvedSprite] = []
         bindings: dict[Entity, ModelInstance] = {}
         for entity, item in self._entities.items():
+            if isinstance(item, Transform2D):
+                continue
+            if isinstance(item, CutoutRig):
+                objects.extend(_ResolvedSprite(part, self._sprite_pixels(part, assets)) for part in item.parts.values())
+                continue
+            if isinstance(item, (Sprite, TileLayer)):
+                objects.append(_ResolvedSprite(item, self._sprite_pixels(item, assets)))
+                continue
             if isinstance(item, (Image, ScreenMesh)) and isinstance(item.texture, (str, Path)):
                 objects.append(replace(item, texture=assets.texture(item.texture)))
                 continue
@@ -422,20 +468,39 @@ class Scene:
 
     def replace(self, objects: Sequence[Drawable]) -> None:
         replacements = tuple(objects)
+        for item in replacements:
+            if isinstance(item, TileLayer):
+                item._origin()
+        if self.collision2d is not None:
+            for entity in self._entities:
+                self.collision2d.remove(entity)
         for callbacks in self._on_remove.values():
             for detach in callbacks:
                 detach()
         self._on_remove.clear()
         self._names.clear()
         self._models.clear()
+        self._animated.clear()
         self._objects = replacements
         self._entities = {Entity(): obj for obj in self._objects}
+        for entity, item in self._entities.items():
+            self._bind_2d(entity, item)
         self._revision += 1
+
+    def _bind_2d(self, entity: Entity, item: Drawable) -> None:
+        if isinstance(item, (Sprite, CutoutRig)) and item.clips:
+            self._animated[item] = self._animated.get(item, 0) + 1
+        if isinstance(item, TileLayer) and item.collision_layer and any(t.collision != "empty" for t in item.tileset.tiles):
+            if self.collision2d is None:
+                self.collision2d = CollisionWorld2D()
+            detach = item._attach(self.collision2d, entity)
+            self._on_remove.setdefault(entity, []).append(detach)
 
     def add(self, obj: Drawable, *, name: str | None = None) -> Entity:
         if name is not None and (not name.strip() or name in self._names):
             raise ValueError(f"empty or duplicate scene entity name {name!r}")
         entity = Entity(name)
+        self._bind_2d(entity, obj)
         if name is not None:
             self._names[name] = entity
         self._entities[entity] = obj
@@ -451,14 +516,31 @@ class Scene:
             entity = next((key for key, value in self._entities.items() if value is obj), None)
             if entity is None:
                 raise ValueError("Object is not in this scene")
-        del self._entities[entity]
+        item = self._entities.pop(entity)
+        if self.collision2d is not None:
+            self.collision2d.remove(entity)
         self._models.pop(entity, None)
+        if isinstance(item, (Sprite, CutoutRig)) and item in self._animated:
+            self._animated[item] -= 1
+            if not self._animated[item]:
+                del self._animated[item]
         if entity.name is not None:
             del self._names[entity.name]
         for detach in self._on_remove.pop(entity, []):
             detach()
         self._objects = None
         self._revision += 1
+
+    def add_collider(self, entity: Entity, shape: Shape2D, *, sensor: bool = False,
+                     layer: int = 1, mask: int = -1, one_way: bool = False) -> Collider2D:
+        """Attach a collider to the same transform as a sprite or an empty 2D placement."""
+        item = self.get(entity)
+        if not isinstance(item, (Sprite, Transform2D, CutoutRig)):
+            raise TypeError("A 2D collider requires a Sprite, CutoutRig or Transform2D placement")
+        if self.collision2d is None:
+            self.collision2d = CollisionWorld2D()
+        return self.collision2d.add(entity, item if isinstance(item, Transform2D) else item.transform,
+                                    shape, sensor=sensor, layer=layer, mask=mask, one_way=one_way)
 
 
 @dataclass(frozen=True, slots=True)
@@ -874,7 +956,7 @@ def run(title: str = "Engine", *, objects: Sequence[Drawable] = (), scene: Scene
     elif objects or debug is not None:
         initial = Scene(objects)
         drawables, initial._models = initial._resolve(assets)
-        manager = SceneManager(initial) if any(isinstance(obj, (Model, Image, ScreenMesh)) for obj in objects) else None
+        manager = SceneManager(initial) if any(isinstance(obj, (Model, Image, ScreenMesh, Sprite, TileLayer, CutoutRig)) for obj in objects) else None
         create_scene = partial(_GeometryScene, objects=drawables, camera=camera or Camera(), light=light,
                                manager=manager, assets=assets, debug=debug, render_poses=render_poses)
     if simulation is not None and fixed_step is None:
@@ -1067,9 +1149,12 @@ class _Resident[T]:
     owner: ExitStack
 
 
+type _Drawable = SceneObject | Overlay | _ResolvedSprite
+
+
 class _GeometryScene:
     def __init__(self, api: SDL, device: h.Device, window: h.Window, resources: ExitStack,
-                 *, objects: Sequence[SceneObject | Overlay], camera: Camera, manager: SceneManager | None = None,
+                 *, objects: Sequence[_Drawable], camera: Camera, manager: SceneManager | None = None,
                  assets: AssetDirectory | None = None, light: DirectionalLight = DirectionalLight(),
                  debug: CollisionDebug | None = None, audio: Audio | None = None,
                  render_poses: _RenderPoses | None = None) -> None:
@@ -1085,6 +1170,9 @@ class _GeometryScene:
         self.light = light
         self._surface_pipelines: dict[tuple[bool, bool], h.Pipeline] = {}
         self._instance_pipeline: h.Pipeline | None = None
+        self._sprite_renderer: _SpriteRenderer | None = None
+        self._sprites: list[_ResolvedSprite] = []
+        self._sprite_textures: dict[TextureData, h.Texture] = {}
         self._instance_buffers: dict[int, tuple[list[tuple[Matrix, Color]], t.BufferBinding, ExitStack]] = {}
         self._resources = resources
         self._placements: list[_WorldPlacement] | None = None
@@ -1113,7 +1201,7 @@ class _GeometryScene:
         self.panel = MeshData.panel(width=1, height=1)
         self.labels: dict[int, Overlay] = {}
         self._label_states: list[tuple[Label, _LabelKey, ScreenLayout]] = []
-        self._label_source: Sequence[SceneObject | Overlay] = ()
+        self._label_source: Sequence[_Drawable] = ()
         self.overlay: h.Pipeline | None = None
         resources.callback(self.close)
         self.draws: list[tuple[SceneObject, _UploadedMesh, t.TextureSamplerBinding]] = []
@@ -1126,7 +1214,7 @@ class _GeometryScene:
         self.window = window
         self.debug = debug
         self._inspection_text = ""
-        self._inspection_objects: Sequence[SceneObject | Overlay] = ()
+        self._inspection_objects: Sequence[_Drawable] = ()
         self._debug_buffers: _UploadedMesh | None = None
         if debug is not None:
             self._debug_cube = MeshData.cube()
@@ -1160,6 +1248,8 @@ class _GeometryScene:
         for _, _, owner in self._instance_buffers.values():
             owner.close()
         self._instance_buffers.clear()
+        self._sprites.clear()
+        self._sprite_textures.clear()
         if self.overlay:
             self.api.SDL_ReleaseGPUGraphicsPipeline(self.device, self.overlay)
             self.overlay = None
@@ -1221,7 +1311,7 @@ class _GeometryScene:
                 del self._mesh_pins[key]
                 if key in self.meshes and all(
                         id(draw.mesh) != key and all(id(lod.mesh) != key for lod in draw.lods)
-                        for draw, _, _ in self.draws):
+                        for draw, _, _ in self.draws) and not (self._sprites and key == id(self.panel)):
                     self.meshes.pop(key).owner.close()
 
         lifetime.callback(release_mesh)
@@ -1237,12 +1327,12 @@ class _GeometryScene:
             self._texture_pins[pixels] -= 1
             if not self._texture_pins[pixels]:
                 del self._texture_pins[pixels]
-                if pixels in self.textures and all(draw.texture != pixels for draw, _, _ in self.draws):
+                if pixels in self.textures and pixels not in self._sprite_textures and all(draw.texture != pixels for draw, _, _ in self.draws):
                     self.textures.pop(pixels).owner.close()
 
         lifetime.callback(release_texture)
 
-    def _prepare_samplers(self, objects: Sequence[SceneObject | Overlay], pending: ExitStack) -> dict[_Sampling, _Resident[h.Sampler]]:
+    def _prepare_samplers(self, objects: Sequence[_Drawable], pending: ExitStack) -> dict[_Sampling, _Resident[h.Sampler]]:
         samplers: dict[_Sampling, _Resident[h.Sampler]] = {}
         for obj in objects:
             if not isinstance(obj, SceneObject):
@@ -1262,10 +1352,10 @@ class _GeometryScene:
                 samplers[spec] = _Resident(sampler, owner)
         return samplers
 
-    def _replace(self, objects: Sequence[SceneObject | Overlay]) -> None:
+    def _replace(self, objects: Sequence[_Drawable]) -> None:
         source = objects
         inspection = self.debug.inspection_text if self.debug is not None else ""
-        renderables: list[SceneObject | Text | Image | ScreenMesh | FilledRect] = []
+        renderables: list[SceneObject | Text | Image | ScreenMesh | FilledRect | _ResolvedSprite] = []
         label_states = []
         for item in objects:
             if isinstance(item, Label):
@@ -1282,10 +1372,14 @@ class _GeometryScene:
         labels: dict[int, Overlay] = {}
         world_draws: list[tuple[SceneObject, _UploadedMesh, t.TextureSamplerBinding]] = []
         overlay_draws: list[tuple[SceneObject, _UploadedMesh, t.TextureSamplerBinding]] = []
+        sprites: list[_ResolvedSprite] = []
+        sprite_textures: dict[TextureData, h.Texture] = {}
         with ExitStack() as pending:
             samplers = self._prepare_samplers(renderables, pending)
             for item in renderables:
-                if isinstance(item, Text):
+                if isinstance(item, _ResolvedSprite):
+                    obj = SceneObject(mesh=self.panel, texture=item.pixels if isinstance(item.pixels,TextureData) else None, position=Position())
+                elif isinstance(item, Text):
                     if not item.text:
                         continue
                     if item.text not in glyphs:
@@ -1333,8 +1427,13 @@ class _GeometryScene:
                     if pair not in bindings:
                         bindings[pair] = t.TextureSamplerBinding(texture=binding.texture, sampler=samplers[spec].value)
                     binding = bindings[pair]
-                draws = world_draws if isinstance(item, SceneObject) else overlay_draws
-                draws.append((obj, meshes[key].value, binding))
+                if isinstance(item, _ResolvedSprite):
+                    sprites.append(item)
+                    if isinstance(item.pixels, TextureData):
+                        sprite_textures[item.pixels] = binding.texture
+                else:
+                    draws = world_draws if isinstance(item, SceneObject) else overlay_draws
+                    draws.append((obj, meshes[key].value, binding))
             if (labels or self.debug is not None) and self.overlay is None:
                 self.overlay = mesh.create_pipeline(self.api, self.device, self.window, overlay=True)
             pending.pop_all()
@@ -1355,6 +1454,11 @@ class _GeometryScene:
         self.labels, self.glyphs = labels, glyphs
         self._world_count = len(world_draws)
         self.draws = world_draws + overlay_draws
+        self._sprites, self._sprite_textures = sprites, sprite_textures
+        if self._sprite_renderer is not None:
+            self._sprite_renderer.retain(sprites)
+        if not sprites and self._sprite_renderer is not None:
+            self._sprite_renderer.close()
         if self._placements is not None:
             # Resolving a model can create equivalent drawables around the same live
             # transform. Reuse their placements through a HUD-only scene revision.
@@ -1384,7 +1488,7 @@ class _GeometryScene:
             self.assets._stage_draw = None
             self.assets._retain(set(), set())
         self.assets = assets
-        assets._retain(set(self.meshes), set(self.textures))
+        assets._retain(set(self.meshes), set(self.textures), {s.pixels for s in self._sprites if isinstance(s.pixels,VectorArtwork)})
         assets._refresh = self._refresh
         assets._stage_draw = self._stage_draw
         self.camera = level.camera if level else self._default_camera
@@ -1403,7 +1507,8 @@ class _GeometryScene:
 
     def depth_target(self, width: int, height: int) -> t.DepthStencilTargetInfo:
         current = self.manager.current if self.manager is not None else None
-        if current is not None and (self.active is not current or self.revision != current._revision):
+        if current is not None and (self.active is not current or self.revision != current._revision
+                                    or any(item.sprite.texture != item.source for item in self._sprites)):
             self._refresh()
         if any(label._key() != key or label.layout is not layout for label, key, layout in self._label_states):
             self._replace(self._label_source)
@@ -1645,6 +1750,18 @@ class _GeometryScene:
             api.SDL_PushGPUVertexUniformData(command, 0, uniform, c.sizeof(uniform))
             api.SDL_DrawGPUIndexedPrimitives(render_pass, buffers.index_count, 1, 0, 0, 0)
 
+    def _draw_sprites(self, command: h.CommandBuffer, render_pass: h.RenderPass) -> None:
+        if not self._sprites:
+            return
+        assert self.manager is not None
+        if self._sprite_renderer is None:
+            self._sprite_renderer = _SpriteRenderer(self.api, self.device, self.window, self._resources)
+        scene = self.manager.current
+        panel = self.meshes[id(self.panel)].value
+        self._sprite_renderer.draw(command, render_pass, scene.camera2d, scene.viewport,
+                                   self._sprites, self._sprite_textures, panel.vertices, panel.indices,
+                                   scene.art_profile, scene.lighting2d)
+
     def draw(self, command: h.CommandBuffer, render_pass: h.RenderPass, aspect: float) -> None:
         self._draw_world_meshes(command, render_pass, aspect)
         if self.debug is not None and self.debug.enabled:
@@ -1658,4 +1775,5 @@ class _GeometryScene:
                 uniform = _object_uniform(aspect, obj, self.camera, self.light, self._display_matrix)
                 api.SDL_PushGPUVertexUniformData(command, 0, uniform, c.sizeof(uniform))
                 api.SDL_DrawGPUIndexedPrimitives(render_pass, buffers.index_count, 1, 0, 0, 0)
+        self._draw_sprites(command, render_pass)
         self._draw_overlays(command, render_pass)

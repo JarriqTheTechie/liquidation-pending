@@ -1,0 +1,99 @@
+{
+  "starter": "sideview-action",
+  "artProfile": "hand-painted",
+  "rulesAdapter": 1,
+  "rules": "rules.json",
+  "title": "After the Sirens | Painted Harlem",
+  "startLevel": "avenue",
+  "levels": [
+    {
+      "id": "avenue",
+      "path": "levels/avenue.json"
+    }
+  ],
+  "movementPreset": "Isaiah",
+  "movementPresets": {
+    "Isaiah": {
+      "speed": 75,
+      "jump": 303,
+      "gravity": 970,
+      "acceleration": 850,
+      "airAcceleration": 640,
+      "braking": 1020,
+      "releaseSpeed": 140,
+      "maxFallSpeed": 480,
+      "jumpBuffer": 0.12,
+      "coyoteTime": 0.085
+    }
+  },
+  "settings": {
+    "cameraViewHeight": 220,
+    "cameraFollow": 9
+  },
+  "art": {
+    "avenue": "art/avenue.png",
+    "isaiah": "art/isaiah-poses.png"
+  },
+  "poseRegistration": {
+    "29,711,320,373": {
+      "height": 50.86363636363636,
+      "width": 43.63636363636363,
+      "pivotY": 0.5120643431635389
+    },
+    "387,708,320,376": {
+      "height": 51.272727272727266,
+      "width": 43.63636363636363,
+      "pivotY": 0.5159574468085106
+    },
+    "45,0,320,356": {
+      "height": 48.54545454545454,
+      "width": 43.63636363636363,
+      "pivotY": 0.49719101123595505
+    },
+    "405,0,320,356": {
+      "height": 48.54545454545454,
+      "width": 43.63636363636363,
+      "pivotY": 0.48314606741573035
+    },
+    "751,0,320,356": {
+      "height": 48.54545454545454,
+      "width": 43.63636363636363,
+      "pivotY": 0.48314606741573035
+    },
+    "1094,0,320,356": {
+      "height": 48.54545454545454,
+      "width": 43.63636363636363,
+      "pivotY": 0.48314606741573035
+    },
+    "35,357,320,352": {
+      "height": 48.0,
+      "width": 43.63636363636363,
+      "pivotY": 0.4630681818181818
+    },
+    "362,357,320,352": {
+      "height": 48.0,
+      "width": 43.63636363636363,
+      "pivotY": 0.4630681818181818
+    },
+    "735,357,320,352": {
+      "height": 48.0,
+      "width": 43.63636363636363,
+      "pivotY": 0.4630681818181818
+    },
+    "1071,357,320,352": {
+      "height": 48.0,
+      "width": 43.63636363636363,
+      "pivotY": 0.4630681818181818
+    },
+    "718,710,320,374": {
+      "height": 50.99999999999999,
+      "width": 43.63636363636363,
+      "pivotY": 0.5133689839572193
+    },
+    "1078,710,320,374": {
+      "height": 50.99999999999999,
+      "width": 43.63636363636363,
+      "pivotY": 0.5133689839572193
+    }
+  }
+}

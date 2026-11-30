@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "bones": [
+    {"id":"pelvis","position":{"x":0,"y":2}},
+    {"id":"spine","parent":"pelvis","position":{"x":0,"y":0},"rotation_degrees":-3},
+    {"id":"back-hip","parent":"pelvis","position":{"x":-1.8,"y":0},"rotation_degrees":5},
+    {"id":"back-knee","parent":"back-hip","position":{"x":0,"y":10.55},"rotation_degrees":15},
+    {"id":"back-ankle","parent":"back-knee","position":{"x":0,"y":9.05},"rotation_degrees":-15},
+    {"id":"back-shoulder","parent":"spine","position":{"x":4.25,"y":-13.25},"rotation_degrees":-6},
+    {"id":"back-elbow","parent":"back-shoulder","position":{"x":0,"y":7.95},"rotation_degrees":-25},
+    {"id":"front-hip","parent":"pelvis","position":{"x":1.8,"y":0},"rotation_degrees":-5},
+    {"id":"front-knee","parent":"front-hip","position":{"x":0,"y":10.55},"rotation_degrees":5},
+    {"id":"front-ankle","parent":"front-knee","position":{"x":0,"y":9.05}},
+    {"id":"front-shoulder","parent":"spine","position":{"x":-4.25,"y":-13.25},"rotation_degrees":11},
+    {"id":"front-elbow","parent":"front-shoulder","position":{"x":0,"y":7.95},"rotation_degrees":-20},
+    {"id":"head","parent":"spine","position":{"x":0.75,"y":-16.25}},
+    {"id":"grip","parent":"front-elbow","position":{"x":-0.04,"y":7.2}},
+    {"id":"off-hand","parent":"back-elbow","position":{"x":-0.04,"y":7.2}},
+    {"id":"held-prop","parent":"grip","scale":{"x":0.001,"y":0.001}}
+  ],
+  "parts": [
+    {"id":"back-upper-arm","bone":"back-shoulder","texture":"art/pursuer-alt/back-sleeve.svg","size":{"x":5.75,"y":10.8},"pivot":{"x":0.48,"y":0.17}},
+    {"id":"back-lower-arm","bone":"back-elbow","texture":"art/pursuer-alt/back-forearm.svg","size":{"x":4.65,"y":10.15},"pivot":{"x":0.43,"y":0.14}},
+    {"id":"back-thigh","bone":"back-hip","texture":"art/pursuer-alt/back-thigh.svg","size":{"x":7.05,"y":14.45},"pivot":{"x":0.48,"y":0.19}},
+    {"id":"back-boot","bone":"back-ankle","texture":"art/pursuer-alt/back-shoe.svg","size":{"x":7.15,"y":4.55},"pivot":{"x":0.27,"y":0.35}},
+    {"id":"back-shin","bone":"back-knee","texture":"art/pursuer-alt/back-shin.svg","size":{"x":5.75,"y":12.65},"pivot":{"x":0.46,"y":0.17}},
+    {"id":"front-thigh","bone":"front-hip","texture":"art/pursuer-alt/front-thigh.svg","size":{"x":7.05,"y":14.45},"pivot":{"x":0.48,"y":0.19}},
+    {"id":"front-boot","bone":"front-ankle","texture":"art/pursuer-alt/front-shoe.svg","size":{"x":7.15,"y":4.55},"pivot":{"x":0.27,"y":0.35}},
+    {"id":"front-shin","bone":"front-knee","texture":"art/pursuer-alt/front-shin.svg","size":{"x":5.75,"y":12.65},"pivot":{"x":0.46,"y":0.17}},
+    {"id":"face","bone":"head","texture":"art/pursuer-alt/head.svg","size":{"x":7.74,"y":10.55},"pivot":{"x":0.38,"y":0.9}},
+    {"id":"windbreaker","bone":"spine","texture":"art/pursuer-alt/jacket.svg","size":{"x":14.75,"y":19},"pivot":{"x":0.49,"y":0.88}},
+    {"id":"front-upper-arm","bone":"front-shoulder","texture":"art/pursuer-alt/front-sleeve.svg","size":{"x":5.75,"y":10.8},"pivot":{"x":0.48,"y":0.17}},
+    {"id":"held-prop","bone":"held-prop","texture":"art/hud-uzi.svg","size":{"x":10.9,"y":5.45},"pivot":{"x":0.277,"y":0.735}},
+    {"id":"front-lower-arm","bone":"front-elbow","texture":"art/pursuer-alt/front-forearm.svg","size":{"x":4.65,"y":10.15},"pivot":{"x":0.43,"y":0.14}}
+  ],
+  "clips": {
+    "idle": {
+      "duration": 1.7255, "loop": true,
+      "tracks": {
+        "pelvis": [{"time":0.0,"position":{"x":0,"y":2}},{"time":0.46588,"position":{"x":0,"y":2.05}},{"time":0.96628,"position":{"x":0,"y":1.82}},{"time":1.36314,"position":{"x":0,"y":1.91}},{"time":1.7255,"position":{"x":0,"y":2}}],
+        "spine": [{"time":0.0,"rotation_degrees":2},{"time":0.46588,"rotation_degrees":1.6},{"time":0.96628,"rotation_degrees":0.9},{"time":1.36314,"rotation_degrees":1.5},{"time":1.7255,"rotation_degrees":2}],
+        "head": [{"time":0.0,"rotation_degrees":0},{"time":0.46588,"rotation_degrees":0.2},{"time":0.96628,"rotation_degrees":1.5},{"time":1.36314,"rotation_degrees":1},{"time":1.7255,"rotation_degrees":0}],
+        "front-shoulder": [{"time":0.0,"rotation_degrees":15},{"time":0.46588,"rotation_degrees":16},{"time":0.96628,"rotation_degrees":17},{"time":1.36314,"rotation_degrees":16},{"time":1.7255,"rotation_degrees":15}],
+        "front-elbow": [{"time":0.0,"rotation_degrees":-31},{"time":0.46588,"rotation_degrees":-32},{"time":0.96628,"rotation_degrees":-33},{"time":1.36314,"rotation_degrees":-32},{"time":1.7255,"rotation_degrees":-31}],
+        "back-shoulder": [{"time":0.0,"rotation_degrees":-7},{"time":0.46588,"rotation_degrees":-6},{"time":0.96628,"rotation_degrees":-5},{"time":1.36314,"rotation_degrees":-6},{"time":1.7255,"rotation_degrees":-7}],
+        "back-elbow": [{"time":0.0,"rotation_degrees":-22},{"time":0.46588,"rotation_degrees":-22},{"time":0.96628,"rotation_degrees":-23},{"time":1.36314,"rotation_degrees":-22},{"time":1.7255,"rotation_degrees":-22}]
+      }
+    },
+    "walk": {
+      "duration": 0.832, "loop": true,
+      "tracks": {
+        "pelvis": [{"time":0.0,"position":{"x":0,"y":2}},{"time":0.13863,"position":{"x":0,"y":2.35}},{"time":0.27737,"position":{"x":0,"y":1}},{"time":0.416,"position":{"x":0,"y":2}},{"time":0.55463,"position":{"x":0,"y":2.35}},{"time":0.69337,"position":{"x":0,"y":1}},{"time":0.832,"position":{"x":0,"y":2}}],
+        "spine": [{"time":0.0,"rotation_degrees":5},{"time":0.13863,"rotation_degrees":4},{"time":0.27737,"rotation_degrees":3.4},{"time":0.416,"rotation_degrees":3.8},{"time":0.55463,"rotation_degrees":5},{"time":0.69337,"rotation_degrees":4.4},{"time":0.832,"rotation_degrees":5}],
+        "head": [{"time":0.0,"rotation_degrees":-4},{"time":0.13863,"rotation_degrees":-5},{"time":0.27737,"rotation_degrees":-2},{"time":0.416,"rotation_degrees":-3},{"time":0.55463,"rotation_degrees":-5},{"time":0.69337,"rotation_degrees":-3},{"time":0.832,"rotation_degrees":-4}],
+        "front-hip": [{"time":0.0,"rotation_degrees":-27},{"time":0.13863,"rotation_degrees":-14},{"time":0.27737,"rotation_degrees":5},{"time":0.416,"rotation_degrees":25},{"time":0.55463,"rotation_degrees":17},{"time":0.69337,"rotation_degrees":-9},{"time":0.832,"rotation_degrees":-27}],
+        "back-hip": [{"time":0.0,"rotation_degrees":25},{"time":0.13863,"rotation_degrees":17},{"time":0.27737,"rotation_degrees":-9},{"time":0.416,"rotation_degrees":-27},{"time":0.55463,"rotation_degrees":-14},{"time":0.69337,"rotation_degrees":5},{"time":0.832,"rotation_degrees":25}],
+        "front-knee": [{"time":0.0,"rotation_degrees":7},{"time":0.13863,"rotation_degrees":12},{"time":0.27737,"rotation_degrees":9},{"time":0.416,"rotation_degrees":10},{"time":0.55463,"rotation_degrees":43},{"time":0.69337,"rotation_degrees":40},{"time":0.832,"rotation_degrees":7}],
+        "back-knee": [{"time":0.0,"rotation_degrees":10},{"time":0.13863,"rotation_degrees":43},{"time":0.27737,"rotation_degrees":40},{"time":0.416,"rotation_degrees":7},{"time":0.55463,"rotation_degrees":12},{"time":0.69337,"rotation_degrees":9},{"time":0.832,"rotation_degrees":10}],
+        "front-ankle": [{"time":0.0,"rotation_degrees":13},{"time":0.13863,"rotation_degrees":2},{"time":0.27737,"rotation_degrees":-10},{"time":0.416,"rotation_degrees":-25},{"time":0.55463,"rotation_degrees":-42},{"time":0.69337,"rotation_degrees":-30},{"time":0.832,"rotation_degrees":13}],
+        "back-ankle": [{"time":0.0,"rotation_degrees":-25},{"time":0.13863,"rotation_degrees":-42},{"time":0.27737,"rotation_degrees":-30},{"time":0.416,"rotation_degrees":13},{"time":0.55463,"rotation_degrees":2},{"time":0.69337,"rotation_degrees":-10},{"time":0.832,"rotation_degrees":-25}],
+        "front-shoulder": [{"time":0.0,"rotation_degrees":24},{"time":0.13863,"rotation_degrees":13},{"time":0.27737,"rotation_degrees":-5},{"time":0.416,"rotation_degrees":-28},{"time":0.55463,"rotation_degrees":-17},{"time":0.69337,"rotation_degrees":4},{"time":0.832,"rotation_degrees":24}],
+        "back-shoulder": [{"time":0.0,"rotation_degrees":-28},{"time":0.13863,"rotation_degrees":-17},{"time":0.27737,"rotation_degrees":4},{"time":0.416,"rotation_degrees":24},{"time":0.55463,"rotation_degrees":13},{"time":0.69337,"rotation_degrees":-5},{"time":0.832,"rotation_degrees":-28}],
+        "front-elbow": [{"time":0.0,"rotation_degrees":-22},{"time":0.13863,"rotation_degrees":-21},{"time":0.27737,"rotation_degrees":-25},{"time":0.416,"rotation_degrees":-39},{"time":0.55463,"rotation_degrees":-32},{"time":0.69337,"rotation_degrees":-26},{"time":0.832,"rotation_degrees":-22}],
+        "back-elbow": [{"time":0.0,"rotation_degrees":-39},{"time":0.13863,"rotation_degrees":-32},{"time":0.27737,"rotation_degrees":-26},{"time":0.416,"rotation_degrees":-22},{"time":0.55463,"rotation_degrees":-21},{"time":0.69337,"rotation_degrees":-25},{"time":0.832,"rotation_degrees":-39}]
+      }
+    },
+    "run": {
+      "duration": 0.52185, "loop": true,
+      "tracks": {
+        "pelvis": [{"time":0.0,"position":{"x":0,"y":1.8}},{"time":0.08701,"position":{"x":0,"y":2.6}},{"time":0.17391,"position":{"x":0,"y":-0.4}},{"time":0.26092,"position":{"x":0,"y":1.8}},{"time":0.34794,"position":{"x":0,"y":2.6}},{"time":0.43484,"position":{"x":0,"y":-0.4}},{"time":0.52185,"position":{"x":0,"y":1.8}}],
+        "spine": [{"time":0.0,"rotation_degrees":12},{"time":0.08701,"rotation_degrees":11},{"time":0.17391,"rotation_degrees":8},{"time":0.26092,"rotation_degrees":11},{"time":0.34794,"rotation_degrees":13},{"time":0.43484,"rotation_degrees":9},{"time":0.52185,"rotation_degrees":12}],
+        "head": [{"time":0.0,"rotation_degrees":-8},{"time":0.08701,"rotation_degrees":-9},{"time":0.17391,"rotation_degrees":-6},{"time":0.26092,"rotation_degrees":-8},{"time":0.34794,"rotation_degrees":-9},{"time":0.43484,"rotation_degrees":-6},{"time":0.52185,"rotation_degrees":-8}],
+        "front-hip": [{"time":0.0,"rotation_degrees":-42},{"time":0.08701,"rotation_degrees":-23},{"time":0.17391,"rotation_degrees":7},{"time":0.26092,"rotation_degrees":36},{"time":0.34794,"rotation_degrees":22},{"time":0.43484,"rotation_degrees":-14},{"time":0.52185,"rotation_degrees":-42}],
+        "back-hip": [{"time":0.0,"rotation_degrees":36},{"time":0.08701,"rotation_degrees":22},{"time":0.17391,"rotation_degrees":-14},{"time":0.26092,"rotation_degrees":-42},{"time":0.34794,"rotation_degrees":-23},{"time":0.43484,"rotation_degrees":7},{"time":0.52185,"rotation_degrees":36}],
+        "front-knee": [{"time":0.0,"rotation_degrees":11},{"time":0.08701,"rotation_degrees":20},{"time":0.17391,"rotation_degrees":33},{"time":0.26092,"rotation_degrees":38},{"time":0.34794,"rotation_degrees":84},{"time":0.43484,"rotation_degrees":70},{"time":0.52185,"rotation_degrees":11}],
+        "back-knee": [{"time":0.0,"rotation_degrees":38},{"time":0.08701,"rotation_degrees":84},{"time":0.17391,"rotation_degrees":70},{"time":0.26092,"rotation_degrees":11},{"time":0.34794,"rotation_degrees":20},{"time":0.43484,"rotation_degrees":33},{"time":0.52185,"rotation_degrees":38}],
+        "front-ankle": [{"time":0.0,"rotation_degrees":22},{"time":0.08701,"rotation_degrees":3},{"time":0.17391,"rotation_degrees":-25},{"time":0.26092,"rotation_degrees":-56},{"time":0.34794,"rotation_degrees":-98},{"time":0.43484,"rotation_degrees":-64},{"time":0.52185,"rotation_degrees":22}],
+        "back-ankle": [{"time":0.0,"rotation_degrees":-56},{"time":0.08701,"rotation_degrees":-98},{"time":0.17391,"rotation_degrees":-64},{"time":0.26092,"rotation_degrees":22},{"time":0.34794,"rotation_degrees":3},{"time":0.43484,"rotation_degrees":-25},{"time":0.52185,"rotation_degrees":-56}],
+        "front-shoulder": [{"time":0.0,"rotation_degrees":32},{"time":0.08701,"rotation_degrees":17},{"time":0.17391,"rotation_degrees":-6},{"time":0.26092,"rotation_degrees":-48},{"time":0.34794,"rotation_degrees":-32},{"time":0.43484,"rotation_degrees":4},{"time":0.52185,"rotation_degrees":32}],
+        "back-shoulder": [{"time":0.0,"rotation_degrees":-48},{"time":0.08701,"rotation_degrees":-32},{"time":0.17391,"rotation_degrees":4},{"time":0.26092,"rotation_degrees":32},{"time":0.34794,"rotation_degrees":17},{"time":0.43484,"rotation_degrees":-6},{"time":0.52185,"rotation_degrees":-48}],
+        "front-elbow": [{"time":0.0,"rotation_degrees":-60},{"time":0.08701,"rotation_degrees":-65},{"time":0.17391,"rotation_degrees":-71},{"time":0.26092,"rotation_degrees":-83},{"time":0.34794,"rotation_degrees":-77},{"time":0.43484,"rotation_degrees":-64},{"time":0.52185,"rotation_degrees":-60}],
+        "back-elbow": [{"time":0.0,"rotation_degrees":-83},{"time":0.08701,"rotation_degrees":-77},{"time":0.17391,"rotation_degrees":-64},{"time":0.26092,"rotation_degrees":-60},{"time":0.34794,"rotation_degrees":-65},{"time":0.43484,"rotation_degrees":-71},{"time":0.52185,"rotation_degrees":-83}]
+      }
+    },
+    "jump": {
+      "duration": 0.7, "loop": false,
+      "tracks": {
+        "pelvis": [{"time":0,"position":{"x":0,"y":2}},{"time":0.175,"position":{"x":0,"y":0.5}},{"time":0.42,"position":{"x":0,"y":0}},{"time":0.7,"position":{"x":0,"y":1.3}}],
+        "spine": [{"time":0,"rotation_degrees":4},{"time":0.175,"rotation_degrees":9},{"time":0.42,"rotation_degrees":4},{"time":0.7,"rotation_degrees":-2}],
+        "head": [{"time":0,"rotation_degrees":-5},{"time":0.175,"rotation_degrees":-9},{"time":0.42,"rotation_degrees":-5},{"time":0.7,"rotation_degrees":0}],
+        "front-hip": [{"time":0,"rotation_degrees":-20},{"time":0.175,"rotation_degrees":-58},{"time":0.42,"rotation_degrees":-40},{"time":0.7,"rotation_degrees":-19}],
+        "front-knee": [{"time":0,"rotation_degrees":30},{"time":0.175,"rotation_degrees":80},{"time":0.42,"rotation_degrees":67},{"time":0.7,"rotation_degrees":39}],
+        "front-ankle": [{"time":0,"rotation_degrees":-10},{"time":0.175,"rotation_degrees":-35},{"time":0.42,"rotation_degrees":-26},{"time":0.7,"rotation_degrees":-15}],
+        "back-hip": [{"time":0,"rotation_degrees":10},{"time":0.175,"rotation_degrees":24},{"time":0.42,"rotation_degrees":17},{"time":0.7,"rotation_degrees":12}],
+        "back-knee": [{"time":0,"rotation_degrees":30},{"time":0.175,"rotation_degrees":52},{"time":0.42,"rotation_degrees":36},{"time":0.7,"rotation_degrees":25}],
+        "back-ankle": [{"time":0,"rotation_degrees":-25},{"time":0.175,"rotation_degrees":-55},{"time":0.42,"rotation_degrees":-39},{"time":0.7,"rotation_degrees":-28}],
+        "front-shoulder": [{"time":0,"rotation_degrees":-26},{"time":0.175,"rotation_degrees":-66},{"time":0.42,"rotation_degrees":-38},{"time":0.7,"rotation_degrees":-9}],
+        "front-elbow": [{"time":0,"rotation_degrees":-47},{"time":0.175,"rotation_degrees":-63},{"time":0.42,"rotation_degrees":-48},{"time":0.7,"rotation_degrees":-30}],
+        "back-shoulder": [{"time":0,"rotation_degrees":24},{"time":0.175,"rotation_degrees":53},{"time":0.42,"rotation_degrees":42},{"time":0.7,"rotation_degrees":21}],
+        "back-elbow": [{"time":0,"rotation_degrees":-24},{"time":0.175,"rotation_degrees":-43},{"time":0.42,"rotation_degrees":-41},{"time":0.7,"rotation_degrees":-30}]
+      }
+    },
+    "aim": {
+      "duration": 1.2, "loop": true,
+      "tracks": {
+        "pelvis": [{"time":0,"position":{"x":0,"y":2.5}},{"time":0.6,"position":{"x":0,"y":2.3}},{"time":1.2,"position":{"x":0,"y":2.5}}],
+        "spine": [{"time":0,"rotation_degrees":5},{"time":0.6,"rotation_degrees":5.3},{"time":1.2,"rotation_degrees":5}],
+        "head": [{"time":0,"rotation_degrees":-9},{"time":0.6,"rotation_degrees":-9.5},{"time":1.2,"rotation_degrees":-9}],
+        "front-hip": [{"time":0,"rotation_degrees":-17},{"time":0.6,"rotation_degrees":-17},{"time":1.2,"rotation_degrees":-17}],
+        "front-knee": [{"time":0,"rotation_degrees":19},{"time":0.6,"rotation_degrees":19},{"time":1.2,"rotation_degrees":19}],
+        "back-hip": [{"time":0,"rotation_degrees":16},{"time":0.6,"rotation_degrees":16},{"time":1.2,"rotation_degrees":16}],
+        "back-knee": [{"time":0,"rotation_degrees":6},{"time":0.6,"rotation_degrees":6},{"time":1.2,"rotation_degrees":6}],
+        "back-ankle": [{"time":0,"rotation_degrees":-19},{"time":0.6,"rotation_degrees":-19},{"time":1.2,"rotation_degrees":-19}],
+        "front-shoulder": [{"time":0,"rotation_degrees":-75},{"time":0.6,"rotation_degrees":-74},{"time":1.2,"rotation_degrees":-75}],
+        "front-elbow": [{"time":0,"rotation_degrees":-24},{"time":0.6,"rotation_degrees":-24},{"time":1.2,"rotation_degrees":-24}],
+        "back-shoulder": [{"time":0,"rotation_degrees":-37.98},{"time":0.6,"rotation_degrees":-36.18},{"time":1.2,"rotation_degrees":-37.98}],
+        "back-elbow": [{"time":0,"rotation_degrees":-112.23},{"time":0.6,"rotation_degrees":-112.36},{"time":1.2,"rotation_degrees":-112.23}],
+        "held-prop": [{"time":0,"rotation_degrees":94,"scale":{"x":1,"y":1}},{"time":0.6,"rotation_degrees":93,"scale":{"x":1,"y":1}},{"time":1.2,"rotation_degrees":94,"scale":{"x":1,"y":1}}]
+      }
+    },
+    "fire": {
+      "duration": 0.24, "loop": false,
+      "tracks": {
+        "pelvis": [{"time":0,"position":{"x":0,"y":2.5}},{"time":0.0504,"position":{"x":-0.65,"y":2.6}},{"time":0.1248,"position":{"x":-0.22,"y":2.35}},{"time":0.24,"position":{"x":0,"y":2.5}}],
+        "spine": [{"time":0,"rotation_degrees":5},{"time":0.0504,"rotation_degrees":0},{"time":0.1248,"rotation_degrees":2},{"time":0.24,"rotation_degrees":5}],
+        "head": [{"time":0,"rotation_degrees":-9},{"time":0.0504,"rotation_degrees":-7},{"time":0.1248,"rotation_degrees":-6},{"time":0.24,"rotation_degrees":-9}],
+        "front-hip": [{"time":0,"rotation_degrees":-17},{"time":0.0504,"rotation_degrees":-19},{"time":0.1248,"rotation_degrees":-18},{"time":0.24,"rotation_degrees":-17}],
+        "front-knee": [{"time":0,"rotation_degrees":19},{"time":0.0504,"rotation_degrees":21},{"time":0.1248,"rotation_degrees":20},{"time":0.24,"rotation_degrees":19}],
+        "back-hip": [{"time":0,"rotation_degrees":16},{"time":0.0504,"rotation_degrees":19},{"time":0.1248,"rotation_degrees":17},{"time":0.24,"rotation_degrees":16}],
+        "back-knee": [{"time":0,"rotation_degrees":6},{"time":0.0504,"rotation_degrees":5},{"time":0.1248,"rotation_degrees":6},{"time":0.24,"rotation_degrees":6}],
+        "back-ankle": [{"time":0,"rotation_degrees":-19},{"time":0.0504,"rotation_degrees":-20},{"time":0.1248,"rotation_degrees":-20},{"time":0.24,"rotation_degrees":-19}],
+        "front-shoulder": [{"time":0,"rotation_degrees":-75},{"time":0.0504,"rotation_degrees":-91},{"time":0.1248,"rotation_degrees":-82},{"time":0.24,"rotation_degrees":-75}],
+        "front-elbow": [{"time":0,"rotation_degrees":-24},{"time":0.0504,"rotation_degrees":-33},{"time":0.1248,"rotation_degrees":-29},{"time":0.24,"rotation_degrees":-24}],
+        "back-shoulder": [{"time":0,"rotation_degrees":-37.98},{"time":0.0504,"rotation_degrees":-76.48},{"time":0.1248,"rotation_degrees":-55.25},{"time":0.24,"rotation_degrees":-37.98}],
+        "back-elbow": [{"time":0,"rotation_degrees":-112.23},{"time":0.0504,"rotation_degrees":-105.59},{"time":0.1248,"rotation_degrees":-111.03},{"time":0.24,"rotation_degrees":-112.23}],
+        "held-prop": [{"time":0,"rotation_degrees":94,"scale":{"x":1,"y":1}},{"time":0.0504,"rotation_degrees":112,"scale":{"x":1,"y":1}},{"time":0.1248,"rotation_degrees":104,"scale":{"x":1,"y":1}},{"time":0.24,"rotation_degrees":94,"scale":{"x":1,"y":1}}]
+      }
+    },
+    "reload": {
+      "duration": 1.1, "loop": false,
+      "tracks": {
+        "spine": [{"time":0,"rotation_degrees":4},{"time":0.253,"rotation_degrees":6},{"time":0.55,"rotation_degrees":8},{"time":0.825,"rotation_degrees":7},{"time":1.1,"rotation_degrees":4}],
+        "head": [{"time":0,"rotation_degrees":-4},{"time":0.253,"rotation_degrees":10},{"time":0.55,"rotation_degrees":14},{"time":0.825,"rotation_degrees":7},{"time":1.1,"rotation_degrees":-4}],
+        "front-shoulder": [{"time":0,"rotation_degrees":-75},{"time":0.253,"rotation_degrees":-34},{"time":0.55,"rotation_degrees":-23},{"time":0.825,"rotation_degrees":-38},{"time":1.1,"rotation_degrees":-75}],
+        "front-elbow": [{"time":0,"rotation_degrees":-24},{"time":0.253,"rotation_degrees":-90},{"time":0.55,"rotation_degrees":-103},{"time":0.825,"rotation_degrees":-85},{"time":1.1,"rotation_degrees":-24}],
+        "back-shoulder": [{"time":0,"rotation_degrees":-37.78},{"time":0.253,"rotation_degrees":38.02},{"time":0.55,"rotation_degrees":40.51},{"time":0.825,"rotation_degrees":13.21},{"time":1.1,"rotation_degrees":-37.78}],
+        "back-elbow": [{"time":0,"rotation_degrees":-112.09},{"time":0.253,"rotation_degrees":-67.99},{"time":0.55,"rotation_degrees":-153.99},{"time":0.825,"rotation_degrees":-147.19},{"time":1.1,"rotation_degrees":-112.09}],
+        "front-hip": [{"time":0,"rotation_degrees":-14},{"time":0.253,"rotation_degrees":-12},{"time":0.55,"rotation_degrees":-13},{"time":0.825,"rotation_degrees":-14},{"time":1.1,"rotation_degrees":-14}],
+        "back-hip": [{"time":0,"rotation_degrees":14},{"time":0.253,"rotation_degrees":14},{"time":0.55,"rotation_degrees":16},{"time":0.825,"rotation_degrees":14},{"time":1.1,"rotation_degrees":14}],
+        "held-prop": [{"time":0,"rotation_degrees":95,"scale":{"x":1,"y":1}},{"time":0.253,"rotation_degrees":78,"scale":{"x":1,"y":1}},{"time":0.55,"rotation_degrees":74,"scale":{"x":1,"y":1}},{"time":0.825,"rotation_degrees":89,"scale":{"x":1,"y":1}},{"time":1.1,"rotation_degrees":95,"scale":{"x":1,"y":1}}]
+      }
+    },
+    "hurt": {
+      "duration": 0.48, "loop": false,
+      "tracks": {
+        "pelvis": [{"time":0,"position":{"x":0,"y":2}},{"time":0.0864,"position":{"x":-1.7,"y":2.9}},{"time":0.24,"position":{"x":-1,"y":3.3}},{"time":0.48,"position":{"x":0,"y":2}}],
+        "spine": [{"time":0,"rotation_degrees":1},{"time":0.0864,"rotation_degrees":-15},{"time":0.24,"rotation_degrees":-9},{"time":0.48,"rotation_degrees":1}],
+        "head": [{"time":0,"rotation_degrees":0},{"time":0.0864,"rotation_degrees":-14},{"time":0.24,"rotation_degrees":6},{"time":0.48,"rotation_degrees":0}],
+        "front-shoulder": [{"time":0,"rotation_degrees":10},{"time":0.0864,"rotation_degrees":40},{"time":0.24,"rotation_degrees":22},{"time":0.48,"rotation_degrees":10}],
+        "front-elbow": [{"time":0,"rotation_degrees":-19},{"time":0.0864,"rotation_degrees":-66},{"time":0.24,"rotation_degrees":-55},{"time":0.48,"rotation_degrees":-19}],
+        "back-shoulder": [{"time":0,"rotation_degrees":-8},{"time":0.0864,"rotation_degrees":-31},{"time":0.24,"rotation_degrees":-23},{"time":0.48,"rotation_degrees":-8}],
+        "back-elbow": [{"time":0,"rotation_degrees":-22},{"time":0.0864,"rotation_degrees":-65},{"time":0.24,"rotation_degrees":-43},{"time":0.48,"rotation_degrees":-22}],
+        "front-hip": [{"time":0,"rotation_degrees":-5},{"time":0.0864,"rotation_degrees":-20},{"time":0.24,"rotation_degrees":-15},{"time":0.48,"rotation_degrees":-5}],
+        "front-knee": [{"time":0,"rotation_degrees":5},{"time":0.0864,"rotation_degrees":29},{"time":0.24,"rotation_degrees":24},{"time":0.48,"rotation_degrees":5}],
+        "back-hip": [{"time":0,"rotation_degrees":5},{"time":0.0864,"rotation_degrees":15},{"time":0.24,"rotation_degrees":11},{"time":0.48,"rotation_degrees":5}],
+        "back-knee": [{"time":0,"rotation_degrees":15},{"time":0.0864,"rotation_degrees":24},{"time":0.24,"rotation_degrees":22},{"time":0.48,"rotation_degrees":15}]
+      }
+    }
+  }
+}

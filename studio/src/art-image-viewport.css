@@ -1,0 +1,46 @@
+.art-image-viewport {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.art-image-surface {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.art-image-surface[data-pannable] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.art-image-surface[data-pannable]:active { cursor: grabbing; }
+.art-image-surface:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.art-image-surface img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  image-rendering: var(--art-sampling, pixelated);
+}
+.art-view-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--line);
+}
+.art-view-actions { display: inline-flex; align-items: center; gap: 4px; }
+.art-view-controls button { gap: 4px; min-height: 24px; padding: 2px 6px; font-size: 12px; }
+.art-view-controls .art-view-scale { min-width: 5ch; background: transparent; color: var(--muted); font-variant-numeric: tabular-nums; }

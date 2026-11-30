@@ -46,6 +46,10 @@ class SaveSlots:
     def save(self, slot: str, progress: JSONValue) -> None:
         write_json(self._path(slot), {"version": self.schema_version, "progress": progress})
 
+    def clear(self, slot: str) -> None:
+        """Start a new run by removing just this named slot."""
+        self._path(slot).unlink(missing_ok=True)
+
     def load(self, slot: str) -> JSONValue:
         document = read_json(self._path(slot))
         saved = version(document)

@@ -1,0 +1,780 @@
+const { app, BrowserWindow, dialog, ipcMain, protocol, nativeImage, nativeTheme, Menu } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
+const { Project, create, listImages, listSounds } = require('./project.cjs');
+const { projectPreviews, serveProjectCover } = require('./project-covers.cjs');
+const { AdventureProject, draftAdventure } = require('./adventure.cjs');
+const { Authoring } = require('./authoring.cjs');
+const { RuleDebugger } = require('./rule-debug.cjs');
+const {controllerPath,validateEdits,draftController} = require('./controllers.cjs');
+const {controllerManager} = require('./controller-settings.cjs');
+const { inside, read, json, artwork } = require('./files.cjs');
+const { isVector, inspectVectors } = require('./vector.cjs');
+const { CodexClient } = require('./codex.cjs');
+const { presetDocument } = require('./movement.cjs');
+const { hasStory, storyEdits, storyFiles, presetData, draftStoryText, storyRevision, importStorySound } = require('./story.cjs');
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'studio-asset',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+  },
+]);
+const root = path.resolve(__dirname, '../..');
+const packed = app.isPackaged;
+const resources = packed ? process.resourcesPath : path.join(root, 'studio');
+const templates = packed ? path.join(resources, 'templates') : path.join(root, 'engine', 'example');
+const python = packed
+  ? path.join(resources, 'runtime', 'python.exe')
+  : path.join(root, '.venv', 'Scripts', 'python.exe');
+const service = path.join(resources, 'service.py');
+const codex = new CodexClient();
+const controllerSettings = controllerManager(() => path.join(app.getPath('userData'), 'controllers.json'),
+  python, resources, environment);
+let catalog;
+function starterPath(def, fighterRules) {
+  const variant = def.fighterRules?.find(item => item.id === fighterRules);
+  if (fighterRules !== undefined && !variant) throw new Error('Choose Platform or Grounded for a fighter project.');
+  if (variant?.template) return path.join(templates, variant.template);
+  return path.join(templates, packed ? def.id : def.template);
+}
+async function starters() {
+  if (!catalog)
+    catalog = run([service, 'starters', resources], resources)
+      .then((output) =>
+        JSON.parse(output).map((def) => {
+          const assets = listImages(starterPath(def)).sort();
+          const assetURLs = Object.fromEntries(
+            assets.map((file) => [
+              file,
+              'studio-asset://starter-' + def.id + '/' + file.split('/').map(encodeURIComponent).join('/'),
+            ]),
+          );
+          return { ...def, assets, assetURLs };
+        }),
+      )
+      .catch((error) => {
+        catalog = undefined;
+        throw error;
+      });
+  return catalog;
+}
+async function definition(id) {
+  const def = (await starters()).find((item) => item.id === id);
+  if (!def) throw new Error('Unknown project starter.');
+  return def;
+}
+async function templateFor(id) {
+  return starterPath(await definition(id));
+}
+async function projectAt(folder) {
+  require('./edits.cjs').recover(folder);
+  const config = read(path.join(folder, 'game.json'));
+  if (config.starter === 'adventure')
+    return new AdventureProject(folder,path.join(app.getPath('userData'),'style-library'),codex);
+  const def = await definition(config.starter ?? 'bellhop');
+  return new Project(
+    folder,
+    path.join(app.getPath('userData'), 'style-library'),
+    codex,
+    starterPath(def, config.fighterRules),
+    def,
+  );
+}
+const ruleDebugger = new RuleDebugger();
+const ruleService = async (command, root, payload) =>
+  JSON.parse(await run([service, command, root], root, payload));
+const authoring = new Authoring({
+  client: codex,
+  template: templateFor,
+  projectAt,
+  validate: (root) => validate({ root }),
+  ruleService,
+});
+let handleWindow;
+let win,
+  project,
+  playing,
+  generation,
+  exporting = false;
+async function generate(kind, task) {
+  if (generation) throw new Error('Another generation is running.');
+  const job = { kind, cancelled: false };
+  generation = job;
+  try {
+    return await task(job);
+  } finally {
+    if (generation === job) generation = undefined;
+  }
+}
+let artProgress = null,
+  artSequence = 0;
+function publishArt(packet) {
+  artProgress = { ...packet, serial: ++artSequence };
+  if (win && !win.isDestroyed()) win.webContents.send('studio-art-progress', artProgress);
+}
+function generateAsset(p, payload) {
+  return generate('art', async (job) => {
+    const start = Date.now();
+    const update = (info, status = 'running') => {
+      if (generation !== job) return;
+      publishArt({
+        ...info,
+        projectPath: p.root,
+        target: payload.target,
+        startedAt: start,
+        status,
+        elapsedMs: Date.now() - start,
+      });
+    };
+    update({ stage: 'preparing', label: 'Preparing asset request' });
+    try {
+      const result = await p.art.generate(payload, nativeImage, (info) => update(info));
+      update({ stage: 'ready', label: 'Draft ready', percent: 100 }, 'ready');
+      return result;
+    } catch (e) {
+      update(
+        { stage: 'ended', label: job.cancelled ? 'Generation cancelled' : e.message },
+        job.cancelled ? 'cancelled' : 'failed',
+      );
+      throw e;
+    }
+  });
+}
+function cancelGeneration(kind) {
+  if (generation?.kind === kind) {
+    generation.cancelled = true;
+    codex.cancel();
+  }
+  return true;
+}
+function recentFile() {
+  return path.join(app.getPath('userData'), 'projects.json');
+}
+const themeSources = ['system', 'light', 'dark'];
+function appearanceFile() {
+  return path.join(app.getPath('userData'), 'appearance.json');
+}
+function windowBackground() {
+  return nativeTheme.shouldUseDarkColors ? '#151a1c' : '#f5f7f6';
+}
+function appearance() {
+  return { mode: nativeTheme.themeSource, resolved: nativeTheme.shouldUseDarkColors ? 'dark' : 'light' };
+}
+function status(message) {
+  if (win && !win.isDestroyed()) win.webContents.send('studio-status', message);
+}
+function recent() {
+  return read(recentFile(), []).filter((p) => fs.existsSync(path.join(p.path, 'game.json')));
+}
+function showcases() {
+  const release = packed ? path.dirname(path.dirname(process.execPath)) : path.join(root, 'dist');
+  const profiles = {'hand-painted':'Hand Painted','pixel-art':'Pixel Art', vector:'Vector'};
+  return ['Liquidation-Pending','Lumenwake-Orbital-Deco', 'Lumenwake', 'Bellhop'].flatMap(name => {
+    const projectName = name + '-Studio-Project';
+    // An upgrade can keep the two editable projects from the painted release in place.
+    const previous = path.join(release, 'Painted-2D', projectName);
+    const folder = name === 'Liquidation-Pending' && !packed ? path.join(root,'proj') :
+      name !== 'Lumenwake-Orbital-Deco' && fs.existsSync(path.join(previous,'game.json'))
+      ? previous : path.join(release, projectName);
+    const file = path.join(folder, 'game.json');
+    if (!fs.existsSync(file)) return [];
+    try {
+      const config = read(file);
+      return [{path: folder, name: config.title || name, profile: profiles[config.artProfile] || 'Pixel Art', example: name.toLowerCase()}];
+    } catch { return []; }
+  });
+}
+function stop() {
+  if (playing && !playing.killed) playing.kill();
+}
+async function open(folder) {
+  const next = await projectAt(folder);
+  const contents = next.snapshot();
+  stop();
+  ruleDebugger.reset();
+  project = next;
+  json(
+    recentFile(),
+    [{ path: folder, name: contents.name }, ...recent().filter((p) => p.path !== folder)].slice(0, 15),
+  );
+  return contents;
+}
+function environment() {
+  return {
+    ...process.env,
+    ...(!packed ? { PYTHONPATH: root } : {}),
+    PYTHONIOENCODING: 'utf-8',
+    PYTHONDONTWRITEBYTECODE: '1',
+  };
+}
+function run(args, cwd, payload) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(python, ['-B', ...args], {
+      cwd,
+      env: environment(),
+      windowsHide: true,
+      stdio: [payload === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+    });
+    let output = '',
+      err = '';
+    proc.stdout.setEncoding('utf8');
+    proc.stderr.setEncoding('utf8');
+    proc.stdout.on('data', (b) => {
+      output += b;
+      if (output.length > 32 * 1024 * 1024) {
+        proc.kill();
+        reject(Error('Engine response exceeded 32 MiB. Run a smaller scenario group.'));
+      }
+    });
+    if (payload !== undefined) {
+      proc.stdin.on('error', () => {});
+      proc.stdin.end(JSON.stringify(payload));
+    }
+    proc.stderr.on('data', (b) => (err = (err + b).slice(-32000)));
+    proc.once('error', reject);
+    proc.once('close', (code) =>
+      code === 0
+        ? resolve(output.trim())
+        : reject(new Error(err.trim() || output || 'Engine exited with ' + code)),
+    );
+  });
+}
+async function validate(p) {
+  return JSON.parse(await run([service, 'validate', p.root], p.root));
+}
+async function play(p, id, { debug = false, breakpoints = [], storyPreset, battle, fighterMatch, fighterMode } = {}) {
+  if (p instanceof AdventureProject) id = undefined;
+  if (battle !== undefined && (typeof battle !== 'string' || id || storyPreset || p.definition?.matches ||
+      !Object.hasOwn(storyFiles(p).story?.combat?.encounters ?? {}, battle))) {
+    throw new Error('Choose a combat encounter from this side-view project.');
+  }
+  if (p.definition?.matches) id = undefined;
+  if (fighterMatch !== undefined && (!p.definition?.matches || typeof fighterMatch !== 'string' || storyPreset || battle ||
+      !Object.hasOwn(storyFiles(p).story?.combat?.matches ?? {}, fighterMatch))) {
+    throw new Error('Choose a match from this platform fighter.');
+  }
+  if (fighterMode !== undefined && (!p.definition?.matches || !['solo', 'local', 'training'].includes(fighterMode))) {
+    throw new Error('Choose Solo, Local or Training for this platform fighter.');
+  }
+  const preparedPreset = storyPreset ? presetData(p, storyPreset) : undefined;
+  if (preparedPreset) id = preparedPreset.room;
+  if (id) p.level(id);
+  await validate(p);
+  if (project !== p) throw new Error('The selected project changed before the playtest started.');
+  stop();
+  const args = [
+    '-B',
+    '-c',
+    "import os,runpy,sys; sys.path.insert(0,os.getcwd()); sys.argv[0]='main.py'; runpy.run_path('main.py',run_name='__main__')",
+    ...(id ? ['--level', id] : []),
+    ...(battle ? ['--battle', battle] : []),
+    ...(fighterMatch ? ['--match', fighterMatch] : []),
+    ...(fighterMode ? ['--mode', fighterMode] : []),
+  ];
+  const saveDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-rule-play-'));
+  ruleDebugger.reset();
+  const proc = spawn(python, args, {
+    cwd: p.root,
+    env: {
+      ...environment(),
+      STUDIO_RULE_SAVE_DIR: saveDir,
+      STUDIO_FOCUS_PLAYTEST: '1',
+      STUDIO_CONTROLLER_SETTINGS: JSON.stringify(controllerSettings.settings()),
+      STUDIO_RULE_DEBUG: debug ? '1' : '0',
+      STUDIO_RULE_BREAKPOINTS: JSON.stringify(breakpoints),
+      STUDIO_STORY_PRESET: preparedPreset ? JSON.stringify(preparedPreset) : '',
+      PYTHONUNBUFFERED: '1',
+    },
+    windowsHide: true,
+    stdio: [debug ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+  });
+  playing = proc;
+  let err = '';
+  proc.stderr.on('data', (b) => (err = (err + b).slice(-6000)));
+  if (debug) ruleDebugger.attach(proc);
+  else proc.stdout.resume();
+  proc.on('close', (code) => {
+    fs.promises.rm(saveDir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
+    if (playing === proc) {
+      playing = null;
+      status(code && !proc.killed ? 'Engine exited: ' + (err.trim() || code) : 'Playtest closed.');
+    }
+  });
+  return new Promise((resolve, reject) => {
+    proc.once('spawn', () => resolve('Playtest started in a separate game window.'));
+    proc.once('error', reject);
+  });
+}
+async function chooseFolder(title) {
+  const chosen = await dialog.showOpenDialog(win, {
+    title,
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  return chosen.canceled ? null : chosen.filePaths[0];
+}
+async function invoke(command, payload) {
+  if (command === 'getControllerSettings') return controllerSettings.settings();
+  if (command === 'setControllerSettings') return controllerSettings.save(payload);
+  if (command === 'controllerStatus') return controllerSettings.status();
+  if (command === 'getAppearance') return appearance();
+  if (command === 'setAppearance') {
+    if (!themeSources.includes(payload.mode)) throw new Error('Choose System, Light, or Dark.');
+    json(appearanceFile(), payload.mode);
+    nativeTheme.themeSource = payload.mode;
+    return appearance();
+  }
+  if (['windowMenu','windowState','windowResizeStart','windowResizeMove','windowResizeEnd'].includes(command))
+    return handleWindow(command,payload);
+  if (command === 'home') {
+    const catalog = await starters();
+    return { ...projectPreviews(recent(), showcases()), project: project?.root, starters: catalog };
+  }
+  if (command === 'authorModels') {
+    try {
+      const models = await codex.models();
+      const model = models.find((m) => m.isDefault) ?? models[0];
+      const saved = project?.art.catalog().defaults;
+      return {
+        models,
+        defaults: {
+          model: saved?.model || model?.id || '',
+          effort: saved?.effort || model?.defaultEffort || '',
+        },
+        issue: null,
+      };
+    } catch (error) {
+      return { models: [], defaults: { model: '', effort: '' }, issue: error.message };
+    }
+  }
+  if (command === 'generateProposal') {
+    const proposal = await generate('proposal', (job) => authoring.generate(project, payload, job));
+    if (payload.kind !== 'idea') return proposal;
+    const def = await definition(proposal.config.starter);
+    return { ...proposal, definition: def, assets: def.assets, assetURLs: def.assetURLs };
+  }
+  if (command === 'cancelProposal') return cancelGeneration('proposal');
+  if (command === 'createIdea') {
+    const parent = await chooseFolder('Choose a parent folder for your project');
+    return parent ? open(await authoring.create(payload.id, parent, payload.name)) : null;
+  }
+  if (command === 'newProject') {
+    const def = await definition(payload.preset ?? 'bellhop');
+    const template = starterPath(def, payload.fighterRules);
+    const defaults = def.fighterRules?.find(item => item.id === payload.fighterRules) ?? def;
+    const parent = await chooseFolder('Choose a parent folder for your project');
+    if (!parent) return null;
+    return open(create(template, parent, payload.name || defaults.defaultName,
+      payload.artProfile ?? defaults.defaultProfile, payload.mode));
+  }
+  if (command === 'openProject') {
+    const requested = payload.path;
+    const folder =
+      requested && [...recent(), ...showcases()].some((r) => r.path === requested)
+        ? requested
+        : await chooseFolder('Open 2D project');
+    return folder ? open(folder) : null;
+  }
+  const p = project;
+  if (!p) throw new Error('Open a project first.');
+  switch (command) {
+    case 'importStorySound': {
+      if (!hasStory(p.definition?.id)) throw Error('Open a side-view story project.');
+      const selected = await dialog.showOpenDialog(win,{title:'Import a WAV for the sequence', properties:['openFile'],
+        filters:[{name:'WAV audio', extensions:['wav']}]});
+      if (selected.canceled) return null;
+      if (project!==p) throw Error('The project changed before importing audio.');
+      return {file:importStorySound(p,selected.filePaths[0]), sounds:listSounds(p.root)};
+    }
+    case 'draftStoryText':
+      return generate('proposal', async job => {
+        const result = await draftStoryText(p, payload, codex);
+        if (job.cancelled || project !== p) throw Error('The story draft is no longer active.');
+        return result;
+      });
+    case 'checkStoryDraft':
+      if (payload.revision !== storyRevision(p)) throw Error('The story changed on disk. Reopen the project before applying this draft.');
+      return true;
+    case 'saveAdventure':
+    case 'inspectAdventure':
+    case 'adventureScenarios':
+    case 'adventureTrace':
+    case 'draftAdventure': {
+      if (!(p instanceof AdventureProject)) throw Error('Open a top-down adventure project.');
+      if (command==='saveAdventure') return p.saveCampaign(payload,ruleService);
+      if (command==='inspectAdventure') {
+        const result=await ruleService('adventure-inspect',p.root,payload);
+        if(payload.motion?.length) await ruleService('adventure-motion-inspect',p.root,{data:payload.data,edits:payload.motion});
+        return result;
+      }
+      if (command==='adventureScenarios') return ruleService('adventure-scenarios',p.root,payload);
+      if (command==='adventureTrace') return ruleDebugger.adventureSnapshot(payload);
+      return generate('proposal',async job=>{
+        const result=await draftAdventure(p,payload,codex,ruleService);
+        if (job.cancelled || project!==p) throw Error('The adventure draft is no longer active.');
+        return result;
+      });
+    }
+    case 'controllerTrace':
+      return ruleDebugger.animationSnapshot(payload);
+    case 'previewController':
+      return ruleService('animation-preview',p.root,payload);
+    case 'draftController':
+      return generate('proposal',async job => {
+        const draft = await draftController(p,payload,codex,ruleService);
+        if (p !== project || job.cancelled) throw Error('The animation draft is no longer active.');
+        return draft;
+      });
+    case 'importController': {
+      const d = await dialog.showOpenDialog(win,{title:'Import animation controller',properties:['openFile'],
+        filters:[{name:'Animation controller',extensions:['json']}]});
+      if (d.canceled) return null;
+      const graph = read(d.filePaths[0]);
+      await ruleService('animation-validate',p.root,{items:[{name:path.basename(d.filePaths[0]),graph,clips:payload.clips}]});
+      return graph;
+    }
+    case 'exportController': {
+      const graph = payload.graph;
+      await ruleService('animation-validate',p.root,{items:[{name:'Animation controller',graph,clips:payload.clips}]});
+      const d = await dialog.showSaveDialog(win,{title:'Export animation controller',
+        defaultPath:path.join(app.getPath('documents'),path.basename(payload.path || 'animation-controller.json')),
+        filters:[{name:'Animation controller',extensions:['json']}]});
+      if (d.canceled) return null;
+      json(d.filePath,graph);
+      return d.filePath;
+    }
+    case 'shareController': {
+      const name = payload.path;
+      if (!controllerPath(name)) throw Error('Choose a saved controller in controllers/.');
+      const graph = read(inside(p.root,name));
+      if (JSON.stringify(graph) !== JSON.stringify(payload.graph)) throw Error('Save the controller before sharing it.');
+      const d = await dialog.showOpenDialog(win,{title:'Apply this controller to another editable project',
+        buttonLabel:'Apply controller here',properties:['openDirectory']});
+      if (d.canceled) return null;
+      if (p !== project) throw Error('The current project changed before sharing.');
+      const target = await projectAt(d.filePaths[0]);
+      if (p.root === target.root) throw Error('Choose a different editable project.');
+      const before = read(inside(target.root,name),null);
+      if (!before) throw Error('The destination must have a matching controller at '+name+'.');
+      const change = {controllerChanges:[{name,before,after:graph}]};
+      const bindings = await validateEdits(target,change,ruleService,name);
+      if (!bindings.has(name)) throw Error('The destination has no actors bound to '+name+'.');
+      target.save(change);
+      return path.join(target.root,name);
+    }
+    case 'rulesWorkspace':
+    case 'inspectRules': {
+      const snapshot = p.snapshot(payload.level);
+      const rules = payload.rules ?? snapshot.rules,
+        scenarios = payload.scenarios ?? snapshot.scenarios;
+      const view = await ruleService('rule-inspect', p.root, {
+        rules,
+        scenarios,
+        documents: payload.documents ?? snapshot.documents, rigs:payload.rigs??snapshot.rigs,
+      });
+      const { legacyScripts } = require('./movement.cjs');
+      const custom = legacyScripts(p.root, p.template, read(path.join(p.root, 'game.json')), {
+        rules: true,
+      }).custom;
+      const notice =
+        custom && p.config().rulesAdapter !== 1
+          ? 'Custom gameplay scripts: bind engine.rule_play.StarterRulePlay and declare rulesAdapter: 1 in game.json to enable rule playtests and export.'
+          : undefined;
+      return { ...view, rules, scenarios, revision: snapshot.ruleRevision, compatibilityNotice: notice };
+    }
+    case 'saveRules':
+      return authoring.saveRules(p, payload);
+    case 'inspectProjectDraft': {
+      const {diffProject}=require('./edits.cjs');
+      const {controllerEdits}=require('./controllers.cjs');
+      const changes=diffProject(p,payload.config,payload.documents,[],payload.ruleDraft);
+      changes.push(...p.rigEdits(payload.rigChanges),...controllerEdits(p.root,payload.controllerChanges),
+        ...storyEdits(p,payload.storyChanges));
+      await validateEdits(p,payload,ruleService);
+      // checkedChanges validates a disposable copy, including the manifest that validation regenerates.
+      await authoring.checkedChanges(p,changes);
+      return {valid:true};
+    }
+    case 'retargetRuleObject': {
+      const snapshot = p.snapshot(payload.level);
+      const { catalog, actions } = await ruleService('rule-inspect', p.root, {});
+      const edit = require('./rule-objects.cjs').refactorObject(snapshot, payload, catalog, actions);
+      return authoring.saveRules(p, { ...payload, ...edit }, !!snapshot.config.rules);
+    }
+    case 'runRuleScenarios':
+      return ruleService('rule-scenarios', p.root, payload);
+    case 'instantiateRuleTemplate':
+      return ruleService('rule-template', p.root, payload);
+    case 'importRuleTemplate': {
+      const d = await dialog.showOpenDialog(win, {
+        title: 'Import rule template',
+        filters: [{ name: 'Rule template', extensions: ['json'] }],
+        properties: ['openFile'],
+      });
+      return d.canceled ? null : read(d.filePaths[0]);
+    }
+    case 'exportRuleTemplate': {
+      const d = await dialog.showSaveDialog(win, {
+        title: 'Export rule template',
+        defaultPath: 'mechanic.rules-template.json',
+        filters: [{ name: 'Rule template', extensions: ['json'] }],
+      });
+      if (d.canceled) return null;
+      json(d.filePath, payload.template);
+      return d.filePath;
+    }
+    case 'ruleDebugCommand':
+      return ruleDebugger.command(payload);
+    case 'ruleDebugState':
+      return ruleDebugger.snapshot(payload);
+    case 'explainRuleTrace':
+      return generate('proposal', async () => {
+        const rules = p.snapshot().rules.rules;
+        const rule = rules.find((r) => r.id === payload.ruleId);
+        const trace = payload.trace;
+        if (!trace) throw Error('Choose a recorded event to explain.');
+        const { data } = await codex.propose({
+          model: payload.model,
+          effort: payload.effort,
+          prompt:
+            'Explain why this gameplay rule matched or failed, using the recorded values. Identify any missing evidence. ' +
+            JSON.stringify({ rule, trace, question: payload.prompt }),
+          schema: {
+            type: 'object',
+            properties: { text: { type: 'string' } },
+            required: ['text'],
+            additionalProperties: false,
+          },
+        });
+        return { text: data.text };
+      });
+    case 'applyProposal':
+      return authoring.apply(p, payload);
+    case 'undoProposal':
+      return authoring.undo(p, payload);
+    case 'importMovementPreset': {
+      const d = await dialog.showOpenDialog(win, {
+        title: 'Import movement preset',
+        properties: ['openFile'],
+        filters: [{ name: 'Movement preset', extensions: ['json'] }],
+      });
+      return d.canceled ? null : presetDocument(read(d.filePaths[0]), p.config().starter);
+    }
+    case 'exportMovementPreset': {
+      const preset = presetDocument(payload.preset, p.config().starter);
+      const stem = preset.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/g, '') || 'movement';
+      const d = await dialog.showSaveDialog(win, {
+        title: 'Export movement preset',
+        defaultPath: path.join(app.getPath('documents'), stem + '.json'),
+        filters: [{ name: 'Movement preset', extensions: ['json'] }],
+      });
+      if (d.canceled) return null;
+      json(d.filePath, preset);
+      return d.filePath;
+    }
+    case 'readLevel':
+      return read(p.level(payload.level));
+    case 'saveConfig':
+      p.save({ config: payload.config });
+      return true;
+    case 'saveLevel':
+      await validateEdits(p,payload,ruleService);
+      if (project !== p) throw Error('The project changed before saving.');
+      p.save(payload);
+      return true;
+    case 'play':
+      return play(p, payload.level, payload);
+    case 'stopPlay':
+      stop();
+      return true;
+    case 'validate':
+      return validate(p);
+    case 'exportProject': {
+      if (exporting) throw new Error('A game export is already running.');
+      exporting = true;
+      try {
+        const d = await dialog.showSaveDialog(win, {
+          title: 'Export to a new Windows game folder',
+          defaultPath: path.join(app.getPath('documents'), p.config().title + ' Windows'),
+          buttonLabel: 'Export game',
+        });
+        if (d.canceled) return null;
+        const relative = path.relative(p.root, d.filePath);
+        if (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative))
+          throw new Error('Export to a folder outside the source project.');
+        return JSON.parse(
+          await run(
+            [
+              service,
+              'export',
+              p.root,
+              d.filePath,
+              ...(packed ? [path.join(resources, 'python-runtime.zip')] : []),
+            ],
+            p.root,
+          ),
+        );
+      } finally {
+        exporting = false;
+      }
+    }
+    case 'exportEditableAdventure': {
+      if (!(p instanceof AdventureProject)) throw Error('Open an adventure project.');
+      if (exporting) throw Error('A project export is already running.');
+      exporting=true;
+      try {
+        const picked=await dialog.showSaveDialog(win,{title:'Export editable Studio project',
+          defaultPath:path.join(app.getPath('documents'),p.config().title+' Studio Project'),buttonLabel:'Export project'});
+        return picked.canceled?null:await p.exportEditable(picked.filePath);
+      } finally { exporting=false; }
+    }
+    case 'importFrameSequence': {
+      const chosen = await dialog.showOpenDialog(win,{title:'Choose PNG frames in numbered filename order',filters:[{name:'PNG frames',extensions:['png']}],properties:['openFile','multiSelections']});
+      if (chosen.canceled) return null;
+      if (p !== project) throw Error('Reopen the frame importer in the current project.');
+      const result = require('./sequence.cjs').assembleSequence(p,payload.base,chosen.filePaths,nativeImage);
+      return {...result,project:p.snapshot(payload.level)};
+    }
+    case 'importAsset': {
+      const d = await dialog.showOpenDialog(win, {
+        title: 'Import artwork',
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: 'Game artwork', extensions: ['png','svg'] }],
+      });
+      if (d.canceled) return null;
+      p.import(d.filePaths, nativeImage);
+      return p.snapshot(payload.level);
+    }
+    case 'artCatalog':
+      return p.art.catalog();
+    case 'readVector':
+      return p.art.readVector(payload.target);
+    case 'saveVector':
+      p.art.saveVector(payload);
+      return p.snapshot(payload.level);
+    case 'reloadVector':
+      return p.snapshot(payload.level);
+    case 'artGenerationProgress':
+      return artProgress?.projectPath === p.root ? artProgress : null;
+    case 'importArtReferences': {
+      const chosen = await dialog.showOpenDialog(win, {
+        title: 'Choose asset reference images',
+        filters: [{ name: 'Reference images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+        properties: ['openFile', 'multiSelections'],
+      });
+      if (project !== p) throw Error('The project changed before reference images were imported.');
+      return chosen.canceled ? [] : p.art.importReferences(chosen.filePaths, nativeImage);
+    }
+    case 'addArtDirection': {
+      const chosen=await dialog.showOpenDialog(win,{title:'Add project art direction',
+        filters:[{name:'Reference images',extensions:['png','jpg','jpeg','webp']}],properties:['openFile','multiSelections']});
+      if (project!==p) throw Error('Reopen the gallery in the current project.');
+      return chosen.canceled?p.art.gallery():p.art.addDirection(chosen.filePaths,nativeImage);
+    }
+    case 'removeArtDirection':
+      return p.art.removeDirection(payload);
+    case 'artState':
+      return p.art.describe();
+    case 'saveStyle':
+      return p.art.saveStyle(payload.style);
+    case 'useStyle':
+      return p.art.useStyle(payload.id);
+    case 'saveArtDefaults':
+      return p.art.defaults(payload);
+    case 'generateArt':
+      return generateAsset(p, payload);
+    case 'cancelArt':
+      return cancelGeneration('art');
+    case 'adoptArt':
+    case 'restoreArt':
+      p.art.adopt(payload);
+      return p.snapshot(payload.level);
+    case 'cropArt':
+      return p.art.crop(payload, nativeImage);
+    default:
+      throw new Error('Unknown Studio operation: ' + command);
+  }
+}
+app.whenReady().then(() => {
+  try {
+    const saved = read(appearanceFile(), 'system');
+    nativeTheme.themeSource = themeSources.includes(saved) ? saved : 'system';
+  } catch {
+    nativeTheme.themeSource = 'system';
+  }
+  protocol.handle('studio-asset', async (request) => {
+    try {
+      const url = new URL(request.url);
+      const name = decodeURIComponent(url.pathname.slice(1));
+      if (url.hostname === 'project-cover') return await serveProjectCover(name);
+      let folder = project?.token === url.hostname ? project.root : null;
+      if (!folder && url.hostname.startsWith('starter-')) {
+        const def = await definition(url.hostname.slice(8));
+        if (def.assets.includes(name)) folder = starterPath(def);
+      }
+      if (!folder) throw new Error();
+      const reference=name.startsWith('.studio/asset-generation/references/') && /\.(png|jpe?g|webp)$/i.test(name);
+      const file = reference ? inside(folder,name) : artwork(folder, name), bytes=fs.readFileSync(file);
+      const content = isVector(name) ? inspectVectors([{name,bytes}])[0].preview : bytes;
+      return new Response(content, {
+        headers: {
+          'content-type': isVector(name) ? 'image/svg+xml' : /\.jpe?g$/i.test(name)?'image/jpeg':/\.webp$/i.test(name)?'image/webp':'image/png',
+          'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+          'cache-control': 'no-cache',
+          'access-control-allow-origin': '*',
+        },
+      });
+    } catch {
+      return new Response(null, { status: 404 });
+    }
+  });
+  const index = path.resolve(__dirname, '../dist/index.html');
+  ipcMain.handle('studio', (event, cmd, payload = {}) => {
+    if (
+      event.sender !== win.webContents ||
+      event.senderFrame?.url.split(/[?#]/)[0] !== pathToFileURL(index).href
+    )
+      throw new Error('Invalid Studio client.');
+    return invoke(cmd, payload);
+  });
+  win = new BrowserWindow({
+    frame: false,
+    thickFrame: false,
+    hasShadow: false,
+    roundedCorners: false,
+    width: 1440,
+    height: 930,
+    minWidth: 980,
+    minHeight: 650,
+    backgroundColor: windowBackground(),
+    title: 'Liquidation Studio',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  handleWindow = require('./window.cjs').windowCommands(win);
+  nativeTheme.on('updated', () => {
+    if (!win.isDestroyed()) {
+      win.setBackgroundColor(windowBackground());
+      win.webContents.send('studio-appearance', appearance());
+    }
+  });
+  Menu.setApplicationMenu(null);
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url !== pathToFileURL(index).href) e.preventDefault();
+  });
+  win.loadFile(index);
+});
+app.on('before-quit', () => {
+  stop();
+  controllerSettings.stop();
+  codex.close();
+});
+app.on('window-all-closed', () => app.quit());

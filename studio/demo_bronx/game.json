@@ -1,0 +1,50 @@
+{
+  "starter": "sideview-action",
+  "artProfile": "vector",
+  "rulesAdapter": 1,
+  "rules": "rules.json",
+  "title": "After the Sirens",
+  "startLevel": "corner",
+  "levels": [
+    {
+      "id": "corner",
+      "path": "levels/corner.json"
+    },
+    {
+      "id": "march",
+      "path": "levels/march.json"
+    },
+    {
+      "id": "printshop",
+      "path": "levels/printshop.json"
+    },
+    {
+      "id": "rail",
+      "path": "levels/rail.json"
+    },
+    {
+      "id": "shelter",
+      "path": "levels/shelter.json"
+    }
+  ],
+  "movementPreset": "Isaiah",
+  "movementPresets": {
+    "Isaiah": {
+      "speed": 192,
+      "jump": 303,
+      "gravity": 970,
+      "acceleration": 1580,
+      "airAcceleration": 880,
+      "braking": 1600,
+      "releaseSpeed": 140,
+      "maxFallSpeed": 480,
+      "jumpBuffer": 0.12,
+      "coyoteTime": 0.085
+    }
+  },
+  "settings": {
+    "cameraViewHeight": 220,
+    "cameraFollow": 10
+  },
+  "art": {}
+}

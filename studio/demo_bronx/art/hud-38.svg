@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48" viewBox="0 0 96 48">
+  <title>Short revolver, inventory illustration</title>
+  <path fill="#555958" stroke="#211c1a" stroke-width="2.1" stroke-linejoin="round" d="M13 16 L16 13 L19 7 L22 6 L24 12 L30 12 L34 8 L47 7 L50 10 L72 9 L77 5 L81 5 L82 9 L87 9 L88 17 L84 20 L60 21 L56 26 L53 30 Q48 34 40 32 L34 29 L31 33 L26 44 L19 45 L9 40 L10 36 L16 27 L17 22 L12 21Z"/>
+  <path fill="#a4a7a0" d="M17 16 L22 13 L30 14 L33 12 L35 13 L34 19 L27 21 L19 20Z M50 11 L83 10 L85 12 L83 14 L57 15 L54 18 L51 18Z"/>
+  <path fill="#cebea1" d="M48 10 L77 9 L81 8 L82 10 L57 12 L51 12Z M16 17 L23 14 L28 15 L22 16Z"/>
+  <path fill="#76533a" stroke="#211c1a" stroke-width="1.4" stroke-linejoin="round" d="M19 21 L29 21 L35 25 L29 32 L25 41 L20 43 L11 39 L11 37 L17 29Z"/>
+  <path fill="#a97c50" d="M20 23 L27 23 L31 25 L25 27 L20 35 L16 36 L15 34Z"/>
+  <path fill="#42352b" d="M12 38 L20 39 L24 35 L27 30 L29 29 L25 40 L21 42 L13 39Z"/>
+  <path fill="#292f31" stroke="#211c1a" stroke-width="1.45" stroke-linejoin="round" d="M32 15 L37 11 L47 11 L53 15 L53 20 L48 24 L37 25 L32 21Z"/>
+  <path fill="#979d97" d="M34 16 L38 13 L46 12 L50 15 L45 15 L40 15 L35 18Z"/>
+  <path fill="#737d7e" d="M35 19 L40 17 L46 17 L49 18 L46 20 L39 21 L36 22Z"/>
+  <path fill="#c4b89c" d="M38 17 L43 16 L46 16 L43 17Z M39 21 L44 20 L46 20 L43 21Z"/>
+  <path fill="#303537" d="M36 26 L43 26 L47 25 L54 23 L52 28 L48 30 L42 30 L37 28Z"/>
+  <path fill="none" stroke="#b7b29c" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M39 25 L40 27 L43 28 M46 29 L49 28 L51 26 M59 17 L78 16"/>
+  <path fill="none" stroke="#5f4634" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" d="M21 28 L25 25 M19 31 L25 27 M18 34 L23 30 M62 13 L68 12"/>
+  <path fill="#c5b18a" d="M21 30 L23 29 L24 31 L22 32Z"/>
+</svg>

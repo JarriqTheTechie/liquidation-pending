@@ -12,9 +12,11 @@ from engine import _handles, sdl
 from engine._runtime import _Loop
 from engine.assets import TextureData
 from engine.example.pause_workshop import Page, Play, Workshop
+from engine.geometry import Color
 from engine.input import AxisBinding, Controls, GamepadButton as Pad, InputDevice, Key, MouseButton, Stick, StickSource
 from engine.input import InputFrame, PointerPosition, Viewport, _InputDevices
 from engine.persistence import JSONValue
+from engine.ui import _screen_uniform
 
 
 class PauseWorkshopTests(TestCase):
@@ -138,6 +140,30 @@ class PauseWorkshopTests(TestCase):
         self.assertEqual(wrapped.rectangle(50, 50), (0, 0, 4, 4))
         mesh = wrapped._drawables()[0].mesh
         self.assertEqual(mesh.vertices[-3].x, 0.5)
+
+    def test_high_resolution_glyphs_share_layout_and_keep_their_own_color(self) -> None:
+        texture = TextureData(width=72, height=36, rgba=bytes([255]) * (72 * 36 * 4))
+        icon = "\ue000"
+        atlas = engine.FontAtlas(texture, {"A": engine.AtlasRegion(0, 0, 24, 36),
+                                 " ": engine.AtlasRegion(24, 0, 24, 36), icon: engine.AtlasRegion(48, 0, 24, 36)},
+                                 scale=3, untinted=frozenset({icon}))
+        layout = engine.ScreenLayout(tint=Color(0, 1, 0), opacity=.5)
+        label = engine.Label("A" + icon, font=atlas, layout=layout)
+        self.assertEqual(label.rectangle(320, 240), (0, 0, 16, 12))
+        self.assertEqual(atlas.advance("A"), 8)
+        text, glyph = label._drawables()
+        self.assertEqual(text._natural, glyph._natural)
+        self.assertEqual(tuple(_screen_uniform(text, 320, 240, texture)[-4:]), (0., 1., 0., .5))
+        self.assertEqual(tuple(_screen_uniform(glyph, 320, 240, texture)[-4:]), (1., 1., 1., .5))
+
+        layout.opacity = .25
+        layout.inset_y = 10
+        self.assertEqual(_screen_uniform(text, 320, 240, texture)[:16],
+                         _screen_uniform(glyph, 320, 240, texture)[:16])
+        self.assertEqual(_screen_uniform(glyph, 320, 240, texture)[-1], .25)
+        label.text = "A " + icon
+        label.wrap_width = 16
+        self.assertEqual(label.rectangle(320, 240), (0, 10, 16, 24))
 
     def test_interrupted_slot_and_settings_writes_keep_last_completed_file(self) -> None:
         with TemporaryDirectory() as tmp:

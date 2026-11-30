@@ -1,0 +1,306 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+<defs>
+<linearGradient id="crown-sky" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#17172f"/>
+<stop offset="0.37" stop-color="#50405a"/>
+<stop offset="0.7" stop-color="#ad7377"/>
+<stop offset="1" stop-color="#edd5aa"/>
+</linearGradient>
+<linearGradient id="crown-glass" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#46526b"/>
+<stop offset="0.38" stop-color="#9e958a"/>
+<stop offset="1" stop-color="#eac498"/>
+</linearGradient>
+<linearGradient id="sunward-brass" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#674e58"/>
+<stop offset="0.4" stop-color="#ddad78"/>
+<stop offset="0.58" stop-color="#f6d19d"/>
+<stop offset="1" stop-color="#9d7363"/>
+</linearGradient>
+<linearGradient id="planet-surface" x1="0" y1="0" x2="0.4" y2="1">
+<stop offset="0" stop-color="#ffd8a3"/>
+<stop offset="0.22" stop-color="#de9981"/>
+<stop offset="0.75" stop-color="#bd7a80"/>
+<stop offset="1" stop-color="#8f697a"/>
+</linearGradient>
+</defs>
+<g id="astral-field">
+<rect x="0" y="0" width="960" height="540" fill="url(#crown-sky)"/>
+</g>
+<g id="star-map">
+<path d="M 648.88 227.39 l 1.9800000000000002 3.3000000000000003 -1.9800000000000002 3.3000000000000003 -1.9800000000000002 -3.3000000000000003 Z" fill="#d8bba4"/>
+<circle cx="122.13" cy="313.29" r="1.92" fill="#d8bba4"/>
+<circle cx="431.62" cy="197.68" r="1.19" fill="#d8bba4"/>
+<circle cx="712.49" cy="43.63" r="1.34" fill="#d8bba4"/>
+<circle cx="372.22" cy="54.56" r="0.85" fill="#d8bba4"/>
+<circle cx="64.18" cy="261.1" r="0.59" fill="#d8bba4"/>
+<circle cx="67.28" cy="142.85" r="1.95" fill="#d8bba4"/>
+<circle cx="313.27" cy="216.83" r="1.54" fill="#d8bba4"/>
+<circle cx="538.47" cy="278.65" r="0.72" fill="#d8bba4"/>
+<path d="M 717.97 10.7 l 2.43 4.050000000000001 -2.43 4.050000000000001 -2.43 -4.050000000000001 Z" fill="#d8bba4"/>
+<circle cx="721.51" cy="333.35" r="0.65" fill="#d8bba4"/>
+<circle cx="424.47" cy="217.31" r="1.56" fill="#d8bba4"/>
+<circle cx="54.95" cy="113.06" r="1.15" fill="#d8bba4"/>
+<circle cx="792.98" cy="331.88" r="1.85" fill="#d8bba4"/>
+<circle cx="77.63" cy="102.8" r="1.23" fill="#d8bba4"/>
+<circle cx="920.09" cy="191.87" r="1.3" fill="#d8bba4"/>
+<circle cx="198.8" cy="168.09" r="1.5" fill="#d8bba4"/>
+<circle cx="582.09" cy="70.84" r="1.45" fill="#d8bba4"/>
+<path d="M 81.7 17.6 l 1.8 3 -1.8 3 -1.8 -3 Z" fill="#d8bba4"/>
+<circle cx="884.68" cy="309.99" r="1.71" fill="#d8bba4"/>
+<circle cx="881.47" cy="63.66" r="0.82" fill="#d8bba4"/>
+<circle cx="818.02" cy="87.58" r="1.24" fill="#d8bba4"/>
+<circle cx="199.99" cy="201.76" r="0.84" fill="#d8bba4"/>
+<circle cx="862.13" cy="68.04" r="1.21" fill="#d8bba4"/>
+<circle cx="405.41" cy="106.37" r="1.25" fill="#d8bba4"/>
+<circle cx="105.7" cy="306.97" r="1.4" fill="#d8bba4"/>
+<circle cx="731.04" cy="223.37" r="1.53" fill="#d8bba4"/>
+<path d="M 372.89 151.3 l 2.682 4.47 -2.682 4.47 -2.682 -4.47 Z" fill="#d8bba4"/>
+<circle cx="137.88" cy="236.59" r="1.63" fill="#d8bba4"/>
+<circle cx="695.54" cy="54.51" r="0.67" fill="#d8bba4"/>
+<circle cx="437.57" cy="275.89" r="1.68" fill="#d8bba4"/>
+<circle cx="104.6" cy="109.02" r="0.48" fill="#d8bba4"/>
+<circle cx="406.98" cy="229.09" r="1.5" fill="#d8bba4"/>
+<circle cx="922.72" cy="90.41" r="1.47" fill="#d8bba4"/>
+<circle cx="842.89" cy="158.58" r="0.74" fill="#d8bba4"/>
+<circle cx="181.16" cy="238.87" r="1.76" fill="#d8bba4"/>
+<path d="M 84.93 40.47 l 1.1340000000000001 1.8900000000000001 -1.1340000000000001 1.8900000000000001 -1.1340000000000001 -1.8900000000000001 Z" fill="#d8bba4"/>
+<circle cx="877.3" cy="44.48" r="1.37" fill="#d8bba4"/>
+<circle cx="17.17" cy="59.44" r="1.57" fill="#d8bba4"/>
+<circle cx="555.27" cy="198.72" r="0.51" fill="#d8bba4"/>
+<circle cx="83.4" cy="332.6" r="1.17" fill="#d8bba4"/>
+<circle cx="110.41" cy="216.41" r="1.6" fill="#d8bba4"/>
+<circle cx="198.26" cy="246.77" r="1.37" fill="#d8bba4"/>
+<circle cx="209.39" cy="92.04" r="0.8" fill="#d8bba4"/>
+<circle cx="666.19" cy="129.97" r="1.43" fill="#d8bba4"/>
+<path d="M 21.22 227.21 l 3.042 5.07 -3.042 5.07 -3.042 -5.07 Z" fill="#d8bba4"/>
+<circle cx="72.29" cy="334.99" r="1.96" fill="#d8bba4"/>
+<circle cx="730.11" cy="104.78" r="1.68" fill="#d8bba4"/>
+<circle cx="3.93" cy="145.56" r="1.54" fill="#d8bba4"/>
+<circle cx="770" cy="244.5" r="0.79" fill="#d8bba4"/>
+<circle cx="378.92" cy="254.41" r="0.98" fill="#d8bba4"/>
+<circle cx="861" cy="252.65" r="1.7" fill="#d8bba4"/>
+<circle cx="676.13" cy="254.28" r="1.35" fill="#d8bba4"/>
+<circle cx="81.99" cy="98.41" r="2" fill="#d8bba4"/>
+<path d="M 866.25 304.35 l 3.528 5.88 -3.528 5.88 -3.528 -5.88 Z" fill="#d8bba4"/>
+<circle cx="558.88" cy="194.8" r="1.77" fill="#d8bba4"/>
+<circle cx="345.29" cy="139.54" r="0.96" fill="#d8bba4"/>
+<circle cx="587.3" cy="255.21" r="0.54" fill="#d8bba4"/>
+<circle cx="460.51" cy="217.68" r="1.05" fill="#d8bba4"/>
+<circle cx="678.52" cy="186.59" r="1.07" fill="#d8bba4"/>
+<circle cx="668.27" cy="97.4" r="0.51" fill="#d8bba4"/>
+<circle cx="901.7" cy="67.17" r="1.17" fill="#d8bba4"/>
+</g>
+<g id="planet-and-orbit">
+<path d="M444 540Q621 229 960 122V540Z" fill="url(#planet-surface)"/>
+<path d="M444 540Q621 229 960 122" fill="none" stroke="#ffe1ac" stroke-width="5"/>
+<path d="M636 431Q773 283 960 225V256Q797 288 636 431Z" fill="#fac6a1"/>
+<path d="M680 454Q804 338 960 296V318Q812 362 680 454Z" fill="#ca8b85"/>
+<path d="M650 262Q820 181 955 150" fill="none" stroke="#dfa786" stroke-width="1.5"/>
+</g>
+<g id="ecliptic-colonnade">
+<g id="sun-room-arch-0">
+<path d="M445 540V337 Q492 214 538 337V540H531V337Q491 245 452 337V540Z" fill="#8d7c82"/>
+<path d="M447 338Q491 219 536 337" fill="none" stroke="#d3ae91" stroke-width="2"/>
+</g>
+<g id="sun-room-arch-1">
+<path d="M552 540V340 Q599 217 645 340V540H638V340Q598 248 559 340V540Z" fill="#8d7c82"/>
+<path d="M554 341Q598 222 643 340" fill="none" stroke="#d3ae91" stroke-width="2"/>
+</g>
+<g id="sun-room-arch-2">
+<path d="M659 540V343 Q706 220 752 343V540H745V343Q705 251 666 343V540Z" fill="#8d7c82"/>
+<path d="M661 344Q705 225 750 343" fill="none" stroke="#d3ae91" stroke-width="2"/>
+</g>
+<g id="sun-room-arch-3">
+<path d="M766 540V346 Q813 223 859 346V540H852V346Q812 254 773 346V540Z" fill="#8d7c82"/>
+<path d="M768 347Q812 228 857 346" fill="none" stroke="#d3ae91" stroke-width="2"/>
+</g>
+<g id="sun-room-arch-4">
+<path d="M873 540V349 Q920 226 966 349V540H959V349Q919 257 880 349V540Z" fill="#8d7c82"/>
+<path d="M875 350Q919 231 964 349" fill="none" stroke="#d3ae91" stroke-width="2"/>
+</g>
+<g id="sun-room-arch-5">
+<path d="M980 540V352 Q1027 229 1073 352V540H1066V352Q1026 260 987 352V540Z" fill="#8d7c82"/>
+<path d="M982 353Q1026 234 1071 352" fill="none" stroke="#d3ae91" stroke-width="2"/>
+</g>
+<path d="M0 429Q236 350 466 370Q715 391 960 346V360Q718 409 465 383Q229 369 0 451Z" fill="#a38b86"/>
+<path d="M0 479Q295 415 488 426Q768 448 960 401V415Q775 462 485 438Q239 428 0 495Z" fill="#aa8f87"/>
+</g>
+<g id="sun-dial-armature">
+<path d="M110 464 L223 177H245L156 462H177L268 201H290L218 468Z" fill="#4d4a5c"/>
+<path d="M142 447L240 190 M186 451L271 210" fill="none" stroke="#c59979" stroke-width="3"/>
+<path d="M63 482L71 467H104L112 452H173L188 462H242L259 475H299L315 490Z" fill="url(#sunward-brass)"/>
+</g>
+<g id="radial-sun-dial" transform="translate(264 120) scale(0.98)">
+<circle cx="0" cy="0" r="154" fill="#45455a"/>
+<circle cx="0" cy="0" r="152" fill="none" stroke="#e9bc87" stroke-width="3"/>
+<circle cx="0" cy="0" r="143" fill="url(#crown-glass)"/>
+<circle cx="0" cy="0" r="139" fill="none" stroke="#534b5c" stroke-width="6"/>
+<circle cx="0" cy="0" r="125" fill="none" stroke="#e6bd93" stroke-width="4"/>
+<circle cx="0" cy="0" r="114" fill="none" stroke="#665a67" stroke-width="2"/>
+<g transform="rotate(0 0 0)">
+<path d="M-1 -136 H2L1 -119H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(15 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(30 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(45 0 0)">
+<path d="M-1 -136 H2L1 -119H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(60 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(75 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(90 0 0)">
+<path d="M-1 -136 H2L1 -119H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(105 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(120 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(135 0 0)">
+<path d="M-1 -136 H2L1 -119H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(150 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(165 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(180 0 0)">
+<path d="M-1 -136 H2L1 -119H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(195 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(210 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(225 0 0)">
+<path d="M-1 -136 H2L1 -119H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(240 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(255 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(270 0 0)">
+<path d="M-1 -136 H2L1 -119H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(285 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(300 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(315 0 0)">
+<path d="M-1 -136 H2L1 -119H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(330 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g transform="rotate(345 0 0)">
+<path d="M-1 -136 H2L1 -129H0Z" fill="#f4d3a0"/>
+</g>
+<g id="sundial-ray-1" transform="rotate(0 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#ba9484"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-2" transform="rotate(30 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#736573"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-3" transform="rotate(60 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#ba9484"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-4" transform="rotate(90 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#736573"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-5" transform="rotate(120 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#ba9484"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-6" transform="rotate(150 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#736573"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-7" transform="rotate(180 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#ba9484"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-8" transform="rotate(210 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#736573"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-9" transform="rotate(240 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#ba9484"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-10" transform="rotate(270 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#736573"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-11" transform="rotate(300 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#ba9484"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g id="sundial-ray-12" transform="rotate(330 0 0)">
+<path d="M0 -21 L-7 -42 -2 -90 0 -108 6 -89 8 -39Z" fill="#736573"/>
+<path d="M0 -26 V-103" fill="none" stroke="#e8bd95" stroke-width="1.5"/>
+</g>
+<g transform="rotate(22.5 0 0)">
+<path d="M 0 -73 l 3 8 -3 8 -3 -8 Z" fill="#f1d2a1"/>
+</g>
+<g transform="rotate(67.5 0 0)">
+<path d="M 0 -73 l 3 8 -3 8 -3 -8 Z" fill="#f1d2a1"/>
+</g>
+<g transform="rotate(112.5 0 0)">
+<path d="M 0 -73 l 3 8 -3 8 -3 -8 Z" fill="#f1d2a1"/>
+</g>
+<g transform="rotate(157.5 0 0)">
+<path d="M 0 -73 l 3 8 -3 8 -3 -8 Z" fill="#f1d2a1"/>
+</g>
+<g transform="rotate(202.5 0 0)">
+<path d="M 0 -73 l 3 8 -3 8 -3 -8 Z" fill="#f1d2a1"/>
+</g>
+<g transform="rotate(247.5 0 0)">
+<path d="M 0 -73 l 3 8 -3 8 -3 -8 Z" fill="#f1d2a1"/>
+</g>
+<g transform="rotate(292.5 0 0)">
+<path d="M 0 -73 l 3 8 -3 8 -3 -8 Z" fill="#f1d2a1"/>
+</g>
+<g transform="rotate(337.5 0 0)">
+<path d="M 0 -73 l 3 8 -3 8 -3 -8 Z" fill="#f1d2a1"/>
+</g>
+<circle cx="0" cy="0" r="49" fill="none" stroke="#ccb39a" stroke-width="2"/>
+<circle cx="0" cy="0" r="43" fill="none" stroke="#5f5969" stroke-width="2"/>
+<circle cx="0" cy="0" r="25" fill="#36394f"/>
+<circle cx="0" cy="0" r="20" fill="none" stroke="#e5b880" stroke-width="4"/>
+<path d="M 0 -17 l 10 17 -10 17 -10 -17 Z" fill="#fce6b0"/>
+<g id="outer-orbit" transform="rotate(-21 0 0)">
+<ellipse cx="0" cy="0" rx="198" ry="48" fill="none" stroke="#554858" stroke-width="12"/>
+<ellipse cx="0" cy="-2" rx="198" ry="48" fill="none" stroke="#e5b182" stroke-width="4"/>
+<circle cx="181" cy="18" r="6" fill="#f5ce94"/>
+</g>
+</g>
+<g id="east-observatory-frame">
+<path d="M962 -4H868L829 33H802L773 61H744L722 80H684Q587 163 549 293L561 295Q612 164 693 94H735L755 76H784L816 46H839L879 13H960Z" fill="#473b51"/>
+<path d="M960 8H877L835 42H812L780 70H750L729 87H687Q602 159 557 288" fill="none" stroke="#d9ae88" stroke-width="2.5"/>
+<path d="M959 80Q803 154 752 286L759 292Q816 161 959 99Z" fill="#8d736f"/>
+<path d="M958 92Q808 164 755 289" fill="none" stroke="#ebc39a" stroke-width="2"/>
+</g>
+<g id="crown-horizon">
+<path d="M0 494Q197 449 392 461Q579 474 760 441Q886 416 960 424V540H0Z" fill="#8a7a82"/>
+<path d="M0 500Q191 454 394 469Q614 485 893 429" fill="none" stroke="#c6a38e" stroke-width="2"/>
+</g>
+</svg>

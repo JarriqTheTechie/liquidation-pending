@@ -1,0 +1,197 @@
+.art-work.art-workflows {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+}
+.art-workflows > .wf-purpose-panel {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.art-workflows > .wf-purpose-tabs {
+  padding: 4px 12px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+}
+.art-layout {
+  display: grid;
+  grid-template-columns: clamp(265px, 31%, 365px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+.art-workflows .art-form,
+.art-workflows .art-stage {
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.art-workflows .art-form {
+  padding: 10px 17px 20px;
+}
+.art-entry {display:flex; align-items:center; flex-wrap:wrap; gap:5px 10px; margin-bottom:10px;}
+.art-entry button[aria-pressed="true"] {background:var(--teal); color:var(--deep);}
+.art-workflows .art-stage .section-head {flex-wrap:wrap; gap:5px;}
+.art-image-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 4px 16px;
+  padding: 2px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.art-image-sizes strong { margin-inline-start: 3px; color: var(--ink); }
+.art-workflows .art-stage {
+  padding: 14px 18px;
+}
+.art-workflows .art-stage h3,
+.art-workflows .art-form h3 {
+  margin: 10px 0 5px;
+  font-size: 14px;
+}
+.art-workflows .art-form input,
+.art-workflows select,
+.art-workflows .field {
+  min-width: 0;
+  max-width: 100%;
+}
+.art-workflows .art-disclosure,
+.author-modal .author-options,
+.batch-modal .author-options {
+  border-top: 1px solid var(--line);
+  padding: 10px 0 4px;
+  margin: 5px 0;
+}
+.art-workflows .art-disclosure > summary,
+.author-options > summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.art-workflows .art-disclosure > summary span,
+.art-count {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 6px;
+}
+.art-workflows .art-link {
+  margin: 5px 0;
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  padding: 4px 0;
+  font-size: 12px;
+}
+.art-workflows .art-submit {
+  margin: 8px 0;
+}
+.art-provider-status {display:flex; align-items:center; flex-wrap:wrap; gap:7px; color:var(--muted);}
+.art-activity {
+  flex: none;
+}
+.art-workflows .art-activity:empty {
+  display: none;
+}
+.art-workflows .art-activity:has(.asset-generation-progress) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.art-activity .asset-generation-progress {
+  flex: 1;
+  min-width: 145px;
+}
+.art-workflows .revision-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  max-height: none;
+  overflow: visible;
+}
+.art-workflows .revision-grid button {
+  min-width: 0;
+}
+.art-workflows .revision-grid .checker {
+  width: 100%;
+}
+.art-workflows .revision-info {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: stretch;
+  border: 0;
+  padding: 8px 0 4px;
+}
+.art-workflows .revision-info > div,
+.art-workflows .revision-info p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.art-workflows .adv-direction {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+}
+.art-workflows .adv-direction ul,
+.art-style-refs {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+}
+.art-workflows .adv-direction li,
+.art-style-refs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px;
+  margin: 0;
+  min-width: 0;
+}
+.art-workflows .adv-direction li a,
+.art-style-refs li img {
+  grid-column: 1/-1;
+}
+.art-workflows .adv-direction li img,
+.art-style-refs li img {
+  width: 100%;
+  height: 75px;
+  object-fit: contain;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.art-workflows .adv-direction li span,
+.art-style-refs li span {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.art-workflows .adv-direction-preview > img {
+  max-height: 185px;
+  object-fit: contain;
+}
+.art-workflows .adv-direction > button {
+  justify-self: start;
+}
+@media (max-width: 1100px) {
+  .art-layout {
+    grid-template-columns: minmax(230px, 31%) minmax(0, 1fr);
+  }
+  .art-workflows .art-form,
+  .art-workflows .art-stage {
+    padding-inline: 11px;
+  }
+  .art-workflows .art-canvases.split {
+    flex-direction: column;
+  }
+}

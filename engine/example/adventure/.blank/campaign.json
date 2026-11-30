@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "settings": {
+    "startCash": 0,
+    "walkSpeed": 110,
+    "interactionRadius": 28,
+    "investigationPerMinute": 0,
+    "bountyPerMinute": 0,
+    "saveAnywhere": true
+  },
+  "presentation": {
+    "cameraHeight": 360
+  },
+  "districts": [
+    {"id": "starting-district", "name": "Starting District", "x": 0, "y": 0, "width": 640, "height": 360, "color": "#49655c"}
+  ],
+  "prefabs": [],
+  "instances": [],
+  "routes": [],
+  "contacts": [],
+  "missions": [],
+  "holdings": [],
+  "items": [],
+  "vehicles": [],
+  "encounters": [],
+  "endings": [],
+  "screens": [],
+  "rules": []
+}

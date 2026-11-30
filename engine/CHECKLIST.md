@@ -1,6 +1,20 @@
-﻿# 3D engine checklist
+﻿# Engine checklist
 
-Build a reusable Python 3D engine in `engine/`, backed by SDL3 and our C library through ctypes. Keep `import engine` followed by `engine.run()` as the startup check. Expose optional, typed Python APIs, verify them with strict mypy and keep workshops in `engine/example/`. The game owns its rules and assets in `proj/`.
+Build a reusable Python 2D and 3D engine in `engine/`, backed by SDL3 and our C library through ctypes. Keep `import engine` followed by `engine.run()` as the startup check. Expose optional, typed Python APIs, verify them with strict mypy and keep workshops in `engine/example/`. The game owns its rules and assets in `proj/`.
+
+## 2D engine
+
+- [x] Parented 2D transforms, cameras and pointer conversion share world coordinates with sprites and colliders.
+- [x] Layered sprites support atlas frames, culling and instanced drawing on Direct3D 12 and Vulkan. Run `python -m tests.verify_sprites` for pixel and draw-count checks.
+- [x] Box and circle queries, kinematic movement and sensor transitions run through the shared fixed-step loop. Format 13 persists authored placements and the Windows exporter discovers their textures.
+- [x] Format 14 adds orthogonal tile layers, one-way platforms and fixed-tick sprite clips. Run `python -m tests.verify_tiles` for chunk culling and GPU buffer reuse on Direct3D 12 and Vulkan.
+- [x] Liquidation Studio creates, edits, validates, playtests and exports the [two-level Bellhop campaign](example/bellhop/game.json).
+- [x] Reusable 2D character controllers report contacts and ride moving platforms. Studio can edit, share and activate platformer movement presets.
+- [x] The [top-down starter](example/depot/main.py) supports analog movement and linked rooms. Both starters validate destination arrivals and retain progress across room visits.
+- [x] Studio can generate and preview project ideas, room layouts, tile and object edits, doors, movement presets, animation clips and artwork. Accepted edits use native project files.
+- [x] The [scrolling-room workshop](example/scrolling_room/main.py) runs from a checkout, an installed wheel, or a Windows export.
+- [x] The starter games and Studio scenarios use the same fixed-tick rule evaluator. The catalog describes starter events and optional genre providers, and the native debugger can pause before individual rules.
+- [x] Moonbase Courier and Bellhop bind the same collectible gate template to different pickups and doors. The editable copies include scenarios and the Windows exports include the referenced sound cues.
 
 ## Rollout progress
 

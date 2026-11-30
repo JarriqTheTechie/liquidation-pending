@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="138" height="105" viewBox="0 0 138 105">
+<g id="pendant-stems">
+<path d="M0 0H138L134 7Q112 9 96 6Q75 21 61 12Q44 5 26 12L10 8Z" fill="#132e45"/>
+<path d="M25 4 Q14 32 34 51 Q41 58 37 78 M73 5 Q84 31 72 48 Q63 68 80 93 M119 4Q101 29 110 49" fill="none" stroke="#396472" stroke-width="2.2"/>
+</g>
+<g id="pendant-inlays">
+<g id="leaf-1" transform="translate(21 16) scale(1) rotate(-33 0 0)">
+<path d="M0 0Q-7 8 0 21Q7 14 5 7Z" fill="#2a5c68"/>
+<path d="M0 2L1 15" fill="none" stroke="#69958e" stroke-width="1"/>
+</g>
+<g id="leaf-2" transform="translate(21 27) scale(1) rotate(36 0 0)">
+<path d="M0 0Q-7 8 0 21Q7 14 5 7Z" fill="#2a5c68"/>
+<path d="M0 2L1 15" fill="none" stroke="#69958e" stroke-width="1"/>
+</g>
+<g id="leaf-3" transform="translate(28 40) scale(1) rotate(-33 0 0)">
+<path d="M0 0Q-7 8 0 21Q7 14 5 7Z" fill="#2a5c68"/>
+<path d="M0 2L1 15" fill="none" stroke="#69958e" stroke-width="1"/>
+</g>
+<g id="leaf-4" transform="translate(75 18) scale(1) rotate(36 0 0)">
+<path d="M0 0Q-7 8 0 21Q7 14 5 7Z" fill="#2a5c68"/>
+<path d="M0 2L1 15" fill="none" stroke="#69958e" stroke-width="1"/>
+</g>
+<g id="leaf-5" transform="translate(76 34) scale(1) rotate(-33 0 0)">
+<path d="M0 0Q-7 8 0 21Q7 14 5 7Z" fill="#2a5c68"/>
+<path d="M0 2L1 15" fill="none" stroke="#69958e" stroke-width="1"/>
+</g>
+<g id="leaf-6" transform="translate(70 52) scale(1) rotate(36 0 0)">
+<path d="M0 0Q-7 8 0 21Q7 14 5 7Z" fill="#2a5c68"/>
+<path d="M0 2L1 15" fill="none" stroke="#69958e" stroke-width="1"/>
+</g>
+<g id="leaf-7" transform="translate(75 72) scale(1) rotate(-33 0 0)">
+<path d="M0 0Q-7 8 0 21Q7 14 5 7Z" fill="#2a5c68"/>
+<path d="M0 2L1 15" fill="none" stroke="#69958e" stroke-width="1"/>
+</g>
+<g id="leaf-8" transform="translate(109 19) scale(1) rotate(36 0 0)">
+<path d="M0 0Q-7 8 0 21Q7 14 5 7Z" fill="#2a5c68"/>
+<path d="M0 2L1 15" fill="none" stroke="#69958e" stroke-width="1"/>
+</g>
+<g id="leaf-9" transform="translate(108 35) scale(1) rotate(-33 0 0)">
+<path d="M0 0Q-7 8 0 21Q7 14 5 7Z" fill="#2a5c68"/>
+<path d="M0 2L1 15" fill="none" stroke="#69958e" stroke-width="1"/>
+</g>
+<path d="M 37 73 l 2.7 7 -2.7 7 -2.7 -7 Z" fill="#d19b66"/>
+<path d="M 80 88.5 l 2.6 6.5 -2.6 6.5 -2.6 -6.5 Z" fill="#92ba9e"/>
+<path d="M 110 45 l 2 5 -2 5 -2 -5 Z" fill="#d19b66"/>
+</g>
+</svg>

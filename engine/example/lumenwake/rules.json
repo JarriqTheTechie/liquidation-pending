@@ -1,0 +1,374 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "journey",
+      "name": "Wake the orbital garden"
+    },
+    {
+      "id": "root-iris",
+      "name": "Collectible gate"
+    },
+    {
+      "id": "pollen-shutter",
+      "name": "Timed switch"
+    }
+  ],
+  "variables": [
+    {
+      "id": "air-bloom",
+      "name": "Air bloom available",
+      "type": "bool",
+      "scope": "project",
+      "default": false
+    },
+    {
+      "id": "journal-nacre",
+      "name": "Nacre journal entry recorded",
+      "type": "bool",
+      "scope": "project",
+      "default": false
+    }
+  ],
+  "rules": [
+    {
+      "id": "root-iris.unlock",
+      "name": "Three seeds open the east iris",
+      "group": "root-iris",
+      "enabled": true,
+      "policy": "run",
+      "when": {
+        "event": "pickup.collected",
+        "sources": [
+          "intake/nacre",
+          "intake/reed",
+          "intake/ember"
+        ]
+      },
+      "then": [
+        {
+          "type": "door.unlock",
+          "target": "intake/root-iris"
+        },
+        {
+          "type": "message.show",
+          "value": "All three seeds are singing. The east iris is open."
+        },
+        {
+          "type": "sound.play",
+          "target": "sound/iris.wav"
+        }
+      ],
+      "else": [],
+      "if": {
+        "op": "eq",
+        "left": {
+          "kind": "collected",
+          "sources": [
+            "intake/nacre",
+            "intake/reed",
+            "intake/ember"
+          ]
+        },
+        "right": {
+          "kind": "literal",
+          "value": 3
+        }
+      }
+    },
+    {
+      "id": "root-iris.hint",
+      "name": "Explain the locked door",
+      "group": "root-iris",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "interaction.denied",
+        "source": "intake/root-iris",
+        "filters": {
+          "reason": "locked"
+        }
+      },
+      "then": [
+        {
+          "type": "message.show",
+          "value": "The iris needs three lumen seeds."
+        }
+      ],
+      "else": []
+    },
+    {
+      "id": "pollen-shutter.disable",
+      "name": "Turn hazard off",
+      "group": "pollen-shutter",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "switch.on",
+        "source": "arboretum/shutter-wheel"
+      },
+      "then": [
+        {
+          "type": "object.disable",
+          "target": "arboretum/pollen-curtain"
+        },
+        {
+          "type": "clip.play",
+          "target": "arboretum/shutter-mechanism",
+          "value": "open"
+        },
+        {
+          "type": "timer.start",
+          "target": "pollen-shutter.timer",
+          "value": 384
+        },
+        {
+          "type": "sound.play",
+          "target": "sound/shutter.wav"
+        },
+        {
+          "type": "message.show",
+          "value": "Pollen shutter open for six seconds. Cross right."
+        }
+      ],
+      "else": []
+    },
+    {
+      "id": "pollen-shutter.enable",
+      "name": "Restore the hazard",
+      "group": "pollen-shutter",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "timer.expired",
+        "filters": {
+          "timer": "pollen-shutter.timer"
+        }
+      },
+      "then": [
+        {
+          "type": "object.enable",
+          "target": "arboretum/pollen-curtain"
+        },
+        {
+          "type": "clip.play",
+          "target": "arboretum/shutter-mechanism",
+          "value": "close"
+        },
+        {
+          "type": "switch.off",
+          "target": "arboretum/shutter-wheel"
+        }
+      ],
+      "else": []
+    },
+    {
+      "id": "begin",
+      "name": "Hear the lens signal",
+      "group": "journey",
+      "enabled": true,
+      "policy": "run",
+      "when": {
+        "event": "room.entered"
+      },
+      "then": [
+        {
+          "type": "objective.start",
+          "target": "wake-lens"
+        },
+        {
+          "type": "message.show",
+          "value": "Three lumen seeds can open the east iris."
+        }
+      ],
+      "room": "intake"
+    },
+    {
+      "id": "bloom",
+      "name": "Learn air bloom in the hanging garden",
+      "group": "journey",
+      "enabled": true,
+      "policy": "run",
+      "when": {
+        "event": "room.entered"
+      },
+      "then": [
+        {
+          "type": "flag.set",
+          "target": "air-bloom"
+        },
+        {
+          "type": "message.show",
+          "value": "Air bloom learned. Press X in the air to rise again."
+        }
+      ],
+      "room": "arboretum"
+    },
+    {
+      "id": "crown-bloom",
+      "name": "Keep air bloom during direct room playtests",
+      "group": "journey",
+      "enabled": true,
+      "policy": "run",
+      "when": {
+        "event": "room.entered"
+      },
+      "then": [
+        {
+          "type": "flag.set",
+          "target": "air-bloom"
+        },
+        {
+          "type": "message.show",
+          "value": "Recover two filaments. Stand on the brass focus plate."
+        }
+      ],
+      "room": "lens"
+    },
+    {
+      "id": "service",
+      "name": "Unlock the return lift from the nursery crown",
+      "group": "journey",
+      "enabled": true,
+      "policy": "run",
+      "when": {
+        "event": "checkpoint.activated",
+        "source": "arboretum/crown-well"
+      },
+      "then": [
+        {
+          "type": "door.unlock",
+          "target": "intake/service-lift"
+        },
+        {
+          "type": "message.show",
+          "value": "Return lift connected. The crown iris is to your left."
+        }
+      ]
+    },
+    {
+      "id": "service-hint",
+      "name": "Explain the service lift",
+      "group": "journey",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "interaction.denied",
+        "source": "intake/service-lift"
+      },
+      "then": [
+        {
+          "type": "message.show",
+          "value": "Service lift offline. Restore it from the upper arboretum."
+        }
+      ]
+    },
+    {
+      "id": "align",
+      "name": "Focus the orbital lens",
+      "group": "journey",
+      "enabled": true,
+      "policy": "run",
+      "when": {
+        "event": "plate.pressed",
+        "source": "lens/focus-pedal"
+      },
+      "then": [
+        {
+          "type": "object.enable",
+          "target": "lens/solar-iris"
+        },
+        {
+          "type": "clip.play",
+          "target": "lens/crown-mechanism",
+          "value": "open"
+        },
+        {
+          "type": "sound.play",
+          "target": "sound/iris.wav"
+        },
+        {
+          "type": "message.show",
+          "value": "The crown is focused. Touch its sunward lens."
+        }
+      ],
+      "if": {
+        "op": "eq",
+        "left": {
+          "kind": "collected",
+          "sources": [
+            "lens/west-filament",
+            "lens/east-filament"
+          ]
+        },
+        "right": {
+          "kind": "literal",
+          "value": 2
+        }
+      },
+      "else": [
+        {
+          "type": "message.show",
+          "value": "Two lumen filaments must meet at the focus plate."
+        }
+      ]
+    },
+    {
+      "id": "wake",
+      "name": "Wake the conservatory",
+      "group": "journey",
+      "enabled": true,
+      "policy": "run",
+      "when": {
+        "event": "goal.reached",
+        "source": "lens/solar-iris"
+      },
+      "then": [
+        {
+          "type": "objective.complete",
+          "target": "wake-lens"
+        },
+        {
+          "type": "sound.play",
+          "target": "sound/finish.wav"
+        }
+      ]
+    },
+    {
+      "id": "journal.nacre",
+      "name": "Observe the Nacre shell",
+      "enabled": true,
+      "policy": "run",
+      "when": {
+        "event": "pickup.collected",
+        "source": "intake/nacre"
+      },
+      "then": [
+        {
+          "type": "variable.set",
+          "target": "journal-nacre",
+          "value": true
+        },
+        {
+          "type": "message.show",
+          "value": "A small tide sleeps inside the shell."
+        }
+      ],
+      "else": []
+    }
+  ],
+  "initial": {
+    "doors": {
+      "intake/root-iris": false,
+      "intake/service-lift": false
+    },
+    "enabled": {
+      "intake/intake-lantern": false,
+      "arboretum/arboretum-lantern": false,
+      "lens/solar-iris": false
+    }
+  },
+  "hooks": [],
+  "capabilities": [],
+  "persistence": "checkpoint"
+}

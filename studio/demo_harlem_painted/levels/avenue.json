@@ -1,0 +1,247 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "avenue",
+  "name": "Harlem Avenue",
+  "width": 450,
+  "height": 253,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 128,
+      "y": 178
+    },
+    {
+      "id": "walkway",
+      "kind": "solid",
+      "x": 0,
+      "y": 202,
+      "width": 450,
+      "height": 51
+    },
+    {
+      "id": "west-edge",
+      "kind": "solid",
+      "x": 0,
+      "y": 0,
+      "width": 8,
+      "height": 202
+    },
+    {
+      "id": "east-edge",
+      "kind": "solid",
+      "x": 442,
+      "y": 0,
+      "width": 8,
+      "height": 202
+    }
+  ],
+  "world2d": {
+    "transforms": [
+      {
+        "position": {
+          "x": 225.0,
+          "y": 126.5
+        }
+      },
+      {
+        "position": {
+          "x": 128,
+          "y": 178
+        }
+      }
+    ],
+    "entities": [
+      {
+        "name": "illustrated-avenue",
+        "kind": "sprite",
+        "transform": 0,
+        "texture": "art/avenue.png",
+        "size": {
+          "x": 450,
+          "y": 253
+        },
+        "layer": -20,
+        "sampling": "linear"
+      },
+      {
+        "name": "player",
+        "kind": "sprite",
+        "transform": 1,
+        "texture": "art/isaiah-poses.png",
+        "size": {
+          "x": 43.63636363636363,
+          "y": 50.86363636363636
+        },
+        "layer": 4,
+        "sampling": "linear",
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5120643431635389
+        },
+        "region": {
+          "x": 29,
+          "y": 711,
+          "width": 320,
+          "height": 373
+        },
+        "clips": {
+          "idle": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 29,
+                  "y": 711,
+                  "width": 320,
+                  "height": 373
+                },
+                "seconds": 0.3
+              },
+              {
+                "region": {
+                  "x": 387,
+                  "y": 708,
+                  "width": 320,
+                  "height": 376
+                },
+                "seconds": 0.3
+              }
+            ]
+          },
+          "walk": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 45,
+                  "y": 0,
+                  "width": 320,
+                  "height": 356
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 405,
+                  "y": 0,
+                  "width": 320,
+                  "height": 356
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 751,
+                  "y": 0,
+                  "width": 320,
+                  "height": 356
+                },
+                "seconds": 0.13
+              },
+              {
+                "region": {
+                  "x": 1094,
+                  "y": 0,
+                  "width": 320,
+                  "height": 356
+                },
+                "seconds": 0.13
+              }
+            ]
+          },
+          "run": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 35,
+                  "y": 357,
+                  "width": 320,
+                  "height": 352
+                },
+                "seconds": 0.09
+              },
+              {
+                "region": {
+                  "x": 362,
+                  "y": 357,
+                  "width": 320,
+                  "height": 352
+                },
+                "seconds": 0.09
+              },
+              {
+                "region": {
+                  "x": 735,
+                  "y": 357,
+                  "width": 320,
+                  "height": 352
+                },
+                "seconds": 0.09
+              },
+              {
+                "region": {
+                  "x": 1071,
+                  "y": 357,
+                  "width": 320,
+                  "height": 352
+                },
+                "seconds": 0.09
+              }
+            ]
+          },
+          "aim": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 718,
+                  "y": 710,
+                  "width": 320,
+                  "height": 374
+                },
+                "seconds": 0.18
+              },
+              {
+                "region": {
+                  "x": 1078,
+                  "y": 710,
+                  "width": 320,
+                  "height": 374
+                },
+                "seconds": 0.18
+              }
+            ]
+          },
+          "jump": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 29,
+                  "y": 711,
+                  "width": 320,
+                  "height": 373
+                },
+                "seconds": 0.3
+              },
+              {
+                "region": {
+                  "x": 387,
+                  "y": 708,
+                  "width": 320,
+                  "height": 376
+                },
+                "seconds": 0.3
+              }
+            ]
+          }
+        },
+        "initial_clip": "idle"
+      }
+    ],
+    "colliders": []
+  }
+}

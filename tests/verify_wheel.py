@@ -12,15 +12,15 @@ from zipfile import ZipFile
 def verify(wheel: Path) -> None:
     source = Path(__file__).resolve().parents[1]
     with ZipFile(wheel) as archive:
-        required = {"engine/py.typed", "engine/.native/SDL3.dll", "engine/.native/lp_collision_v3.dll",
-                    "engine/.native/LICENSE.txt", "engine/shaders/vertex.dxil", "engine/shaders/fragment.dxil",
+        required = {"engine/py.typed", "engine/control_art/default.svg", "engine/.native/SDL3.dll", "engine/.native/lp_collision_v3.dll",
+                    "engine/.native/LICENSE.txt", "engine/.native/lp_vector_v1.dll", "engine/shaders/vertex.dxil", "engine/shaders/fragment.dxil",
                     "engine/shaders/vertex.spv", "engine/shaders/fragment.spv"}
         assert required.issubset(archive.namelist()), required.difference(archive.namelist())
         assert not any(name.startswith(("engine/example/", "proj/")) for name in archive.namelist())
-        patterns = ("engine/*.py", "engine/native/*.py", "engine/native/*.c", "engine/native/*.h",
-                    "engine/shaders/*.dxil", "engine/shaders/*.spv", "engine/shaders/*.metal")
-        expected = {p.relative_to(source).as_posix(): p for pattern in patterns for p in source.glob(pattern)}
-        native_files = {"engine/.native/SDL3.dll", "engine/.native/lp_collision_v3.dll", "engine/.native/LICENSE.txt"}
+        patterns = ("engine/*.py", "engine/control_art/*.svg", "engine/native/*.py", "engine/native/*.c", "engine/native/*.h",
+                    "engine/native/vector_vendor/**/*", "engine/shaders/*.dxil", "engine/shaders/*.spv", "engine/shaders/*.metal")
+        expected = {p.relative_to(source).as_posix(): p for pattern in patterns for p in source.glob(pattern) if p.is_file()}
+        native_files = {"engine/.native/SDL3.dll", "engine/.native/lp_collision_v3.dll", "engine/.native/lp_vector_v1.dll", "engine/.native/LICENSE.txt"}
         runtime = {name for name in archive.namelist() if name.startswith("engine/")}
         allowed = expected.keys() | native_files | {"engine/py.typed"}
         assert runtime == allowed, runtime.symmetric_difference(allowed)
@@ -35,10 +35,20 @@ def verify(wheel: Path) -> None:
                         "--no-index", "--no-deps", wheel], cwd=project, check=True)
         main = project / "main.py"
         main.write_text("import engine\nengine.run()\n", encoding="utf-8")
+        subprocess.run([python, "-I", "-c", RULE_PROJECT], cwd=project, timeout=30, check=True)
+        subprocess.run([python, "-I", "-c", CUTOUT_PROJECT, source / "engine/example/bellhop/art/courier.png"],
+                       cwd=project, timeout=30, check=True)
+        subprocess.run([python, "-I", "-c", VECTOR_PROJECT], cwd=project, timeout=30, check=True)
         subprocess.run([python, "-I", "-c", DEFAULT_WINDOW], cwd=project, timeout=30, check=True)
         main.write_text(MESH_PROJECT, encoding="utf-8")
         subprocess.run([python, "-I", main], cwd=project, timeout=30, check=True)
         course = Path(__file__).resolve().parents[1] / "engine/example/levels/arrival.json"
+        workshop = source / "engine/example/scrolling_room/main.py"
+        subprocess.run([python, "-I", workshop, "--smoke"], cwd=project, timeout=30, check=True)
+        depot = source / "engine/example/depot/main.py"
+        subprocess.run([python, "-I", depot, "--level", "sorting", "--smoke"], cwd=project, timeout=30, check=True)
+        tower = source / "engine/example/bellhop/levels/tower.json"
+        subprocess.run([python, "-I", "-c", TILE_PROJECT, tower], cwd=project, timeout=30, check=True)
         subprocess.run([python, "-I", "-m", "engine.validate_scene", course, "--require-entity", "exit_gate",
                         "--require-marker", "checkpoint"], cwd=project, timeout=30, check=True)
         gates = course.with_name("gates.json")
@@ -54,6 +64,117 @@ def verify(wheel: Path) -> None:
         subprocess.run([python, "-I", "-c", SKIN_PROJECT, walker], cwd=project, timeout=30, check=True)
         subprocess.run([python, "-I", "-c", FEATURES_PROJECT], cwd=project, timeout=30, check=True,
                        env={**os.environ, "SDL_AUDIO_DRIVER": "dummy"})
+
+
+VECTOR_PROJECT = """
+import json
+from pathlib import Path
+import engine
+from engine.project import discover
+root = Path.cwd()
+Path("jewel.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="12" viewBox="0 0 14 12"><path id="gem" fill="#34bd77" d="M1 5 Q7 -3 13 5 L7 11 Z"/></svg>')
+level = engine.SceneFile(scene=engine.Scene(art_profile="vector"), assets=engine.AssetDirectory(root))
+level.scene.add(engine.Sprite("jewel.svg", size=engine.Vec2(45,38)), name="jewel")
+engine.save_scene("vector.json", level)
+restored=engine.load_scene("vector.json")
+assert restored.scene.art_profile=="vector"
+manifest=discover([root/"vector.json"], project=root)
+assert manifest.complete and {f.path.name for f in manifest.files}=={"jewel.svg","vector.json"}
+count=0
+def frame(_):
+    global count
+    count+=1
+    if count>=3: engine.request_quit()
+engine.run("Installed SVG smoke", scene=engine.SceneManager(restored), asset_dir=root, window_size=(160,100), on_frame=frame)
+assert count>=3
+"""
+
+
+CUTOUT_PROJECT = """
+import json
+import shutil
+import sys
+from pathlib import Path
+import engine
+from engine.project import discover
+
+root = Path.cwd()
+shutil.copyfile(sys.argv[1], "part.png")
+Path("rig.json").write_text(json.dumps({"version": 1, "bones": [{"id": "hinge"}],
+    "parts": [{"id": "lever", "bone": "hinge", "texture": "part.png"}],
+    "clips": {"open": {"duration": 1, "loop": False, "tracks": {"hinge": [
+        {"time": 0}, {"time": 1, "rotation_degrees": 60}]}}}}))
+level = engine.SceneFile(scene=engine.Scene(art_profile="hand-painted"), assets=engine.AssetDirectory(root))
+lever = engine.CutoutRig(level.assets, "rig.json", sampling="linear", initial_clip="open")
+Path("lever-controller.json").write_text(json.dumps({"version":1,"initial":"ready","inputs":{},"events":["use"],
+    "states":{"ready":"open","activated":"open"},"transitions":[{"id":"pull","from":"ready","to":"activated","event":"use","restart":True}]}))
+engine.AnimationController2D.load(level.assets, "lever-controller.json", lever)
+level.scene.add(lever, name="lever")
+engine.save_scene("room.json", level)
+loaded = engine.load_scene("room.json", required_clips=[("lever", "open")]).scene
+rig = loaded.get(loaded.entity("lever"))
+assert loaded.art_profile == "hand-painted" and isinstance(rig, engine.CutoutRig)
+assert rig.animation_controller.step(events=["use"])["id"] == "pull"
+rig.seek(.5)
+assert rig.bones["hinge"].rotation_degrees == 30
+assert {f.path.name for f in discover([root / "room.json"], project=root).files} == {
+    "room.json", "rig.json", "part.png", "lever-controller.json"}
+"""
+
+
+RULE_PROJECT = """
+from engine.rule_catalog import catalog
+from engine.rules import empty_rules, instantiate_template, run_scenario
+
+events = catalog("bellhop")
+assert len(events) >= 300 and any(e["id"] == "jump.launched" and e["available"] for e in events)
+rooms = {"hall":{"objects":[{"id":"gem","kind":"pickup"},{"id":"out","kind":"door"}]}}
+fragment = instantiate_template("key-door", {"key":"hall/gem","door":"hall/out"}, "vault")
+document = empty_rules()
+document.update((k,fragment[k]) for k in ("rules","groups","variables","initial"))
+assert run_scenario(document, fragment["scenarios"][0], rooms)["passed"]
+"""
+
+
+TILE_PROJECT = """
+from pathlib import Path
+import sys
+import engine
+from engine.project import discover
+
+source = Path(sys.argv[1])
+level = engine.load_scene(source, required_clips=[("courier", "walk")])
+assert discover([source]).complete
+scene = level.scene
+tile_layers = [item for item in scene.objects if isinstance(item, engine.TileLayer)]
+assert tile_layers and scene.collision2d is not None
+assert any(c.one_way for c in scene.collision2d.colliders)
+actor = scene.get(scene.entity("courier"))
+assert isinstance(actor, engine.Sprite)
+actor.play("walk")
+engine.run_headless(scene=level, ticks=8)
+assert actor.playing and actor.frame_index > 0
+layer = tile_layers[0]
+original = layer.cell(0, 0)
+layer.set_cell(0, 0, 1 if original == 0 else 0)
+target = Path("roundtrip.json")
+engine.save_scene(target, level)
+copy = engine.load_scene(target)
+roundtrip = next(item for item in copy.scene.objects if isinstance(item, engine.TileLayer))
+assert roundtrip.cell(0, 0) == layer.cell(0, 0)
+
+world = engine.CollisionWorld2D()
+test_scene = engine.Scene(collision2d=world)
+platform_pose = engine.Transform2D(position=engine.Vec2(0, 22))
+platform = test_scene.add_collider(test_scene.add(platform_pose), engine.Box2D(100, 4), one_way=True)
+body = test_scene.add_collider(test_scene.add(engine.Transform2D(position=engine.Vec2(0, 12))), engine.Box2D(12, 16))
+control = engine.PlatformerController2D(world, body, settings=engine.PlatformerSettings2D(jump=400))
+assert control.support is platform
+platform_pose.position = engine.Vec2(4, 22)
+assert control.step(1/64).travel.x == 4
+jump = control.step(1/64, jump_pressed=True, jump_held=True)
+assert jump.velocity.y < -380 and jump.support is None
+"""
 
 
 BAKED_NAVIGATION_PROJECT = """

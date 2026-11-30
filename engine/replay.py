@@ -18,6 +18,9 @@ def _encode(frame: InputFrame) -> dict[str, object]:
         "held": _buttons_json(frame.held),
         "presses": None if frame.presses is None else
         [[_button_name(button), _buttons_json(before)] for button, before in frame.presses],
+        "releases": None if frame.releases is None else
+        [[_button_name(button), _buttons_json(after)] for button, after in frame.releases],
+        "gamepad_connected": frame.gamepad_connected,
         "mouse_delta": [frame.mouse_delta_x, frame.mouse_delta_y],
         "left": frame.left_stick, "right": frame.right_stick,
         "pointer": [frame.pointer.x, frame.pointer.y] if frame.pointer else None,
@@ -57,18 +60,20 @@ def _decode(value: JSONValue) -> InputFrame:
         view = mapping(data["viewport"])
         viewport = Viewport(window_size=_size(view["window"]),
                             drawable_size=None if view["drawable"] is None else _size(view["drawable"]))
-    presses = None
-    if data["presses"] is not None:
+    def transitions(value: JSONValue) -> tuple[tuple[Button, frozenset[Button]], ...] | None:
+        if value is None:
+            return None
         edges = []
-        for edge in items(data["presses"]):
+        for edge in items(value):
             button, before = items(edge)
             edges.append((_button(button), frozenset(_binding(before))))
-        presses = tuple(edges)
+        return tuple(edges)
     device = data["device"]
     if device is not None and not isinstance(device, str):
         raise ValueError("Expected an input device name")
     dx, dy = _pair(data["mouse_delta"])
-    return InputFrame(held=frozenset(_binding(data["held"])), presses=presses,
+    return InputFrame(held=frozenset(_binding(data["held"])), presses=transitions(data["presses"]),
+                      releases=transitions(data.get("releases")), gamepad_connected=_flag(data.get("gamepad_connected")),
                       left_stick=Stick(*_pair(data["left"])), right_stick=Stick(*_pair(data["right"])),
                       active_device=InputDevice(device) if device is not None else None,
                       mouse_delta_x=dx, mouse_delta_y=dy, pointer=point(data["pointer"]),

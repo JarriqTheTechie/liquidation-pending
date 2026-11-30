@@ -1,0 +1,504 @@
+"""Native starter integration for authored 2D rules, effects, progress and Studio debugging."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from hashlib import sha256
+import json
+import math
+import os
+from pathlib import Path
+from typing import Any, cast
+import wave
+
+import engine
+from .input import Button, Controls, GamepadButton, Key
+from .persistence import SaveSlots
+from .rule_debug import RuleDebugger
+from .rule_menu import RulePauseMenu
+from .rule_sources import RuleSources
+from .rule_assets import load_rule_rooms
+from .rules import RuleRuntime, empty_rules
+from .starters import Course, Placement, RoomProgress, RoomSession, STORY_STARTERS
+from .world2d import Vec2
+
+
+_BINDINGS: dict[str, tuple[Button, ...]] = {
+    "left": (Key.LEFT, Key.A, GamepadButton.DPAD_LEFT), "right": (Key.RIGHT, Key.D, GamepadButton.DPAD_RIGHT),
+    "up": (Key.UP, Key.W, GamepadButton.DPAD_UP), "down": (Key.DOWN, Key.S, GamepadButton.DPAD_DOWN),
+    "interact": (Key.E, GamepadButton.WEST), "restart": (Key.R, GamepadButton.START), "quit": (Key.ESCAPE,),
+    "pause": (Key.P,),
+}
+
+_PRESENTATION_ACTIONS = {
+    "light.set": ("light", None),
+    "weather.rain": ("weather", "density"),
+    "wind.gust": ("gust", ""),
+    "prop.shake": ("shake", None),
+}
+
+
+def presentation_step(action: dict[str, Any]) -> dict[str, Any] | None:
+    """Translate a presentation Rule action to the room's authored sequence format."""
+    conversion = _PRESENTATION_ACTIONS.get(action["type"])
+    if conversion is None:
+        return None
+    kind, target = conversion
+    room, _, local = action["target"].partition("/")
+    return {"kind": kind, "room": room, "target": local if target is None else target,
+            "value": action["value"], "seconds": min(60., action.get("ticks", 32) / 64.)}
+
+
+class StarterRulePlay:
+    """Attach once per play session. Room objects keep their authored names across visits and saves."""
+
+    def __init__(self, session: RoomSession, *, root: Path, starter: str, audio: engine.Audio | None = None,
+                 save_directory: Path | None = None, resume: bool = True,
+                 on_action: Callable[[dict[str, Any]], None] | None = None) -> None:
+        self.session, self.root, self.starter, self.audio = session, root.resolve(), starter, audio
+        self.on_action = on_action
+        config = json.loads((root / "game.json").read_bytes())
+        rule_path = config.get("rules")
+        self.active = rule_path is not None or os.environ.get("STUDIO_RULE_DEBUG") == "1"
+        self.document = empty_rules()
+        rooms: dict[str, Any] = {}
+        if rule_path is not None:
+            if not isinstance(rule_path, str) or Path(rule_path).is_absolute():
+                raise ValueError("Rules must refer to a project-relative JSON document")
+            path = (self.root / rule_path).resolve()
+            if path.suffix.lower() != ".json" or not path.is_relative_to(self.root):
+                raise ValueError("Rules must refer to a JSON file inside the project")
+            self.document = json.loads(path.read_bytes())
+        if self.active:
+            rooms = load_rule_rooms(root, config)
+        self.simulation = engine.Simulation()
+        self.menu = RulePauseMenu(self.simulation, self.audio)
+        self._ended = False
+        self._audio_ready = False
+        self._queued_audio: dict[str, None] = {}
+        self.debug = RuleDebugger.from_environment(self.simulation, lambda: self.runtime.snapshot())
+        self.runtime = RuleRuntime(self.document, rooms, starter=starter, on_action=self._action,
+                                   on_trace=self.debug.trace if self.debug else None,
+                                   before_rule=self.debug.before_rule if self.debug else None)
+        self.sources = RuleSources(self.runtime)
+        self.bindings = dict(_BINDINGS)
+        if starter == "bellhop" or starter in STORY_STARTERS:
+            self.bindings["jump"] = (Key.SPACE, Key.W, Key.UP, GamepadButton.SOUTH)
+        self.sprites: dict[str, engine.Sprite | engine.CutoutRig] = {}
+        self.actor_id = "courier" if starter == "bellhop" else "player"
+        self.active_path = "near"
+        self._object_paths: dict[str, str] = {}
+        self._interaction_paths: dict[str, str] = {}
+        self._animation: engine.AnimationController2D | None = None
+        self.room = ""
+        self.notice = ""
+        self._notice_until = 0
+        self._sounds: dict[str, int] = {}
+        self._durations: dict[str, int] = {}
+        for rule in self.document.get("rules", []):
+            if rule.get("enabled", True):
+                for act in (*rule.get("then", ()), *rule.get("else", ())):
+                    if act["type"] == "sound.play":
+                        self.runtime.sound_ticks[act["target"]] = self._duration(act["target"])
+        self._plates: set[str] = set()
+        self._world: engine.CollisionWorld2D | None = None
+        self._colliders: dict[str, engine.Collider2D] = {}
+        self._rooms_started = False
+        self._restoring = False
+        self.saved_start: tuple[str, Vec2] | None = None
+        self.saved_extra: dict[str, Any] = {}
+        self.slots: SaveSlots | None = None
+        self._loaded = False
+        if self.document.get("persistence") == "checkpoint":
+            identity = str(config.get("saveId") or self.root)
+            location = save_directory or Path(os.environ.get("STUDIO_RULE_SAVE_DIR") or
+                (Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Liquidation Games" / "saves"))
+            self.slots = SaveSlots(location / sha256(identity.encode()).hexdigest()[:20], schema_version=1)
+            if resume:
+                self._read_checkpoint()
+
+    def _read_checkpoint(self) -> None:
+        assert self.slots is not None
+        try:
+            data = self.slots.load("checkpoint")
+            if not isinstance(data, dict):
+                raise ValueError("Expected checkpoint data")
+            room, xy = data.get("room"), data.get("position")
+            if not isinstance(room, str) or room not in self.session.courses or not isinstance(xy, list) or len(xy) != 2:
+                raise ValueError("The checkpoint room or spawn no longer exists")
+            if not all(type(v) in (int, float) and math.isfinite(cast(float, v)) for v in xy):
+                raise ValueError("Invalid checkpoint position")
+            restored: dict[str, RoomProgress] = {}
+            progress = data.get("progress")
+            if not isinstance(progress, dict) or not isinstance(data.get("rules"), dict):
+                raise ValueError("Missing checkpoint state")
+            extra = data.get("extra", {})
+            if not isinstance(extra, dict):
+                raise ValueError("Invalid extra checkpoint state")
+            for key, record in progress.items():
+                if key not in self.session.courses or not isinstance(record, dict):
+                    continue
+                course = self.session.courses[key]
+                aliases = self.document.get("aliases", {})
+                def renamed(local: str) -> str:
+                    qualified = f"{key}/{local}"
+                    while qualified in aliases:
+                        qualified = aliases[qualified]
+                    return qualified.split("/", 1)[-1]
+                def indexes(kind: str, name: str) -> set[int]:
+                    ids = record.get(name) if isinstance(record, dict) else None
+                    if not isinstance(ids, list):
+                        raise ValueError("Invalid saved object list")
+                    names = {renamed(s) for s in ids if isinstance(s, str)}
+                    return {i for i, obj in enumerate(course.matching(kind)) if obj.id in names}
+                flags = [p.id for p in course.matching("checkpoint")]
+                flag = record.get("checkpoint")
+                flag = renamed(flag) if isinstance(flag, str) else None
+                goals = record.get("goals", [])
+                if not isinstance(goals, list):
+                    raise ValueError("Invalid saved goals")
+                restored[key] = RoomProgress(indexes("chime" if self.starter == "bellhop" else "pickup", "collected"),
+                    indexes("beetle", "defeated"), flags.index(flag) if isinstance(flag, str) and flag in flags else -1,
+                    {renamed(s) for s in goals if isinstance(s,str)})
+            self.runtime.restore(cast(dict[str, Any], data["rules"]))
+            if self.runtime.room != room:
+                raise ValueError("Checkpoint progress and rules disagree on the current room")
+            self.session.progress.update(restored)
+            self.saved_start = (room, Vec2(cast(float, xy[0]), cast(float, xy[1])))
+            self.saved_extra = extra
+            self._loaded = self._restoring = True
+        except FileNotFoundError:
+            pass
+        except (OSError, TypeError, ValueError, KeyError) as error:
+            self.runtime.reset()
+            self.emit("load.failed", slot="checkpoint", reason=str(error))
+
+    def checkpoint(self, position: Vec2, *, extra: dict[str, Any] | None = None) -> None:
+        if self.slots is None:
+            return
+        progress: dict[str, Any] = {}
+        for key, saved in self.session.progress.items():
+            room = self.session.courses[key]
+            pickups = room.matching("chime" if self.starter == "bellhop" else "pickup")
+            flags = room.matching("checkpoint")
+            progress[key] = {"collected": [p.id for i, p in enumerate(pickups) if i in saved.collected],
+                "defeated": [p.id for i, p in enumerate(room.matching("beetle")) if i in saved.defeated],
+                "checkpoint": flags[saved.checkpoint].id if 0 <= saved.checkpoint < len(flags) else None,
+                "goals": sorted(saved.goals)}
+        try:
+            data: dict[str, Any] = {"room": self.room, "position": [position.x, position.y],
+                                    "progress": progress, "rules": self.runtime.snapshot()}
+            if extra is not None:
+                data["extra"] = extra
+            self.slots.save("checkpoint", data)
+        except (OSError, ValueError) as error:
+            self.emit("save.failed", slot="checkpoint", reason=str(error))
+        else:
+            self.emit("save.completed", slot="checkpoint")
+
+    def restart(self) -> None:
+        self.session.progress.clear()
+        self.runtime.reset()
+        self._loaded = self._restoring = False
+        self.saved_start = None
+        self.saved_extra = {}
+        self.notice = ""
+        self._notice_until = 0
+        self._sounds.clear()
+        self._queued_audio.clear()
+        self._ended = False
+        self.room = ""
+        if self.slots:
+            try:
+                self.slots.clear("checkpoint")
+            except OSError as error:
+                self.emit("save.failed", slot="checkpoint", reason=str(error))
+        self.emit("run.restarted")
+
+    def _action(self, action: dict[str, Any]) -> None:
+        kind = action["type"]
+        target = str(action.get("target", ""))
+        if kind == "message.show":
+            self.notice = str(action.get("value", ""))
+            self._notice_until = self.runtime.tick + 140
+        elif kind == "message.dismiss":
+            self.notice = ""
+        elif kind == "sound.play":
+            self._play_audio(target)
+        elif kind == "sound.stop":
+            self._queued_audio.pop(target, None)
+            if self.audio is not None and self._audio_ready:
+                self.audio.stop(channel=target)
+            self._sounds.pop(target, None)
+        elif kind in ("object.enable", "object.disable", "object.show", "object.hide"):
+            if target in self.sprites:
+                self.sprites[target].visible = self.visible(target)
+            if target in self._colliders and self._world is not None:
+                self._world.set_enabled(self._colliders[target], self.runtime.is_enabled(self.room, target))
+        elif kind == "clip.play" and target in self.sprites:
+            self.sprites[target].play(str(action["value"]), restart=True)
+        elif self.on_action and (step := presentation_step(action)) is not None:
+            self.on_action(step)
+
+    def _duration(self, relative: str) -> int:
+        filename = (self.root / relative).resolve()
+        if Path(relative).is_absolute() or not filename.is_relative_to(self.root) or filename.suffix.lower() != ".wav":
+            raise ValueError(f"Expected project WAV: {relative}")
+        if relative not in self._durations:
+            with wave.open(str(filename), "rb") as wav:
+                self._durations[relative] = max(1, math.ceil(64 * wav.getnframes() / wav.getframerate()))
+        return self._durations[relative]
+
+    def sound(self, relative: str) -> None:
+        duration = self._duration(relative)
+        self._play_audio(relative)
+        self._sounds[relative] = self.runtime.tick + duration
+        self.emit("sound.started", cue=relative)
+
+    def _play_audio(self, relative: str) -> None:
+        if self.audio is not None:
+            if self._audio_ready:
+                self.audio.play(relative, channel=relative)
+            else:
+                self._queued_audio[relative] = None
+
+    def emit(self, event: str, source: str = "", **data: Any) -> None:
+        if self.active:
+            if "actor" in data and self.room and "/" not in data["actor"]:
+                data["actor"] = self.room + "/" + data["actor"]
+            if event.startswith("interaction.") and source:
+                data.setdefault("target", self.room + "/" + source)
+            if event == "pickup.collected":
+                data.setdefault("item", source)
+                data.setdefault("amount", 1)
+            if event in ("run.won", "run.lost"):
+                self._ended = True
+            self.runtime.emit(event, room=self.room, source=source, data=data)
+
+    def enabled(self, obj: Placement) -> bool:
+        return not self.active or self.runtime.is_enabled(self.room, obj.id)
+
+    def configure_paths(self, depth: dict[str, Any], path: str) -> None:
+        self._object_paths = depth.get("objects", {})
+        self._interaction_paths = depth.get("interactions", {})
+        self.active_path = path
+
+    def in_scope(self, identity: str, *, interaction: bool = False, path: str | None = None) -> bool:
+        memberships = self._interaction_paths if interaction else self._object_paths
+        scope = memberships.get(identity.removeprefix(self.room + "/"))
+        return scope is None or scope == (path or self.active_path)
+
+    def visible(self, identity: str) -> bool:
+        key = identity if "/" in identity else f"{self.room}/{identity}"
+        return not self.active or (self.runtime.is_enabled(self.room, key) and self.runtime.state["visible"].get(key, True) is True)
+
+    def _animation_trace(self, record: dict[str, Any]) -> None:
+        if self.debug and self._animation:
+            path = self._animation.path
+            self.debug.send({**record, "type": "animation", "actor": self.actor_id, "room": self.room,
+                             "controller": path.as_posix() if path else "", "tick": self.runtime.tick})
+
+    def animate(self, velocity: Vec2, *, grounded: bool = True, landed: bool = False,
+                jumped: bool = False, air_bloom: bool = False, respawned: bool = False) -> None:
+        """Feed the attached player controller once, after this tick's movement resolves."""
+        controller = self._animation
+        if controller is None:
+            return
+        speed = math.hypot(velocity.x, velocity.y) if self.starter == "depot" else abs(velocity.x)
+        values = {"speed": speed, "verticalSpeed": velocity.y, "grounded": grounded}
+        pulses = {"landed": landed, "jumped": jumped, "airBloom": air_bloom, "respawned": respawned}
+        record = controller.step({name: value for name, value in values.items() if name in controller.inputs},
+                                 events=[name for name, active in pulses.items() if active and name in controller.events])
+        if record and self.debug:
+            self._animation_trace(record)
+
+    def open(self, room: Course, scene: engine.Scene, actor: engine.Sprite | engine.CutoutRig, *, arrival: str = "",
+             colliders: dict[engine.Collider2D, str] | None = None) -> None:
+        previous = self.room
+        if previous and self.active:
+            self.sources.objects({})
+        self.room = room.id
+        self._animation = actor.animation_controller
+        if self._animation and self.debug:
+            controller = self._animation
+            self._animation_trace({"id": "initial", "from": "", "to": controller.state, "clip": controller.clip,
+                                   "inputs": dict(controller.inputs), "events": [], "finished": False,
+                                   "reason": "Entered room with the controller's initial state"})
+        self._plates.clear()
+        self.sprites.clear()
+        if not self.active:
+            return
+        self.menu.bind(scene)
+        self.sources = RuleSources(self.runtime)
+        self._world = scene.collision2d
+        self._colliders = {f"{room.id}/{name}": c for c, name in (colliders or {}).items()}
+        if self._world is not None:
+            for key, collider in self._colliders.items():
+                self._world.set_enabled(collider, self.runtime.is_enabled(room.id, key))
+        self.sprites = {f"{room.id}/{e.name}": sprite for e in scene.entities if e.name and
+                        isinstance(sprite := scene.get(e), (engine.Sprite, engine.CutoutRig))}
+        self.sprites[f"{room.id}/{self.actor_id}"] = actor
+        for identity, sprite in self.sprites.items():
+            self.sources.bind_sprite(identity, sprite)
+            sprite.visible = sprite.visible and self.visible(identity)
+        for index, entity in enumerate(scene.entities):
+            drawable = scene.get(entity)
+            if isinstance(drawable, engine.TileLayer):
+                self.sources.bind_tile(entity.name or f"layer-{index}", drawable)
+        if not self._rooms_started:
+            self.emit("game.ready")
+            self.emit("run.resumed" if self._loaded else "run.started")
+            self._rooms_started = True
+        if self._restoring:
+            self._restoring = False
+            self.emit("load.completed", slot="checkpoint")
+            self.emit("checkpoint.restored", self.actor_id)
+        else:
+            self.runtime.enter_room(room.id)
+            if previous:
+                self.emit("travel.completed", previous=previous)
+            if arrival:
+                self.emit("arrival.reached", arrival)
+        self.emit("object.teleported", self.actor_id, x=actor.transform.position.x, y=actor.transform.position.y)
+        self.sources.objects({})
+        self.sources.objects({p.id: self.visible(p.id) for p in room.objects})
+
+    def begin(self, controls: Controls, scene: engine.Scene, course: Course, *,
+              input_context: str = "gameplay") -> None:
+        if not self.active:
+            return
+        self.runtime.advance()
+        gameplay = input_context == "gameplay"
+        point = scene.camera2d.screen_to_world(controls.pointer, scene.viewport) if gameplay and controls.pointer else None
+        pointed = ""
+        if point is not None:
+            pointed = next((p.id for p in reversed(course.objects)
+                            if self.in_scope(p.id) and self.contains(p, point, Vec2())), "")
+        self.sources.input(controls, self.bindings if gameplay else {}, context=input_context, pointer_target=pointed,
+                           spatial_inputs=gameplay)
+        if self.notice and self.runtime.tick >= self._notice_until:
+            previous = self.notice
+            self.notice = ""
+            if self.runtime.state["message"] == previous:
+                self.runtime.state["message"] = ""
+                self.emit("message.dismissed", text=previous)
+        for sound in tuple(self._sounds):
+            if self._sounds[sound] <= self.runtime.tick:
+                del self._sounds[sound]
+                self.emit("sound.finished", cue=sound)
+
+    @staticmethod
+    def contains(obj: Placement, point: Vec2, half: Vec2) -> bool:
+        pos, size = obj.position, obj.size
+        if size == Vec2():
+            return abs(pos.x-point.x) <= 8 + half.x and abs(pos.y-point.y) <= 8 + half.y
+        return (pos.x-half.x <= point.x <= pos.x+size.x+half.x and
+                pos.y-half.y <= point.y <= pos.y+size.y+half.y)
+
+    def observe(self, course: Course, scene: engine.Scene, body: engine.CharacterController2D,
+                previous: Vec2, half: Vec2, *, facing: str, colliders: dict[engine.Collider2D, str] | None = None,
+                jumped: bool = False, bounced: bool = False, relocated_from: str | None = None) -> None:
+        if not self.active:
+            return
+        self.sources.motion(self.actor_id, body, facing=facing, collider_ids=colliders,
+            platforms=[p.id for p in course.matching("lift")], jumped=jumped, bounced=bounced)
+        position = body.position
+        self.sources.spatial(self.actor_id, position, (course.width, course.height), self.tile_size)
+        plates: set[str] = set()
+        for obj in course.matching("zone", "switch", "plate", "door", "hazard"):
+            eligible = self.in_scope(obj.id)
+            was_eligible = self.in_scope(obj.id, path=relocated_from) if relocated_from is not None else eligible
+            if not self.enabled(obj) or not (eligible or was_eligible):
+                continue
+            self.sources.zone(obj.id, f"{self.room}/{self.actor_id}", previous, position,
+                              (obj.position.x, obj.position.y, obj.size.x, obj.size.y), half,
+                              was_eligible=was_eligible, eligible=eligible, continuous=relocated_from is None)
+            center = obj.position + obj.size * .5
+            self.sources.proximity(self.actor_id, f"{self.room}/{obj.id}", math.hypot(center.x-position.x, center.y-position.y),
+                                   32., eligible=eligible, previously_eligible=was_eligible)
+            if eligible and obj.kind == "plate" and self.contains(obj, position, half):
+                plates.add(obj.id)
+        for added in sorted(plates - self._plates):
+            self.emit("plate.pressed", added, actor=self.actor_id)
+        for removed in sorted(self._plates - plates):
+            self.emit("plate.released", removed, actor=self.actor_id)
+        self._plates = plates
+        camera = scene.camera2d
+        w, h = scene.viewport.window_size
+        self.sources.camera(self.actor_id, (camera.position.x, camera.position.y, w/camera.zoom, h/camera.zoom),
+                            self.object_bounds)
+
+    def bind_world(self, course: Course, scene: engine.Scene) -> None:
+        self.tile_size = next((Vec2(n.tileset.tile_width, n.tileset.tile_height) for n in scene.objects
+                               if isinstance(n, engine.TileLayer)), Vec2(16, 16))
+        self.object_bounds = {p.id: (p.position.x, p.position.y, p.size.x or 1., p.size.y or 1.) for p in course.objects}
+
+    def interaction_target(self, course: Course, point: Vec2, size: Vec2) -> Placement | None:
+        return next((p for p in course.objects if p.kind in ("switch", "door") and self.in_scope(p.id) and self.enabled(p) and
+                     self.contains(p, point, size*.5)), None)
+
+    def interaction(self, course: Course, point: Vec2, size: Vec2, pressed: bool) -> Placement | None:
+        target = self.interaction_target(course, point, size)
+        identity = target.id if target is not None else ""
+        if self.active:
+            self.sources.focus_target(self.actor_id, f"{self.room}/{identity}" if identity else "")
+        if not pressed:
+            return None
+        self.emit("interaction.attempted", identity, actor=self.actor_id)
+        if target is None:
+            self.emit("interaction.denied", reason="no_target", actor=self.actor_id)
+            return None
+        if target.kind == "door":
+            self.emit("travel.requested", identity, target=target.target_level)
+            if self.active and not self.runtime.is_unlocked(course.id, identity):
+                self.notice = "Door locked"
+                self._notice_until = self.runtime.tick + 100
+                self.emit("interaction.denied", identity, reason="locked", actor=self.actor_id)
+                self.emit("travel.blocked", identity, reason="locked", target=target.target_level)
+                return None
+            self.emit("interaction.accepted", identity, actor=self.actor_id)
+            self.emit("door.traversed", identity, target=f"{target.target_level}/{target.target_arrival}")
+            return target
+        self.emit("interaction.accepted", identity, actor=self.actor_id)
+        key = f"{course.id}/{identity}"
+        switched = self.runtime.state.get("switches", {}).get(key, False)
+        self.emit("switch.off" if switched else "switch.on", identity, value=not switched)
+        return None
+
+    def frame(self, seconds: float) -> None:
+        if not self._audio_ready:
+            self._audio_ready = True
+            for name in self._queued_audio:
+                self._play_audio(name)
+            self._queued_audio.clear()
+        if self.debug:
+            self.debug.frame(seconds)
+
+    def abandon(self) -> None:
+        if self.slots:
+            try:
+                self.slots.clear("checkpoint")
+            except OSError as error:
+                self.emit("save.failed", slot="checkpoint", reason=str(error))
+        if not self._ended:
+            self.emit("run.lost", reason="abandoned")
+        engine.request_quit()
+
+    def run_frame(self, smoke: Callable[[float], None] | None = None, *, controls: Controls | None = None) -> Callable[[float], None]:
+        if self.debug:
+            from . import sdl
+            def pump() -> bool:
+                api = sdl.load()
+                api.SDL_PumpEvents()
+                return api.SDL_HasEvent(sdl.EVENT_QUIT) or api.SDL_HasEvent(sdl.EVENT_WINDOW_CLOSE_REQUESTED)
+            self.debug.pump = pump
+        def frame(seconds: float) -> None:
+            self.frame(seconds)
+            if controls is not None and self.active:
+                paused = self.simulation.paused
+                self.menu.frame(controls, self.sources, self.abandon, self.actor_id)
+                if self.debug and paused != self.simulation.paused:
+                    self.debug.status("game pause")
+            if smoke:
+                smoke(seconds)
+        return frame

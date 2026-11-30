@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="119" height="61" viewBox="0 0 119 61">
+  <title>Jeans • continuous waistband, fly and front pocket</title>
+  <path fill="#859091" d="M12 9Q35 4 56 9L95 8L104 12L105 27L99 28L89 25L79 27L74 32L66 36L61 45L55 46L57 37L48 32L39 29L32 23L23 26L15 29L10 27Z"/>
+  <path fill="#54626d" d="M13 14Q32 10 52 14L64 18L81 16L95 13L103 13L103 17L81 20L70 23L66 34L60 40L60 34L62 27L55 24L47 22L43 19L29 20L22 22L12 25Z"/>
+  <path fill="#323d4a" d="M11 10Q37 4 60 11L77 12L102 9L103 14L77 17L65 19L47 15L27 16L11 19ZM63 27L68 22L70 22L67 32L61 38L57 45L56 43L61 32Z"/>
+  <path fill="none" stroke="#323d4a" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" d="M15 18Q19 26 30 27L37 25M74 21Q73 32 62 39"/>
+  <path fill="none" stroke="#d3bd98" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round" d="M15 16Q40 10 59 15L67 17L100 12M18 20Q22 26 30 25M70 22Q71 30 64 35"/>
+  <path fill="#acafa4" d="M18 27L27 24L33 24L29 26L23 27ZM75 26L90 20L96 20L91 22L81 26Z"/>
+  <path fill="#666b6b" stroke="#20191c" stroke-width="0.8" stroke-linejoin="round" stroke-linecap="round" d="M28 9L32 9L31 18L27 18ZM87 11L90 11L90 17L87 18Z"/>
+  <circle cx="66.00" cy="16.00" r="0.95" fill="#c8b497"/>
+</svg>

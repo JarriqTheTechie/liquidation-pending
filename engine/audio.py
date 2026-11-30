@@ -1,4 +1,4 @@
-"""WAV playback on independent named SDL streams."""
+"""WAV playback on independently mixed SDL streams sharing one session device."""
 
 from __future__ import annotations
 
@@ -161,6 +161,7 @@ class Audio:
     def __init__(self) -> None:
         self._assets: AssetDirectory | None = None
         self._api: sdl.SDL | None = None
+        self._device = 0
         self.listener: Transform | None = None
         self._camera = Transform()
         self._spatial: dict[SpatialVoice, _SpatialPlayback] = {}
@@ -191,10 +192,20 @@ class Audio:
             raise ValueError("Pass a bus obtained from this Audio instance")
         return bus
 
-    def _open(self, assets: AssetDirectory) -> None:
+    def _open(self, assets: AssetDirectory, *, unavailable: RuntimeError | None = None) -> None:
         with self._session:
             if self._assets is not None:
                 raise RuntimeError("Audio is already attached to a window")
+            if unavailable is None:
+                api = sdl.load()
+                try:
+                    device = api.SDL_OpenAudioDevice(_DEFAULT_PLAYBACK_DEVICE, None)
+                except RuntimeError as error:
+                    unavailable = error
+                else:
+                    self._api, self._device = api, device
+            if unavailable is not None:
+                warn(f"Audio playback unavailable for this session: {unavailable}", RuntimeWarning, stacklevel=2)
             self._assets = assets
             self._closing = False
 
@@ -228,8 +239,10 @@ class Audio:
             if self._assets is None:
                 raise RuntimeError("Pass this Audio instance to engine.run() before playing sounds")
             path = self._assets._path(filename)
-            api = self._api or sdl.load()
-            self._api = api
+            voice = SpatialVoice(self, source, min_distance, max_distance, volume, bus=bus)
+            api = self._api
+            if api is None:
+                return voice
             clip = self._decode(api, path)
             format_id = 0x8010 if sys.byteorder == "little" else 0x9010
             if path not in self._mono:
@@ -242,10 +255,9 @@ class Audio:
                     api.SDL_free(data)
             if not self._mono[path]:
                 raise ValueError("Cannot spatialize an empty sound")
-            voice = SpatialVoice(self, source, min_distance, max_distance, volume, bus=bus)
             with self._changed, ExitStack() as pending:
-                stream = api.SDL_OpenAudioDeviceStream(_DEFAULT_PLAYBACK_DEVICE,
-                            sdl.AudioSpec(format_id, 2, clip.spec.freq), None, None)
+                stereo = sdl.AudioSpec(format_id, 2, clip.spec.freq)
+                stream = api.SDL_CreateAudioStream(stereo, stereo)
                 pending.callback(api.SDL_DestroyAudioStream, stream)
                 api.SDL_SetAudioStreamGain(stream, voice._bus._gain)
                 state = _SpatialPlayback(stream, self._mono[path], clip.spec.freq, loop)
@@ -253,7 +265,7 @@ class Audio:
                 pending.callback(self._spatial.pop, voice)
                 self._snapshot()
                 self._feed(api, voice, state)
-                api.SDL_ResumeAudioStreamDevice(stream)
+                api.SDL_BindAudioStream(self._device, stream)
                 self._start_worker(api)
                 pending.pop_all()
             return voice
@@ -291,8 +303,9 @@ class Audio:
                 raise RuntimeError("Pass this Audio instance to engine.run() before playing sounds")
             mix = self._resolve_bus(bus)
             path = self._assets._path(filename)
-            api = self._api or sdl.load()
-            self._api = api
+            api = self._api
+            if api is None:
+                return
             clip = self._decode(api, path)
             block = clip.data
             if loop:
@@ -302,13 +315,13 @@ class Audio:
                 copies = max(1, (clip.low_water + len(block) - 1) // len(block))
                 block *= copies
             with self._changed, ExitStack() as pending:
-                stream = api.SDL_OpenAudioDeviceStream(_DEFAULT_PLAYBACK_DEVICE, clip.spec, None, None)
+                stream = api.SDL_CreateAudioStream(clip.spec, clip.spec)
                 pending.callback(api.SDL_DestroyAudioStream, stream)
                 api.SDL_SetAudioStreamGain(stream, mix._gain)
                 api.SDL_PutAudioStreamData(stream, c.cast(c.c_char_p(block), c.c_void_p), len(block))
                 if not loop:
                     api.SDL_FlushAudioStream(stream)
-                api.SDL_ResumeAudioStreamDevice(stream)
+                api.SDL_BindAudioStream(self._device, stream)
                 self._start_worker(api)
                 old = self._voices.get(channel)
                 self._voices[channel] = _Voice(stream, clip, block if loop else None, mix)
@@ -375,6 +388,9 @@ class Audio:
                 self.stop(channel=name)
             for handle in tuple(self._spatial):
                 handle.stop()
+            if self._api is not None:
+                self._api.SDL_CloseAudioDevice(self._device)
+                self._device = 0
             self._mono.clear()
             self._clips.clear()
             self._assets = self._api = None

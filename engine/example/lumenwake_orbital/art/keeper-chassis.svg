@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="76" viewBox="0 0 72 76">
+<g id="clockwork-coat">
+<path d="M17 3L48 0 64 14 62 51 45 73 20 65 8 47 4 21Z" fill="#152a3c"/>
+<path d="M9 22L26 13L60 14L55 42L45 51L16 48Z" fill="#2d6470"/>
+<path d="M17 12L48 4L64 16L57 29L17 28L8 23Z" fill="#c59361"/>
+<path d="M18 16L45 9L59 17L50 21L22 22Z" fill="#f6d69a"/>
+<path d="M14 33H53L41 47H25Z" fill="#193f50"/>
+<path d="M14 50H53L48 58L21 59Z" fill="#cd935d"/>
+<path d="M24 61H46L42 69L25 65Z" fill="#38535b"/>
+<path d="M16 34L29 43L44 33 M21 35L30 39L39 34" fill="none" stroke="#dcb980" stroke-width="1.8"/>
+<path d="M 50 25 l 4 6 -4 6 -4 -6 Z" fill="#abecd1"/>
+</g>
+</svg>

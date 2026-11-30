@@ -1,0 +1,81 @@
+.app .appbar {
+  -webkit-app-region: drag;
+  user-select: none;
+  padding-right: 55px;
+}
+.appbar .grow {
+  min-width: 24px;
+}
+.appbar button,
+.appbar input,
+.appbar select,
+.appbar nav,
+.appbar .popover,
+.appbar .splitbtn {
+  -webkit-app-region: no-drag;
+}
+.window-menu.iconbtn {
+  position: fixed;
+  z-index: 70;
+  right: 10px;
+  top: 13px;
+  width: 32px;
+  height: 32px;
+  -webkit-app-region: no-drag;
+}
+.window-edge {
+  position: fixed;
+  z-index: 80;
+  touch-action: none;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+.edge-n,
+.edge-s {
+  left: 7px;
+  right: 7px;
+  height: 4px;
+  cursor: ns-resize;
+}
+.edge-e,
+.edge-w {
+  top: 7px;
+  bottom: 7px;
+  width: 4px;
+  cursor: ew-resize;
+}
+.edge-n,
+.edge-nw,
+.edge-ne {
+  top: 0;
+}
+.edge-s,
+.edge-sw,
+.edge-se {
+  bottom: 0;
+}
+.edge-e,
+.edge-ne,
+.edge-se {
+  right: 0;
+}
+.edge-w,
+.edge-nw,
+.edge-sw {
+  left: 0;
+}
+.edge-ne,
+.edge-nw,
+.edge-se,
+.edge-sw {
+  width: 7px;
+  height: 7px;
+}
+.edge-nw,
+.edge-se {
+  cursor: nwse-resize;
+}
+.edge-ne,
+.edge-sw {
+  cursor: nesw-resize;
+}

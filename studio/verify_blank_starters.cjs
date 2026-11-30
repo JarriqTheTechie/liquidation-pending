@@ -1,0 +1,138 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+const { _electron } = require("playwright-core");
+const { tab } = require("./verify_navigation.cjs");
+
+const executablePath = process.argv[2] ? path.resolve(process.argv[2]) :
+  path.join(__dirname, "../dist/Liquidation-Studio-Windows-x64/Liquidation Studio.exe");
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const invoke = (page, command, payload) =>
+  page.evaluate(([cmd, data]) => window.studio.invoke(cmd, data), [command, payload]);
+const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
+const roomBlank = {
+  bellhop: {objects: ["goal", "solid", "spawn"], runner: "Bellhop"},
+  depot: {objects: ["spawn"], runner: "Depot"},
+  sideview: {objects: ["solid", "spawn"], runner: "Sideview"},
+  'sideview-action': {objects: ["arrival", "solid", "spawn"], runner: "Sideview"},
+  platformfighter: {objects: ["arrival", "solid", "spawn"]},
+};
+
+function verifyGame(destination, runner, env, match) {
+  const python = path.join(destination, "runtime", "python.exe");
+  const options = { env, encoding: "utf8", windowsHide: true, timeout: 45000 };
+  const boot = spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/c", "Launch.cmd", "--smoke", "--mute"],
+    {...options, cwd: destination});
+  assert.equal(boot.status, 0, boot.stderr || boot.error?.message);
+  if (match) {
+    const training = spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/c", "Launch.cmd", "--smoke", "--mute",
+      "--match", match, "--mode", "training"], {...options, cwd: destination});
+    assert.equal(training.status, 0, training.stderr || training.error?.message);
+  }
+  if (!runner) return;
+  const movement = spawnSync(python, ["-B", "-c", `
+import engine
+from engine.input import Key
+from main import ${runner}
+
+game = ${runner}()
+controller = game.game.controller if hasattr(game, "game") else game.controller
+before = controller.position
+frame = engine.InputFrame(held=frozenset({Key.RIGHT}))
+engine.run_headless(scene=game.manager, controls=game.controls, ticks=15, inputs=lambda _: frame)
+assert controller.position.x > before.x, "The player could not move in the blank room."
+`], {...options, cwd: path.join(destination, "game")});
+  assert.equal(movement.status, 0, movement.stderr || movement.error?.message);
+}
+
+async function main() {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "studio-blank-starters-"));
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const app = await _electron.launch({
+    executablePath, env, args: ["--user-data-dir=" + path.join(work, "profile")], timeout: 45000,
+  });
+  let passed = false;
+  try {
+    await app.evaluate(({ dialog }, folder) => {
+      const path = process.mainModule.require("node:path");
+      let exportIndex = 0;
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(folder, "export-" + ++exportIndex) });
+    }, work);
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(20000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const {starters} = await invoke(page, "home");
+    assert.deepEqual(starters.map(genre => genre.id).sort(), [...Object.keys(roomBlank), "adventure"].sort());
+    for (const genre of starters) {
+      assert.deepEqual(genre.modes, ["blank", "example"]);
+      const configurations = (genre.fighterRules ?? [null]).flatMap(variant =>
+        genre.modes.map(mode => ({mode, grounded: variant?.id === "grounded"})));
+      for (const {mode, grounded} of configurations) {
+        const blank = mode === "blank";
+        const continuous = genre.format === "continuous";
+        await tab(page, "New").click();
+        await button(page, blank ? `Blank ${genre.category.toLowerCase()} project` : genre.createLabel).click();
+        const name = `${genre.id} ${grounded ? "grounded " : ""}${mode}`;
+        if (grounded) await page.getByLabel("Fighter rules", {exact: true}).selectOption("grounded");
+        await page.getByLabel("Project name", { exact: true }).fill(name);
+        assert.equal(await page.getByLabel("Start with", { exact: true }).inputValue(), mode);
+        await button(page, "Choose folder").click();
+        await page.getByLabel(continuous ? "Adventure world map" : "Room canvas").waitFor();
+        const root = path.join(work, name);
+        const config = read(path.join(root, "game.json"));
+        assert.equal(config.starter, genre.id);
+        assert.equal(!!config.blank, blank);
+        if (grounded) {
+          assert.equal(config.fighterRules, "grounded");
+          const {combat} = read(path.join(root, "story.json"));
+          assert.equal(Object.values(combat.encounters)[0].style, "grounded");
+          assert.equal(combat.matches.solo.roundsToWin, 2);
+        }
+        if (continuous) {
+          const campaign = read(path.join(root, config.adventure));
+          assert.equal(campaign.districts.length === 1, blank);
+          assert.equal(campaign.missions.length === 0, blank);
+        } else if (blank) {
+          assert.equal(config.levels.length, 1);
+          const level = read(path.join(root, config.levels[0].path));
+          assert.equal(level.id, config.startLevel);
+          assert.deepEqual(level.objects.map(item => item.kind).sort(), roomBlank[genre.id].objects);
+          if (genre.id === "sideview") {
+            const story = read(path.join(root, "story.json"));
+            assert.deepEqual(story.conversations, {});
+            assert.deepEqual(story.sequences, {});
+          }
+        }
+        assert.equal((await invoke(page, "validate")).valid, true);
+        await button(page, "Play").click();
+        await page.getByTitle("Stop playtest", { exact: true }).waitFor();
+        await new Promise(resolve => setTimeout(resolve, 750));
+        assert(await page.getByTitle("Stop playtest", { exact: true }).isVisible(), `${name} playtest exited`);
+        await button(page, "Stop").click();
+        await button(page, "Play").waitFor();
+        const destination = path.dirname(await invoke(page, "exportProject"));
+        verifyGame(destination, blank ? roomBlank[genre.id]?.runner : undefined,
+          { ...env, STUDIO_RULE_SAVE_DIR: path.join(work, "saves-" + name) }, grounded ? "training" : undefined);
+        console.log(`Passed ${name} creation, validation, native playtest and Windows export.`);
+        await page.getByTitle("Project browser", { exact: true }).click();
+      }
+    }
+    assert.deepEqual(errors, []);
+    passed = true;
+  } finally {
+    await app.close();
+    if (passed && path.dirname(fs.realpathSync(work)) === fs.realpathSync(os.tmpdir()))
+      fs.rmSync(work, { recursive: true, maxRetries: 3 });
+    else console.log("Verification workspace:", work);
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

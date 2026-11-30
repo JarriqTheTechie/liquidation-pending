@@ -1,0 +1,70 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='32' height='47' viewBox='0 0 32 47' stroke-linecap='round' stroke-linejoin='round'>
+<title>Ben, former bank colleague</title>
+<desc>Ben steps forward in a honey-coloured linen jacket, one palm turned up in greeting. Sunlight catches his swept hair and the rims of his spectacles.</desc>
+<defs>
+<linearGradient id='linen' x1='0%' y1='85%' x2='91%' y2='8%'><stop stop-color='#ab7049'/><stop offset='.49' stop-color='#dca667'/><stop offset='1' stop-color='#ffda99'/></linearGradient>
+<linearGradient id='umber' x1='9%' y1='80%' x2='96%' y2='12%'><stop stop-color='#87462e'/><stop offset='.51' stop-color='#af5f36'/><stop offset='1' stop-color='#dc8c4c'/></linearGradient>
+<linearGradient id='worsted' x1='0%' y1='80%' x2='90%' y2='20%'><stop stop-color='#243540'/><stop offset='1' stop-color='#51636a'/></linearGradient>
+</defs>
+<g id='trousers'>
+<path d='M11.1 28.9l7.2.6-.2 4.6c-.3 2.3-1.7 3.8-3.1 5.2l-2.2 3.6-4.3-1.5 2.8-6.1z' fill='#35454c' stroke='#162432' stroke-width='.85'/>
+<path d='M12 32.2l4.9 1-4.1 3.3-2.7 4.6 2.2-6.2z' fill='#23323d'/>
+<path d='M14.4 29.7l7.1-1.1c.2 2.7-.4 5.3-1 7.2l2.3 6.6c-.8 1-2.9 1.8-4.6 1.4l-3.6-8.1-1.3-2.6' fill='url(#worsted)' stroke='#172633' stroke-width='.86'/>
+<path d='M20.8 31.8l-1.6 4.1 2.5 6.2-1.2.3-2.5-6.7z' fill='#718084'/><path d='M14.6 32.3q1.7.3 2.6-.2l-2.3 1.2zm3.1 4.4 1.9 1.1-1.3-.3z' fill='#293944'/>
+</g>
+<g id='oxfords' stroke='#192432' stroke-width='.76'>
+<path d='M9 40.7q1.4.9 3.8.9l1.1 1.3c1.1.3 1.5 1.2.7 1.8-1.4 1-5.5.1-7-1.1-.4-.7.3-2.3 1.4-2.9z' fill='#493731'/>
+<path d='M18.1 43q2.1.3 4.3-1c1.1-.3 3 .1 3.4 1.2.7 1.7-1.7 2.6-3.7 2.9l-3.2.2c-1-.6-1.1-2-.8-3.3z' fill='#553c32'/>
+<path d='M8 43q2.6 1.6 6.1 1.3m4.4 1.1q4.1.4 7-1.5' fill='none' stroke-width='.38'/><path d='M21.7 43.2q1.6-.9 2.7-.1l-2.4.5zM9.3 41.8l1.7.8-1.8-.3z' fill='#c69870' stroke='none'/>
+</g>
+<g id='far-arm-and-open-hand'>
+<path d='M20.7 16.4c3.7-.1 4.1 4.1 4.7 5.6l1.4-.2 1 3.4c-1.5 1.5-3.4 2.1-4.6 1.2-1.8-1.5-2.6-4.6-3.3-7z' fill='url(#linen)' stroke='#1e2a31' stroke-width='.83'/>
+<path d='M24.7 22.5l1.7-1.1 1.6 3-1.4.9z' fill='#ffedcf' stroke='#313338' stroke-width='.42'/>
+<path d='M26.1 22.4c-.1-.9-.7-1.2-.9-1.9-.2-.9.6-1 1.1-.5l1 1.1 1.7-.6c1.2-.5 1.6.3.9.9.9-.2 1.3.5.6 1.1-.6.9-1.9 1.7-3.4 1.6z' fill='url(#umber)' stroke='#272632' stroke-width='.57'/>
+<path d='M27.9 22.2l2-1m-1.3 1.8 1.5-.8' fill='none' stroke='#88442c' stroke-width='.32'/>
+</g>
+<g id='shirt-and-silk-tie'>
+<path d='M11.9 16.7l3.4-2.5 5.4-.6 2.1 3.8-1.2 12.9q-4.7 1.8-9.2.3z' fill='#fff4d9' stroke='#202b34' stroke-width='.78'/>
+<path d='M13.2 19l4.5.6.7 6.6-2 3.2-3.1.2zm7.3.8 1.4-2.8-.1 8.4-1.2 1.2z' fill='#c4d1bd'/>
+<path d='M17.4 17.8l3.3-.4-.7 2.3.9 5.6-1.4 2.4-1.7-1.8.9-6.2z' fill='#007c7d' stroke='#20313b' stroke-width='.42'/>
+<path d='M19.2 20.5l.7-.3.2 1.2-1 .5zm-.4 4.2 1.6-.9.2.9-1.8.9z' fill='#35b6aa'/>
+<path d='M13.9 15.6l4.9 2.2-2.1 2.7-4-3.2zm5 2.1 1.5-3.3 1.5 2.6-1.2 2.1z' fill='#fff9e9' stroke='#686860' stroke-width='.38'/>
+<path d='M13.5 29.5q4.6.4 8.2-1l-.1 1.8q-4.2 1.5-8.2.8z' fill='#543f33'/><path d='M18.3 29.7l1.7-.2.1.9-1.7.3z' fill='none' stroke='#e4b96b' stroke-width='.34'/>
+</g>
+<g id='linen-jacket'>
+<path d='M13.5 15.4c-1.9.2-4.8 1-6.3 2.4-1.3 1.4-.1 4.2.7 6.4l-.7 7.2c1.1 1.5 5.5 2.3 7.6 1.5 2.2-.8 3.2-4.3 3.1-6.5-.2-3.8-2.4-8.4-4.4-11z' fill='url(#linen)' stroke='#1c2933' stroke-width='.83'/>
+<path d='M21.4 15.6c1.7.6 2.3 2.1 2.5 4.8l-.7 5.5.7 4.5c-.6 1-2.2 1.5-3.6 1.5.5-2.5.8-4.9.8-7.2.1-3.1.4-6.1.3-9.1z' fill='url(#linen)' stroke='#202c34' stroke-width='.7'/>
+<path d='M8.6 19.8l2 .4-1.1 6.2-.1 3.6 4.1 1.3 2.5-.3c-2 2.6-6.1 1.3-8.4.2z' fill='#b77d50'/>
+<path d='M12.9 15.5l-2 2.2 2.2 1.2-1.5 1.2c2.8 2.2 4.4 4.5 6 7.6-.6-4.3-2.6-9.5-4.7-12.2z' fill='#f1c481' stroke='#67503f' stroke-width='.48'/>
+<path d='M21.5 16.2l1.7 2.2-1.1 1.1.9.8-1.9 4.5z' fill='#ffe0a1' stroke='#78614a' stroke-width='.4'/>
+<path d='M9.7 26.8l4 .6-.2 1.1-4-.7z' fill='#cf955e' stroke='#614b3e' stroke-width='.4'/>
+<path d='M12.8 16.5l-.8 1.1 1.6.8-1.1-1zm.1 4 1.2.7 2.1 3.1zM10 27l3.2.5-.2.3zM22 17.3l.8 1-.5.3z' fill='#ffdea1'/>
+<circle cx='16.7' cy='27.6' r='.52' fill='#644538'/><circle cx='16.6' cy='27.45' r='.14' fill='#efc085'/>
+</g>
+<g id='near-sleeve-and-hand'>
+<path d='M4.1 26.5c-.7 1.1-1.1 3-.6 4.1.2.5.6.7 1 .5.4.8 1.1.9 1.6.4.7.3 1.2-.1 1.3-1 .6.1 1.1-.4 1-1.1l-.3-1.9-1.2-1.2z' fill='url(#umber)' stroke='#242731' stroke-width='.68'/>
+<path d='M4.3 29.6l.2 1.4m1.3-1.4.3 1.7m.8-2.8q.7.3.6 1.5' fill='none' stroke='#653d31' stroke-width='.34'/>
+<path d='M4.1 25.6l4.3 1.1-.5 1.6q-2.2.1-4.3-1.2z' fill='#fff2d3' stroke='#303237' stroke-width='.45'/>
+<path d='M9.4 17.1C6.3 17 5 20.4 4.2 23l-1 3.1c1.1 1 3.1 1.5 5 1.2.6-2 1.2-3.9 2.4-5.8' fill='url(#linen)' stroke='#202b34' stroke-width='.82'/>
+<path d='M4 25.7l1.1-3.4 2-2.5-.8 3.9 1.5.3-2 .5-.2 1.7z' fill='#bd8354'/><path d='M7 18.8q1.2-1.2 2.4-1l-.6.6zm-2.5 7 2.9.7-.2.3z' fill='#f9d599'/>
+</g>
+<g id='neck-and-face'>
+<path d='M14.4 12.4l5.4.1.2 3.1-1.6 1.9q-2.8-.3-4.6-2.3z' fill='#955332' stroke='#272a32' stroke-width='.62'/>
+<path d='M11.5 6.5c1-3.2 5.2-4.5 8.6-3.7 2.7.7 4.1 3.2 3.9 5.9l-.1 1.5c.1.7 1 1.2.6 1.8l-.7.5c-.4 2.6-2 3.9-4.3 4-2.7.1-4.9-1.2-6.6-3.1-1.4.2-2.7-.7-3-2.1-.4-1.1 0-2.2.9-2.5z' fill='url(#umber)' stroke='#222733' stroke-width='.84'/>
+<path d='M12.8 11.3q.8 3.7 4 4.3-1.1-1.7-1.1-3.1zm7.8 4.5q2-.9 2.5-2.4l-1.3 1.2z' fill='#935032'/>
+<path d='M10.8 10.7q.8-.8 1.4.8l-.9-.2.2.7' fill='none' stroke='#743c2d' stroke-width='.44'/>
+<path d='M20.5 10.4q.1 1.1.8 1.7l-.9.4' fill='none' stroke='#7f432e' stroke-width='.42'/><path d='M21.1 11.5l.7.6-.6.1zM22 6.2l1 .6.1 1.2-.5-.8z' fill='#edaa69'/>
+<path d='M17.5 13.3q2.2 1.1 5-.5c-.7 1.4-2.1 2-3.3 1.7-.8-.2-1.3-.6-1.7-1.2z' fill='#502e2b'/><path d='M18.2 13.7q1.9.5 3.7-.5-1.5 1.5-3.7.5z' fill='#fff0ce'/>
+</g>
+<g id='side-part'>
+<path d='M10.8 9.5c-1.5-.8-1.8-2.6-1.5-3.9-.8.1-1.2-.3-1.2-.3l1.4-1.1c.1-1.8 1.7-2.7 3.5-2.8 1.4-1.3 3.4-.9 4.7-.7 2.6-.5 5.1.3 6 2 .6 1.2 0 2.4-1.2 2.9-1-.1-1.5-.5-2.3-.9-1 .9-3 1.5-5.3 1.5-.9.7-1.2 1.9-1.3 3l-.4 1.3-.9-.2c-.2-.9-.8-1.1-1.5-.8z' fill='#312d32' stroke='#192530' stroke-width='.8'/>
+<path d='M10.1 5.4q1.5-3.1 5.2-3.3-2.4.8-3.1 1.9l1.9-.9-1.5 1.4zm4.2-1.1c2.8-.9 4.7-3.3 7.5-1.8-2.8-.3-4.2 2-7.5 1.8z' fill='#58504a'/>
+<path d='M16.9 2.8q2.9-2.1 4.9-.9-1.9-.5-4.9.9zm-6 4.9 1.2-1.8-.7 2.2z' fill='#817062'/>
+</g>
+<g id='eyes-and-spectacles'>
+<path d='M15 8.3q1.8-1.7 3.9-.5l-.4.4q-1.9-.6-3.5.1zm6.4-.8q1.2-1 2.1-.1l.1.5-2.2.1z' fill='#3f2d2c'/>
+<ellipse cx='17.6' cy='10.2' rx='.65' ry='.92' fill='#20252b'/><ellipse cx='22.7' cy='9.6' rx='.49' ry='.78' fill='#20252b'/>
+<path d='M12 9.6l2.5.3m.1-.9c1-.7 3.7-.9 4.9-.3l-.1 1.7c-.1 1.2-1 1.8-2.2 1.8-1.6.1-2.6-.6-2.7-1.9zm5 .4q.7-.8 1.5-.3m0-1.1c.7-.5 2.3-.7 3.3-.4l-.1 1.5c-.1 1.1-.6 1.8-1.6 1.8-1.1 0-1.6-.6-1.7-1.5z' fill='none' stroke='#172735' stroke-width='.65'/>
+<path d='M15 9.1l2.3-.4m4.3-.5 1.5-.3' fill='none' stroke='#edc383' stroke-width='.24'/><circle cx='17.8' cy='9.9' r='.17' fill='#fff6dc'/><circle cx='22.8' cy='9.35' r='.14' fill='#fff6dc'/>
+</g>
+</svg>

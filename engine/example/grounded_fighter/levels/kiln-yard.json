@@ -1,0 +1,770 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "kiln-yard",
+  "name": "Kiln Yard",
+  "width": 640,
+  "height": 360,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 216,
+      "y": 269
+    },
+    {
+      "id": "east",
+      "kind": "arrival",
+      "x": 424,
+      "y": 269
+    },
+    {
+      "id": "floor",
+      "kind": "solid",
+      "x": 0,
+      "y": 304,
+      "width": 640,
+      "height": 56
+    }
+  ],
+  "world2d": {
+    "transforms": [
+      {
+        "position": {
+          "x": 320,
+          "y": 180
+        }
+      },
+      {
+        "position": {
+          "x": 216,
+          "y": 269
+        }
+      },
+      {
+        "position": {
+          "x": 424,
+          "y": 269
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "kiln-terrace",
+        "transform": 0,
+        "texture": "art/kiln-yard.png",
+        "size": {
+          "x": 640,
+          "y": 360
+        },
+        "sampling": "linear",
+        "layer": -20
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "transform": 1,
+        "texture": "art/tess.png",
+        "size": {
+          "x": 128,
+          "y": 128
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.6015625
+        },
+        "sampling": "linear",
+        "layer": 4,
+        "initial_clip": "idle",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        "clips": {
+          "idle": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.34
+              },
+              {
+                "region": {
+                  "x": 256,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.3
+              }
+            ]
+          },
+          "walk": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 512,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 768,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.08
+              },
+              {
+                "region": {
+                  "x": 1024,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.1
+              },
+              {
+                "region": {
+                  "x": 768,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.08
+              }
+            ]
+          },
+          "jump": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 768,
+                  "y": 256,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.16
+              },
+              {
+                "region": {
+                  "x": 1024,
+                  "y": 512,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.19
+              }
+            ]
+          },
+          "dash": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 1280,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "evade": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 1280,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "crouch": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 256,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "guard": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 256,
+                  "y": 256,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "crouch-guard": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 512,
+                  "y": 256,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "hit": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 1024,
+                  "y": 256,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "defeat": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 1280,
+                  "y": 256,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "palm": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 512,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 256,
+                  "y": 512,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 512,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "uppercut": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 512,
+                  "y": 512,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 512,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "sweep": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 256,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 768,
+                  "y": 512,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 1024,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "air-heel": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 768,
+                  "y": 256,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 1024,
+                  "y": 512,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 768,
+                  "y": 256,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "throw": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 512,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 1280,
+                  "y": 512,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 512,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "shot": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 256,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 512,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "stoke": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 768,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 1024,
+                  "y": 768,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          }
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "bram",
+        "transform": 2,
+        "texture": "art/bram.png",
+        "size": {
+          "x": 128,
+          "y": 128
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.6015625
+        },
+        "sampling": "linear",
+        "layer": 4,
+        "initial_clip": "idle",
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        "clips": {
+          "idle": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "walk": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 256,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "jump": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 1024,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "dash": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 256,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "evade": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 1280,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "crouch": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 512,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "guard": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "crouch-guard": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 512,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "hit": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 1280,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "defeat": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 1280,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "strike": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 768,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 1280,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "low": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 512,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          },
+          "air": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 1024,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 768,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 1024,
+                  "y": 0,
+                  "width": 256,
+                  "height": 256
+                },
+                "seconds": 0.12
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

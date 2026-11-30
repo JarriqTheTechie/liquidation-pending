@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="46" height="23" viewBox="0 0 46 23">
+<g id="boot">
+<path d="M5 1H18L23 9L36 9L44 14L45 20H1L1 14Z" fill="#172d40"/>
+<path d="M6 5H16L20 12L34 12L40 16H4Z" fill="#e4b878"/>
+<path d="M4 17H42V20H2Z" fill="#427680"/>
+<path d="M20 14H33" fill="none" stroke="#ffe3aa" stroke-width="1.4"/>
+</g>
+</svg>
