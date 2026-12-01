@@ -26,6 +26,7 @@ import {
 import { EventCatalog, RuleState, RuleTemplates } from "./RuleLibrary";
 import { Scenarios } from "./RuleScenarios";
 import { RuleDebugger } from "./RuleDebugger";
+import type {StoryUse} from "./StoryRemoval";
 import {
   describeAction,
   describeCondition,
@@ -37,6 +38,7 @@ import {
 
   ruleSummary,
   type Problem,
+  type Condition,
   type RuleDocument,
   type RuleDraft,
   type RuleRow,
@@ -673,6 +675,31 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
     setDependency(!t.ruleId && !!t.source);
     setSection("Event sheet");
   }
+  function variableUses(id:string):StoryUse[] {
+    const uses:StoryUse[]=[];
+    function reads(condition:Condition):boolean {
+      return [condition.left,condition.right].some(value=>value?.kind==="variable"&&value.key===id)||
+        condition.conditions?.some(reads)===true;
+    }
+    for(const row of draft?.scenarios??[]) {
+      const variables=row.given?.variables;
+      if ((variables!=null&&typeof variables==="object"&&Object.hasOwn(variables,id))||row.then?.some(reads))
+        uses.push({label:"Scenario "+(row.name||row.id),open:()=>{selectScenario(row.id);setSection("Scenarios");}});
+    }
+    const story=p.project.story;
+    for(const [roomId, room] of Object.entries(story?.rooms??{}))
+      for(const interaction of room.interactions??[])
+        if(interaction.flag===id) uses.push({label:"Interaction "+(interaction.label||interaction.id)+" in "+roomId});
+    for(const [name, conversation] of Object.entries(story?.conversations??{}))
+      for(const node of Object.values(conversation.nodes))
+        for(const choice of node.choices??[])
+          if(choice.flag===id) uses.push({label:"Conversation "+name+" · "+choice.text});
+    for(const [name, encounter] of Object.entries(story?.combat?.encounters??{}))
+      if(encounter.winFlag===id||encounter.lossFlag===id) uses.push({label:"Encounter "+(encounter.name||name)});
+    for(const preset of p.project.storyPresets??[])
+      if(Object.hasOwn(preset.flags,id)) uses.push({label:"Playtest preset "+preset.name});
+    return uses;
+  }
   const lastProblemRequest=useRef(0);
   useEffect(()=>{
     if(!p.visible||!draft||!p.problemRequest||p.problemRequest.nonce===lastProblemRequest.current)return;
@@ -855,7 +882,8 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
           ) : section === "State" ? (
             <RuleState purpose={p.location.statePurpose} setPurpose={v=>navigate("statePurpose",v)}
               ctx={ctx}
-              select={(id) => jump({ ruleId: id })}
+              select={(id) => {jump({ ruleId: id });setSection("Event sheet");}}
+              variableUses={variableUses}
               change={(rules) => edit({ ...draft, rules })}
             />
           ) : section === "Templates" ? (

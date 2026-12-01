@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { uid, type Level } from "./data";
 import { Num } from "./Num";
 import { ChoiceField } from "./StoryRoom";
+import {interactionUses, RemoveStoryRecord} from "./StoryRemoval";
 import type { Cue, CueKind, Story } from "./storyData";
 
 const kinds:Record<CueKind,string> = {
@@ -10,10 +11,13 @@ const kinds:Record<CueKind,string> = {
 };
 const timed = new Set<CueKind>(["wait","camera","light","weather","gust","shake","fade","move"]);
 
-export function StorySequences({story,documents,sounds,importSound,change}:{
+export function StorySequences({story,documents,sounds,importSound,change,sequenceRequest,openInteraction}:{
   story:Story; documents:Record<string,Level>; sounds:string[]; importSound:()=>Promise<string|undefined>; change:(edit:(draft:Story)=>void)=>void;
+  sequenceRequest?:{id:string;nonce:number};
+  openInteraction?:(room:string,id:string)=>void;
 }) {
   const [selected,setSelected] = useState("");
+  useEffect(()=>{if(sequenceRequest)setSelected(sequenceRequest.id);},[sequenceRequest]);
   const [name,setName] = useState("");
   const [importing,setImporting] = useState(false);
   const ids=Object.keys(story.sequences);
@@ -59,8 +63,8 @@ export function StorySequences({story,documents,sounds,importSound,change}:{
       <ChoiceField label="Sequence" value={id} options={ids} change={setSelected} empty={ids.length?undefined:"No sequences"}/>
       <label className="field">New sequence name<input value={name} onChange={event=>setName(event.target.value)}/></label>
       <button onClick={add}>Add sequence</button>
-      {sequence&&<button disabled={!!linkedRooms.length} title={linkedRooms.length?"Remove its interaction links first":undefined}
-        onClick={()=>change(draft=>{delete draft.sequences[id];})}>Remove sequence</button>}
+      {sequence&&<RemoveStoryRecord label="Remove sequence" uses={interactionUses(story,"sequence",id,openInteraction)}
+        remove={()=>change(draft=>{delete draft.sequences[id];})}/>}
     </div>
     {sequence && <div className="story-stack story-ordered">
       <button onClick={()=>change(draft=>{draft.sequences[id].push(cueOf("wait"));})}>Add cue</button>

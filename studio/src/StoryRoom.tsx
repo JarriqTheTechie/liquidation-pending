@@ -6,6 +6,8 @@ import {RoomPaths, ShootingMarkers} from "./RoomPaths";
 import {placementHint, type Placement} from "./scenePaths";
 import type {SceneSelection} from "./scenePaths";
 import type { Camera, Frame, Interaction, RGB, Scenery, Story, StoryRoom as Room, Weather } from "./storyData";
+import {namesUsed, type RuleDocument} from "./ruleData";
+import {RemoveStoryRecord, ruleUses, sequenceUses} from "./StoryRemoval";
 
 export function ChoiceField({label,value,options,change,empty}: {
   label:string; value:string; options:string[]; change:(value:string)=>void; empty?:string;
@@ -69,11 +71,12 @@ export function storyEntities(doc:Level, player?:string) {
   return doc.world2d.entities.flatMap(entity=>entity.name && entity.name!==player && ["sprite","rig"].includes(entity.kind) ? [entity.name] : []);
 }
 
-export function StoryRoom({doc,story,player,flags,change,placement,onPlace,starter,preview,onPreview,selected,onSelect}: {
+export function StoryRoom({doc,story,player,flags,change,placement,onPlace,starter,preview,onPreview,selected,onSelect,rules,openRule,openSequence}: {
   doc:Level; story:Story; player?:string; change:(action:(draft:Room)=>void)=>void;
   flags:string[]; placement:Placement|null; onPlace:(mode:Placement|null)=>void;
   starter?:string; preview:string; onPreview:(id:string)=>void;
   selected:SceneSelection;onSelect:(kind:keyof SceneSelection,id:string)=>void;
+  rules?:RuleDocument; openRule?:(id:string)=>void; openSequence?:(id:string)=>void;
 }) {
   const room = story.rooms[doc.id] ?? {};
   const camera = room.camera ?? {mode:"follow"};
@@ -88,12 +91,18 @@ export function StoryRoom({doc,story,player,flags,change,placement,onPlace,start
   function editInteraction(index:number,patch:Partial<Interaction>) {
     change(draft=>Object.assign(draft.interactions![index],patch));
   }
+  function presentationUses(kind:"camera" | "light" | "shake", id:string) {
+    const actionType = kind === "light" ? "light.set" : kind === "shake" ? "prop.shake" : undefined;
+    return [...sequenceUses(story,kind,id,{room:doc.id,openSequence}),...ruleUses(rules,rule=>!!actionType &&
+      [...rule.then,...(rule.else??[])].some(action=>action.type===actionType&&action.target===doc.id+"/"+id),openRule)];
+  }
+  const markerUses = (id: string) => ruleUses(rules, rule => namesUsed(rule).includes(doc.id + "/" + id), openRule);
   return <div className="story-room-fields">
     <CheckField label="Allow jumping in this room" value={room.jump??false} change={jump=>change(draft=>{draft.jump=jump;})} />
     {placement && <div className="story-action-row"><span role="status">{placementHint(placement)}</span><button onClick={()=>onPlace(null)}>Cancel placement</button></div>}
     {(starter==="sideview"||starter==="sideview-action")&&<RoomPaths {...{doc,room,player,change,placement,onPlace,preview,onPreview}}
       selected={selected.crossing} onSelect={id=>onSelect("crossing",id)}/>}
-    {starter==="sideview-action"&&<ShootingMarkers {...{doc,room,change,placement,onPlace,entities,selected,onSelect}}/>}
+    {starter==="sideview-action"&&<ShootingMarkers {...{doc,room,change,placement,onPlace,entities,selected,onSelect}} usesFor={markerUses}/>}
     <TaskDisclosure scope="sideview.scene" name="Camera and shots" defaultOpen>
       <CameraFields camera={camera} doc={doc} change={patch=>change(draft=>{draft.camera={...camera,...patch};})}/>
       <button onClick={()=>change(draft=>{
@@ -108,7 +117,8 @@ export function StoryRoom({doc,story,player,flags,change,placement,onPlace,start
           <Num label="Shot transition (s)" value={shot.duration??0} min={0} max={60} step={0.1} change={duration=>change(draft=>{draft.camera!.shots![index].duration=duration;})} />
         </div>
         <CameraFields camera={shot.camera} doc={doc} change={patch=>change(draft=>Object.assign(draft.camera!.shots![index].camera,patch))}/>
-        <button onClick={()=>change(draft=>{draft.camera!.shots!.splice(index,1);})}>Remove shot zone</button>
+        <RemoveStoryRecord label="Remove shot zone" uses={presentationUses("camera",shot.id)}
+          remove={()=>change(draft=>{draft.camera!.shots!.splice(index,1);})}/>
       </TaskDisclosure>)}
     </TaskDisclosure>
     <TaskDisclosure scope="sideview.scene" name="Lighting" summary={`${lights.length} / 8`}>
@@ -124,7 +134,8 @@ export function StoryRoom({doc,story,player,flags,change,placement,onPlace,start
           <Num label="Light intensity" value={light.intensity??1} min={0} max={1} step={0.05} change={intensity=>change(draft=>{draft.lighting!.lights![index].intensity=intensity;})}/>
         </div>
         <ColorField label="Light color" value={light.color??[1,1,1]} change={color=>change(draft=>{draft.lighting!.lights![index].color=color;})}/>
-        <button onClick={()=>change(draft=>{draft.lighting!.lights!.splice(index,1);})}>Remove light</button>
+        <RemoveStoryRecord label="Remove light" uses={presentationUses("light",light.id)}
+          remove={()=>change(draft=>{draft.lighting!.lights!.splice(index,1);})}/>
       </TaskDisclosure>)}
     </TaskDisclosure>
     <TaskDisclosure scope="sideview.scene" name="Rain and wind">
@@ -138,7 +149,8 @@ export function StoryRoom({doc,story,player,flags,change,placement,onPlace,start
       {room.scenery?.map((item,index)=><TaskDisclosure key={item.entity} scope="sideview.scenery" name={item.entity}>
         <div className="story-fields">{sceneryFields.map(({key,label,min,max,step})=><Num key={key} label={label}
           value={item[key]??(key==="swaySpeed"?0.6:0)} min={min} max={max} step={step} change={value=>change(draft=>{draft.scenery![index][key]=value;})}/>)}</div>
-        <button onClick={()=>change(draft=>{draft.scenery!.splice(index,1);})}>Remove scenery motion</button>
+        <RemoveStoryRecord label="Remove scenery motion" uses={presentationUses("shake",item.entity)}
+          remove={()=>change(draft=>{draft.scenery!.splice(index,1);})}/>
       </TaskDisclosure>)}
     </TaskDisclosure>
     <TaskDisclosure scope="sideview.scene" name="NPCs and inspections" summary={interactions.length} defaultOpen>
@@ -163,7 +175,8 @@ export function StoryRoom({doc,story,player,flags,change,placement,onPlace,start
         {item.flag && <CheckField label="Flag must be set" value={item.value??true} change={value=>editInteraction(index,{value})}/>}
         <div className="story-action-row">
           <button disabled={!!placement} onClick={()=>onPlace({kind:"move-interaction",id:item.id})}>Move marker</button>
-          <button onClick={()=>change(draft=>{draft.interactions!.splice(index,1);delete draft.depth?.interactions?.[item.id];})}>Remove interaction</button>
+          <RemoveStoryRecord label="Remove interaction" uses={markerUses(item.id)}
+            remove={()=>change(draft=>{draft.interactions!.splice(index,1);delete draft.depth?.interactions?.[item.id];})}/>
         </div>
       </TaskDisclosure>)}
     </TaskDisclosure>

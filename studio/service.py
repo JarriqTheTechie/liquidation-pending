@@ -56,6 +56,18 @@ def rule_service(command: str, root: Path, config: dict[str, Any], body: dict[st
 
 def run(command: str, root: Path, args: list[str], body: dict[str, Any] | None = None) -> object:
     root = root.resolve()
+    if command == "declared-artwork":
+        name = Path(args[0]).as_posix().casefold()
+        with (root / "project.toml").open("rb") as handle:
+            files = tomllib.load(handle).get("files", [])
+        return any(Path(item).as_posix().casefold() == name for item in files)
+    if command == "animation-delete-check":
+        with (root / "project.toml").open("rb") as handle:
+            files = {Path(item) for item in tomllib.load(handle).get("files", [])}
+        used = next((name for name in (body or {}).get("removed", []) if Path(name) in files), None)
+        if used is not None:
+            raise ValueError(f"Animation asset is in use by the export manifest: {used}")
+        return True
     if command == "adventure-motion-inspect":
         from engine import AssetDirectory, CutoutRig, validate_animation_controller
         from engine.adventure_data import relative_file
@@ -65,12 +77,29 @@ def run(command: str, root: Path, args: list[str], body: dict[str, Any] | None =
         assets = AssetDirectory(root)
         rig_file = profile.get("rig", "rigs/banker.json" if (root / "rigs/banker.json").is_file() else None)
         graph_file = profile.get("controller", "controllers/banker.json" if (root / "controllers/banker.json").is_file() else None)
+        removed = {Path(name) for name, value in edits.items() if value is None}
+        if removed:
+            with (root / "project.toml").open("rb") as handle:
+                declared = tomllib.load(handle).get("files", [])
+
+            def reference(value: Any) -> Path | None:
+                if isinstance(value, str):
+                    return Path(value) if Path(value) in removed else None
+                if isinstance(value, dict):
+                    return reference(list(value.values()))
+                if isinstance(value, list):
+                    return next((item for row in value if (item := reference(row)) is not None), None)
+                return None
+
+            used = reference([values["data"], rig_file, graph_file, declared])
+            if used is not None:
+                raise ValueError(f"Animation asset is in use: {used}")
         def asset_data(name: str) -> dict[str, Any]:
             relative_file(root,name)
             record = edits[name] if name in edits else json.loads((root/name).read_bytes())
             if not isinstance(record,dict):raise ValueError(f"Expected an asset document for {name}")
             return record
-        rig_files = {p for p in edits if p.startswith("rigs/")}
+        rig_files = {p for p, data in edits.items() if p.startswith("rigs/") and data is not None}
         if rig_file:
             rig_files.add(rig_file)
         if rig_files:
@@ -82,7 +111,7 @@ def run(command: str, root: Path, args: list[str], body: dict[str, Any] | None =
                     CutoutRig(assets, staged.relative_to(root))
                     for part in rig["parts"]:
                         assets.artwork(part["texture"])
-        graph_files = {p for p in edits if p.startswith("controllers/")}
+        graph_files = {p for p, data in edits.items() if p.startswith("controllers/") and data is not None}
         if graph_file:
             graph_files.add(graph_file)
         for name in sorted(graph_files):

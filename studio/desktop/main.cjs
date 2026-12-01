@@ -8,6 +8,7 @@ const { Project, create, listImages, listSounds } = require('./project.cjs');
 const { projectPreviews, serveProjectCover } = require('./project-covers.cjs');
 const { AdventureProject, draftAdventure } = require('./adventure.cjs');
 const { Authoring } = require('./authoring.cjs');
+const { inspectRoomDeletion, deleteRoom } = require('./room-deletion.cjs');
 const { RuleDebugger } = require('./rule-debug.cjs');
 const {controllerPath,validateEdits,draftController} = require('./controllers.cjs');
 const {controllerManager} = require('./controller-settings.cjs');
@@ -591,6 +592,13 @@ async function invoke(command, payload) {
     }
     case 'readLevel':
       return read(p.level(payload.level));
+    case 'inspectRoomDeletion':
+      if (!(p instanceof Project)) throw Error('Open a room-based project.');
+      return inspectRoomDeletion(p, payload.room).review ?? null;
+    case 'deleteRoom':
+      if (!(p instanceof Project)) throw Error('Open a room-based project.');
+      if (playing) throw Error('Stop the playtest before deleting the room.');
+      return deleteRoom(p, authoring, payload, () => project === p && !playing);
     case 'saveConfig':
       p.save({ config: payload.config });
       return true;
@@ -665,6 +673,27 @@ async function invoke(command, payload) {
     }
     case 'artCatalog':
       return p.art.catalog();
+    case 'inspectArtworkDeletion':
+    case 'deleteArtwork': {
+      if (generation || exporting) throw Error('Wait for the current project operation to finish.');
+      const { artworkDeletion } = require('./art-deletion.cjs');
+      const { contents } = require('./edits.cjs');
+      const manifest = inside(p.root, 'project.toml'), savedManifest = contents(manifest);
+      const declared = payload.kind === 'asset' &&
+        JSON.parse(await run([service, 'declared-artwork', p.root, payload.file], p.root));
+      const current = () => {
+        if (project !== p || generation || exporting || contents(manifest) !== savedManifest)
+          throw Error('The project changed. Review deletion again.');
+        return artworkDeletion(p, payload, declared);
+      };
+      const {review, edits} = current();
+      if (command === 'inspectArtworkDeletion' || review.uses.length || review.revision !== payload.revision)
+        return {review};
+      const result = await authoring.commitEdit(p, edits, payload.level, () => {
+        if (current().review.revision !== review.revision) throw Error('The artwork changed. Review deletion again.');
+      });
+      return {...result, review};
+    }
     case 'readVector':
       return p.art.readVector(payload.target);
     case 'saveVector':

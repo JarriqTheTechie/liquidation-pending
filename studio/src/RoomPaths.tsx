@@ -2,6 +2,7 @@ import {useState} from "react";
 import type {Level, XY} from "./data";
 import {Num} from "./Num";
 import {TaskDisclosure} from "./TaskDisclosure";
+import {RemoveStoryRecord, type StoryUse} from "./StoryRemoval";
 import {playerLayer, type Placement} from "./scenePaths";
 import type {AmmoPickup, Crossing, RoomPath, StoryRoom, Target} from "./storyData";
 
@@ -96,8 +97,9 @@ export function RoomPaths({doc,room,change,placement,onPlace,player,preview,onPr
   </TaskDisclosure>;
 }
 
-export function ShootingMarkers({doc,room,change,placement,onPlace,entities,selected,onSelect}:SceneProps&{
+export function ShootingMarkers({doc,room,change,placement,onPlace,entities,selected,onSelect,usesFor}:SceneProps&{
   entities:string[];selected:{target:string;pickup:string};onSelect:(kind:"target"|"pickup",id:string)=>void;
+  usesFor:(id:string)=>StoryUse[];
 }) {
   const targets=room.shooting?.targets??[],pickups=room.shooting?.pickups??[];
   const target=targets.find(row=>row.id===selected.target)??targets[0];
@@ -123,7 +125,8 @@ export function ShootingMarkers({doc,room,change,placement,onPlace,entities,sele
         </div>
         <NamedSelect label="Target artwork" value={target.entity??""} options={visuals(target.id)} empty="Built-in marker" change={entity=>patchTarget({entity:entity||undefined})}/>
         <div className="story-action-row"><button disabled={!!placement} onClick={()=>onPlace({kind:"move-target",id:target.id})}>Move target</button>
-          <button onClick={()=>{onPlace(null);change(draft=>{draft.shooting!.targets=draft.shooting!.targets!.filter(row=>row.id!==target.id);});}}>Remove target</button></div>
+          <RemoveStoryRecord label="Remove target" uses={usesFor(target.id)}
+            remove={()=>{onPlace(null);change(draft=>{draft.shooting!.targets=draft.shooting!.targets!.filter(row=>row.id!==target.id);});}}/></div>
       </TaskDisclosure>
     </>}
     {pickup&&<>
@@ -135,7 +138,8 @@ export function ShootingMarkers({doc,room,change,placement,onPlace,entities,sele
         <Num label="Pickup radius (px)" min={1} max={512} value={pickup.radius??32} change={radius=>patchPickup({radius})}/>
         <NamedSelect label="Pickup artwork" value={pickup.entity??""} options={visuals(pickup.id)} empty="Built-in marker" change={entity=>patchPickup({entity:entity||undefined})}/>
         <div className="story-action-row"><button disabled={!!placement} onClick={()=>onPlace({kind:"move-pickup",id:pickup.id})}>Move ammo pickup</button>
-          <button onClick={()=>{onPlace(null);change(draft=>{draft.shooting!.pickups=draft.shooting!.pickups!.filter(row=>row.id!==pickup.id);});}}>Remove ammo pickup</button></div>
+          <RemoveStoryRecord label="Remove ammo pickup" uses={usesFor(pickup.id)}
+            remove={()=>{onPlace(null);change(draft=>{draft.shooting!.pickups=draft.shooting!.pickups!.filter(row=>row.id!==pickup.id);});}}/></div>
       </TaskDisclosure>
     </>}
   </TaskDisclosure>;

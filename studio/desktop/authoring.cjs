@@ -53,15 +53,19 @@ class Authoring {
     const original = contents(editFile(project.root, manifest));
     try {
       await copyProject(project.root, staging);
-      for (const name of [artRequestsFile, scenarioFile]) {
-        const privateFile = editFile(project.root, name);
-        if (fs.existsSync(privateFile)) setContents(editFile(staging, name), fs.readFileSync(privateFile));
+      const privateFiles = new Map([[artRequestsFile, undefined], [scenarioFile, undefined],
+        ['.studio/story-presets.json', undefined]]);
+      for (const {name, encoding} of changes)
+        if (name.startsWith('.studio/')) privateFiles.set(name, encoding);
+      for (const [name, encoding] of privateFiles) {
+        const privateFile = editFile(project.root, name, encoding);
+        if (fs.existsSync(privateFile)) setContents(editFile(staging, name, encoding), contents(privateFile, encoding), encoding);
       }
-      for (const { name, before, after } of changes) {
-        const target = editFile(staging, name);
-        if (contents(target) !== before)
+      for (const { name, before, after, encoding } of changes) {
+        const target = editFile(staging, name, encoding);
+        if (contents(target, encoding) !== before)
           throw new Error(name + ' was edited. Review the current room and retry.');
-        setContents(target, after);
+        setContents(target, after, encoding);
       }
       await this.validate(staging);
       const next = contents(editFile(staging, manifest));
@@ -226,16 +230,39 @@ class Authoring {
     const snapshot = project.snapshot(request.level);
     return { project: snapshot, undoId, revision: snapshot.ruleRevision, problems: inspection.problems };
   }
+  async commitEdit(project, edits, level, stillCurrent = () => {}, {undoLevel, redoLevel} = {}) {
+    const changes = await this.checkedChanges(project, edits);
+    stillCurrent();
+    const inverse = commit(project.root, changes);
+    const undoId = randomUUID();
+    remember(this.history, undoId, {token: project.token, changes: inverse, level: undoLevel, nextLevel: redoLevel});
+    return {project: project.snapshot(level), undoId};
+  }
   async undo(project, request) {
     const entry = this.history.get(request.id);
     if (!entry || entry.token !== project.token)
       throw new Error('This edit is no longer in the project history.');
+    // Redoing a room deletion must check references added since Undo restored it.
+    const deletedRoom = entry.level && entry.nextLevel &&
+      entry.changes.find(change => change.after === null && change.name.startsWith('levels/'));
+    const checkRoom = () => {
+      if (!deletedRoom) return;
+      const id = project.config().levels.find(level => level.path === deletedRoom.name)?.id;
+      const { review } = require('./room-deletion.cjs').inspectRoomDeletion(project, id);
+      if (!review || review.blockers.length) {
+        throw Error(review?.blockers.map(use => use.label).join(', ') || 'The room changed.');
+      }
+      return review.fingerprint;
+    };
+    const fingerprint = checkRoom();
     const changes = entry.draft ? entry.changes : await this.checkedChanges(project, entry.changes);
+    if (fingerprint !== checkRoom()) throw Error('Room references changed. Review the room before deleting it.');
     const inverse = commit(project.root, changes);
     this.history.delete(request.id);
     const undoId = randomUUID();
-    remember(this.history, undoId, { token: project.token, changes: inverse, draft: entry.draft });
-    return { project: project.snapshot(request.level), undoId };
+    remember(this.history, undoId, { token: project.token, changes: inverse, draft: entry.draft,
+      level: entry.nextLevel, nextLevel: entry.level });
+    return { project: project.snapshot(entry.level ?? request.level), undoId };
   }
 }
 module.exports = { Authoring };

@@ -69,11 +69,14 @@ function validationItems(project, request, onlyPath) {
   }
   for (const row of request.rigChanges || []) rigs.set(row.name,row.after);
   const config = request.config || project.config();
+  const removedRigs = new Set((request.rigChanges ?? []).filter(row => row.after === null).map(row => row.name.toLowerCase()));
   const items = [], bound = new Set();
   for (const room of config.levels) {
     const doc = request.documents?.[room.id] || (room.id === request.level && request.document) ||
       read(inside(project.root,room.path));
     for (const actor of doc.world2d?.entities || []) {
+      if (actor.kind === 'rig' && removedRigs.has(actor.rig?.toLowerCase()))
+        throw Error('Rig is in use by ' + room.id + '/' + (actor.name ?? 'actor') + ': ' + actor.rig);
       const name = actor.animation_controller;
       if (!name || (onlyPath && onlyPath !== name)) continue;
       const graph = files[name] ?? (controllerPath(name) ? null : read(inside(project.root,name)));
@@ -96,6 +99,9 @@ function validationItems(project, request, onlyPath) {
 async function validateEdits(project, request, service, onlyPath) {
   controllerEdits(project.root,request.controllerChanges);
   const {items,bound} = validationItems(project,request,onlyPath);
+  const removed = [...request.rigChanges??[],...request.controllerChanges??[]]
+    .filter(row => row.after === null).map(row => row.name);
+  if (removed.length) await service('animation-delete-check',project.root,{removed});
   if (items.length) {
     await service('animation-validate',project.root,{items});
     // Animation validation runs in another process. Refuse edits whose bindings changed during the check.

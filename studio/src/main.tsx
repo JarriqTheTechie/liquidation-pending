@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Icon, Mark } from "./Icon";
 import { fieldsFor, movementConfig } from "./movement";
-import { Art, artFieldCommands, artPurposeLabels, type ArtPurpose } from "./Art";
+import { Art, artFieldCommands, artPurposeLabels, type ArtworkUse, type ArtPurpose } from "./Art";
+import type { AnimationUse } from "./AnimationDeletion";
 import { AnimationWorkspace } from "./AnimationWorkspace";
 import { AdventureWorkspace } from "./AdventureWorkspace";
 import { controllerChanges, initialAnimationLocation, type Controllers } from "./animation";
@@ -42,7 +43,9 @@ import { WorkflowShell, PurposeTabs, type Workflow } from "./WorkflowShell";
 import {TaskDisclosure,revealAfterNavigation,revealControl} from "./TaskDisclosure";
 import {DraftChecks,type CheckRow} from "./DraftChecks";
 import { StoryRoom, roomDraft, storyEntities } from "./StoryRoom";
+import { RoomDeletion, type RoomDeletionReview, type RoomUse } from "./RoomDeletion";
 import {placeStoryItem,renamePathMember,sceneIds, type Placement, type SceneSelection} from "./scenePaths";
+import { removeSceneArtwork, sceneryUses } from "./sceneryDeletion";
 import { StoryConversations } from "./StoryConversations";
 import { StoryCombat } from "./StoryCombat";
 import { StorySequences } from "./StorySequences";
@@ -59,8 +62,8 @@ import "./story.css";
 type State = { doc: Level; config: Config; rigs?:Record<string,Rig>; controllers?:Controllers; story?:Story; storyPresets?:StoryPreset[] };
 type HistoryEntry = State | { transaction: string };
 type Modal = "new" | "level" | "layer" | null;
-const buildPurposes = ["Rooms","Tiles","Objects","Assets"] as const;
-const storyBuildPurposes = ["Rooms","Scene","Tiles","Objects","Assets"] as const;
+const buildPurposes = ["Rooms","Scenery","Tiles","Objects","Assets"] as const;
+const storyBuildPurposes = ["Rooms","Scene","Scenery","Tiles","Objects","Assets"] as const;
 const playPurposes = ["Run","Scenarios","Live Trace","Issues"] as const;
 const animationPurposes = ["Clips & Poses","Controller","Preview"] as const;
 const settingsPurposes = ["Project","Movement","Camera","Campaign","Artwork"] as const;
@@ -89,6 +92,7 @@ function App() {
   const [showcases, setShowcases] = useState<BrowserProject[]>([]);
   const [artTab, setArtTab] = useState<ArtPurpose>("generate");
   const [drawer,setDrawer]=useState<"Browser"|"Inspector">("Inspector");
+  const [sceneryAspect, setSceneryAspect] = useState(true);
   const [roomInspector, setRoomInspector] = useState(true);
   const [fieldRequest,setFieldRequest]=useState<{label:string}|null>(null);
   useEffect(()=>{
@@ -130,11 +134,14 @@ function App() {
     [rulesDirty, setRulesDirty] = useState(false);
   const [ruleSelection, setRuleSelection] = useState<{ object: string; nonce: number }>();
   const [ruleProblem,setRuleProblem]=useState<{problem:Problem;nonce:number}>();
+  const [roomDeleteReview, setRoomDeleteReview] = useState<RoomDeletionReview | null>(null);
+  const [encounterRequest, setEncounterRequest] = useState<{id: string; nonce: number}>();
+  const [fighterRequest, setFighterRequest] = useState<{id: string; nonce: number}>();
+  const [sequenceRequest, setSequenceRequest] = useState<{id: string; nonce: number}>();
   const [manageRef, setManageRef] = useState<{
     room: string;
     id: string;
     newId: string;
-    replacement: string;
     mode: "rename" | "delete";
   } | null>(null);
   const [artProfile,setArtProfile]=useState<ArtProfile>("pixel-art"),[animationPreview,setAnimationPreview]=useState<AnimationPreview|null>(null);
@@ -296,6 +303,10 @@ function App() {
       setRulesDirty(false);
       setRuleSelection(undefined);
       setRuleProblem(undefined);
+      setRoomDeleteReview(null);
+      setEncounterRequest(undefined);
+      setFighterRequest(undefined);
+      setSequenceRequest(undefined);
       setManageRef(null);
       undo.current = [];
       redo.current = [];
@@ -335,7 +346,7 @@ function App() {
     setCrossingPreview("");
     setSceneSelection({crossing:"",target:"",pickup:""});
     setTab("Rooms");
-    setTool("pan");
+    setTool("select");
     setKind(p.definition?.matches ? "solid" : p.definition?.story ? "door" : p.config.starter === "depot" ? "pickup" : "chime");
     setWorkspace("level");
     if (!preserveHistory) setPlaying(false);
@@ -408,6 +419,7 @@ function App() {
       to.current.push({ transaction: result.undoId });
       init(result.project, result.project.document, result.project.config, true);
       setWorkspace(workspace);
+      if (workspace === "art") setAsset(asset);
       setTab(tab); setTool(tool); setBuildPurpose(buildPurpose);
     } else {
       if (s.doc.id !== live.current.doc.id && project) {
@@ -498,6 +510,69 @@ function App() {
       true,
     );
     if (workspace==="level" && buildPurpose==="Scene") openBuild("Scene");
+  }
+  async function reviewRoomDelete() {
+    const id = live.current?.doc.id;
+    if (!id || playing) return;
+    if (dirty || rulesDirty) await save();
+    const review = await invoke<RoomDeletionReview | null>("inspectRoomDeletion", { room: id });
+    if (!review) throw Error("This room is no longer in the project.");
+    setRoomDeleteReview(review);
+  }
+  async function confirmRoomDelete() {
+    if (!roomDeleteReview || roomDeleteReview.blockers.length) return;
+    const { room, fingerprint } = roomDeleteReview;
+    const result = await invoke<
+      { missing: true } | { review: RoomDeletionReview } | { project: Project; undoId: string }
+    >("deleteRoom", { room, fingerprint });
+    if ("review" in result) {
+      setRoomDeleteReview(result.review);
+      notify("The project changed. Review the room again.");
+      return;
+    }
+    if ("missing" in result) {
+      setRoomDeleteReview(null);
+      throw Error("This room is no longer in the project. Reopen the project to refresh the room list.");
+    }
+    undo.current.push({ transaction: result.undoId });
+    redo.current = [];
+    setRoomDeleteReview(null);
+    init(result.project, result.project.document, result.project.config, true);
+    openBuild("Rooms");
+    notify("Room deleted. You can undo this edit.");
+  }
+  async function openRoomUse(use: RoomUse) {
+    setRoomDeleteReview(null);
+    switch (use.kind) {
+      case "only":
+        break;
+      case "start":
+        setSettingsPurpose("Campaign");
+        setWorkspace("settings");
+        break;
+      case "door":
+        await switchLevel(use.room);
+        openBuild("Objects");
+        setSelected(use.id);
+        break;
+      case "encounter":
+        setEncounterRequest(current => ({ id: use.id, nonce: (current?.nonce ?? 0) + 1 }));
+        setWorkspace("combat");
+        break;
+      case "preset":
+        openPlay("Run");
+        setStoryPreset(use.id);
+        break;
+      case "rule":
+      case "scenario":
+      case "rules-state": {
+        routeRule(use.kind === "scenario" ? "Scenarios" : use.kind === "rule" ? "Event sheet" : "State");
+        const problem: Problem = { severity: "error", path: use.path, message: use.label,
+          ...(use.kind === "rule" ? { ruleId: use.id } : use.kind === "scenario" ? { scenarioId: use.id } : {}) };
+        setRuleProblem(current => ({ problem, nonce: (current?.nonce ?? 0) + 1 }));
+        break;
+      }
+    }
   }
   async function newLevel() {
     if (!doc || !config || !project) return;
@@ -620,9 +695,7 @@ function App() {
     if(openProjectPath.current !== project.path || live.current?.doc.id!==doc.id) return;
     const n = live.current.doc.world2d.entities.length;
     insertSprite(asset, img.naturalWidth, img.naturalHeight);
-    setSprite(n);
-    openClips("Clips");
-    setTool("select");
+    openScenery(n);
   }
   function insertSprite(image: string, width: number, height: number) {
     const scale=live.current?.config.artProfile==="hand-painted" ? 1/4 : 1;
@@ -685,13 +758,15 @@ function App() {
       }
       const index = room.world2d.entities.indexOf(sprite);
       edit(level => { level.world2d.entities[index].texture = draft.target; });
-      setSprite(index);
-      openClips("Clips");
-    } else {
-      if (placement.kind === "background") setRoomBackground(draft.target);
-      else if (!room.world2d.entities.some(entity => entity.kind === "sprite" && entity.texture === draft.target))
-        insertSprite(draft.target, draft.width, draft.height);
+      openScenery(index);
+    } else if (placement.kind === "background") {
+      setRoomBackground(draft.target);
       openBuild("Rooms");
+    } else {
+      const index = room.world2d.entities.findIndex(entity => entity.kind === "sprite" && entity.texture === draft.target);
+      if (index < 0)
+        insertSprite(draft.target, draft.width, draft.height);
+      openScenery(index < 0 ? room.world2d.entities.length : index);
     }
     setAsset(draft.target);
     notify("Artwork applied to " + room.name + ". Save the room to keep this edit.");
@@ -708,8 +783,8 @@ function App() {
   function remove() {
     const o = doc?.objects.find((o) => o.id === selected);
     if (!o || o.kind === "spawn" || o.kind === "goal") return;
-    if (project && doc && referencesObject(doc.id, o.id)) {
-      setManageRef({ room: doc.id, id: o.id, newId: o.id, replacement: "", mode: "delete" });
+    if (project && doc && objectUses(doc.id, o.id).length) {
+      setManageRef({ room: doc.id, id: o.id, newId: o.id, mode: "delete" });
       return;
     }
     edit((d) => {
@@ -744,7 +819,7 @@ function App() {
         return;
       }
       if (e.key==="Escape" && storyPlacement) {setStoryPlacement(null);return;}
-      if (typing || modal || recovery || showAuthor || batch || !["level","animation","settings","conversations","sequences","combat","playtest"].includes(workspace) || !state) return;
+      if (typing || modal || recovery || showAuthor || batch || !["level","animation","settings","conversations","sequences","combat","playtest","art"].includes(workspace) || !state) return;
       if (e.ctrlKey || e.metaKey) {
         if (["z", "y"].includes(e.key.toLowerCase())) {
           e.preventDefault();
@@ -837,6 +912,48 @@ function App() {
       setAuthor({ kind, selection, request: Date.now(), room: doc?.id });
     }
     setShowAuthor(true);
+  }
+  function openArtworkUse(use:ArtworkUse) {
+    if (use.kind === "room" && use.room && use.entity !== undefined) {
+      const {room,entity} = use;
+      void action("Opening artwork placement", async () => {
+        await switchLevel(room);
+        if (live.current?.doc.id !== room) return;
+        const node = live.current.doc.world2d.entities[entity];
+        if (node?.kind === "tile_layer") {openBuild("Tiles");setLayer(entity);}
+        else if (node) {openClips(node.kind === "rig" ? "Rigs" : "Clips");setSprite(entity);}
+      });
+    } else if (use.kind === "rig" && use.file) {
+      const binding = Object.values({...project?.documents,[doc?.id ?? ""]:doc}).flatMap(room =>
+        room ? room.world2d.entities.flatMap((node,index)=>node.rig===use.file?[{room:room.id,index}]:[]) : [])[0];
+      void action("Opening rig artwork", async () => {
+        if (binding) await switchLevel(binding.room);
+        openClips("Rigs");
+        if (binding) setSprite(binding.index);
+      });
+    } else if (use.kind === "project") {
+      setSettingsPurpose("Artwork");
+      setWorkspace("settings");
+    } else if (use.kind === "story") openBuild("Scene");
+    else if (use.kind === "rules") openRules();
+    else if (use.kind === "scenarios") openPlay("Scenarios");
+  }
+  function openAnimationUse(use:AnimationUse) {
+    if ((use.kind==="actor" || use.kind==="controller") && use.room !== undefined && use.index !== undefined) {
+      const {room,index} = use;
+      void action("Opening animation use",async()=>{
+        await switchLevel(room);
+        const node=live.current?.doc.id===room ? live.current.doc.world2d.entities[index] : undefined;
+        if (!node) return;
+        if(use.kind==="controller"){
+          openAnimation("Controller");setAnimationLocation({section:"States & inputs",actor:node.name??"Actor "+(index+1)});
+        }else openClips(node.kind==="rig"?"Rigs":"Clips");
+        setSprite(index);
+      });
+    }else if(use.kind==="rule"&&use.id) openRuleReference(use.id);
+    else if(use.kind==="scenario"){openPlay("Scenarios");setRuleLocation(old=>({...old,scenario:use.id??""}));}
+    else if(use.kind==="sequence"&&use.id){setSequenceRequest({id:use.id,nonce:Date.now()});setWorkspace("sequences");}
+    else if(use.kind==="combat") setWorkspace("combat");
   }
   function artwork(target: string, kind: string, revision?: string, placement?: ArtPlacement) {
     const existing = Object.values(project?.assetURLs ?? {}).length && project?.assetURLs[target];
@@ -943,6 +1060,38 @@ function App() {
       )
     );
   }
+  function objectUses(room: string, id: string): RoomUse[] {
+    const reference = room + "/" + id;
+    const uses: RoomUse[] = [];
+    const docs = { ...project?.documents, ...(doc ? { [doc.id]: doc } : {}) };
+    const draft = rulesView.current?.currentDraft();
+    const rules = draft?.rules ?? project?.rules;
+    for (const document of Object.values(docs)) {
+      for (const door of document.objects) {
+        if (door.kind === "door" && door.targetLevel === room && door.targetArrival === id)
+          uses.push({kind: "door", room: document.id, id: door.id, label: document.name + " · Door " + door.id});
+      }
+    }
+    for (const [i, rule] of (rules?.rules ?? []).entries()) {
+      if (namesUsed(rule).includes(reference))
+        uses.push({kind: "rule", id: rule.id, path: "rules[" + i + "]", label: "Rule · " + (rule.name || rule.id)});
+    }
+    for (const [i, scenario] of (draft?.scenarios ?? project?.scenarios ?? []).entries()) {
+      if (namesUsed(scenario).includes(reference))
+        uses.push({kind: "scenario", id: scenario.id, path: "scenarios[" + i + "]", label: "Scenario · " + (scenario.name || scenario.id)});
+    }
+    if (namesUsed(rules?.initial).includes(reference))
+      uses.push({kind: "rules-state", path: "initial", label: "Rule starting state"});
+    for (const preset of state?.storyPresets ?? []) {
+      if (preset.room === room && preset.arrival === id)
+        uses.push({kind: "preset", id: preset.id, label: "Playtest preset · " + (preset.name || preset.id)});
+    }
+    for (const [key, encounter] of Object.entries(state?.story?.combat?.encounters ?? {})) {
+      if (encounter.room === room && (encounter.playerSpawn === id || encounter.rivalSpawn === id))
+        uses.push({kind: "encounter", id: key, label: "Encounter · " + (encounter.name || key)});
+    }
+    return uses;
+  }
   function openRules(ref?: string) {
     void action("Opening rules", async () => {
       if (ref) setRuleSelection({ object: ref, nonce: Date.now() });
@@ -953,11 +1102,16 @@ function App() {
     setRoomInspector(purpose === "Rooms");
     setBuildPurpose(purpose);
     setDrawer("Inspector");
-    setTab(purpose==="Scene"?"Rooms":purpose);
+    setTab(purpose==="Scene"?"Rooms":purpose==="Scenery"?"Clips":purpose);
     setStoryPlacement(null);
     setCrossingPreview("");
-    setTool(purpose==="Objects"?"select":purpose==="Tiles"?"paint":"pan");
+    setTool(purpose==="Tiles"?"paint":purpose==="Assets"?"pan":"select");
     setWorkspace("level");
+  }
+  function openScenery(index: number) {
+    openBuild("Scenery");
+    setSelected("");
+    setSprite(index);
   }
   function openClips(target=clipTab.current) {
     clipTab.current=target;
@@ -990,6 +1144,25 @@ function App() {
       setWorkspace("rules");
     }
   }
+  function openRuleReference(id: string) {
+    routeRule("Event sheet");
+    setRuleLocation(old => ({
+      ...old, selected: id, refObject: "", clause: "Rule inspector", dependency: false,
+    }));
+  }
+  function openSequenceReference(id: string) {
+    setSequenceRequest(previous => ({id, nonce: (previous?.nonce ?? 0) + 1}));
+    setWorkspace("sequences");
+  }
+  function openInteractionReference(room: string, id: string) {
+    void action("Opening interaction reference", async () => {
+      if (live.current?.doc.id !== room) await switchLevel(room);
+      openBuild("Scene");
+      revealAfterNavigation(() => document.querySelector<HTMLElement>(
+        '.story-scene-inspector details[data-task-section="' + CSS.escape(id) + '"] > summary',
+      ));
+    });
+  }
   function openPlay(purpose:StudioLocation["playPurpose"], trace=tracePurpose) {
     setPlayPurpose(purpose);
     setWorkspace("playtest");
@@ -1013,36 +1186,77 @@ function App() {
     void refreshHome();
   }
   async function refactorObject() {
-    if (!manageRef || !project) return;
+    if (!manageRef || !project || manageRef.mode !== "rename") return;
     await save();
-    const { room, id, mode, newId, replacement } = manageRef;
+    const { room, id, newId } = manageRef;
     const current = await invoke<{ revision: string }>("rulesWorkspace");
     const result = await invoke<{ project: Project; undoId: string }>("retargetRuleObject", {
       room,
       id,
       level: doc?.id,
       revision: current.revision,
-      ...(mode === "rename" ? { newId } : { remove: true, replacement: replacement || undefined }),
+      newId,
     });
     undo.current.push({ transaction: result.undoId });
     redo.current = [];
     init(result.project, result.project.document, result.project.config, true);
     if (workspace === "rules") {
       setWorkspace("rules");
-      setRuleSelection({ object: mode === "rename" ? room + "/" + newId : replacement, nonce: Date.now() });
+      setRuleSelection({ object: room + "/" + newId, nonce: Date.now() });
     } else {
       openBuild("Objects");
-      setSelected(mode === "rename" ? newId : "");
+      setSelected(newId);
     }
     setManageRef(null);
-    notify(mode === "rename" ? "Object and references renamed." : "Object removed and references updated.");
+    notify("Object and references renamed.");
   }
   const clipEditor=workspace==="animation" && animationPurpose==="Clips & Poses";
+  const sceneryEditor = workspace === "level" && buildPurpose === "Scenery";
   const ruleTestVisible=workspace==="playtest" && (playPurpose==="Scenarios" || playPurpose==="Issues" || (playPurpose==="Live Trace" && tracePurpose==="Rules"));
   const animationTraceVisible=workspace==="playtest" && playPurpose==="Live Trace" && tracePurpose==="Animation";
   const storyScene=workspace==="level" && buildPurpose==="Scene" && !!state?.story;
   const roomPanel = workspace === "level" && !storyScene && roomInspector;
-  const background = doc ? roomBackground(doc)?.texture : undefined;
+  const backgroundNode = doc ? roomBackground(doc) : undefined;
+  const background = backgroundNode?.texture;
+  function sceneryDeleteControl(index: number, label: string) {
+    const node = doc?.world2d.entities[index];
+    if (!doc || !node || !["sprite", "tile_layer", "rig"].includes(node.kind)) return null;
+    const uses = sceneryUses(doc, node, state?.story, project?.definition?.player);
+    return <div className="scenery-delete">
+      <button disabled={!!busy || playing || !!uses.length} onClick={() => {
+        const active = live.current;
+        if (!active || active.doc !== doc || sceneryUses(active.doc, node, active.story, project?.definition?.player).length) return;
+        edit(room => removeSceneArtwork(room, index));
+        const next = live.current!.doc.world2d.entities;
+        const after = (previous: number, kind: string) => previous === index
+          ? next.findIndex(entity => entity.kind === kind)
+          : previous > index ? previous - 1 : previous;
+        setLayer(after(layer, "tile_layer"));
+        setSprite(after(sprite, node.kind === "rig" ? "rig" : "sprite"));
+        setHidden(previous => new Set([...previous].filter(id => id !== index).map(id => id > index ? id - 1 : id)));
+        setAnimationPreview(null);
+        notify("Scene artwork removed. Use Undo to restore it.");
+      }}>{label}</button>
+      {!!uses.length && <div className="scenery-uses">
+        <strong>Used by</strong>
+        <ul>{uses.map(({label, editor, section, record}, i) => <li key={i}>
+          {label === "Player artwork" ? label : <button onClick={() => {
+            if (editor === "Scene") {
+              openBuild("Scene");
+              if (section) revealAfterNavigation(() => document.querySelector<HTMLElement>(
+                '.story-scene-inspector details[data-task-section="' + CSS.escape(section) + '"] > summary',
+              ));
+            } else if (editor === "Combat" && record) {
+              setFighterRequest(previous => ({id: record, nonce: (previous?.nonce ?? 0) + 1}));
+              setWorkspace("combat");
+            } else if (editor === "Sequences" && record) {
+              openSequenceReference(record);
+            }
+          }}>{label}</button>}
+        </li>)}</ul>
+      </div>}
+    </div>;
+  }
   const backgroundFields = project && doc && <section className="room-background-fields">
     <div className="section-head">Background</div>
     {background && project.assetURLs[background] && <img src={project.assetURLs[background]} alt="Current room background" />}
@@ -1055,6 +1269,7 @@ function App() {
       </select>
     </label>
     <button disabled={!!busy} onClick={() => void action("Importing room background", importRoomBackground)}>Import image</button>
+    {backgroundNode && sceneryDeleteControl(doc.world2d.entities.indexOf(backgroundNode), "Remove background")}
     <button disabled={!!busy} onClick={() => generatePlacedArtwork({kind: "background", room: doc.id})}>Generate background</button>
   </section>;
   function revealRoomBackground() {
@@ -1118,6 +1333,8 @@ function App() {
   };
   const dismiss = switchRequest
     ? () => setSwitchRequest(null)
+    : roomDeleteReview
+      ? () => setRoomDeleteReview(null)
     : manageRef
       ? () => setManageRef(null)
       : modal
@@ -1141,7 +1358,7 @@ function App() {
       setSettingsPurpose(target.settingsPurpose); setPlayPurpose(target.playPurpose);
       setAnimationPurpose(target.animationPurpose); setTracePurpose(target.tracePurpose);
       if(target.workspace==="rules" && target.rules.section!=="Scenarios" && target.rules.section!=="Debugger") lastRulePurpose.current=target.rules.section;
-      if(target.tab==="Clips"||target.tab==="Rigs") clipTab.current=target.tab;
+      if(target.workspace==="animation" && (target.tab==="Clips"||target.tab==="Rigs")) clipTab.current=target.tab;
       if(target.workspace==="animation" && target.animation.section!=="Preview" && target.animation.section!=="Playtest trace") lastControllerSection.current=target.animation.section;
       setTool(target.tool);
       setLayer(target.layer);
@@ -1362,6 +1579,7 @@ function App() {
       run:()=>{setPlayTarget("campaign");void action("Starting game",()=>play("campaign"));}},
     {id:"create-room",label:"New room",keywords:"New level",group:"Build · Rooms",run:()=>{openBuild("Rooms");openModal("level");}},
     {id:"room-inspector",label:"Room inspector",group:"Build · Rooms",run:revealRoomBackground},
+    {id:"delete-room",label:"Delete room",group:"Build · Rooms",disabled:!doc||playing,run:()=>void action("Checking room references", reviewRoomDelete)},
     {id:"room-background",label:"Room background",group:"Build · Rooms",run:revealRoomBackground},
     {id:"check-draft",label:"Run checks",keywords:"validate draft test scenarios",group:"Playtest · Run",run:()=>{openPlay("Run");setCheckRequest(n=>n+1);}},
     {id:"paint-tiles",label:"Paint tiles",group:"Build · Tiles",run:()=>{openBuild("Tiles");chooseTool("paint");}},
@@ -1435,18 +1653,23 @@ function App() {
         <section key={"conversations:"+project.path} hidden={workspace!=="conversations"} className="classic-task-surface story-workspace">
           <div className="story-history"><button disabled={!undo.current.length} onClick={()=>void action("Undoing change",()=>step(true))}>Undo</button>
             <button disabled={!redo.current.length} onClick={()=>void action("Redoing change",()=>step(false))}>Redo</button></div>
-          <StoryConversations story={state.story} flags={storyFlags} change={editStory} activity={running=>activity("text",running)}/>
+          <StoryConversations story={state.story} flags={storyFlags} change={editStory} activity={running=>activity("text",running)}
+            openSequence={openSequenceReference} openInteraction={openInteractionReference}/>
         </section>
         <section key={"sequences:"+project.path} hidden={workspace!=="sequences"} className="classic-task-surface story-workspace">
           <div className="story-history"><button disabled={!undo.current.length} onClick={()=>void action("Undoing change",()=>step(true))}>Undo</button>
             <button disabled={!redo.current.length} onClick={()=>void action("Redoing change",()=>step(false))}>Redo</button></div>
           <StorySequences story={state.story} documents={{...project.documents,[doc.id]:doc}} sounds={project.storySounds??[]}
+            sequenceRequest={sequenceRequest} openInteraction={openInteractionReference}
             importSound={importStoryAudio} change={editStory}/>
         </section>
         <section key={"combat:"+project.path} hidden={workspace!=="combat"} className="classic-task-surface story-workspace">
           <div className="story-history"><button disabled={!undo.current.length} onClick={()=>void action("Undoing change",()=>step(true))}>Undo</button>
             <button disabled={!redo.current.length} onClick={()=>void action("Redoing change",()=>step(false))}>Redo</button></div>
           <StoryCombat story={state.story} documents={{...project.documents,[doc.id]:doc}} activeRoom={doc.id} flags={storyFlags}
+            rules={rulesView.current?.currentDraft()?.rules ?? project.rules} openRule={openRuleReference} openSequence={openSequenceReference}
+            encounterRequest={encounterRequest}
+            fighterRequest={fighterRequest}
             rigs={state.rigs??{}} project={{...project,config:state.config}} change={editStory} disabled={!!busy||playing}
             openRoom={id=>void action("Opening arena room",async()=>{await switchLevel(id);openBuild("Objects");})}
             editArt={(id,index,clip,combat,frame)=>void action("Opening animation clip",async()=>{
@@ -1473,7 +1696,7 @@ function App() {
           {settingsPurpose==="Movement" && <button onClick={()=>ask("movement",config.movementPreset)}><Icon name="sparks" size={14}/>Revise movement</button>}
           <Settings config={config} change={c=>commit({...state,config:c})} project={project} notify={notify} purpose={settingsPurpose}/>
         </section></>}
-      {(clipEditor || (workspace==="level" && (tab==="Tiles" || tab==="Objects" || (roomPanel && tab==="Rooms")))) && <div className="classic-drawer-switch">
+      {(clipEditor || sceneryEditor || (workspace==="level" && (tab==="Tiles" || tab==="Objects" || (roomPanel && tab==="Rooms")))) && <div className="classic-drawer-switch">
         <PurposeTabs label="Editor panels" items={["Browser","Inspector"] as const} value={drawer} onChange={setDrawer}/>
       </div>}
       {clipEditor && <PurposeTabs label="Animation assets" items={["Sprite clips","Cutout rigs"] as const} value={tab==="Rigs"?"Cutout rigs":"Sprite clips"} onChange={v=>openClips(v==="Cutout rigs"?"Rigs":"Clips")}/>}
@@ -1557,10 +1780,10 @@ function App() {
                   </button>
                 ))}
                 </>}
-                {(tab==="Tiles" || clipEditor) && <>
+                {(tab==="Tiles" || clipEditor || sceneryEditor) && <>
                 <div className="section-head">
-                  {clipEditor?"Room artwork":"Tile layers"}{" "}
-                  {!clipEditor && <button title="Add tile layer" onClick={() => setModal("layer")}>
+                  {clipEditor||sceneryEditor?"Room artwork":"Tile layers"}{" "}
+                  {tab==="Tiles" && <button title="Add tile layer" onClick={() => setModal("layer")}>
                     <Icon name="plus" size={14} />
                   </button>}
                 </div>
@@ -1644,11 +1867,16 @@ function App() {
                   animationPreview={animationPreview}
                   layer={layer}
                   tool={clipEditor?"pan":tool}
-                  tools={tab==="Tiles"?["paint","erase","fill","rectangle","pan"]:tab==="Objects"?["select","place","pan"]:["pan"]}
+                  tools={tab==="Tiles"?["paint","erase","fill","rectangle","pan"]:
+                    tab==="Objects"?["select","place","pan"]:clipEditor?["pan"]:["select","pan"]}
                   tile={tile}
                   kind={kind}
                   hidden={hidden}
                   selected={selected}
+                  selectedSprite={sceneryEditor?sprite:workspace==="level"&&tab==="Rooms"?-1:undefined}
+                  excludedSprite={tab==="Rooms"&&backgroundNode?doc.world2d.entities.indexOf(backgroundNode):undefined}
+                  onSelectSprite={openScenery}
+                  lockSpriteAspect={sceneryAspect}
                   previewLift={tab === "Objects" && selected === previewLift ? previewLift : ""}
                   storyRoom={storyScene?state.story?.rooms[doc.id]:undefined}
                   sceneIds={state.story?sceneIds(doc,state.story.rooms[doc.id]??{}):undefined}
@@ -1747,22 +1975,24 @@ function App() {
                   {backgroundFields}
                   <p className="quiet">Room size {doc.width} × {doc.height}</p>
                   {state.story && <button onClick={() => openBuild("Scene")}>Scene settings</button>}
+                  <button disabled={!!busy || playing} onClick={() => void action("Checking room references", reviewRoomDelete)}>Delete room</button>
                 </div>
               </aside>}
               {storyScene && state.story && <aside className="inspector story-scene-inspector">
                 <div className="pane-title"><Icon name="settings"/>Scene inspector</div>
                 <div className="inspector-body">{playRoom&&<div className="room-play-action">{playRoom}</div>}
                   {backgroundFields}<StoryRoom key={doc.id} doc={doc} story={state.story} player={project.definition?.player} flags={storyFlags}
+                  rules={rulesView.current?.currentDraft()?.rules ?? project.rules} openRule={openRuleReference} openSequence={openSequenceReference}
                   change={editStoryRoom} placement={storyPlacement} onPlace={mode=>{setCrossingPreview("");setStoryPlacement(mode);}}
                   starter={project.config.starter} selected={sceneSelection} onSelect={selectSceneItem} preview={crossingPreview} onPreview={setCrossingPreview}/></div>
               </aside>}
               {!roomPanel && tab!=="Rooms" && tab!=="Assets" && <aside className="inspector">
                 <div className="pane-title">
                   <Icon name="settings" />
-                  {tab==="Rigs"?"Rig":tab==="Clips"?"Sprite":tab==="Tiles"?"Tile":"Object"} inspector
+                  {sceneryEditor?"Scenery":tab==="Rigs"?"Rig":tab==="Clips"?"Sprite":tab==="Tiles"?"Tile":"Object"} inspector
                 </div>
                 <div className="inspector-body">
-                  {tab!=="Rigs" && <TaskDisclosure scope={"classic.inspector."+tab} name="AI tools" className="classic-ai-tools"><div className="author-tools">
+                  {!sceneryEditor && tab!=="Rigs" && <TaskDisclosure scope={"classic.inspector."+tab} name="AI tools" className="classic-ai-tools"><div className="author-tools">
                     {tab === "Objects" &&
                       selected &&
                       (() => {
@@ -1868,7 +2098,7 @@ function App() {
                           setSelected(newId);return true;
                         }
                         if (!referencesObject(doc.id, id)) return false;
-                        setManageRef({ room: doc.id, id, newId, mode: "rename", replacement: "" });
+                        setManageRef({ room: doc.id, id, newId, mode: "rename" });
                         return true;
                       }}
                       place={() => setTool("place")}
@@ -1881,7 +2111,9 @@ function App() {
                       initialFrame={animationLocation.frame}
                       onClip={rememberClip}
                       doc={doc}
-                      project={{...project,config,story:state.story}}
+                      project={{...project,config,story:state.story,controllers:state.controllers}}
+                      openAnimationUse={openAnimationUse}
+                      placementAspect={sceneryEditor ? {locked: sceneryAspect, change: setSceneryAspect} : undefined}
                       edit={edit}
                       snapshot={snapshot} preview={setAnimationPreview}
                       srcIndex={sprite}
@@ -1889,13 +2121,17 @@ function App() {
                       notify={notify}
                     />
                   ) : tab==="Rigs" ? (
-                    <RigPanel doc={doc} project={{...project,config,rigs:state.rigs}} index={sprite} select={setSprite} preview={setAnimationPreview}
+                    <RigPanel doc={doc} project={{...project,config,rigs:state.rigs,controllers:state.controllers,story:state.story}} index={sprite} select={setSprite} preview={setAnimationPreview}
                       initialClip={animationLocation.clip} onClip={rememberClip}
+                      openAnimationUse={openAnimationUse}
                       art={target=>artwork(target,"rig part")} change={fn=>{
                         const s=live.current;if(!s)return;
                         const next=clone(s);next.rigs??={};fn(next.doc,next.rigs);commit(next);
                       }}/>
                   ) : null}
+                  {tab === "Tiles" ? sceneryDeleteControl(layer, "Delete tile layer") :
+                    tab === "Clips" ? sceneryDeleteControl(sprite, "Delete sprite") :
+                    tab === "Rigs" ? sceneryDeleteControl(sprite, "Delete rig placement") : null}
                 </div>
               </aside>}
             </div>
@@ -1929,7 +2165,8 @@ function App() {
           ref={rulesView}
           problemRequest={ruleProblem}
           key={"rules:"+project.path}
-          project={{...project,rigs:state?.rigs??project.rigs,controllers:state?.controllers??project.controllers}}
+          project={{...project,rigs:state?.rigs??project.rigs,controllers:state?.controllers??project.controllers,
+            story:state?.story??project.story,storyPresets:state?.storyPresets??project.storyPresets}}
           levelDraft={dirty && doc && config ? { document: doc, config,rigChanges:rigChanges(project.rigs,state?.rigs),
             controllerChanges:controllerChanges(project.controllers,state?.controllers) } : undefined}
           location={ruleLocation}
@@ -1967,9 +2204,12 @@ function App() {
               setMessage(errorText(e));
             }
           }}
-          retarget={(room, id) => setManageRef({ room, id, newId: id, mode: "rename", replacement: "" })}
+          retarget={(room, id) => setManageRef({ room, id, newId: id, mode: "rename" })}
         />
       )}
+      {roomDeleteReview && project && <RoomDeletion review={roomDeleteReview} busy={!!busy}
+        close={() => setRoomDeleteReview(null)} follow={use => void action("Opening room reference", () => openRoomUse(use))}
+        confirm={() => void action("Deleting room", confirmRoomDelete)}/>}
       {manageRef && project && (
         <div className="modal-back">
           <section className="modal" role="dialog" aria-label="Object references">
@@ -1977,22 +2217,14 @@ function App() {
             <p>
               {manageRef.room} / {manageRef.id}
             </p>
-            <label className="field">
-              Operation
-              <select
-                value={manageRef.mode}
-                onChange={(e) => setManageRef({ ...manageRef, mode: e.target.value as "rename" | "delete" })}
-              >
-                <option value="rename">Rename</option>
-                <option value="delete">Delete and retarget</option>
-              </select>
-            </label>
-            <p className="quiet">Affected rules and scenarios</p>
-            {[...(project.rules?.rules ?? []), ...(project.scenarios ?? [])]
-              .filter((r) => namesUsed(r).includes(manageRef.room + "/" + manageRef.id))
-              .map((r) => (
-                <small key={r.id}>{r.name}</small>
-              ))}
+            <h3>Used by</h3>
+            <ul>{objectUses(manageRef.room, manageRef.id).map((use, index) => (
+              <li key={index}>{manageRef.mode === "rename" ? use.label :
+                <button disabled={!!busy} onClick={() => {
+                  setManageRef(null);
+                  void action("Opening object reference", () => openRoomUse(use));
+                }}>{use.label}</button>}</li>
+            ))}</ul>
             {manageRef.mode === "rename" ? (
               <label className="field">
                 New object ID
@@ -2001,46 +2233,16 @@ function App() {
                   onChange={(e) => setManageRef({ ...manageRef, newId: e.target.value })}
                 />
               </label>
-            ) : (
-              <label className="field">
-                Replacement object
-                <select
-                  value={manageRef.replacement}
-                  onChange={(e) => setManageRef({ ...manageRef, replacement: e.target.value })}
-                >
-                  <option value="">Choose a replacement…</option>
-                  {Object.values(project.documents ?? {}).flatMap((d) =>
-                    d.objects
-                      .filter(
-                        (o) =>
-                          (d.id !== manageRef.room || o.id !== manageRef.id) &&
-                          o.kind ===
-                            project.documents?.[manageRef.room]?.objects.find((x) => x.id === manageRef.id)
-                              ?.kind,
-                      )
-                      .map((o) => (
-                        <option key={d.id + "/" + o.id} value={d.id + "/" + o.id}>
-                          {d.id} / {o.id}
-                        </option>
-                      )),
-                  )}
-                </select>
-              </label>
-            )}
+            ) : <p>Resolve these references before deleting the object.</p>}
             <footer>
-              <button onClick={() => setManageRef(null)}>Cancel</button>
-              <button
+              <button onClick={() => setManageRef(null)}>{manageRef.mode === "rename" ? "Cancel" : "Close"}</button>
+              {manageRef.mode === "rename" && <button
                 className="primary"
-                disabled={
-                  !!busy ||
-                  (manageRef.mode === "rename"
-                    ? !manageRef.newId.trim() || manageRef.newId === manageRef.id
-                    : !manageRef.replacement && referencesObject(manageRef.room, manageRef.id))
-                }
+                disabled={!!busy || !manageRef.newId.trim() || manageRef.newId === manageRef.id}
                 onClick={() => void action("Updating object references", refactorObject)}
               >
                 Apply reference changes
-              </button>
+              </button>}
             </footer>
           </section>
         </div>
@@ -2063,6 +2265,13 @@ function App() {
             onDraftReady={(target,id)=>setReadyArt({target,id})}
             onDraftUsed={id=>setReadyArt(previous=>previous?.id===id?null:previous)}
             onPlaceDraft={placeArtDraft}
+            beforeDelete={save}
+            onDeletion={(next,id)=>{
+              undo.current.push({transaction:id});redo.current=[];snapshot(next);refreshHistory(n=>n+1);
+            }}
+            openArtworkUse={openArtworkUse}
+            deletionHistory={{canUndo:!!undo.current.length,canRedo:!!redo.current.length,
+              step:back=>void action("Updating history",()=>step(back))}}
           />
         </div>
       )}

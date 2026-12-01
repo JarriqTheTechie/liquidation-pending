@@ -39,7 +39,7 @@ export interface StudioLocation {
   artTab: ArtPurpose;
   drawer: "Browser" | "Inspector";
   homePurpose: "Open" | "New";
-  buildPurpose: "Rooms" | "Tiles" | "Objects" | "Assets" | "Scene";
+  buildPurpose: "Rooms" | "Tiles" | "Objects" | "Assets" | "Scene" | "Scenery";
   animationPurpose: "Clips & Poses" | "Controller" | "Preview";
   settingsPurpose: "Project" | "Movement" | "Camera" | "Campaign" | "Artwork";
   playPurpose: "Run" | "Scenarios" | "Live Trace" | "Issues";
@@ -51,7 +51,7 @@ export interface StudioLocation {
 }
 function locationKey(r: StudioLocation) {
   if (r.workspace === "home") return "home/"+r.homePurpose;
-  if (r.workspace === "level") return JSON.stringify([r.workspace, r.room, r.buildPurpose, r.tab, r.tab==="Rooms"||r.tab==="Assets"?"":r.drawer, r.tab==="Objects"?r.selected:r.tab==="Tiles"?r.layer:undefined]);
+  if (r.workspace === "level") return JSON.stringify([r.workspace, r.room, r.buildPurpose, r.tab, r.tab==="Rooms"||r.tab==="Assets"?"":r.drawer, r.tab==="Objects"?r.selected:r.tab==="Tiles"?r.layer:r.buildPurpose==="Scenery"?r.sprite:undefined]);
   if (r.workspace === "art") return JSON.stringify([r.workspace, r.asset, r.artTab]);
   if (r.workspace === "settings") return JSON.stringify([r.workspace,r.settingsPurpose]);
   if (r.workspace === "conversations" || r.workspace === "sequences" || r.workspace === "combat") return r.workspace;

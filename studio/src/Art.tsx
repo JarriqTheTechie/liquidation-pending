@@ -26,6 +26,12 @@ export const artPurposeLabels = {
   history: "History",
 } as const;
 export type ArtPurpose = keyof typeof artPurposeLabels;
+export type ArtworkUse = {
+  kind: string; label: string; file?: string; room?: string; entity?: number; collection?: string; id?: string; field?:string;
+};
+type ArtworkDeletion = {kind:"asset"; file:string}|{kind:"revision";id:string};
+type ArtworkDeletionReview = {label:string; revision:string; uses:ArtworkUse[]};
+type ArtworkDeletionResult = {review:ArtworkDeletionReview; project?:Project; undoId?:string};
 export function artFieldCommands(openCreate:()=>void) {
   const fields=[
     ["Add reference images","Reference photos inspiration request","[data-art-action='add-reference']"],
@@ -101,6 +107,10 @@ export function Art({
   onDraftReady,
   onDraftUsed,
   onPlaceDraft,
+  beforeDelete,
+  onDeletion,
+  openArtworkUse,
+  deletionHistory,
 }: {
   project: Project;
   asset: string;
@@ -115,6 +125,10 @@ export function Art({
   onDraftReady?: (target: string, id: string) => void;
   onDraftUsed?: (id: string) => void;
   onPlaceDraft?: (draft: Version, placement: ArtPlacement, snapshot?: Project) => Promise<void>;
+  beforeDelete?: () => Promise<void>;
+  onDeletion?: (project:Project, undoId:string) => void;
+  openArtworkUse?: (use:ArtworkUse) => void;
+  deletionHistory?: {canUndo:boolean;canRedo:boolean;step:(back:boolean)=>void};
   intent?: {
     target: string;
     kind: string;
@@ -161,6 +175,9 @@ export function Art({
   const [newName, setNewName] = useState("");
   const [importing, setImporting] = useState(false);
   const [usingDraft,setUsingDraft] = useState(false);
+  const [deleteReview, setDeleteReview] = useState<{request:ArtworkDeletion; review:ArtworkDeletionReview}>();
+  const [deleting, setDeleting] = useState(false);
+  const [artHistory, setArtHistory] = useState<{undo:string[];redo:string[]}>({undo:[],redo:[]});
   const required = project.config.assetGeneration;
   const vector = /\.svg$/i.test(target);
   const pixel = !vector && (project.config.artProfile === "pixel-art" || !project.config.artProfile);
@@ -204,6 +221,7 @@ export function Art({
       setError(errorText(e));
     }
   }
+  useEffect(() => { void load(); }, [project.assetURLs]);
   useEffect(() => {
     load(true);
   }, [project.path]);
@@ -279,6 +297,75 @@ export function Art({
     } catch (e) {
       setError(errorText(e));
     }
+  }
+  async function reviewArtwork(request:ArtworkDeletion) {
+    if (busy || deleting) return;
+    setDeleting(true);
+    try {
+      await action(async () => {
+        await beforeDelete?.();
+        const {review} = await invoke<ArtworkDeletionResult>("inspectArtworkDeletion", {...request,level:project.activeLevel});
+        setDeleteReview({request,review});
+      });
+    } finally {setDeleting(false);}
+  }
+  async function deleteArtwork() {
+    if (!deleteReview || busy || deleting || deleteReview.review.uses.length) return;
+    const {request,review} = deleteReview;
+    setDeleting(true);
+    try {
+      await action(async () => {
+        let next;
+        try {
+          next = await invoke<ArtworkDeletionResult>("deleteArtwork", {...request,level:project.activeLevel,revision:review.revision});
+        } catch (e) {
+          try {
+            const refreshed = await invoke<ArtworkDeletionResult>("inspectArtworkDeletion", {...request,level:project.activeLevel});
+            setDeleteReview({request,review:refreshed.review});
+          } catch {setDeleteReview(undefined);}
+          throw e;
+        }
+        if (!next.project || !next.undoId) {
+          setDeleteReview({request,review:next.review});
+          notice("Artwork changed. Review its current uses and confirm again.");
+          return;
+        }
+        if (onDeletion) onDeletion(next.project,next.undoId);
+        else {
+          onSnapshot(next.project);
+          setArtHistory(previous=>({undo:[...previous.undo,next.undoId!],redo:[]}));
+        }
+        setDeleteReview(undefined);
+        setVersion("");
+        await load();
+        notice("Deleted " + review.label + ".");
+      });
+    } finally {setDeleting(false);}
+  }
+  async function stepArtwork(back:boolean) {
+    const from = back ? "undo" : "redo", to = back ? "redo" : "undo";
+    const id = artHistory[from].at(-1);
+    if (!id || busy || deleting) return;
+    setDeleting(true);
+    try {
+      await action(async () => {
+        await beforeDelete?.();
+        const result = await invoke<{project:Project;undoId:string}>("undoProposal",{id,level:project.activeLevel});
+        onSnapshot(result.project);
+        setArtHistory(previous=>({...previous,[from]:previous[from].slice(0,-1),[to]:[...previous[to],result.undoId]}));
+        await load();
+        notice(back?"Artwork restored.":"Artwork deleted again.");
+      });
+    } finally {setDeleting(false);}
+  }
+  function showArtworkUse(use:ArtworkUse) {
+    setDeleteReview(undefined);
+    if (use.kind === "revision" && use.file) {
+      pickTarget(use.file);
+      setVersion(use.id ?? "");
+      changePurpose("history");
+    } else if (use.kind === "style") changePurpose("styles");
+    else openArtworkUse?.(use);
   }
   async function editDirection(file?: string) {
     if (editingDirection || busy) return;
@@ -988,6 +1075,16 @@ export function Art({
                 <div className="section-head">
                   {target.split("/").pop() || "New artwork"}
                   <div className="inline">
+                    {tab === "history" && project.assets.includes(target) &&
+                      <button disabled={busy || deleting} onClick={()=>void reviewArtwork({kind:"asset",file:target})}>Delete artwork</button>}
+                    {tab === "history" && selected &&
+                      <button disabled={busy || deleting} onClick={()=>void reviewArtwork({kind:"revision",id:selected.id})}>Delete revision</button>}
+                    {tab === "history" && (deletionHistory?.canUndo || deletionHistory?.canRedo || artHistory.undo.length > 0 || artHistory.redo.length > 0) && <>
+                      <button disabled={busy || deleting || !(deletionHistory?.canUndo ?? artHistory.undo.length)}
+                        onClick={()=>deletionHistory ? deletionHistory.step(true) : void stepArtwork(true)}>Undo</button>
+                      <button disabled={busy || deleting || !(deletionHistory?.canRedo ?? artHistory.redo.length)}
+                        onClick={()=>deletionHistory ? deletionHistory.step(false) : void stepArtwork(false)}>Redo</button>
+                    </>}
                     {selected && tab === "generate" &&
                       <button onClick={()=>changePurpose("history")}>Revision history</button>}
                     {selected && (tab === "generate" || tab === "history") &&
@@ -1079,6 +1176,27 @@ export function Art({
           </section>
         </div>
       </PurposeTabs>
+      {deleteReview && <div className="modal-back" data-studio-overlay="artwork-deletion" onKeyDown={event=>{
+        if(event.key==="Escape"&&!deleting){event.preventDefault();setDeleteReview(undefined);}
+      }}>
+        <section className="modal" role="dialog" aria-modal="true" aria-label="Delete artwork">
+          <h2>Delete {deleteReview.review.label}?</h2>
+          {deleteReview.review.uses.length > 0 ? <>
+            <h3>Used by</h3>
+            <ul>{deleteReview.review.uses.map((use,index)=><li key={index}>
+              {(use.kind === "revision" || use.kind === "style" ||
+                  (openArtworkUse && use.kind !== "manifest" && use.kind !== "art-request"))
+                ? <button onClick={()=>showArtworkUse(use)}>{use.label}</button> : use.label}
+            </li>)}</ul>
+          </> : <p>You can restore it with Undo.</p>}
+          {error && <p role="alert">{error}</p>}
+          <footer>
+            <button autoFocus disabled={deleting} onClick={()=>setDeleteReview(undefined)}>Cancel</button>
+            <button className="primary" disabled={deleting || deleteReview.review.uses.length > 0}
+              onClick={()=>void deleteArtwork()}>Delete</button>
+          </footer>
+        </section>
+      </div>}
     </div>
   );
 }

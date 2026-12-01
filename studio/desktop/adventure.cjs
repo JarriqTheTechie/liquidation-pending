@@ -49,12 +49,16 @@ class AdventureProject extends Project {
         throw Error('Choose a unique existing rig or controller asset.');
       names.add(row.name.toLowerCase());
       const source=contents(inside(this.root,row.name));
-      if (source===null || JSON.stringify(JSON.parse(source))!==JSON.stringify(row.before))
+      if (JSON.stringify(source === null ? null : JSON.parse(source))!==JSON.stringify(row.before))
         throw Error('Actor asset changed on disk. Reopen before saving '+row.name+'.');
-      changes.push({name:row.name,before:source,after:JSON.stringify(row.after,null,2)+'\n'});
+      changes.push({name:row.name,before:source,after:row.after===null ? null : JSON.stringify(row.after,null,2)+'\n'});
+    }
+    if (changes.some(change => change.after === null)) {
+      const before = contents(inside(this.root,'project.toml'));
+      changes.push({name:'project.toml',before,after:before});
     }
     await service('adventure-inspect',this.root,{data:request.data});
-    if (changes.length) await service('adventure-motion-inspect',this.root,{data:request.data,edits:request.motion});
+    if (request.motion?.length) await service('adventure-motion-inspect',this.root,{data:request.data,edits:request.motion});
     const updated = JSON.stringify(request.data,null,2)+'\n';
     commit(this.root,[{name,before:original,after:updated},...changes]);
     return {data:request.data,revision:revision(updated)};

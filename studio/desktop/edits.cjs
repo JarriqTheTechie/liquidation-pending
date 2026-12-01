@@ -8,12 +8,19 @@ const { ruleFile, scenarioFile } = require('./rule-files.cjs');
 const artRequestsFile = '.studio/art-requests.json';
 const migrationFiles = new Set(['campaign.py', 'game.py', 'main.py', 'presentation.py']);
 
-function editFile(root, name) {
+function editFile(root, name, encoding) {
+  if (encoding === 'base64') {
+    if (!/^(?:\.studio\/revisions\/)?(?:[^./\\:][^/\\:]*\/)*[^./\\:][^/\\:]*\.(?:png|svg)$/i.test(name))
+      throw new Error('Choose a project artwork file.');
+    const file = inside(root, name);
+    if (fs.existsSync(file) && !fs.lstatSync(file).isFile()) throw Error('Artwork must be a regular project file.');
+    return file;
+  }
   if (
     name !== 'game.json' &&
     name !== 'project.toml' &&
     name !== 'campaign.json' &&
-    name !== 'story.json' && name !== '.studio/story-presets.json' &&
+    name !== 'story.json' && name !== '.studio/story-presets.json' && name !== '.studio/art.json' &&
     name !== artRequestsFile &&
     name !== ruleFile && name !== scenarioFile &&
     !migrationFiles.has(name) &&
@@ -24,15 +31,15 @@ function editFile(root, name) {
     throw new Error('A content proposal can only edit project and room data.');
   return inside(root, name);
 }
-function contents(file) {
-  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+function contents(file, encoding = 'utf8') {
+  return fs.existsSync(file) ? fs.readFileSync(file, encoding) : null;
 }
-function setContents(file, value) {
+function setContents(file, value, encoding) {
   if (value === null) fs.rmSync(file, { force: true });
-  else write(file, value);
+  else write(file, encoding === 'base64' ? Buffer.from(value, encoding) : value);
 }
 function reverse(changes) {
-  return changes.map(({ name, before, after }) => ({ name, before: after, after: before }));
+  return changes.map(change => ({ ...change, before: change.after, after: change.before }));
 }
 function clearJournal(journal) {
   if (fs.statSync(journal).isDirectory()) {
@@ -55,13 +62,13 @@ function recover(root) {
     }
     if (active) throw new Error('A content edit is in progress. Reopen the project when it finishes.');
   }
-  for (const { name, before, after } of changes) {
-    const file = editFile(root, name),
-      current = contents(file);
+  for (const { name, before, after, encoding } of changes) {
+    const file = editFile(root, name, encoding),
+      current = contents(file, encoding);
     if (current !== before && current !== after)
       throw new Error('An interrupted edit overlaps an external change to ' + name + '.');
   }
-  for (const change of changes) setContents(editFile(root, change.name), change.before);
+  for (const {name, before, encoding} of changes) setContents(editFile(root, name, encoding), before, encoding);
   clearJournal(journal);
 }
 function commit(root, changes) {
@@ -78,16 +85,17 @@ function commit(root, changes) {
   }
   const applied = [];
   try {
-    for (const { name, before } of changes) {
-      if (contents(editFile(root, name)) !== before)
+    for (const { name, before, encoding } of changes) {
+      if (contents(editFile(root, name, encoding), encoding) !== before)
         throw new Error(name + ' has changed. Review the current project before applying this edit.');
     }
     for (const change of changes) {
-      setContents(editFile(root, change.name), change.after);
+      setContents(editFile(root, change.name, change.encoding), change.after, change.encoding);
       applied.push(change);
     }
   } catch (error) {
-    for (const change of applied.reverse()) setContents(editFile(root, change.name), change.before);
+    for (const {name, before, encoding} of applied.reverse())
+      setContents(editFile(root, name, encoding), before, encoding);
     clearJournal(journal);
     throw error;
   }

@@ -2,15 +2,26 @@ import {useState} from "react";
 import {uid} from "./data";
 import {Num} from "./Num";
 import {NamedSelect} from "./RoomPaths";
-import {TaskDisclosure} from "./TaskDisclosure";
+import {revealAfterNavigation, TaskDisclosure} from "./TaskDisclosure";
 import type {Story, Weapon} from "./storyData";
+import type {RuleDocument} from "./ruleData";
+import {RemoveStoryRecord, ruleUses} from "./StoryRemoval";
 
-export function StoryWeapons({story,change,disabled}:{story:Story;change:(edit:(draft:Story)=>void)=>void;disabled:boolean}) {
+export function StoryWeapons({story,change,disabled,rules,openRule}:{
+  story:Story;change:(edit:(draft:Story)=>void)=>void;disabled:boolean;rules?:RuleDocument;openRule?:(id:string)=>void;
+}) {
   const [selected,setSelected]=useState("");
   const weapons=story.shooter?.weapons??{};
   const ids=Object.keys(weapons),id=ids.includes(selected)?selected:ids[0];
   const options=ids.map(id=>({id,label:weapons[id].name}));
   const current=weapons[id];
+  const used=[
+    ...(story.shooter?.startingWeapon===id && id ? [{
+      label:"Starting weapon",open:()=>revealAfterNavigation(()=>
+        document.querySelector<HTMLElement>('.story-weapon-editor [aria-label="Starting weapon"]')),
+    }] : []),
+    ...ruleUses(rules,rule=>/^(weapon|reload|ammunition)\./.test(rule.when.event)&&rule.when.filters?.weapon===id,openRule),
+  ];
   function patch(values:Partial<Weapon>) {change(draft=>Object.assign(draft.shooter!.weapons[id],values));}
   function create() {
     const key=uid("weapon",ids);
@@ -39,10 +50,9 @@ export function StoryWeapons({story,change,disabled}:{story:Story;change:(edit:(
           <Num label="Reload time (s)" min={0.01} max={60} step={0.05} value={current.reloadSeconds} change={reloadSeconds=>patch({reloadSeconds})}/>
           <Num label="Time between shots (s)" min={0} max={60} step={0.01} value={current.fireInterval??0.25} change={fireInterval=>patch({fireInterval})}/>
         </div>
-        <button onClick={()=>change(draft=>{
+        <RemoveStoryRecord label="Remove weapon" uses={used} remove={()=>change(draft=>{
           delete draft.shooter!.weapons[id];
-          if(draft.shooter!.startingWeapon===id)delete draft.shooter!.startingWeapon;
-        })}>Remove weapon</button>
+        })}/>
       </TaskDisclosure>
     </>}
   </fieldset>;

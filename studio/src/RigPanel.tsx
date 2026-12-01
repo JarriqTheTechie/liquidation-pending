@@ -8,6 +8,7 @@ import { type Level, type Project, type Rig, type RigKey, type Pose, uid } from 
 import { poseAt } from "./rig";
 import { Num } from "./Num";
 import { SamplingField } from "./ArtProfile";
+import {AnimationDeleteControl,animationAssetUses,clipUses,type AnimationUse} from "./AnimationDeletion";
 
 type Change = (fn: (level: Level, rigs: Record<string, Rig>) => void) => void;
 export type AnimationPreview = { index: number; clip: string; time: number; frame?: number };
@@ -23,8 +24,9 @@ type Props = {
   previewHost?: HTMLElement|null;
   initialClip?: string;
   onClip?: (clip:string,index:number)=>void;
+  openAnimationUse?:(use:AnimationUse)=>void;
 };
-export function RigPanel({ project, doc, index, select, change, art, preview, assetOnly=false,previewHost,initialClip,onClip }: Props) {
+export function RigPanel({ project, doc, index, select, change, art, preview, assetOnly=false,previewHost,initialClip,onClip,openAnimationUse }: Props) {
   const [purpose,setPurpose]=useState<"Skeleton"|"Parts"|"Motion">("Motion");
   const files = project.rigs ?? {},
     entities = doc.world2d.entities;
@@ -160,6 +162,9 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
         <button disabled={!sourceFile} onClick={() => place(sourceFile)}>
           Place existing rig
         </button>
+        {sourceFile && <AnimationDeleteControl label="Delete rig asset" name={sourceFile}
+          uses={animationAssetUses(project,doc,"rig",sourceFile)} openUse={openAnimationUse}
+          remove={()=>{change((_d,rigs)=>{delete rigs[sourceFile];});setSource("");}}/>}
         <label className="field">
           New rig name
           <input
@@ -496,6 +501,11 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
               >
                 Use on start
               </button>}
+              {!assetOnly && node.initial_clip===clipName &&
+                <button onClick={()=>changeNode(n=>{delete n.initial_clip;})}>Clear start clip</button>}
+              <AnimationDeleteControl label="Delete rig clip" name={clipName}
+                uses={clipUses(project,doc,node,clipName,filename)} openUse={openAnimationUse}
+                remove={()=>{edit(r=>{delete r.clips[clipName];});setClip("");}}/>
               <label className="field">
                 Playhead · {time.toFixed(2)} s
                 <input

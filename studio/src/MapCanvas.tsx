@@ -5,6 +5,7 @@ import {
   loadImage,
   transform,
   type Level,
+  type Node2D,
   type Obj,
   type Project,
   type Tool,
@@ -39,6 +40,33 @@ const starterSheets: Record<string, { width: number; height: number; frameWidth:
   beetle: { width: 48, height: 16, frameWidth: 24 },
   hazard: { width: 64, height: 32, frameWidth: 32 },
 };
+const resizeCorners = [
+  { x: -1, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 },
+];
+
+function spriteBounds(node: Node2D, image?: HTMLImageElement, preview?: AnimationPreview | null) {
+  const region = node.clips?.[preview?.clip ?? node.initial_clip ?? ""]?.frames[preview?.frame ?? 0]?.region ?? node.region;
+  const width = node.size?.x ?? region?.width ?? image?.width ?? 0;
+  const height = node.size?.y ?? region?.height ?? image?.height ?? 0;
+  const pivot = { x: node.pivot?.x ?? 0.5, y: node.pivot?.y ?? 0.5 };
+  return { x: -width * pivot.x, y: -height * pivot.y, width, height, pivot, region };
+}
+
+function displayedCorners(rect: Frame, matrix: DOMMatrix) {
+  return resizeCorners.map(({ x, y }) => matrix.transformPoint({
+    x: rect.x + (x > 0 ? rect.width : 0),
+    y: rect.y + (y > 0 ? rect.height : 0),
+  }));
+}
+
+type SpriteDrag = {
+  index: number;
+  matrix: DOMMatrix;
+  inverse: DOMMatrix;
+  parentInverse: DOMMatrix;
+  rect: ReturnType<typeof spriteBounds>;
+  corner?: XY;
+};
 function bounds(o: Obj) {
   const w =
       o.width ?? (o.kind === "goal" ? 64 : o.kind === "checkpoint" ? 16 : o.kind === "beetle" ? 24 : 20),
@@ -57,9 +85,13 @@ type Props = {
   tile: number;
   kind: string;
   selected: string;
+  selectedSprite?: number;
+  excludedSprite?: number;
+  lockSpriteAspect?: boolean;
   previewLift: string;
   animationPreview?:AnimationPreview|null;
   onSelect: (id: string) => void;
+  onSelectSprite?: (index: number) => void;
   onCommit: (level: Level) => void;
   onTool: (t: Tool) => void;
   message: (s: string) => void;
@@ -78,6 +110,7 @@ type Drag = {
   changed: boolean;
   id?: string;
   view?: XY;
+  sprite?: SpriteDrag;
 };
 export function MapCanvas(p: Props) {
   const wrapper = useRef<HTMLDivElement>(null),
@@ -154,6 +187,89 @@ export function MapCanvas(p: Props) {
   function point(e: React.PointerEvent | React.WheelEvent) {
     const r = canvas.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left - view.x) / view.z, y: (e.clientY - r.top - view.y) / view.z };
+  }
+  function spriteGeometry(level: Level, index: number) {
+    const node = level.world2d.entities[index];
+    if (node?.kind !== "sprite" || !node.texture || p.hidden.has(index) || node.visible === false || node.opacity === 0)
+      return null;
+    const preview = p.animationPreview?.index === index ? p.animationPreview : null;
+    const rect = spriteBounds(node, images.current.get(node.texture), preview);
+    if (!(rect.width > 0 && rect.height > 0)) return null;
+    const matrix = transform(level, node.transform);
+    const inverse = matrix.inverse();
+    if (!Number.isFinite(inverse.a) || !Number.isFinite(inverse.d)) return null;
+    return { rect, matrix, inverse, corners: displayedCorners(rect, matrix) };
+  }
+  function hitCorner(level: Level, index: number, at: XY) {
+    const geometry = spriteGeometry(level, index);
+    if (!geometry) return undefined;
+    let distance = 9 / view.z;
+    let hit: XY | undefined;
+    for (const [i, corner] of geometry.corners.entries()) {
+      const gap = Math.hypot(at.x - corner.x, at.y - corner.y);
+      if (gap < distance) {
+        distance = gap;
+        hit = resizeCorners[i];
+      }
+    }
+    return hit;
+  }
+  function hitSprite(level: Level, at: XY) {
+    const entities = level.world2d.entities;
+    let selected = -1;
+    let highest = -Infinity;
+    for (let index = 0; index < entities.length; index++) {
+      const layer = entities[index].layer ?? 0;
+      if (index === p.excludedSprite || layer < highest) continue;
+      const geometry = spriteGeometry(level, index);
+      if (!geometry) continue;
+      const { rect, inverse } = geometry;
+      const local = inverse.transformPoint(at);
+      if (local.x >= rect.x && local.x <= rect.x + rect.width &&
+          local.y >= rect.y && local.y <= rect.y + rect.height) {
+        selected = index;
+        highest = layer;
+      }
+    }
+    return selected;
+  }
+  function updateSprite(d: Drag, at: XY, lockAspect: boolean) {
+    const { index, matrix, inverse, parentInverse, rect, corner } = d.sprite!;
+    const from = inverse.transformPoint(d.start), to = inverse.transformPoint(at);
+    let dx = to.x - from.x, dy = to.y - from.y;
+    const oldNode = d.base.world2d.entities[index];
+    const node = d.draft.world2d.entities[index];
+    if (corner) {
+      const minimum = 0.1;
+      let width = Math.max(minimum, rect.width + dx * corner.x);
+      let height = Math.max(minimum, rect.height + dy * corner.y);
+      if (lockAspect) {
+        const scale = (width * rect.width + height * rect.height) /
+          (rect.width ** 2 + rect.height ** 2);
+        width = rect.width * scale;
+        height = rect.height * scale;
+      }
+      node.size = { x: width, y: height };
+      // Keep the opposite corner fixed even when this sprite has a custom pivot.
+      dx = (rect.width - width) * ((corner.x < 0 ? 1 : 0) - rect.pivot.x);
+      dy = (rect.height - height) * ((corner.y < 0 ? 1 : 0) - rect.pivot.y);
+    }
+    const position = parentInverse.transformPoint(matrix.transformPoint({ x: dx, y: dy }));
+    const original = d.base.world2d.transforms[oldNode.transform];
+    const previous = original?.position ?? { x: 0, y: 0 };
+    d.changed = Math.abs(position.x - previous.x) > 1e-6 || Math.abs(position.y - previous.y) > 1e-6 ||
+      !!corner && (Math.abs(node.size!.x - rect.width) > 1e-6 || Math.abs(node.size!.y - rect.height) > 1e-6);
+    if (!d.changed) {
+      node.size = oldNode.size;
+      node.transform = oldNode.transform;
+      d.draft.world2d.transforms = structuredClone(d.base.world2d.transforms);
+      return;
+    }
+    if (node.transform === oldNode.transform && (
+      d.base.world2d.entities.some((entity, i) => i !== index && entity.transform === oldNode.transform) ||
+      d.base.world2d.transforms.some(pose => pose.parent === oldNode.transform)
+    )) node.transform = d.draft.world2d.transforms.push({ ...original }) - 1;
+    d.draft.world2d.transforms[node.transform].position = { x: position.x, y: position.y };
   }
   function zoom(z: number, cx = dim.w / 2, cy = dim.h / 2) {
     setView((v) => {
@@ -252,18 +368,16 @@ export function MapCanvas(p: Props) {
         ctx.scale(n.flip_x ? -1 : 1,n.flip_y ? -1 : 1);
         drawRig(ctx,p.project.rigs[n.rig],preview?.clip??n.initial_clip??"",preview?.time??0,images.current);
       } else if (n.kind === "sprite") {
-        const img = texture(n.texture),
-          r = n.clips?.[preview?.clip??n.initial_clip??""]?.frames[preview?.frame??0]?.region ?? n.region;
+        const img = texture(n.texture);
         if (img) {
-          const w = n.size?.x ?? r?.width ?? img.width,
-            h = n.size?.y ?? r?.height ?? img.height;
-          ctx.translate(-w * (n.pivot?.x ?? 0.5), -h * (n.pivot?.y ?? 0.5));
+          const { x, y, width: w, height: h, region } = spriteBounds(n, img, preview);
+          ctx.translate(x, y);
           if (n.flip_x || n.flip_y) {
             ctx.translate(n.flip_x ? w : 0, n.flip_y ? h : 0);
             ctx.scale(n.flip_x ? -1 : 1, n.flip_y ? -1 : 1);
           }
           drawRegion(
-            ctx,img,r,
+            ctx,img,region,
             0,
             0,
             w,
@@ -432,12 +546,37 @@ export function MapCanvas(p: Props) {
       }
     }
     ctx.restore();
+    if (p.tool === "select" && p.selectedSprite !== undefined && !p.storyPlacement) {
+      const geometry = spriteGeometry(level, p.selectedSprite);
+      if (geometry) {
+        ctx.save();
+        ctx.strokeStyle = "#213c4a";
+        ctx.lineWidth = 4 / view.z;
+        ctx.beginPath();
+        geometry.corners.forEach((corner, index) => index === 0
+          ? ctx.moveTo(corner.x, corner.y) : ctx.lineTo(corner.x, corner.y));
+        ctx.closePath();
+        ctx.stroke();
+        ctx.strokeStyle = "#fff4b6";
+        ctx.lineWidth = 1.5 / view.z;
+        ctx.stroke();
+        for (const corner of geometry.corners) {
+          const radius = 4 / view.z;
+          ctx.fillStyle = "#fff4b6";
+          ctx.fillRect(corner.x - radius, corner.y - radius, 2 * radius, 2 * radius);
+          ctx.strokeStyle = "#213c4a";
+          ctx.strokeRect(corner.x - radius, corner.y - radius, 2 * radius, 2 * radius);
+        }
+        ctx.restore();
+      }
+    }
   }, [
     p.doc,
     p.project.config,
     p.project.rigs, p.animationPreview,
     p.hidden,
     p.selected,
+    p.selectedSprite, p.tool,
     p.previewLift,
     p.storyRoom,
     p.project.definition?.player,p.storyPlacement,p.crossingPreview,candidate,
@@ -512,11 +651,14 @@ export function MapCanvas(p: Props) {
     e.currentTarget.focus();
     const at = point(e),
       tool = e.button === 1 || e.altKey ? "pan" : p.tool;
+    e.currentTarget.style.removeProperty("cursor");
     if (p.onStoryPlace && e.button === 0 && !e.altKey) {
       if(at.x>=0 && at.y>=0 && at.x<p.doc.width && at.y<p.doc.height) p.onStoryPlace({x:Math.round(at.x),y:Math.round(at.y)});
       return;
     }
-    if (tool !== "pan" && (at.x < 0 || at.y < 0 || at.x >= p.doc.width || at.y >= p.doc.height)) return;
+    const corner = tool === "select" && p.onSelectSprite && p.selectedSprite !== undefined
+      ? hitCorner(p.doc, p.selectedSprite, at) : undefined;
+    if (tool !== "pan" && !corner && (at.x < 0 || at.y < 0 || at.x >= p.doc.width || at.y >= p.doc.height)) return;
     const d: Drag = { base: p.doc, draft: clone(p.doc), start: at, last: at, type: tool, changed: false };
     drag.current = d;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -543,12 +685,26 @@ export function MapCanvas(p: Props) {
       d.changed = true;
       p.onSelect(o.id);
     } else if (tool === "select") {
-      const o = [...p.doc.objects].reverse().find((o) => {
-        const [x, y, w, h] = bounds(o);
-        return at.x >= x && at.x <= x + w && at.y >= y && at.y <= y + h;
-      });
-      p.onSelect(o?.id ?? "");
-      d.id = o?.id;
+      const spriteMode = p.selectedSprite !== undefined && !!p.onSelectSprite;
+      const index = spriteMode ? (corner ? p.selectedSprite! : hitSprite(p.doc, at)) : -1;
+      if (spriteMode && (index >= 0 || p.selectedSprite! >= 0)) p.onSelectSprite?.(index);
+      const geometry = spriteGeometry(p.doc, index);
+      if (geometry) {
+        const node = p.doc.world2d.entities[index];
+        const pose = p.doc.world2d.transforms[node.transform];
+        // The first selection can change inspector layout and frame the room again.
+        if (pose && p.selectedSprite === index) d.sprite = {
+          ...geometry, index, corner,
+          parentInverse: transform(p.doc, pose.parent ?? -1).inverse(),
+        };
+      } else {
+        const o = [...p.doc.objects].reverse().find((o) => {
+          const [x, y, w, h] = bounds(o);
+          return at.x >= x && at.x <= x + w && at.y >= y && at.y <= y + h;
+        });
+        p.onSelect(o?.id ?? "");
+        d.id = o?.id;
+      }
     } else if (!cell(d.draft, at)) {
       p.message("Choose a tile layer to paint.");
       drag.current = null;
@@ -559,13 +715,31 @@ export function MapCanvas(p: Props) {
     const at = point(e);
     setCursor(at);
     const d = drag.current;
-    if (!d) return;
+    if (!d) {
+      if (p.tool === "select" && p.selectedSprite !== undefined && p.onSelectSprite && !p.storyPlacement) {
+        const corner = p.selectedSprite === undefined ? undefined : hitCorner(p.doc, p.selectedSprite, at);
+        const index = p.selectedSprite ?? -1;
+        const matrix = corner ? spriteGeometry(p.doc, index)?.matrix : undefined;
+        if (corner && matrix) {
+          const x = matrix.a * corner.x + matrix.c * corner.y;
+          const y = matrix.b * corner.x + matrix.d * corner.y;
+          e.currentTarget.style.cursor = x * y >= 0 ? "nwse-resize" : "nesw-resize";
+        } else {
+          const target = hitSprite(p.doc, at);
+          e.currentTarget.style.cursor = target < 0 ? "" : target === index ? "move" : "pointer";
+        }
+      } else e.currentTarget.style.removeProperty("cursor");
+      return;
+    }
     if (d.type === "pan" && d.view) {
       const { x, y } = d.view;
       setView((v) => ({ ...v, x: e.clientX - x, y: e.clientY - y }));
       return;
     }
-    if (d.type === "select" && d.id) {
+    if (d.sprite) {
+      const lockAspect = p.lockSpriteAspect ?? true;
+      updateSprite(d, at, e.shiftKey ? !lockAspect : lockAspect);
+    } else if (d.type === "select" && d.id) {
       const o = d.draft.objects.find((o) => o.id === d.id)!,
         b = d.base.objects.find((o) => o.id === d.id)!;
       o.x = Math.round(b.x + at.x - d.start.x);
@@ -581,7 +755,7 @@ export function MapCanvas(p: Props) {
   function finish(cancel = false) {
     const d = drag.current;
     drag.current = null;
-    if (d?.changed && !cancel) p.onCommit(d.draft);
+    if (d?.changed && !cancel && (!d.sprite || d.base === p.doc)) p.onCommit(d.draft);
     refresh((r) => r + 1);
   }
   return (
@@ -633,6 +807,14 @@ export function MapCanvas(p: Props) {
           onPointerMove={move}
           onPointerUp={() => finish()}
           onPointerCancel={() => finish(true)}
+          onLostPointerCapture={() => { if (drag.current) finish(true); }}
+          onKeyDown={event => {
+            if (event.key === "Escape" && drag.current?.sprite) {
+              event.preventDefault();
+              event.stopPropagation();
+              finish(true);
+            }
+          }}
           onContextMenu={(e) => e.preventDefault()}
         />
       </div>

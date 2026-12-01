@@ -7,6 +7,7 @@ import { AnimationPreview, AnimationTrace } from "./AnimationPreview";
 import { AnimationDraft } from "./AnimationDraft";
 import { PurposeTabs } from "./WorkflowShell";
 import { Icon } from "./Icon";
+import {AnimationDeleteControl,animationAssetUses} from "./AnimationDeletion";
 import "./animation.css";
 
 type Props={
@@ -30,6 +31,7 @@ export function AnimationWorkspace(p:Props) {
   const clips=Object.keys(rig?.clips??node?.clips??{});
   const [assetName,setAssetName]=useState(""),[issue,setIssue]=useState(""),[busy,setBusy]=useState(false),[drafting,setDrafting]=useState(false);
   const [filesOpen,setFilesOpen]=useState(false);
+  const [managedAsset,setManagedAsset]=useState("");
   useEffect(()=>{setFilesOpen(false);setAssetName("");setIssue("");},[actor?.name,doc.id,path]);
   async function run(fn:()=>Promise<void>){
     if(busy)return;
@@ -61,6 +63,7 @@ export function AnimationWorkspace(p:Props) {
     p.setLocation({...location,actor:actor.name});
   }
   const references=path?Object.values({...project.documents,[doc.id]:doc}).reduce((n,d)=>n+d.world2d.entities.filter(v=>v.animation_controller===path).length,0):0;
+  const managed = controllers[managedAsset] ? managedAsset : path && controllers[path] ? path : Object.keys(controllers)[0];
   const art=node?{node,rig,project}:undefined,locked=busy||drafting;
   const editing=location.section!=="Preview" && location.section!=="Playtest trace";
   return <div className="animation-workspace" hidden={!p.visible} aria-label="Animation controllers">
@@ -80,8 +83,19 @@ export function AnimationWorkspace(p:Props) {
       <button disabled={locked} onClick={()=>setFilesOpen(!filesOpen)} aria-expanded={filesOpen}>Manage controller</button>
     </div>}
     {issue&&<p className="warning animation-warning" role="alert">{issue}</p>}
-    {actor && editing && (filesOpen||!path) && <div className="animation-files">
-      <label className="field">New asset name<input aria-label="New controller name" placeholder={actor.name}
+    {editing && (filesOpen||!path) && <div className="animation-files">
+      {managed && <><label className="field">Manage saved controller
+        <select value={managed} onChange={event=>setManagedAsset(event.target.value)} disabled={locked}>
+          {Object.keys(controllers).map(file=><option key={file}>{file}</option>)}
+        </select></label>
+        <AnimationDeleteControl label="Delete controller asset" name={managed} disabled={locked}
+          uses={animationAssetUses(project,doc,"animation_controller",managed)}
+          remove={()=>{p.change((_d,files)=>{delete files[managed];});setManagedAsset("");}}
+          openUse={use=>{if(use.room)void run(async()=>{
+            await p.changeRoom(use.room!);
+            p.setLocation({actor:use.actor??"Actor "+((use.index??0)+1),section:"States & inputs"});
+          });}}/></>}
+      <label className="field">New asset name<input aria-label="New controller name" placeholder={actor?.name}
         disabled={locked} value={assetName} onChange={e=>setAssetName(e.target.value)}/></label>
       <button disabled={locked||!clips.length} onClick={create}><Icon name="plus"/>Create controller</button>
       {graph&&path&&<>

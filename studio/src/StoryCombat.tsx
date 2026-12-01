@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type Level, type Project, type Rig, uid } from "./data";
 import {
   type Combat, type CombatEncounter, type CombatFighter, type CombatMatch, type CombatMove,
@@ -9,9 +9,11 @@ import { CombatTimeline } from "./CombatTimeline";
 import {StoryWeapons} from "./StoryWeapons";
 import { Num } from "./Num";
 import { ChoiceField } from "./StoryRoom";
-import { TaskDisclosure } from "./TaskDisclosure";
+import { revealAfterNavigation, TaskDisclosure } from "./TaskDisclosure";
 import { PurposeTabs } from "./WorkflowShell";
 import type { Story } from "./storyData";
+import type { RuleDocument } from "./ruleData";
+import {RemoveStoryRecord, ruleUses, sequenceUses} from "./StoryRemoval";
 
 type CombatEdit = (edit: (draft: Combat) => void) => void;
 type NumberKey<T> = {[Key in keyof T]-?: NonNullable<T[Key]> extends number ? Key : never}[keyof T];
@@ -182,13 +184,16 @@ function GroundedMove({move,allMoves,change}:{
 type EditMoveArt = (room: string, index: number, clip: string, origin: CombatMoveOrigin, pose?: number) => void;
 type TrainMove = (origin: CombatMoveOrigin) => void;
 
-function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,grounded,editArt,trainMove,importSound}:{
+function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,grounded,editArt,trainMove,importSound,openEncounter,fighterRequest}:{
   combat:Combat; documents:Record<string,Level>; activeRoom:string; rigs:Record<string,Rig>; project:Project;
   edit:CombatEdit; disabled:boolean; grounded:boolean; editArt?:EditMoveArt; trainMove?:TrainMove;
   importSound?:()=>Promise<string | undefined>;
+  openEncounter:(id:string)=>void;
+  fighterRequest?: EncounterRequest;
 }) {
   const [selected,setSelected] = useState("");
   const [selectedMove,setSelectedMove] = useState("");
+  useEffect(()=>{if(fighterRequest){setSelected(fighterRequest.id);setSelectedMove("");}},[fighterRequest]);
   const [selectedArena,setSelectedArena] = useState("");
   const [name,setName] = useState("");
   const keys=Object.keys(combat.fighters);
@@ -207,7 +212,28 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
   const artIndex=entities.findIndex(item=>item.name===(fighter?.entity??"player")&&(item.kind==="sprite"||item.kind==="rig"));
   const artwork=entities[artIndex];
   const clips=Object.keys(artwork?.rig?rigs[artwork.rig]?.clips??{}:artwork?.clips??{});
-  const linked=Object.values(combat.encounters).some(encounter=>encounter.player===id||encounter.rival===id);
+  const linked=Object.entries(combat.encounters).filter(([, encounter])=>encounter.player===id||encounter.rival===id)
+    .map(([key, encounter])=>({label:"Encounter "+(encounter.name||key),open:()=>openEncounter(key)}));
+  const moveSlots = [
+    ["heavy","Heavy attack"], ["air","Air attack"], ["airHeavy","Air heavy attack"],
+    ["projectile","Projectile attack"], ["special","Special attack"],
+    ["low","Crouching light attack"], ["throw","Close throw"],
+  ] as const;
+  function focusMoveField(label: string) {
+    revealAfterNavigation(() => document.querySelector<HTMLElement>(
+      '.story-workspace:not([hidden]) [aria-label="' + CSS.escape(label) + '"]',
+    ));
+  }
+  const moveUses = move && fighter ? [
+    ...fighter.combo.flatMap((key,index) => key===moveId ? [{
+      label: "Combo step " + (index+1), open:()=>focusMoveField("Combo step " + (index+1)),
+    }] : []),
+    ...moveSlots.flatMap(([slot,label]) => fighter[slot]===moveId ? [{label,open:()=>focusMoveField(label)}] : []),
+    ...Object.entries(fighter.moves).flatMap(([key,candidate]) => key!==moveId &&
+      [...Object.values(candidate.links??{}), ...Object.values(candidate.cancels??{})].includes(moveId) ? [{
+      label:"Move link · "+moveLabel(candidate,key),open:()=>{setSelectedMove(key);focusMoveField("Move");},
+    }] : []),
+  ] : [];
   const trainingEncounters = trainMove ? Object.entries(combat.encounters).filter(([, encounter]) =>
     (encounter.player === id || encounter.rival === id) && combat.fighters[encounter.player] &&
     combat.fighters[encounter.rival] && documents[encounter.room]?.objects.some(object =>
@@ -241,16 +267,8 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
     setSelectedMove(key);
   }
   function removeMove() {
-    editFighter(draft=>{
-      delete draft.moves[moveId];
-      draft.combo=draft.combo.filter(key=>key!==moveId);
-      for(const slot of ["heavy","air","airHeavy","projectile","special","low","throw"] as const) if(draft[slot]===moveId) delete draft[slot];
-      for(const candidate of Object.values(draft.moves)) {
-        if(candidate.links?.light===moveId) delete candidate.links.light;
-        if(candidate.links?.heavy===moveId) delete candidate.links.heavy;
-        for(const input of ["light","heavy","special"] as const) if(candidate.cancels?.[input]===moveId) delete candidate.cancels[input];
-      }
-    });
+    if (moveUses.length) return;
+    editFighter(draft=>{delete draft.moves[moveId];});
     setSelectedMove("");
   }
   return <>
@@ -258,8 +276,8 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
       <ChoiceField label="Fighter" value={id} options={keys} change={value=>{setSelected(value);setSelectedMove("");}} empty={keys.length?undefined:"No fighters yet"}/>
       <label className="field">New fighter name<input value={name} maxLength={64} onChange={event=>setName(event.target.value)}/></label>
       <button onClick={add}>Add fighter</button>
-      {fighter&&<button disabled={linked} title={linked?"Remove the encounter's fighter reference first":undefined}
-        onClick={()=>edit(draft=>{delete draft.fighters[id];})}>Remove fighter</button>}
+      {fighter&&<RemoveStoryRecord label="Remove fighter" uses={linked} disabled={disabled}
+        remove={()=>edit(draft=>{delete draft.fighters[id];})}/>}
     </div>
     {fighter&&<div className="story-columns combat-columns">
       <div className="story-stack">
@@ -358,7 +376,7 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
                 else if(draft.links) delete draft.links[input];
               })}/>)}
           </TaskDisclosure>}
-          <button onClick={removeMove}>Remove move</button>
+          <RemoveStoryRecord label="Remove move" uses={moveUses} disabled={disabled} remove={removeMove}/>
         </>}
       </section>
     </div>}
@@ -382,12 +400,15 @@ function ArenaLayout({room,encounter}:{room:Level; encounter:CombatEncounter}) {
   </svg>;
 }
 
-function Encounters({story,combat,documents,activeRoom,flags,edit,openRoom,disabled,play,toMatches,grounded}:{
+type EncounterRequest = { id: string; nonce: number };
+function Encounters({story,combat,documents,activeRoom,flags,edit,openRoom,disabled,play,toMatches,grounded,encounterRequest,rules,openRule,openSequence}:{
   story:Story; combat:Combat; documents:Record<string,Level>; activeRoom:string; flags:string[];
-  edit:CombatEdit; openRoom:(id:string)=>void; disabled:boolean; play?: (id:string)=>void; toMatches?:()=>void;
-  grounded:boolean;
+  edit:CombatEdit; openRoom:(id:string)=>void; disabled:boolean; play?: (id:string)=>void; toMatches?:(id?:string)=>void;
+  grounded:boolean; encounterRequest?: EncounterRequest;
+  rules?: RuleDocument; openRule?:(id:string)=>void; openSequence?:(id:string)=>void;
 }) {
   const [selected,setSelected] = useState("");
+  useEffect(() => { if (encounterRequest) setSelected(encounterRequest.id); }, [encounterRequest]);
   const [name,setName] = useState("");
   const keys=Object.keys(combat.encounters);
   const fighters=Object.keys(combat.fighters);
@@ -395,8 +416,13 @@ function Encounters({story,combat,documents,activeRoom,flags,edit,openRoom,disab
   const encounter=combat.encounters[id];
   const room=documents[encounter?.room];
   const arrivals=room?.objects.filter(object=>object.kind==="arrival").map(object=>object.id)??[];
-  const linked=Object.values(story.sequences).some(sequence=>sequence.some(cue=>cue.kind==="battle"&&cue.target===id)) ||
-    Object.values(combat.matches??{}).some(match=>match.encounter===id);
+  const linked=[
+    ...sequenceUses(story,"battle",id,{openSequence}),
+    ...ruleUses(rules, rule=>rule.when.event.startsWith("battle.")&&rule.when.filters?.id===id, openRule),
+    ...Object.entries(combat.matches??{}).filter(([, match])=>match.encounter===id)
+      .map(([key, match])=>({label:"Match "+(match.name||key),open:toMatches&&(()=>toMatches(key))})),
+    ...(toMatches&&keys.length===1?[{label:"A fighter project needs at least one encounter."}]:[]),
+  ];
   const update=(patch:Partial<CombatEncounter>)=>edit(draft=>Object.assign(draft.encounters[id],patch));
   function add() {
     const id=combatId(name,keys,"encounter");
@@ -412,8 +438,8 @@ function Encounters({story,combat,documents,activeRoom,flags,edit,openRoom,disab
       <ChoiceField label="Encounter" value={id} options={keys} change={setSelected} empty={keys.length?undefined:"No encounters yet"}/>
       <label className="field">New encounter name<input value={name} maxLength={64} onChange={event=>setName(event.target.value)}/></label>
       <button onClick={add} disabled={fighters.length<2||!Object.keys(documents).length}>Add encounter</button>
-      {encounter&&<button disabled={linked} title={linked?"Remove the sequence and match references first":undefined}
-        onClick={()=>edit(draft=>{delete draft.encounters[id];})}>Remove encounter</button>}
+      {encounter&&<RemoveStoryRecord label="Remove encounter" uses={linked} disabled={disabled}
+        remove={()=>edit(draft=>{delete draft.encounters[id];})}/>}
     </div>
     {fighters.length<2&&!encounter&&<p className="quiet">Add two fighters before setting up an encounter.</p>}
     {encounter&&<div className="story-columns combat-columns">
@@ -449,7 +475,7 @@ function Encounters({story,combat,documents,activeRoom,flags,edit,openRoom,disab
         <button className="primary" disabled={disabled||!room||!arrivals.includes(encounter.rivalSpawn)
           ||!fighters.includes(encounter.player)||!fighters.includes(encounter.rival)}
           onClick={()=>play(id)}>Playtest fight</button></>}
-        {toMatches&&<button onClick={toMatches}>Open match presets</button>}
+        {toMatches&&<button onClick={()=>toMatches()}>Open match presets</button>}
       </section>
     </div>}
   </>;
@@ -458,11 +484,13 @@ function Encounters({story,combat,documents,activeRoom,flags,edit,openRoom,disab
 const modes:Record<MatchMode,string>={solo:"Versus AI",local:"Local versus",training:"Training"};
 const dummies:Record<TrainingDummy,string>={stand:"Stand",guard:"Guard","crouch-guard":"Crouch guard",jump:"Jump"};
 
-function Matches({combat,documents,edit,disabled,play}:{
+function Matches({combat,documents,edit,disabled,play,request}:{
   combat:Combat; documents:Record<string,Level>; edit:CombatEdit; disabled:boolean;
   play:(id:string,mode?:MatchMode)=>void;
+  request?: EncounterRequest;
 }) {
   const [selected,setSelected]=useState("");
+  useEffect(()=>{if(request)setSelected(request.id);},[request]);
   const [newName,setNewName]=useState("");
   const matches=combat.matches??{};
   const ids=Object.keys(matches);
@@ -525,14 +553,22 @@ function Matches({combat,documents,edit,disabled,play}:{
   </>;
 }
 
-export function StoryCombat({story,documents,activeRoom,flags,rigs,project,change,openRoom,disabled,play,playMatch,editArt,trainMove,importSound}:{
+export function StoryCombat({story,documents,activeRoom,flags,rigs,project,change,openRoom,disabled,play,playMatch,editArt,trainMove,importSound,encounterRequest,fighterRequest,rules,openRule,openSequence}:{
   story:Story; documents:Record<string,Level>; activeRoom:string; flags:string[]; rigs:Record<string,Rig>;
   project:Project; change:(edit:(draft:Story)=>void)=>void; openRoom:(id:string)=>void; disabled:boolean; play?: (id:string)=>void;
   playMatch?: (id:string,mode?:MatchMode)=>void; editArt?:EditMoveArt; trainMove?:TrainMove;
   importSound?:()=>Promise<string | undefined>;
+  encounterRequest?: EncounterRequest; fighterRequest?: EncounterRequest;
+  rules?:RuleDocument; openRule?:(id:string)=>void; openSequence?:(id:string)=>void;
 }) {
   type Section="Fighters"|"Encounters"|"Matches"|"Weapons";
   const [section,setSection]=useState<Section>("Fighters");
+  const [selectedEncounter,setSelectedEncounter]=useState<EncounterRequest>();
+  const [selectedMatch,setSelectedMatch]=useState<EncounterRequest>();
+  useEffect(() => {
+    if (encounterRequest) {setSection("Encounters");setSelectedEncounter(encounterRequest);}
+  }, [encounterRequest]);
+  useEffect(()=>{if(fighterRequest)setSection("Fighters");},[fighterRequest]);
   const sections:Section[]=["Fighters","Encounters"];
   if(project.config.starter==="sideview-action")sections.push("Weapons");
   if(playMatch)sections.push("Matches");
@@ -544,16 +580,20 @@ export function StoryCombat({story,documents,activeRoom,flags,rigs,project,chang
     <PurposeTabs label="Combat editors" items={sections} value={section} onChange={setSection}/>
     <div className="combat-editor" hidden={section!=="Fighters"}>
       <Fighters combat={combat} documents={documents} activeRoom={activeRoom} rigs={rigs} project={project}
-        edit={edit} disabled={disabled} grounded={grounded} editArt={editArt} trainMove={trainMove} importSound={importSound}/>
+        edit={edit} disabled={disabled} grounded={grounded} editArt={editArt} trainMove={trainMove} importSound={importSound}
+        openEncounter={id=>{setSection("Encounters");setSelectedEncounter({id,nonce:Date.now()});}} fighterRequest={fighterRequest}/>
     </div>
     <div className="combat-editor" hidden={section!=="Encounters"}>
       <Encounters story={story} combat={combat} documents={documents} activeRoom={activeRoom} flags={flags} edit={edit}
-        openRoom={openRoom} play={play} toMatches={playMatch?()=>setSection("Matches"):undefined} disabled={disabled}
-        grounded={project.config.fighterRules==="grounded"}/>
+        openRoom={openRoom} play={play} toMatches={playMatch?id=>{
+          setSection("Matches");if(id)setSelectedMatch({id,nonce:Date.now()});
+        }:undefined} disabled={disabled}
+        grounded={project.config.fighterRules==="grounded"} encounterRequest={selectedEncounter} rules={rules} openRule={openRule}
+        openSequence={openSequence}/>
     </div>
-    {section==="Weapons"&&<div className="combat-editor"><StoryWeapons {...{story,change,disabled}}/></div>}
+    {section==="Weapons"&&<div className="combat-editor"><StoryWeapons {...{story,change,disabled,rules,openRule}}/></div>}
     {playMatch&&<div className="combat-editor" hidden={section!=="Matches"}>
-      <Matches combat={combat} documents={documents} edit={edit} disabled={disabled} play={playMatch}/>
+      <Matches combat={combat} documents={documents} edit={edit} disabled={disabled} play={playMatch} request={selectedMatch}/>
     </div>}
   </>;
 }

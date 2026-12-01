@@ -113,4 +113,4 @@ async function draftStoryText(project, request, client) {
   return {revision, text:data.text};
 }
 
-module.exports = {hasStory, storyFiles, storyEdits, presetData, draftStoryText, storyRevision, importStorySound};
+module.exports = {hasStory, storyFile, presetsFile, storyFiles, storyEdits, presetData, draftStoryText, storyRevision, importStorySound};

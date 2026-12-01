@@ -11,6 +11,7 @@ import {AdventureMap} from "./AdventureMap";
 import {AdventureFields,findInspectorControl} from "./AdventureFields";
 import {AdventureMotion,playerMotion,useAdventureMotion} from "./AdventureMotion";
 import {AdventureChecks,AdventureDraft,AdventureScreens,AdventureTable} from "./AdventureViews";
+import {recordRemovalBlockers, type RemovalBlocker} from "./adventureRemoval";
 import type {CheckRow} from "./DraftChecks";
 import {eventTitle,fieldLabel,findRecord,newRecord,object,optional,recordName,records,sectionTitle,str,tabIcons,titleOf,worlds,
   type AdventureSnapshot,type AdventureTab,type Edit,type Location,type RecordData} from "./adventureData";
@@ -49,6 +50,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   const [confirm,setConfirm]=useState<"remove"|"reload"|null>(null);
   const active=useRef(false),dirty=motion.dirty||JSON.stringify(base.current.data)!==JSON.stringify(data);
   const {section,id,tab}=location,row=findRecord(data,section,id),rows=records(data,section);
+  const removalBlockers=confirm==="remove"&&id?recordRemovalBlockers(data,section,id):[];
   const player=playerMotion(data,motion.assets);
   const locked=Boolean(busy||drafting||creatingArt);
   const navigationLocked=Boolean(busy||drafting);
@@ -184,8 +186,18 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     navigate(section,str(next.id),"inspect");
   }
   function drop(){
+    if(!findRecord(current.current,section,id)||recordRemovalBlockers(current.current,section,id).length) return;
     edit(d=>{const value=d[section];if(Array.isArray(value))d[section]=value.filter(r=>!object(r)||r.id!==id);});
     setConfirm(null);navigate(section,str(rows.find(r=>r.id!==id)?.id));
+  }
+  function openRemovalBlocker(source:NonNullable<RemovalBlocker["location"]>) {
+    const {section:s,id:sourceId,field,entries}=source;
+    const record=findRecord(current.current,s,sourceId);
+    if(!record)return;
+    const t=worlds.includes(s)?"World":"Campaign";
+    pendingFocus.current=fieldLabel(s,field);
+    go({...destination(t,s),id:sourceId,fieldGroup:fieldPurpose(s,record,field),entries,
+      panel:compact&&!object(current.current[s])?"inspect":undefined});
   }
   const filter=location.filter||"",search=filter.toLowerCase(),setFilter=(v:string)=>setLocation(l=>({...l,filter:v}));
   const visibleRows=rows.filter(r=>[titleOf(r),str(r.id)].join(" ").toLowerCase().includes(search));
@@ -300,7 +312,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     <AdventureFields key={section+"/"+id} data={data} project={project} row={row} location={location} edit={edit}
       navigate={(s,v)=>navigate(s,v,"inspect")} selectGroup={fieldGroup=>setLocation(l=>({...l,fieldGroup}))}
       selectEntry={(key,index)=>setLocation(l=>({...l,entries:{...l.entries,[key]:index}}))}
-      duplicate={()=>append(row)} remove={()=>setConfirm("remove")}/></>:<p className="empty">Choose a record to edit its properties.</p>;
+      duplicate={()=>append(row)} remove={()=>{flushInput();setConfirm("remove");}}/></>:<p className="empty">Choose a record to edit its properties.</p>;
   function panelToggle(panel:"browse"|"inspect",label:string){return <button id={"adventure-"+panel+"-toggle"} aria-expanded={location.panel===panel}
     aria-controls={"adventure-"+panel} onClick={()=>location.panel===panel?closeDrawer():setLocation(l=>({...l,panel}))}>{label}</button>;}
   return <main className="app adventure" data-art-profile={project.config.artProfile||"vector"}>
@@ -343,6 +355,17 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       notice={message} busy={locked} ownBusy={creatingArt} onBusy={setCreatingArt} tab={(art?.section||"generate") as ArtPurpose}
       intent={reviewIntent} onDraftReady={(target,id)=>setReadyArt({target,id})}
       onDraftUsed={v=>setReadyArt(previous=>previous?.id===v?null:previous)}
+      beforeDelete={save}
+      openArtworkUse={use=>{
+        if(use.kind==="rig"){go(destination("Animation","Poses & clips"));return;}
+        const collection=use.collection;
+        if (!collection) return;
+        const targetTab:AdventureTab=(worlds as string[]).includes(collection)?"World":collection==="screens"?"Screens":"Campaign";
+        const target=use.id??str(records(current.current,collection)[0]?.id);
+        const record=findRecord(current.current,collection,target);
+        go({...destination(targetTab,collection),id:target,panel:compact?"inspect":undefined,
+          fieldGroup:record&&use.field?fieldPurpose(collection,record,use.field):undefined});
+      }}
       onTab={section=>go({...location,tab:"Art",section})}/></div>}
     {tab==="Animation"&&<AdventureMotion project={project} data={data} motion={motion} section={section} select={s=>go(destination("Animation",s))}
       onSetup={()=>go({...destination("Campaign","presentation"),fieldGroup:"Characters"})}
@@ -366,10 +389,13 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
         const revised=d as unknown as typeof player.raw;
         a.rigs[player.file]=revised.rig;a.controllers[player.controller]=revised.controller;
       }):replace} close={()=>setAi(false)} activity={setDrafting}/></div>}
-    {confirm&&<div className="adv-overlay"><section className="adv-confirm" role="dialog">
-      <h2>{confirm==="remove"?"Remove "+(row?titleOf(row):"record")+"?":"Reopen the saved campaign?"}</h2>
-      <p>{confirm==="remove"?"Undo restores this record. References are checked when you save.":"This replaces the current draft with the version on disk."}</p>
-      <div><button onClick={()=>setConfirm(null)}>Cancel</button><button className="primary" onClick={()=>{
+    {confirm&&<div className="adv-overlay"><section className="adv-confirm" role="dialog" aria-labelledby="adventure-confirm-title">
+      <h2 id="adventure-confirm-title">{confirm==="remove"?"Remove "+(row?titleOf(row):"record")+"?":"Reopen the saved campaign?"}</h2>
+      <p>{confirm==="remove"?removalBlockers.length?"Resolve these references before removing the record.":"Undo restores this record.":"This replaces the current draft with the version on disk."}</p>
+      {removalBlockers.length>0&&<ul>{removalBlockers.map(({description,location},index)=><li key={index}>
+        {location?<button onClick={()=>openRemovalBlocker(location)}>{description}</button>:description}
+      </li>)}</ul>}
+      <div><button onClick={()=>setConfirm(null)}>Cancel</button><button className="primary" disabled={removalBlockers.length>0} onClick={()=>{
         if(confirm==="remove"){drop();return;}
         setConfirm(null);void action("Reopening",async()=>{const fresh=await invoke<Project>("openProject",{path:project.path});
           base.current=fresh.adventure!;setProject(fresh);motion.reset(fresh);undo.current=[];redo.current=[];update(base.current.data);message("Campaign reopened.");});

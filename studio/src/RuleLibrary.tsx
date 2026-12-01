@@ -1,6 +1,7 @@
 import { PurposeTabs } from "./WorkflowShell";
 import {TaskDisclosure} from "./TaskDisclosure";
 import { RuleDeclarations } from "./RuleDeclarations";
+import { RemoveStoryRecord, type StoryUse } from "./StoryRemoval";
 import { useState } from "react";
 import { clone, errorText, invoke, uid } from "./data";
 import { Icon } from "./Icon";
@@ -157,13 +158,14 @@ export function EventCatalog({ catalog, add, templates }: { catalog: CatalogEven
 export function RuleState({
   ctx,
   change,
-  select, purpose, setPurpose,
+  select, purpose, setPurpose, variableUses,
 }: {
   ctx: Context;
   purpose:"Variables"|"Starting state"|"Hooks";
   setPurpose:(v:"Variables"|"Starting state"|"Hooks")=>void;
   change: (book: RuleDocument) => void;
   select: (id: string) => void;
+  variableUses: (id: string) => StoryUse[];
 }) {
   const b = ctx.book,
     [id, setId] = useState(b.variables[0]?.id ?? ""),
@@ -234,17 +236,10 @@ export function RuleState({
                 value={v.default}
                 change={(value) => upd({ ...v, default: value })}
               />
-              {b.rules
-                .filter((r) => namesUsed(r).includes(v.id))
-                .map((r) => (
-                  <small key={r.id}>{r.name} uses this variable.</small>
-                ))}
-              <button
-                disabled={namesUsed(b.rules).includes(v.id)}
-                onClick={() => change({ ...b, variables: b.variables.filter((x) => x.id !== v.id) })}
-              >
-                Delete variable
-              </button>
+              <RemoveStoryRecord label="Delete variable"
+                uses={[...b.rules.filter(rule=>namesUsed(rule).includes(v.id))
+                  .map(rule=>({label:"Rule "+(rule.name||rule.id),open:()=>select(rule.id)})),...variableUses(v.id)]}
+                remove={() => change({ ...b, variables: b.variables.filter((x) => x.id !== v.id) })}/>
             </>
           ) : (
             <p className="quiet">Create a variable for a project or a single room.</p>

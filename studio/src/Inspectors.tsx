@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import {AnimationDeleteControl,clipUses,type AnimationUse} from "./AnimationDeletion";
 import { ProfileField, SamplingField } from "./ArtProfile";
 import type { AnimationPreview } from "./RigPanel";
 import { invoke, smooth } from "./data";
@@ -471,6 +472,8 @@ export function ClipsPanel({
   initialClip,
   initialFrame,
   onClip,
+  openAnimationUse,
+  placementAspect,
 }: {
   doc: Level;
   edit: Edit;
@@ -483,10 +486,14 @@ export function ClipsPanel({
   initialClip?:string;
   initialFrame?:number;
   onClip?:(clip:string,index:number)=>void;
+  openAnimationUse?:(use:AnimationUse)=>void;
+  placementAspect?: {locked: boolean; change: (locked: boolean) => void};
 }) {
   const sprites = doc.world2d.entities.map((n, i) => ({ n, i })).filter((r) => r.n.kind === "sprite");
+  const placementOnly = Boolean(placementAspect);
   const firstAnimated = sprites.find(({ n }) => Object.keys(n.clips ?? {}).length > 0);
-  const index = sprites.some((s) => s.i === srcIndex) ? srcIndex : (firstAnimated?.i ?? sprites[0]?.i ?? -1),
+  const index = sprites.some((s) => s.i === srcIndex) ? srcIndex : placementOnly ? -1 :
+      (firstAnimated?.i ?? sprites[0]?.i ?? -1),
     node = doc.world2d.entities[index],
     clips = node?.clips ?? {};
   const [selected, setSelectedClip] = useState(initialClip??""),
@@ -498,7 +505,8 @@ export function ClipsPanel({
     [sheet, setSheet] = useState<Region[]>([]),
     [onion, setOnion] = useState(false),
     [imageSize, setImageSize] = useState({ width: 1, height: 1 }),
-    [lockAspect, setLockAspect] = useState(true);
+    [animationAspect, setAnimationAspect] = useState(true);
+  const lockAspect = placementAspect?.locked ?? animationAspect;
   const id = clips[selected] ? selected : (Object.keys(clips)[0] ?? ""),
     clip = clips[id],
     f = clip?.frames[Math.min(frame, clip.frames.length - 1)];
@@ -537,10 +545,11 @@ export function ClipsPanel({
     };
   }, [project.assetURLs, node?.texture]);
   useEffect(() => {
+    if (placementOnly) return;
     if (clip) preview({ index, clip: id, frame, time: 0 });
     else preview(null);
     return () => preview(null);
-  }, [id, index, frame, clip, preview]);
+  }, [id, index, frame, clip, preview, placementOnly]);
   const target = (d: Level) => d.world2d.entities[index];
   const wx = node?.size?.x ?? node?.region?.width ?? f?.region.width ?? imageSize.width,
     wy = node?.size?.y ?? node?.region?.height ?? f?.region.height ?? imageSize.height;
@@ -595,7 +604,8 @@ export function ClipsPanel({
     }
   }
   if (index < 0)
-    return <p className="empty">Place an image as a sprite from the asset browser to animate it.</p>;
+    return <p className="empty">{placementOnly && sprites.length ? "Select a sprite on the canvas or in Room artwork." :
+      placementOnly ? "Place a sprite from Assets." : "Place an image as a sprite from the asset browser to animate it."}</p>;
   return (
     <>
       <label className="field">
@@ -623,7 +633,7 @@ export function ClipsPanel({
           ))}
         </select>
       </label>
-      <details>
+      <details open={placementOnly || undefined}>
         <summary>Sprite placement</summary>
         <div className="two-col">
           {(["x", "y"] as const).map((k) => (
@@ -677,7 +687,8 @@ export function ClipsPanel({
           ))}
         </div>
         <label className="check">
-          <input type="checkbox" checked={lockAspect} onChange={(e) => setLockAspect(e.target.checked)} />
+          <input type="checkbox" checked={lockAspect} onChange={(e) =>
+            (placementAspect?.change ?? setAnimationAspect)(e.target.checked)} />
           Lock aspect ratio
         </label>
         <SamplingField
@@ -714,6 +725,7 @@ export function ClipsPanel({
           ))}
         </div>
       </details>
+      {!placementOnly && <>
       <div className="section-head">Animation clips</div>
       <div className="clip-list">
         {Object.keys(clips).map((k) => (
@@ -831,6 +843,9 @@ export function ClipsPanel({
             >
               {node.initial_clip === id ? "Initial clip" : "Use on start"}
             </button>
+            {node.initial_clip === id && <button onClick={()=>edit(d=>{delete target(d).initial_clip;})}>Clear start clip</button>}
+            <AnimationDeleteControl label="Delete clip" name={id} uses={clipUses(project,doc,node,id)}
+              remove={()=>{edit(d=>{delete target(d).clips![id];});setSelected("");}} openUse={openAnimationUse}/>
           </div>
           <TaskDisclosure scope="animation.sprite" name="Frame order">
           <div className="inline">
@@ -918,6 +933,7 @@ export function ClipsPanel({
         </>
       )}
       </TaskDisclosure>
+      </>}
     </>
   );
 }
