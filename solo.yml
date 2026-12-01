@@ -1,10 +1,12 @@
+# Visit https://soloterm.com to learn more
 name: Liquidation Pending
 icon: null
 processes:
-  Studio:
-    command: '"Liquidation Studio.exe"'
+  Liquid Studio:
+    command: >-
+      powershell.exe -NoProfile -NonInteractive -Command
+      "Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue;
+      Start-Process -FilePath './Liquidation Studio.exe' -Wait"
     working_dir: dist/Liquidation-Studio-Windows-x64
     auto_start: false
     auto_restart: false
-    restart_when_changed: []
-    env: {}
