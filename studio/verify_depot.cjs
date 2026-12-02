@@ -167,9 +167,9 @@ async function main() {
       assert.equal(await page.getByLabel('Preview room').locator('option').count(), 2);
       await create.click();
       await button(page, 'Project').click();
-      await page.getByRole('menuitem',{name:'Art requests',exact:true}).click();
-      await page.getByRole('dialog', { name: 'Art requests' }).waitFor();
-      await page.getByLabel('Close art requests').click();
+      await page.getByRole('menuitem',{name:'Codex asset generation',exact:true}).click();
+      await tab(page, 'Asset generation', 'Art purposes').waitFor();
+      await workflow(page, 'Build');
       game = (await invoke(page, 'home')).project;
       assert.notEqual(game, root);
       config = read(path.join(game, 'game.json'));

@@ -29,7 +29,7 @@
 .adv-toolset{gap:3px}.adv-toolset button[aria-pressed=true]{color:var(--selected-ink);border-color:var(--selected-line);background:var(--selected)}
 .adv-mapboard{flex:1;min-height:0;position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#274752,#162c34)}
 .adv-canvas{width:100%;height:100%;display:block;touch-action:none;user-select:none}
-.adv-canvas.tool-pan{cursor:grab}.adv-canvas.tool-pan:active{cursor:grabbing}.adv-canvas.tool-place,.adv-canvas.tool-route{cursor:crosshair}
+.adv-canvas.tool-pan{cursor:grab}.adv-canvas.tool-pan:active{cursor:grabbing}.adv-canvas.tool-place,.adv-canvas.tool-route,.adv-canvas.tool-artwork{cursor:crosshair}
 .adv-canvas text{font-family:"Inter","Segoe UI",sans-serif;font-weight:650;paint-order:stroke;stroke:#1b333b;fill:#e3e6d9;stroke-linejoin:round}
 .adv-inspector-head{padding:9px 12px;border-bottom:1px solid var(--line)}.adv-inspector-head small{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--warm)}
 .adv-inspector-head h2,.adv-sheet h2,.adv-sheet-head h2{font-family:"Inter","Segoe UI",sans-serif;font-size:clamp(16px,1.6vw,24px);line-height:1.2;letter-spacing:-.04em;margin-top:4px}
@@ -149,6 +149,7 @@
   border:0;border-radius:4px;background:transparent;color:var(--muted);
 }
 .adv-world-surface .adv-toolset button:hover,.adv-sheet-close:hover,.adv-purposebar>button:hover{background:var(--hover);color:var(--ink)}
+.adv-world-surface .adv-toolset .adv-artwork-button{display:flex;gap:5px;width:auto;padding:0 6px}
 .adv-world-surface .adv-toolset button[aria-expanded=true],.adv-purposebar>button[aria-expanded=true]{
   background:var(--selected);color:var(--selected-ink);
 }

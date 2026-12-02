@@ -16,18 +16,20 @@ import { useStudioBack, initialRuleLocation, type StudioLocation } from "./studi
 import {RigPanel,type AnimationPreview} from "./RigPanel";
 import {loadImage,rigChanges,type Rig,type ArtProfile} from "./data";
 import { MapCanvas, VIEWPORT_ASSET_TYPE, type ViewportCamera, type ViewportLayers, type ViewportSelection, type ViewportTransform } from "./MapCanvas";
-import { isMechanicItem, mechanicTarget, objectLayer, sameViewportItem, viewportOverlays } from "./viewportItems";
+import { isMechanicItem, mechanicTarget, objectLayer, sameViewportItem, viewportOverlays, type MechanicSelection } from "./viewportItems";
 import { SceneProperties } from "./SceneProperties";
 import { SceneActionDialog } from "./SceneActionDialog";
 import { cloneMechanic, mechanicClonePosition, nativeMechanics, type NativeMechanic } from "./mechanics";
 import {MechanicGraphic,type MechanicArtAccess} from "./MechanicGraphic";
 import {assignPresetGraphics,graphicKey,graphicSlots,pruneRemovedGraphics,writeGraphic,type GraphicChoices} from "./mechanicGraphics";
-import {RoomMechanicsInspector} from "./RoomMechanicsInspector";
+import {removePlacedMechanic, RoomMechanicsInspector} from "./RoomMechanicsInspector";
 import { TilePanel, ObjectPanel, ClipsPanel, Settings, AddLayer, DoorDestination, Num, Swatch } from "./Inspectors";
 import {
   clone,
   invoke,
   errorText,
+  importProjectArtwork,
+  importedArtworkMessage,
   recoveryKey,
   uid,
   objectKinds,
@@ -45,7 +47,6 @@ import {
   type Version,
 } from "./data";
 import { Authoring } from "./Authoring";
-import { ArtBatch } from "./ArtBatch";
 import { RulesWorkspace, type RulesHandle } from "./RulesWorkspace";
 import { objectReferences, namesUsed, type Problem, type ScenarioResult } from "./ruleData";
 import { ProjectLibrary, StarterBrowser, StarterOptions, type BrowserProject, type StarterMode } from "./StarterBrowser";
@@ -129,6 +130,7 @@ function App() {
   const [viewportTransform,setViewportTransform]=useState<ViewportTransform>("move");
   const [frameRequest,setFrameRequest]=useState(0);
   const [scenePanel,setScenePanel]=useState<"tree"|"inspector"|"assets"|null>(null);
+  const [sceneAssetPlacement,setSceneAssetPlacement]=useState<{viewport:string;file:string}|null>(null);
   const [sceneAddOpen,setSceneAddOpen]=useState(false);
   const [sceneEventsHost,setSceneEventsHost]=useState<HTMLDivElement|null>(null);
   const [sceneHighlights,setSceneHighlights]=useState<string[]>([]);
@@ -186,7 +188,6 @@ function App() {
   const [switchRequest, setSwitchRequest] = useState<(() => Promise<void>) | null>(null);
   const stopBatch = useRef<(() => void) | null>(null);
   const activeWork = useRef({ art: false, text: false, waiters: [] as (() => void)[] });
-  const [batch, setBatch] = useState(false);
   const [requests, setRequests] = useState<ArtRequest[]>([]);
   const [readyArt,setReadyArt] = useState<{target:string;id:string}|null>(null);
   const [artIntent, setArtIntent] = useState<{
@@ -303,6 +304,7 @@ function App() {
     const s = { doc: d, config: movementConfig(c), rigs:p.rigs??{}, controllers:p.controllers??{}, story:p.story, storyPresets:p.storyPresets };
     openProjectPath.current=p.path;
     setProject({ ...p, activeLevel: d.id });
+    setSceneAssetPlacement(null);
     saved.current = JSON.stringify(s);
     setState(s);
     live.current = s;
@@ -343,7 +345,6 @@ function App() {
       setArtIntent(undefined);
       setReadyArt(null);
       setRequests(p.artRequests ?? []);
-      setBatch(false);
     } else {
       setRequests(p.artRequests ?? []);
     }
@@ -742,12 +743,11 @@ function App() {
   };
   async function importArtwork() {
     if (!project) return;
-    const p = await invoke<Project | null>("importAsset", { level: doc?.id });
+    const p = await importProjectArtwork(doc?.id);
     if (p) {
       snapshot(p);
-      const added = p.assets.filter((a) => !project.assets.includes(a));
-      if (added.length) setAsset(added[0]);
-      setMessage(added.length ? "Imported " + added.length + " image(s)." : "Artwork available in assets.");
+      if (p.imported[0]) setAsset(p.imported[0]);
+      setMessage(importedArtworkMessage(p.imported));
     }
   }
   async function importStoryAudio() {
@@ -853,6 +853,7 @@ function App() {
     if (live.current?.doc.id === doc.id) setRoomBackground(result.imported[0]);
   }
   function remove(id=selected) {
+    if (busyRef.current || playing) return;
     const o = doc?.objects.find((o) => o.id === id);
     if (!o || o.kind === "spawn" || o.kind === "goal") return;
     if (project && doc && objectUses(doc.id, o.id).length) {
@@ -863,6 +864,17 @@ function App() {
       d.objects = d.objects.filter((o) => o.id !== id);
     },state?.story?.rooms[doc!.id]?.depth?.objects?.[id]?room=>renamePathMember(room,"objects",id):undefined);
     setSelected("");
+    if (sceneEditor && selectedPlacement?.id === id) pickSceneItem(null, true);
+  }
+  function removeMechanic(item: MechanicSelection) {
+    if (!doc || live.current?.doc !== doc || busyRef.current || playing || !mechanicTarget(doc, item)) return;
+    if (objectUses(doc.id, item.id).length) {
+      setManageRef({room:doc.id, id:item.id, newId:item.id, mode:"delete"});
+      return;
+    }
+    edit(draft => removePlacedMechanic(draft, item));
+    if (sameViewportItem(viewportPick, item)) pickSceneItem(null, true);
+    notify("Mechanic removed. Use Undo to restore it.");
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -891,11 +903,11 @@ function App() {
         return;
       }
       if (e.key==="Escape" && storyPlacement) {setStoryPlacement(null);return;}
-      if (e.key==="Escape" && !typing && !dismiss && !modal && !recovery && !showAuthor && !batch && project && !home) {
+      if (e.key==="Escape" && !typing && !dismiss && !modal && !recovery && !showAuthor && project && !home) {
         if (!sceneEditor) {openBuild("Scene");return;}
         if(scenePanel) {setScenePanel(null);return;}
       }
-      if (typing || modal || recovery || showAuthor || batch || !["level","animation","settings","conversations","sequences","combat","playtest","art"].includes(workspace) || !state) return;
+      if (typing || modal || recovery || showAuthor || !["level","animation","settings","conversations","sequences","combat","playtest","art"].includes(workspace) || !state) return;
       if (e.ctrlKey || e.metaKey) {
         if (sceneEditor && e.key.toLowerCase()==="d" && canDuplicateScene) {
           e.preventDefault();duplicateSceneItem();return;
@@ -908,8 +920,15 @@ function App() {
       }
       if (workspace !== "level" || (e.target instanceof Element && e.target.closest('[role="tablist"]'))) return;
       if (e.key === "Delete") {
-        if(sceneEditor) {if(selectedPlacement) remove(selectedPlacement.id);}
-        else remove();
+        if (e.repeat || e.altKey || e.shiftKey || dismiss || busyRef.current || playing || storyPlacement) return;
+        e.preventDefault();
+        if (sceneEditor) {
+          if (viewportPick?.kind === "object") remove(viewportPick.id);
+          else if (viewportPick?.kind === "entity") removeScenery(viewportPick.index);
+          else if (isMechanicItem(viewportPick)) removeMechanic(viewportPick);
+        } else if (tab === "Tiles") removeScenery(layer);
+        else if (buildPurpose === "Scenery") removeScenery(sprite);
+        else if (tab === "Objects") remove();
         return;
       }
       const t: Record<string, Tool> = {
@@ -942,7 +961,7 @@ function App() {
   function chooseTool(t: Tool) {
     setTool(t);
     if (t!=="pan") setDrawer("Inspector");
-    if (sceneEditor) return;
+    if (sceneEditor) {setSceneAssetPlacement(null);return;}
     if (t === "place" || t === "select") {setTab("Objects"); setBuildPurpose("Objects");}
     else if (t !== "pan") {setTab("Tiles"); setBuildPurpose("Tiles");}
   }
@@ -1068,7 +1087,6 @@ function App() {
       ...(doc && roomScale ? {width: Math.max(1, Math.round(doc.width * roomScale)),
         height: Math.max(1, Math.round(doc.height * roomScale))} : {}),
     });
-    setBatch(false);
     setArtTab(revision ? "history" : "generate");
     setWorkspace("art");
     if (existing && !revision) {
@@ -1325,6 +1343,10 @@ function App() {
   const backgroundNode = doc ? roomBackground(doc) : undefined;
   const background = backgroundNode?.texture;
   const viewportKey=JSON.stringify([project?.path,doc?.id]);
+  const placingSceneAsset=sceneEditor && sceneAssetPlacement?.viewport===viewportKey ? sceneAssetPlacement : null;
+  useEffect(()=>{
+    if (sceneAssetPlacement && !placingSceneAsset) setSceneAssetPlacement(null);
+  },[sceneAssetPlacement,placingSceneAsset]);
   const layerKey="studio.scene.layers:"+(project?.path??"");
   const viewportLayers=viewportPreferences[layerKey]??defaultViewportLayers;
   const roomPick=viewportPicks[viewportKey];
@@ -1407,6 +1429,14 @@ function App() {
       .find(({item})=>"id" in item && item.id===id);
     if(marker) pickSceneItem(marker.item,true);
   }
+  function beginSceneAssetPlacement(file:string) {
+    if (!doc || busyRef.current || !(project?.assetURLs[file] || live.current?.rigs?.[file])) return;
+    setAsset(file);
+    openBuild("Scene");
+    setScenePanel(null);
+    setSceneAssetPlacement({viewport:viewportKey,file});
+    revealAfterNavigation(()=>document.querySelector<HTMLElement>(".scene-viewport canvas"));
+  }
   async function placeSceneAsset(file:string,position?:XY) {
     const roomId=live.current?.doc.id;
     const path=project?.path;
@@ -1477,25 +1507,34 @@ function App() {
       pickSceneItem({kind:"entity",index:level.world2d.entities.length},true);
     }
   }
+  function removeScenery(index: number) {
+    const active = live.current;
+    const node = active?.doc.world2d.entities[index];
+    if (!active || active.doc !== doc || busyRef.current || playing ||
+        !node || !["sprite", "tile_layer", "rig"].includes(node.kind)) return;
+    if (sceneryUses(active.doc, node, active.story, project?.definition?.player).length) {
+      if (sceneEditor) setScenePanel("inspector");
+      notify("This artwork is in use. See Used by in the inspector.");
+      return;
+    }
+    edit(room => removeSceneArtwork(room, index));
+    const next = live.current!.doc.world2d.entities;
+    const after = (previous: number, kind: string) => previous === index
+      ? next.findIndex(entity => entity.kind === kind)
+      : previous > index ? previous - 1 : previous;
+    setLayer(after(layer, "tile_layer"));
+    setSprite(after(sprite, node.kind === "rig" ? "rig" : "sprite"));
+    setHidden(previous => new Set([...previous].filter(id => id !== index).map(id => id > index ? id - 1 : id)));
+    setAnimationPreview(null);
+    if (sceneEditor && viewportPick?.kind === "entity" && viewportPick.index === index) pickSceneItem(null, true);
+    notify("Scene artwork removed. Use Undo to restore it.");
+  }
   function sceneryDeleteControl(index: number, label: string) {
     const node = doc?.world2d.entities[index];
     if (!doc || !node || !["sprite", "tile_layer", "rig"].includes(node.kind)) return null;
     const uses = sceneryUses(doc, node, state?.story, project?.definition?.player);
     return <div className="scenery-delete">
-      <button disabled={!!busy || playing || !!uses.length} onClick={() => {
-        const active = live.current;
-        if (!active || active.doc !== doc || sceneryUses(active.doc, node, active.story, project?.definition?.player).length) return;
-        edit(room => removeSceneArtwork(room, index));
-        const next = live.current!.doc.world2d.entities;
-        const after = (previous: number, kind: string) => previous === index
-          ? next.findIndex(entity => entity.kind === kind)
-          : previous > index ? previous - 1 : previous;
-        setLayer(after(layer, "tile_layer"));
-        setSprite(after(sprite, node.kind === "rig" ? "rig" : "sprite"));
-        setHidden(previous => new Set([...previous].filter(id => id !== index).map(id => id > index ? id - 1 : id)));
-        setAnimationPreview(null);
-        notify("Scene artwork removed. Use Undo to restore it.");
-      }}>{label}</button>
+      <button disabled={!!busy || playing || !!uses.length} onClick={() => removeScenery(index)}>{label}</button>
       {!!uses.length && <div className="scenery-uses">
         <strong>Used by</strong>
         <ul>{uses.map(({label, editor, section, record}, i) => <li key={i}>
@@ -1585,7 +1624,6 @@ function App() {
     selected,
     asset,
     artTab, homePurpose, buildPurpose, animationPurpose, settingsPurpose, playPurpose, tracePurpose, drawer,
-    resumeBatch: batch && requests.length > 0,
     resumeAuthor: showAuthor,
     rules: ruleLocation,
     animation: animationLocation,
@@ -1598,11 +1636,10 @@ function App() {
       ? () => setManageRef(null)
       : modal
         ? () => setModal(null)
-        : batch && requests.length && workspace !== "home"
-          ? () => setBatch(false)
-          : showAuthor
+        : showAuthor
             ? () => setShowAuthor(false)
-            : sceneAddOpen ? () => setSceneAddOpen(false) : null;
+            : sceneAddOpen ? () => setSceneAddOpen(false)
+            : placingSceneAsset ? () => setSceneAssetPlacement(null) : null;
   const backNav = useStudioBack(
     route,
     async (target) => {
@@ -1628,7 +1665,6 @@ function App() {
       setArtTab(target.artTab);
       setRuleLocation(target.rules);
       setAnimationLocation(target.animation);
-      setBatch(target.resumeBatch);
       setShowAuthor(target.resumeAuthor);
       if (target.workspace === "home") await refreshHome();
     },
@@ -1747,8 +1783,14 @@ function App() {
     else ask(authorTask, authorTask==="objects" ? selected : authorTask==="rules" ? ruleLocation.selected :
       authorTask==="tiles" ? doc?.world2d.entities[layer]?.name : "");
   }
+  function openAssetQueue() {
+    setArtTab("queue");
+    setWorkspace("art");
+  }
   const projectActions=[
-    ...(requests.length ? [{id:"art-requests",label:"Art requests",run:()=>setBatch(true)}] : []),
+    {id:"import-artwork",label:"Import artwork",keywords:"PNG SVG assets images",disabled:!!busy||generating||textRunning,
+      run:()=>void action("Importing artwork",importArtwork)},
+    {id:"art-requests",label:"Codex asset generation",run:openAssetQueue},
     {id:"validate",label:"Validate project",run:validateProject},
     {id:"export",label:"Export Windows game",run:exportProject},
   ];
@@ -1855,7 +1897,6 @@ function App() {
     {id:"paint-tiles",label:"Paint tiles",group:"Build · Tiles",run:()=>{openBuild("Tiles");chooseTool("paint");}},
     {id:"place-object",label:"Place object",group:"Build · Objects",run:()=>{openBuild("Objects");chooseTool("place");}},
     {id:"add-layer",label:"Add tile layer",group:"Build · Tiles",run:()=>{openBuild("Tiles");setModal("layer");}},
-    {id:"import-assets",label:"Import artwork",group:"Build · Assets",run:()=>{openBuild("Assets");void action("Importing artwork",importArtwork);}},
     ...(showAuthorAction || workflow==="Animation"?[{id:"author-ai",label:authorLabel,keywords:"author with AI",group:workflow,run:authorWithAI}]:[]),
     ...(["room","movement","tiles","objects","doors","clips","rules"] as const).map(p=>({id:"ai-"+p,label:"Revise "+p+" with AI",group:"AI authoring",run:()=>ask(p)})),
   ];
@@ -1926,16 +1967,22 @@ function App() {
                 onCameraChange:camera=>setViewportCameras(old=>({...old,[viewportKey]:camera})),frameRequest,
                 transform:viewportTransform,onTransform:value=>{setTool("select");setViewportTransform(value);},
                 onLayersChange:changeViewportLayers,highlights:sceneHighlights,
-                onDropAsset:(file,position)=>void action("Placing artwork",()=>placeSceneAsset(file,position))}}/>
+                assetPlacement:placingSceneAsset ? {file:placingSceneAsset.file,cancel:()=>setSceneAssetPlacement(null)} : undefined,
+                onDropAsset:(file,position)=>void action("Placing artwork",async()=>{
+                  setSceneAssetPlacement(null);
+                  await placeSceneAsset(file,position);
+                })}}/>
             {scenePanel==="assets" && <section className="scene-assets scene-overlay-panel" aria-label="Asset drawer">
               <div className="scene-assets-head"><Icon name="search" size={15}/><input type="search" aria-label="Search assets" placeholder="Find artwork" value={search} onChange={event=>setSearch(event.target.value)}/>
                 <button className="iconbtn" aria-label="Import artwork" title="Import artwork" onClick={()=>void action("Importing artwork",importArtwork)}><Icon name="upload" size={15}/></button>
+                <button className="scene-place-asset" disabled={!!busy || !(project.assetURLs[asset] || state.rigs?.[asset])}
+                  onClick={()=>beginSceneAssetPlacement(asset)}>Place in scene</button>
                 <button className="iconbtn" aria-label="Use as background" title="Use selected artwork as background" disabled={!asset||!project.assetURLs[asset]} onClick={()=>setRoomBackground(asset)}><Icon name="paintbox" size={15}/></button>
                 <button className="iconbtn" aria-label="Close asset library" title="Close" onClick={()=>setScenePanel(null)}><Icon name="close" size={15}/></button>
               </div>
               <div className="scene-asset-list">
                 {[...project.assets,...Object.keys(state.rigs??{})].filter(file=>file.toLowerCase().includes(search.toLowerCase())).map(file=><button
-                  key={file} title={file} className={asset===file?"selected":""} draggable
+                  key={file} title={file} className={asset===file?"selected":""} aria-pressed={asset===file} draggable
                   onDragStart={event=>{event.dataTransfer.setData(VIEWPORT_ASSET_TYPE,file);event.dataTransfer.effectAllowed="copy";}}
                   onClick={()=>setAsset(file)} onDoubleClick={()=>void action("Placing artwork",()=>placeSceneAsset(file))}>
                   {project.assetURLs[file]?<img src={project.assetURLs[file]} alt="" draggable={false}/>:<Icon name="film" size={20}/>}
@@ -1950,7 +1997,7 @@ function App() {
             </div>
             <div className="scene-inspector-body" key={JSON.stringify([viewportKey,viewportPick])}>
               {isMechanicItem(viewportPick)
-                ? <RoomMechanicsInspector doc={doc} edit={edit} selection={viewportPick} art={mechanicArt}/>
+                ? <RoomMechanicsInspector doc={doc} edit={edit} selection={viewportPick} art={mechanicArt} onRemove={removeMechanic}/>
                 : <SceneProperties doc={doc} storyRoom={state.story?.rooms[doc.id]} selection={viewportPick} project={{...project,config,rigs:state.rigs}}
                 edit={edit} editStory={editStoryRoom} openDetails={openSceneItemDetails}
                 openArtwork={index=>{const texture=doc.world2d.entities[index]?.texture;if(texture) artwork(texture,"sprite sheet");}}
@@ -2404,9 +2451,7 @@ function App() {
                         >
                           Generate artwork
                         </button>
-                        {requests.length > 0 && (
-                          <button onClick={() => setBatch(true)}>Art requests ({requests.length})</button>
-                        )}
+                        <button onClick={openAssetQueue}>Asset generation{requests.length ? " ("+requests.length+")" : ""}</button>
                       </div>
                 </section>}
               </div>
@@ -2641,7 +2686,10 @@ function App() {
         <div style={{ display: workspace === "art" ? "flex" : "none", flex: 1, minHeight: 0 }}>
           <Art
             key={project.path}
-            project={{...project,config:config??project.config}}
+            project={{...project,config:config??project.config,artRequests:requests}}
+            active={workspace==="art"}
+            stopBatch={stopBatch}
+            onQueueRequests={setRequests}
             asset={asset}
             onAsset={setAsset}
             tab={artTab}
@@ -2654,6 +2702,8 @@ function App() {
             intent={artIntent}
             onDraftReady={(target,id)=>setReadyArt({target,id})}
             onDraftUsed={id=>setReadyArt(previous=>previous?.id===id?null:previous)}
+            onPlaceAsset={beginSceneAssetPlacement}
+            placementLabel="Place in scene"
             onPlaceDraft={placeArtDraft}
             beforeDelete={save}
             onDeletion={(next,id)=>{
@@ -2731,20 +2781,6 @@ function App() {
             if ((dirty || rulesDirty) && author.kind !== "idea") await save();
           }}
           accept={acceptProposal}
-          notify={notify}
-        />
-      )}
-      {project && requests.length > 0 && (
-        <ArtBatch
-          key={"art-batch:"+project.path}
-          project={project}
-          requests={requests}
-          visible={batch && !home}
-          close={() => setBatch(false)}
-          stopBatch={stopBatch}
-          busy={generating || textRunning}
-          onBusy={(v) => activity("art", v)}
-          review={(target, id) => artwork(target, "sprite", id)}
           notify={notify}
         />
       )}

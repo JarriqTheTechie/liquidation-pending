@@ -112,6 +112,8 @@
 .scene-inspector .quiet, .scene-inspector .warning { margin:5px; font-size:12px; }
 .scene-assets { inset:auto 12px 60px 12px; max-height:150px; }
 .scene-assets-head input { flex:1; min-width:60px; border:0; background:transparent; }
+.scene-assets-head .scene-place-asset { width:auto; padding-inline:7px; white-space:nowrap; color:var(--ink); }
+.scene-viewport .canvas-instruction span { overflow-wrap:anywhere; }
 .scene-asset-list { display:flex; gap:6px; overflow-x:auto; padding:7px; }
 .scene-asset-list button { flex:0 0 88px; min-width:0; display:grid; gap:4px; justify-items:center; cursor:grab; border-radius:6px; }
 .scene-asset-list button img { width:54px; height:34px; object-fit:contain; }

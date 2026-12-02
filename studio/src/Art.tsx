@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import {
   invoke,
   errorText,
+  importProjectArtwork,
+  importedArtworkMessage,
   transform,
   type ArtState,
+  type ArtRequest,
   type ArtPlacement,
   type Style,
   type Version,
@@ -12,6 +15,7 @@ import {
 } from "./data";
 import { Icon } from "./Icon";
 import { ArtImageViewport } from "./ArtImageViewport";
+import { ArtBatch } from "./ArtBatch";
 import { AssetGenerationProgress, AssetReferences, mergeReferences } from "./ArtGeneration";
 import { Num } from "./Inspectors";
 import { VectorLayers } from "./VectorLayers";
@@ -20,6 +24,7 @@ import { TaskDisclosure, revealAfterNavigation } from "./TaskDisclosure";
 import "./art-workflow.css";
 
 export const artPurposeLabels = {
+  queue: "Asset generation",
   generate: "Create & Revise",
   crop: "Adjust",
   styles: "Styles & References",
@@ -37,13 +42,12 @@ export function artFieldCommands(openCreate:()=>void) {
     ["Add reference images","Reference photos inspiration request","[data-art-action='add-reference']"],
     ["Artwork format","Output file PNG SVG vector size","[aria-label='Artwork format']"],
     ["Generation settings","AI image provider model reasoning effort quality","[data-task-section='Generation settings'] summary"],
-    ["Import artwork","Import PNG SVG existing image","[data-art-action='import']"],
   ];
   return fields.map(([label,keywords,selector])=>({id:"art-field-"+label,label,keywords,group:"Art · Create & Revise",run:()=>{
     openCreate();revealAfterNavigation(()=>document.querySelector<HTMLElement>(".art-workflows "+selector));
   }}));
 }
-const artPurposes: ArtPurpose[] = ["generate", "crop", "styles", "history"];
+const artPurposes: ArtPurpose[] = ["queue", "generate", "crop", "styles", "history"];
 const generatedSource = "generated-source";
 
 function dimensions(size: { width: number; height: number }) {
@@ -107,10 +111,15 @@ export function Art({
   onDraftReady,
   onDraftUsed,
   onPlaceDraft,
+  onPlaceAsset,
+  placementLabel,
   beforeDelete,
   onDeletion,
   openArtworkUse,
   deletionHistory,
+  active = true,
+  stopBatch,
+  onQueueRequests,
 }: {
   project: Project;
   asset: string;
@@ -125,10 +134,15 @@ export function Art({
   onDraftReady?: (target: string, id: string) => void;
   onDraftUsed?: (id: string) => void;
   onPlaceDraft?: (draft: Version, placement: ArtPlacement, snapshot?: Project) => Promise<void>;
+  onPlaceAsset?: (file: string) => void;
+  placementLabel?: "Place in scene" | "Place in world";
   beforeDelete?: () => Promise<void>;
   onDeletion?: (project:Project, undoId:string) => void;
   openArtworkUse?: (use:ArtworkUse) => void;
   deletionHistory?: {canUndo:boolean;canRedo:boolean;step:(back:boolean)=>void};
+  active?: boolean;
+  stopBatch?: React.RefObject<(() => void) | null>;
+  onQueueRequests?: (requests: ArtRequest[]) => void;
   intent?: {
     target: string;
     kind: string;
@@ -157,6 +171,7 @@ export function Art({
     [ref, setLibraryId] = useState(""),
     [refs, setReferences] = useState<string[]>([]),
     [requestReferenceIds, setRequestReferenceIds] = useState<string[]>([]),
+    [recentImports, setRecentImports] = useState<string[]>([]),
     [size, setSize] = useState(() => {
       const side = project.config.artProfile === "pixel-art" || !project.config.artProfile ? 32 : 256;
       return { width: side, height: side };
@@ -183,6 +198,7 @@ export function Art({
   const pixel = !vector && (project.config.artProfile === "pixel-art" || !project.config.artProfile);
   const formatLabel = vector ? "Editable SVG" : pixel ? "Pixel art PNG" : "Illustrated PNG";
   const currentTarget = useRef(target);
+  const localStopBatch = useRef<(() => void) | null>(null);
   currentTarget.current = target;
   const tab = controlledTab ?? localTab,
     setTab = onTab ?? setLocalTab;
@@ -458,16 +474,20 @@ export function Art({
     pickTarget(newArtworkPath(name, vector ? ".svg" : ".png", targets));
   }
   async function importArtwork() {
+    if (importing || busy) return;
     setImporting(true);
+    setError("");
     try {
-      await action(async () => {
-        const next = await invoke<Project|null>("importAsset", { level: project.activeLevel });
-        if (!next) return;
-        const added = next.assets.find(file => !project.assets.includes(file));
-        onSnapshot(next);
-        if (added) pickTarget(added);
-        notice(added ? "Imported " + added + "." : "Artwork available in this project.");
-      });
+      const next = await importProjectArtwork(project.activeLevel);
+      if (!next) return;
+      onSnapshot(next);
+      setRecentImports(next.imported);
+      if (next.imported[0]) pickTarget(next.imported[0]);
+      notice(importedArtworkMessage(next.imported));
+    } catch (e) {
+      const message = errorText(e);
+      setError(message);
+      if (tab === "queue") notice(message);
     } finally { setImporting(false); }
   }
   async function useDraft(place = false) {
@@ -496,7 +516,20 @@ export function Art({
         getLabel={(key) => artPurposeLabels[key]}
         onChange={changePurpose}
       >
-        <div className="art-layout">
+        <ArtBatch project={project}
+          visible={active && tab === "queue"} stopBatch={stopBatch ?? localStopBatch}
+          busy={busy} onBusy={onBusy}
+          importing={importing} onImport={importArtwork}
+          asset={target} onAsset={pickTarget} recentImports={recentImports}
+          onPlaceAsset={onPlaceAsset} placementLabel={placementLabel}
+          onRequests={onQueueRequests} onDraft={onDraftReady}
+          review={(file, id) => {
+            changePurpose("history");
+            pickTarget(file);
+            setVersion(id);
+            void load();
+          }} notify={notice}/>
+        {tab !== "queue" && <div className="art-layout">
           <aside className="art-form" aria-label="Art controls">
             {!store && !error && <p className="quiet">Loading art tools…</p>}
             {tab === "generate" && <div className="art-entry">
@@ -505,7 +538,7 @@ export function Art({
                 <button type="button" aria-pressed={!newArtwork} disabled={!targets.length}
                   onClick={()=>{if(newArtwork)pickTarget(targets[0]);}}>Edit existing</button>
               </div>
-              <button type="button" data-art-action="import" className="art-link" disabled={importing || busy} onClick={importArtwork}>Import artwork…</button>
+              <button type="button" className="art-link" disabled={importing || busy} onClick={importArtwork}>Import artwork…</button>
             </div>}
             {tab === "generate" && newArtwork && <label className="field">Artwork name
               <input aria-label="Artwork name" value={newName} placeholder={target.split("/").pop()?.replace(/\.(png|svg)$/i,"")}
@@ -1096,6 +1129,9 @@ export function Art({
                         {selected.placement.kind === "background" ? "Set background" :
                           selected.placement.kind === "replace-sprite" ? "Replace " + selected.placement.entity : "Place sprite"} in {destination}
                       </button>}
+                    {onPlaceAsset && placementLabel && targetURL && (tab === "generate" || tab === "history") &&
+                      (!selected || store?.active[target] === selected.id) &&
+                      <button disabled={busy || usingDraft} onClick={() => onPlaceAsset(target)}>{placementLabel}</button>}
                     {tab === "history" && (
                       <button
                         disabled={!source || !list.length}
@@ -1174,7 +1210,7 @@ export function Art({
               </>
             )}
           </section>
-        </div>
+        </div>}
       </PurposeTabs>
       {deleteReview && <div className="modal-back" data-studio-overlay="artwork-deletion" onKeyDown={event=>{
         if(event.key==="Escape"&&!deleting){event.preventDefault();setDeleteReview(undefined);}

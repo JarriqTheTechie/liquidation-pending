@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { inside, read, write, json } = require('./files.cjs');
+const { inside, read, write, json, artTargetKey } = require('./files.cjs');
 const { legacyScripts, saveMovement } = require('./movement.cjs');
 const { ruleFile, scenarioFile } = require('./rule-files.cjs');
 const artRequestsFile = '.studio/art-requests.json';
@@ -108,8 +108,7 @@ function diffProject(project, config, documents, requests = [], ruleChanges) {
     throw new Error('A proposal cannot change the project starter.');
   const changes = [];
   const known = new Set(project.config().levels.map((l) => l.path.toLowerCase()));
-  function add(name, data) {
-    const before = contents(editFile(project.root, name));
+  function add(name, data, before = contents(editFile(project.root, name))) {
     if (before !== null && JSON.stringify(JSON.parse(before)) === JSON.stringify(data)) return;
     changes.push({ name, before, after: JSON.stringify(data, null, 2) + '\n' });
   }
@@ -140,9 +139,10 @@ function diffProject(project, config, documents, requests = [], ruleChanges) {
   }
   add('game.json', migration.custom && !ruleChanges ? saveMovement(structuredClone(config), migration) : config);
   if (requests.length) {
-    const saved = read(editFile(project.root, artRequestsFile), []);
-    const byTarget = new Map([...saved, ...requests].map((r) => [r.target, r]));
-    add(artRequestsFile, [...byTarget.values()]);
+    const before = contents(editFile(project.root, artRequestsFile));
+    const saved = before === null ? [] : JSON.parse(before);
+    const byTarget = new Map([...saved, ...requests].map((r) => [artTargetKey(r.target), r]));
+    add(artRequestsFile, [...byTarget.values()], before);
   }
   return changes;
 }

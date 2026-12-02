@@ -6,6 +6,7 @@ import {byId,composeInstance,nextId,num,records,str,titleOf,type CityMapView,typ
 type Point=[number,number];
 type View={x:number;y:number;width:number;height:number};
 type Drag={pointer:number;origin:Point;latest:Point;view:View;section:string;id:string;point?:number};
+type ArtworkPlacement={name:string;place:(position:Point)=>void;cancel:()=>void};
 const palette=["#305653","#366173","#49586a","#675551","#486657","#615d49","#555369"];
 const routeColor:Record<string,string>={road:"#e8b376",walk:"#a5d4bd",water:"#75ccf1"};
 const mapLayers=[
@@ -20,16 +21,18 @@ function bounds(rows:RecordData[]):View {
   return {x,y,width:Math.max(1,...rows.map(r=>num(r.x)+num(r.width,300)-x)),
     height:Math.max(1,...rows.map(r=>num(r.y)+num(r.height,300)-y))};
 }
-export function AdventureMap({data,urls,location,navigate,edit,notice,changeView,controls}:{data:RecordData;urls:Record<string,string>;
+export function AdventureMap({data,urls,location,navigate,edit,notice,changeView,controls,artworkPlacement}:{data:RecordData;urls:Record<string,string>;
   controls?:ReactNode;
+  artworkPlacement?:ArtworkPlacement;
   location:Location;navigate:(section:string,id:string,inspect?:boolean)=>void;edit:Edit;notice:(s:string)=>void;changeView:(patch:CityMapView)=>void}) {
   const svg=useRef<SVGSVGElement>(null),drag=useRef<Drag|null>(null);
   const [live,setLive]=useState<Point|null>(null);
   const [prefabFilter,setPrefabFilter]=useState("");
   const map=location.map||{},offset=map.offset;
   const guides=map.guides!==false,routesVisible=map.routes!==false,artVisible=map.art!==false;
-  const tool=(map.tool==="route"&&(location.section!=="routes"||!routesVisible)||map.tool==="place"&&!artVisible)
+  const activeTool=(map.tool==="route"&&(location.section!=="routes"||!routesVisible)||map.tool==="place"&&!artVisible)
     ?"select":map.tool||"select";
+  const tool=artworkPlacement?"artwork":activeTool;
   const setOffset=(next:View|null)=>changeView({offset:next});
   const ds=records(data,"districts"),rs=records(data,"routes"),prefabs=records(data,"prefabs");
   const stamp=map.stamp;
@@ -54,6 +57,7 @@ export function AdventureMap({data,urls,location,navigate,edit,notice,changeView
   function down(e:PointerEvent<SVGSVGElement>) {
     if(!svg.current || e.button!==0&&e.button!==1)return;
     const pos=coords(e),target=(e.target as Element).closest("[data-map-section]") as SVGElement|null;
+    if(artworkPlacement&&e.button===0){artworkPlacement.place(pos);return;}
     if(tool==="place"&&e.button===0){
       const definition=byId(data,"prefabs",prefab);
       if(!definition){notice("Choose a prefab to place.");return;}
@@ -132,6 +136,10 @@ export function AdventureMap({data,urls,location,navigate,edit,notice,changeView
         <span className="adv-map-zoom-value">{Math.round(whole.width/view.width*100)}%</span>
       </div>
     </div>
+    {artworkPlacement&&<div className="canvas-instruction">
+      <span role="status">Click the map to place {artworkPlacement.name}.</span>
+      <button onClick={artworkPlacement.cancel}>Cancel</button>
+    </div>}
     {(tool==="place"||tool==="route")&&<div className="canvas-instruction"><span>
       {tool==="place"?(prefab?"Click the map to place "+titleOf(byId(data,"prefabs",prefab)!)+".":"Search for a prefab to place."):"Click the map to add a point to this route."}</span>
       <button onClick={()=>changeView({tool:"select"})}>Cancel</button></div>}

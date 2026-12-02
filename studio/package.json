@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "tsc --noEmit && vite build",
-    "test": "node --test test_movement.cjs test_proposals.cjs test_authoring.cjs test_rules_studio.cjs test_art_reference.cjs test_story.cjs test_blank_starters.cjs test_art_deletion.cjs test_room_deletion.cjs",
+    "test": "node --test test_movement.cjs test_proposals.cjs test_authoring.cjs test_rules_studio.cjs test_art_reference.cjs test_story.cjs test_blank_starters.cjs test_art_deletion.cjs test_room_deletion.cjs test_art_queue.cjs",
     "prestart": "node node_modules/electron/install.js && npm run build",
     "start": "electron .",
     "package:win": "python package_studio.py"

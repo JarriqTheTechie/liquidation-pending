@@ -13,6 +13,7 @@ const {values} = parseArgs({options: {
   dev: {type: 'boolean'},
   exe: {type: 'string'},
   'rotation-only': {type: 'boolean'},
+  'delete-only': {type: 'boolean'},
   'animation-link-only': {type: 'boolean'},
   'animation-project': {type: 'string'},
 }});
@@ -131,6 +132,68 @@ async function verify() {
       await button(page, 'Inspector').click();
       await inspector.waitFor();
     };
+    if (values['delete-only']) {
+      const objectId = 'step-up';
+      const spriteName = 'pier';
+      const mechanic = {kind: 'ladder', id: 'delete-test-ladder', x: 210, y: 120, width: 18, height: 96, speed: 84};
+      await button(page, 'Project browser').click();
+      const fixture = read(project, levelFile);
+      fixture.mechanics ??= {};
+      (fixture.mechanics.stages ??= []).push(mechanic);
+      fs.writeFileSync(path.join(project, levelFile), JSON.stringify(fixture, null, 2));
+      await app.evaluate(({dialog}, folder) => {
+        dialog.showOpenDialog = async () => ({canceled: false, filePaths: [folder]});
+      }, project);
+      await button(page, 'Open project').click();
+      await canvas.waitFor();
+
+      const save = async () => {
+        await button(page, 'Save project').click();
+        await page.getByTitle('Save project (Ctrl+S)', {exact: true}).waitFor();
+      };
+      const select = async name => {
+        await openTree();
+        await button(tree, name).click();
+        await inspector.waitFor();
+      };
+      const cases = [
+        {name: objectId, find: room => room.objects.find(object => object.id === objectId)},
+        {name: spriteName, find: room => room.world2d.entities.find(entity => entity.name === spriteName)},
+        {name: mechanic.id, find: room => room.mechanics?.stages?.find(stage => stage.id === mechanic.id)},
+      ];
+      await select(spriteName);
+      const position = field(inspector, 'Position X');
+      await reveal(position);
+      await position.press('Delete');
+      await save();
+      assert.deepEqual(cases[1].find(read(project, levelFile)), cases[1].find(fixture),
+        'Delete inside a property input must leave the selected sprite in the room.');
+
+      for (const {name, find} of cases) {
+        const original = find(read(project, levelFile));
+        assert(original, `Missing fixture item ${name}.`);
+        await select(name);
+        await canvas.press('Delete');
+        await save();
+        await persisted(() => !find(read(project, levelFile)), `Delete did not remove ${name}.`);
+        await canvas.press('Control+z');
+        await save();
+        const restored = await persisted(() => find(read(project, levelFile)), `Undo did not restore ${name}.`);
+        assert.deepEqual(restored, original, `Undo changed ${name}.`);
+      }
+      assert(fs.existsSync(path.join(project, cases[1].find(fixture).texture)), 'Removing a sprite must leave its art asset in the project.');
+      await select('player');
+      await canvas.press('Delete');
+      await page.locator('footer.statusbar').getByText(/artwork is in use/i).waitFor();
+      await inspector.getByText('Used by', {exact: true}).waitFor();
+      await save();
+      assert(read(project, levelFile).world2d.entities.some(entity => entity.name === 'player'),
+        'Delete must preserve the required player sprite.');
+      assert.deepEqual(errors, []);
+      passed = true;
+      console.log('Verified scene Delete and Undo for objects, artwork, and mechanics, with text-entry and reference protection.');
+      return;
+    }
     if (values['animation-link-only']) {
       const animation = page.getByRole('complementary', {name: 'Animation inspector'});
       const preview = page.getByRole('region', {name: 'Animation preview', exact: true});

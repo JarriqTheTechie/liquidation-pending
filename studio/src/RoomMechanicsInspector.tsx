@@ -23,6 +23,7 @@ type Props = {
   edit: (change: (draft: Level) => void) => void;
   selection?: MechanicSelection;
   art?:MechanicArtAccess;
+  onRemove?: (item: MechanicSelection) => void;
 };
 
 const combatFields: Field<keyof RoomCombat>[] = [
@@ -142,7 +143,58 @@ const markerGroups = [
   {kind:"stage",key:"stages",name:"Advanced mechanics"},
 ] as const;
 
-export function RoomMechanicsInspector({doc, edit, selection, art}: Props) {
+export function removePlacedMechanic(level: Level, item: MechanicSelection) {
+  const mechanics = level.mechanics;
+  const target = mechanics && mechanicTarget(level, item);
+  if (!mechanics || !target) return;
+  const keep = (row: {id: string}) => row.id !== item.id;
+  const removeEmpty = (key: "enemies"|"props"|"objects"|"sockets"|"surfaces"|"features"|"stages") => {
+    if (!mechanics[key]?.length) delete mechanics[key];
+  };
+  switch (item.kind) {
+    case "enemy":
+      mechanics.enemies = mechanics.enemies?.filter(keep);
+      if (!mechanics.enemies?.some(enemy => !friendly(enemy))) delete mechanics.waves;
+      removeEmpty("enemies");
+      break;
+    case "prop":
+      mechanics.props = mechanics.props?.filter(keep);
+      removeEmpty("props");
+      break;
+    case "power-up":
+      if (mechanics.player) mechanics.player.powerUps = mechanics.player.powerUps?.filter(keep);
+      break;
+    case "physical-object":
+      mechanics.objects = mechanics.objects?.filter(keep);
+      for (const socket of mechanics.sockets ?? []) if (socket.accepts === item.id) delete socket.accepts;
+      removeEmpty("objects");
+      break;
+    case "socket":
+      mechanics.sockets = mechanics.sockets?.filter(keep);
+      removeEmpty("sockets");
+      break;
+    case "surface":
+      mechanics.surfaces = mechanics.surfaces?.filter(keep);
+      removeEmpty("surfaces");
+      break;
+    case "feature": {
+      const raceStart = mechanics.features?.some(row => row.id === item.id && row.kind === "race-start");
+      mechanics.features = mechanics.features?.filter(row => keep(row) && !(raceStart && row.kind === "race-split"));
+      removeEmpty("features");
+      break;
+    }
+    case "stage": {
+      const board = mechanics.stages?.some(row => row.id === item.id && row.kind === "tactics-board");
+      mechanics.stages = mechanics.stages?.filter(row => keep(row) &&
+        !(board && ["tactics-unit", "movement-cost"].includes(row.kind)));
+      removeEmpty("stages");
+      break;
+    }
+  }
+  if (!Object.keys(mechanics).length) delete level.mechanics;
+}
+
+export function RoomMechanicsInspector({doc, edit, selection, art, onRemove}: Props) {
   const mechanics=doc.mechanics;
   if(!mechanics) return null;
   const enemies=mechanics.enemies??[], props=mechanics.props??[];
@@ -153,6 +205,10 @@ export function RoomMechanicsInspector({doc, edit, selection, art}: Props) {
       apply(draft.mechanics);
       if(!Object.keys(draft.mechanics).length) delete draft.mechanics;
     });
+  }
+  function removePlacement(item: MechanicSelection) {
+    if (onRemove) onRemove(item);
+    else edit(draft => removePlacedMechanic(draft, item));
   }
 
   function enemyFieldsFor(enemy: RoomEnemy) {
@@ -216,12 +272,7 @@ export function RoomMechanicsInspector({doc, edit, selection, art}: Props) {
       </select></Row>
       <RemoveButton label={friendly(enemy)?"Remove companion":"Remove enemy"} title={
         enemies.filter(item=>!friendly(item)).length===1&&!friendly(enemy)&&mechanics?.waves?"Remove last enemy and its waves":undefined}
-        onClick={()=>change(draft=>{
-          const remaining=draft.enemies?.filter(item=>item.id!==enemy.id);
-          if(remaining?.length) draft.enemies=remaining;
-          else delete draft.enemies;
-          if(!remaining?.some(item=>!friendly(item))) delete draft.waves;
-        })}/>
+        onClick={()=>removePlacement({kind:"enemy",id:enemy.id})}/>
     </>;
   }
 
@@ -238,11 +289,7 @@ export function RoomMechanicsInspector({doc, edit, selection, art}: Props) {
         const row=draft.props?.find(item=>item.id===prop.id);
         if(row) row[key]=value;
       })}/>
-      <RemoveButton label="Remove prop" onClick={()=>change(draft=>{
-        const remaining=draft.props?.filter(item=>item.id!==prop.id);
-        if(remaining?.length) draft.props=remaining;
-        else delete draft.props;
-      })}/>
+      <RemoveButton label="Remove prop" onClick={()=>removePlacement({kind:"prop",id:prop.id})}/>
     </>;
   }
 
@@ -277,32 +324,6 @@ export function RoomMechanicsInspector({doc, edit, selection, art}: Props) {
         if(target) Object.assign(target,{[key]:value});
       });
     }
-    function remove() {
-      change(draft=>{
-        if(item.kind==="power-up"){
-          const player=draft.player;
-          if(player) player.powerUps=player.powerUps?.filter(effect=>effect.id!==item.id);
-          return;
-        }
-        const group=markerGroups.find(candidate=>candidate.kind===item.kind);
-        if(!group) return;
-        const removeRow=(candidate:{id:string})=>candidate.id!==item.id;
-        // Deleting referenced objects releases slots. A removed race start also removes its split gates.
-        switch(group.key){
-          case "objects":
-            draft.objects=draft.objects?.filter(removeRow);
-            for(const slot of draft.sockets??[]) if(slot.accepts===item.id) delete slot.accepts;
-            break;
-          case "sockets": draft.sockets=draft.sockets?.filter(removeRow);break;
-          case "surfaces": draft.surfaces=draft.surfaces?.filter(removeRow);break;
-          case "features": draft.features=draft.features?.filter(candidate=>removeRow(candidate)&&
-            !(feature?.kind==="race-start"&&candidate.kind==="race-split"));break;
-          case "stages": draft.stages=draft.stages?.filter(candidate=>removeRow(candidate)&&
-            !(stage?.kind==="tactics-board"&&["tactics-unit","movement-cost"].includes(candidate.kind)));break;
-        }
-        if(!draft[group.key]?.length) delete draft[group.key];
-      });
-    }
     const fields=feature?[{id:"label",label:"Label",initial:feature.id},...features[feature.kind].fields??[]]:
       surface?surfaces[surface.kind].fields??[]:physical?objectFields:item.kind==="power-up"?playerFields.powerUps:
       stage?stageDefinitions(doc,stage.kind)?.fields??[]:[];
@@ -321,7 +342,7 @@ export function RoomMechanicsInspector({doc, edit, selection, art}: Props) {
         {mechanics?.objects?.map(object=><option key={object.id}>{object.id}</option>)}
       </select></Row>}
       <RemoveButton label={item.kind==="power-up"?"Remove power-up":
-        item.kind==="physical-object"?"Remove object":item.kind==="stage"?"Remove mechanic":"Remove "+item.kind} onClick={remove}
+        item.kind==="physical-object"?"Remove object":item.kind==="stage"?"Remove mechanic":"Remove "+item.kind} onClick={()=>removePlacement(item)}
         title={feature?.kind==="race-start"?"Remove race start and its split gates":undefined}/>
     </>;
   }

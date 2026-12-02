@@ -5,6 +5,7 @@ const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { Project, create, listImages, listSounds } = require('./project.cjs');
+const { readArtQueue, saveArtQueue } = require('./art-queue.cjs');
 const { projectPreviews, serveProjectCover } = require('./project-covers.cjs');
 const { AdventureProject, draftAdventure } = require('./adventure.cjs');
 const { Authoring } = require('./authoring.cjs');
@@ -677,6 +678,13 @@ async function invoke(command, payload) {
       const imported = p.import(d.filePaths, nativeImage);
       return { ...p.snapshot(payload.level), imported };
     }
+    case 'artQueue':
+      if (payload.projectPath !== undefined && payload.projectPath !== p.root)
+        throw Error('Reopen the artwork queue in the current project.');
+      return readArtQueue(p.root);
+    case 'saveArtQueue':
+      if (payload.projectPath !== p.root) throw Error('Reopen the artwork queue in the current project.');
+      return saveArtQueue(p.root, payload);
     case 'artCatalog':
       return p.art.catalog();
     case 'inspectArtworkDeletion':

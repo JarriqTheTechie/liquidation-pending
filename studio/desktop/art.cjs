@@ -96,7 +96,7 @@ class ArtStore {
         defaults: { model: '', effort: '', styleId: initial.id },
       });
     else if (groundedPainted) {
-      const state = this.state();
+      const state = read(this.file);
       if (state.styles.some(style => style.id === promptDriven.id)) return;
       // Switch projects that still have the original factory settings.
       if (isDeepStrictEqual(state.styles, [watercolor]) &&
@@ -107,7 +107,10 @@ class ArtStore {
     }
   }
   state() {
-    return read(this.file);
+    const state = read(this.file);
+    if (!state.styles.some(style => style.id === promptDriven.id))
+      state.styles.push(structuredClone(promptDriven));
+    return state;
   }
   version(row) {
     return { ...row, url: this.url(row.file),

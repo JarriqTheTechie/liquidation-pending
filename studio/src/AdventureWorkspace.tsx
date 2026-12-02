@@ -6,16 +6,19 @@ import {PurposeTabs,WorkflowShell,type StudioCommand,type Workflow} from "./Work
 import {useWorkflowHistory} from "./workflowHistory";
 import {revealAfterNavigation,revealControl} from "./TaskDisclosure";
 import {adventureWorkflow,animationSections,fieldPurpose,gameplayCollections,initialDestination,locationLabel,playtestSections,workflowPurpose} from "./adventureWorkflows";
-import {errorText,invoke,type Project} from "./data";
+import {errorText,importProjectArtwork,importedArtworkMessage,invoke,loadImage,type Project} from "./data";
 import {AdventureMap} from "./AdventureMap";
 import {AdventureFields,findInspectorControl} from "./AdventureFields";
 import {AdventureMotion,playerMotion,useAdventureMotion} from "./AdventureMotion";
 import {AdventureChecks,AdventureDraft,AdventureScreens,AdventureTable} from "./AdventureViews";
 import {recordRemovalBlockers, type RemovalBlocker} from "./adventureRemoval";
 import type {CheckRow} from "./DraftChecks";
-import {eventTitle,fieldLabel,findRecord,newRecord,object,optional,recordName,records,sectionTitle,str,tabIcons,titleOf,worlds,
-  type AdventureSnapshot,type AdventureTab,type Edit,type Location,type RecordData} from "./adventureData";
+import {eventTitle,fieldLabel,findRecord,label,newRecord,nextId,object,optional,recordName,records,sectionTitle,str,tabIcons,titleOf,worlds,
+  type AdventureSnapshot,type AdventureTab,type CityMapView,type Edit,type Location,type RecordData} from "./adventureData";
 import "./adventure.css";
+
+type PendingArtwork={file:string;name:string;width:number;height:number};
+const decorativePrefabFields=new Set(["id","name","kind","art","width","height"]);
 
 export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirstPlay}:{
   project:Project; onHome:()=>void; firstPlayLabel?:string; onFirstPlay:()=>void;
@@ -39,6 +42,8 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   const [selectedClip,setSelectedClip]=useState("");
   const [readyArt,setReadyArt]=useState<{target:string;id:string}|null>(null);
   const [reviewIntent,setReviewIntent]=useState<{target:string;kind:string;revision:string;nonce:number}>();
+  const [pendingArtwork,setPendingArtwork]=useState<PendingArtwork>();
+  const routeVersion=useRef(0);
   const [compact,setCompact]=useState(()=>window.matchMedia("(max-width:1199px)").matches);
   useEffect(()=>{
     const media=window.matchMedia("(max-width:1199px)");
@@ -101,6 +106,8 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     return {...next,id:str(records(current.current,next.section)[0]?.id),fieldGroup:undefined,entries:undefined};
   }
   function go(next:Location){
+    routeVersion.current++;
+    setPendingArtwork(undefined);
     flushInput();setAi(false);setConfirm(null);setCropPicker(false);
     if(next.tab==="Art")setArtSeen(true);
     setLocation(resolveRecord(next));
@@ -152,6 +159,44 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     active.current=true;setBusy(name);setIssue(false);
     try{await task();}catch(e){message(errorText(e),true);}finally{setBusy("");active.current=false;}
   }
+  function beginArtworkPlacement(file:string){
+    const url=project.assetURLs[file];
+    if(!url||locked)return;
+    const startingRoute=routeVersion.current;
+    void action("Preparing artwork",async()=>{
+      const image=await loadImage(url);
+      if(routeVersion.current!==startingRoute)return;
+      const scale=Math.min(1,96/Math.max(image.naturalWidth,image.naturalHeight));
+      const name=label(file.split("/").at(-1)!.replace(/\.(png|svg)$/i,""))||"Artwork";
+      go({...worldLocation,panel:undefined,map:{...worldLocation.map,art:true,tool:"select"}});
+      setPendingArtwork({file,name,width:Math.max(1,Math.round(image.naturalWidth*scale)),
+        height:Math.max(1,Math.round(image.naturalHeight*scale))});
+    });
+  }
+  function cancelArtworkPlacement(){setPendingArtwork(undefined);}
+  function placeArtwork([x,y]:[number,number]){
+    if(!pendingArtwork||!worldActive||locked)return;
+    const {file,name,width,height}=pendingArtwork;
+    if(!project.assetURLs[file]){
+      cancelArtworkPlacement();
+      message("That artwork is no longer available.",true);
+      return;
+    }
+    const existing=records(current.current,"prefabs").find(item=>item.kind==="decoration"&&item.art===file&&
+      item.width===width&&item.height===height&&Object.keys(item).every(key=>decorativePrefabFields.has(key)));
+    const prefab=existing?str(existing.id):nextId(current.current,"prefabs",name);
+    const id=nextId(current.current,"instances",name);
+    edit(doc=>{
+      if(!existing)doc.prefabs=[...records(doc,"prefabs"),{id:prefab,name,kind:"decoration",art:file,width,height}];
+      doc.instances=[...records(doc,"instances"),{id,name,prefab,x,y,overrides:{}}];
+    });
+    go({...worldLocation,section:"instances",id,panel:"inspect",fieldGroup:undefined,entries:undefined});
+    message("Placed "+name+".");
+  }
+  function changeWorldView(patch:CityMapView){
+    if(patch.tool||patch.art===false)cancelArtworkPlacement();
+    setLocation(l=>({...l,map:{...l.map,...patch}}));
+  }
   async function play(debug=false){
     flushInput();
     await save();await invoke("play",{debug});setPlaying(true);onFirstPlay();message(debug?"Inspected playtest started.":"Game started.");
@@ -166,6 +211,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     requestAnimationFrame(()=>document.getElementById("adventure-"+location.panel+"-toggle")?.focus());
   }
   const overlay=cropPicker?{label:"editor",dismiss:()=>setCropPicker(false)}:confirm?{label:"editor",dismiss:()=>setConfirm(null)}:ai?{label:"editor",dismiss:()=>setAi(false)}:
+    worldActive&&pendingArtwork?{label:"artwork placement",dismiss:cancelArtworkPlacement}:
     (worldActive||compact)&&location.panel?{label:purpose,dismiss:closeDrawer}:null;
   const route={...location,label:tab==="Art"?artPurposeLabels[section as ArtPurpose]:[locationLabel(location),row&&id?titleOf(row):""].filter(Boolean).join(" / ")};
   const navigation=useWorkflowHistory(route,l=>{const v=resolveRecord(l);return JSON.stringify([v.tab,v.section,v.id,v.fieldGroup,v.asset]);},project.path,
@@ -246,6 +292,13 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     return [{name:"Campaign and assets",passed:true},...results.map(r=>({...r,open:r.passed?undefined:issueDestination(r.detail)}))];
   }
   const projectActions=[
+    {id:"import-artwork",label:"Import artwork",keywords:"PNG SVG assets images",disabled:locked,run:()=>void action("Importing artwork",async()=>{
+      const next=await importProjectArtwork();
+      if(!next)return;
+      setProject(next);
+      message(importedArtworkMessage(next.imported));
+    })},
+    {id:"art-requests",label:"Codex asset generation",run:()=>go(destination("Art","queue"))},
     {id:"undo",label:"Undo",disabled:locked||!(tab==="Animation"?motion.canUndo:undo.current.length),run:()=>historyStep(true)},
     {id:"redo",label:"Redo",disabled:locked||!(tab==="Animation"?motion.canRedo:redo.current.length),run:()=>historyStep(false)},
     {id:"export-game",label:"Export Windows game",disabled:locked,run:()=>void action("Exporting",async()=>{
@@ -354,10 +407,15 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     <div className="adv-world-surface" inert={!worldActive}>
       <AdventureMap data={data} urls={project.assetURLs} location={worldLocation}
         navigate={(section,id,inspect)=>navigate(section,id,inspect||location.panel==="inspect"?"inspect":undefined)} edit={edit} notice={message}
+        artworkPlacement={worldActive&&pendingArtwork?{name:pendingArtwork.name,place:placeArtwork,cancel:cancelArtworkPlacement}:undefined}
         controls={worldActive&&<div className="adv-toolset adv-panel-tools" role="group" aria-label="World panels">
-          {panelToggle("browse","Browse","layers")}{panelToggle("inspect","Inspector","settings")}{draftButton}
+          {panelToggle("browse","Browse","layers")}{panelToggle("inspect","Inspector","settings")}
+          <button className="adv-artwork-button" title="Artwork" onClick={()=>go(destination("Art","queue"))}>
+            <Icon name="asset" size={15}/> Artwork
+          </button>
+          {draftButton}
         </div>}
-        changeView={patch=>setLocation(l=>({...l,map:{...l.map,...patch}}))}/>
+        changeView={changeWorldView}/>
       {worldActive&&location.panel==="browse"&&recordBrowser}
       {worldActive&&location.panel==="inspect"&&<aside id="adventure-inspect" className="adv-inspector" aria-label="Record inspector">
         <div className="adv-pane-title"><Icon name="settings" size={15}/><h2>Inspector</h2>
@@ -386,6 +444,8 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       <aside id="adventure-inspect" className="adv-inspector" aria-label="Record inspector">{inspector}</aside>
     </div>}
     {artSeen&&<div className="adv-art" hidden={tab!=="Art"}><Art project={project} asset={art?.asset??firstArt}
+      active={tab==="Art"} onQueueRequests={artRequests=>setProject(previous=>({...previous,artRequests}))}
+      onPlaceAsset={beginArtworkPlacement} placementLabel="Place in world"
       onAsset={asset=>{if(tab==="Art")setLocation(l=>({...l,asset}));}} onSnapshot={setProject}
       notice={message} busy={locked} ownBusy={creatingArt} onBusy={setCreatingArt} tab={(art?.section||"generate") as ArtPurpose}
       intent={reviewIntent} onDraftReady={(target,id)=>setReadyArt({target,id})}
