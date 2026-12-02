@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 import engine
-from engine.input import Controls, GamepadButton, Key
+from engine.input import Controls, Key
 from engine.rule_play import StarterRulePlay
 from engine.starters import RoomProgress, RoomSession
 
@@ -23,6 +23,10 @@ else:
     from presentation import View
 
 
+AIR_BLOOM_ACTION = "custom.air-bloom"
+AIR_BLOOM_DEFAULT_SPEED = 310.
+
+
 class Lumenwake:
     def __init__(self, audio: engine.Audio | None = None, *, root: Path = ROOT, level_id: str | None = None,
                  save_directory: Path | None = None, resume: bool = True, camera_zoom: float = 1.) -> None:
@@ -33,14 +37,26 @@ class Lumenwake:
         self.session = RoomSession(self.campaign)
         self.rules = StarterRulePlay(self.session, root=root, starter="bellhop", audio=audio,
                                      save_directory=save_directory, resume=resume and level_id is None)
+        self.rules.configure_controls(self.controls)
         self._initial = level_id or self.campaign.start_level
         self._order = tuple(self.campaign.levels)
         self.deliveries: dict[str, tuple[int, int]] = {}
-        self.bloom_used = False
+        self._air_bloom_request: tuple[float, int] | None = None
+        self._air_bloom_uses = 0
+        self.rules.bindings["air-bloom"] = self.controls.action_buttons("air-bloom")
+        # Existing project copies can still have the original unlock-only rules.
+        self._legacy_air_bloom = not any(
+            hook["id"] == AIR_BLOOM_ACTION and hook["kind"] == "action"
+            for hook in self.rules.document.get("hooks", ())
+        )
+        if not self._legacy_air_bloom:
+            self.rules.runtime.register_action(AIR_BLOOM_ACTION, self._request_air_bloom)
         room, point = self.rules.saved_start or (self._initial, None)
         self.manager = engine.SceneManager(self._open(room, point))
 
     def _open(self, level_id: str, arrival: engine.Vec2 | None = None, arrival_id: str = "") -> engine.SceneFile:
+        self._air_bloom_request = None
+        self._air_bloom_uses = 0
         level, course = self.campaign.open(level_id)
         self.scene = level.scene
         self.game = Game(level.scene, course, self.campaign, enabled=self.rules.enabled)
@@ -54,16 +70,16 @@ class Lumenwake:
             self.game.controller.teleport(arrival)
         if level_id == "lens" and self.rules.runtime.state["objectives"].get("wake-lens") == "complete":
             self.game.won = True
-        self.view = View(level.scene, self.game, level.assets, zoom=self.camera_zoom)
+        self.view = View(level.scene, self.game, level.assets, zoom=self.camera_zoom, controls=self.controls)
         self.view.restore_mechanism(self.rules.runtime.state)
         self.view.has_next = self._order.index(level_id) + 1 < len(self._order)
         self.rules.bind_world(course, self.scene)
-        self.rules.open(course, self.scene, self.game.player, arrival=arrival_id, colliders=self.game.colliders)
+        self.rules.open(course, self.scene, self.game.player, arrival=arrival_id, colliders=self.game.colliders,
+                        controller=self.game.controller)
         if self.rules.active:
             for lift in self.game.lifts:
                 self.rules.sources.bind_platform(lift.placement.id, lift.motion)
         self.scene.on_update = self.update
-        self.bloom_used = False
         self.view.status(self.rules.runtime.state)
         return level
 
@@ -83,6 +99,29 @@ class Lumenwake:
         elif self.audio is not None:
             self.audio.play(f"sound/{name}.wav", channel=name)
 
+    def _request_air_bloom(self, data: dict[str, object]) -> None:
+        speed, uses = data.get("upwardSpeed"), data.get("usesPerAirborne")
+        if type(speed) in (int, float) and isfinite(speed) and speed > 0 and type(uses) is int and uses > 0:
+            # Apply after movement resolves this tick's grounding, win, and death.
+            self._air_bloom_request = (speed, uses)
+
+    def _apply_air_bloom(self, *, respawned: bool) -> bool:
+        request, self._air_bloom_request = self._air_bloom_request, None
+        g = self.game
+        if respawned:
+            self._air_bloom_uses = 0
+        if request is None or respawned or g.won or g.grounded:
+            return False
+        speed, uses = request
+        if self._air_bloom_uses >= uses:
+            return False
+        g.controller.launch(engine.Vec2(g.controller.velocity.x, -speed))
+        self._air_bloom_uses += 1
+        self.view.bloom(g.controller.position)
+        self.rules.emit("jump.launched", "courier", reason="air-bloom")
+        self.sound("bloom")
+        return True
+
     def update(self, seconds: float) -> None:
         try:
             self._tick(seconds)
@@ -92,16 +131,21 @@ class Lumenwake:
 
     def _tick(self, seconds: float) -> None:
         g, controls = self.game, self.controls
-        self.view.gamepad = controls.active_device is engine.InputDevice.GAMEPAD
-        self.rules.begin(controls, self.scene, g.course)
-        if controls.pressed(Key.ESCAPE):
+        self.rules.begin(controls, self.scene, g.course, seconds=seconds)
+        if controls.action_pressed("quit"):
+            self._air_bloom_request = None
             engine.request_quit()
             return
-        restart = controls.pressed(Key.R, GamepadButton.START)
-        if restart:
+        restart = controls.action_pressed("restart")
+        if self.rules.restart_requested(controls) or restart:
             self.deliveries.clear()
             self.rules.restart()
             self.manager.switch_to(self._open(self._initial))
+            return
+        if self.rules.present_run_result(self.scene):
+            self._air_bloom_request = None
+            return
+        if self.rules.turn_input(controls, g.controller.position):
             return
         before = g.collected.copy()
         old_deaths, last_checkpoint, was_done = g.deaths, g.checkpoint, g.won
@@ -109,22 +153,18 @@ class Lumenwake:
         defeated = {i for i, critter in enumerate(g.critters) if critter.defeated}
         was_grounded = g.grounded
         if was_grounded:
-            self.bloom_used = False
-        left = controls.held(Key.LEFT, Key.A, GamepadButton.DPAD_LEFT)
-        right = controls.held(Key.RIGHT, Key.D, GamepadButton.DPAD_RIGHT)
+            self._air_bloom_uses = 0
+        left = controls.action_held("move.left")
+        right = controls.action_held("move.right")
         horizontal = int(right) - int(left) if right or left else controls.left_stick.x
-        jump_keys = (Key.SPACE, Key.UP, Key.W, GamepadButton.SOUTH)
-        g.update(seconds, horizontal=horizontal, jump_pressed=controls.pressed(*jump_keys),
-                 jump_held=controls.held(*jump_keys), restart_pressed=restart)
-        bloom = (controls.pressed(Key.X, GamepadButton.EAST) and not g.grounded and not self.bloom_used and
-                 not g.won and g.deaths == old_deaths and bool(self.rules.runtime.state["variables"].get("air-bloom")))
-        if bloom:
-            velocity = g.controller.velocity
-            g.controller.launch(engine.Vec2(velocity.x, -310.))
-            self.bloom_used = True
-            self.view.bloom(g.controller.position)
-            self.rules.emit("jump.launched", "courier", reason="air-bloom")
-            self.sound("bloom")
+        g.update(seconds, horizontal=horizontal, jump_pressed=controls.action_pressed("jump"),
+                 jump_held=controls.action_held("jump"), restart_pressed=restart,
+                 sprint=controls.action_held("sprint") and self.rules.allow_sprint(seconds),
+                 dodge_pressed=controls.action_pressed("dodge"))
+        if (self._legacy_air_bloom and controls.action_pressed("air-bloom")
+                and self.rules.runtime.state["variables"].get("air-bloom")):
+            self._air_bloom_request = (AIR_BLOOM_DEFAULT_SPEED, 1)
+        bloom = self._apply_air_bloom(respawned=g.deaths != old_deaths)
         door = self.session.door_at(g.course.id, g.controller.position, engine.Vec2(18, 32))
         self.view.near_door = door is not None
         stomps = [i for i, critter in enumerate(g.critters) if critter.defeated and i not in defeated]
@@ -133,7 +173,8 @@ class Lumenwake:
                            jumped=launched or bool(stomps), air_bloom=bloom, respawned=g.deaths != old_deaths)
         if not restart and old_deaths == g.deaths:
             self.rules.observe(g.course, self.scene, g.controller, old_position, engine.Vec2(9, 16),
-                facing="left" if g.player.flip_x else "right", colliders=g.colliders, jumped=launched, bounced=bool(stomps))
+                facing="left" if g.player.flip_x else "right", colliders=g.colliders, jumped=launched,
+                bounced=bool(stomps), seconds=seconds)
         for i in stomps:
             self.rules.emit("enemy.defeated", g.course.matching("beetle")[i].id, actor="courier")
         if g.deaths != old_deaths:
@@ -177,7 +218,7 @@ class Lumenwake:
 
         if not (restart or g.won or g.deaths != old_deaths):
             selected = self.rules.interaction(g.course, g.controller.position, engine.Vec2(18, 32),
-                                              controls.pressed(Key.E, GamepadButton.WEST))
+                                              controls.action_pressed("interact"))
             if selected:
                 self._travel(*self.session.destination(selected), selected.target_arrival)
                 return
@@ -254,7 +295,7 @@ def main() -> None:
             garden.view.refresh(0., snap=True)
             garden.view.status(garden.rules.runtime.state)
             if args.shot == "bloom":
-                garden.rules.animate(engine.Vec2(0., -310.), grounded=False, air_bloom=True)
+                garden.rules.animate(engine.Vec2(0., -AIR_BLOOM_DEFAULT_SPEED), grounded=False, air_bloom=True)
                 garden.view.bloom(shot)
                 garden.scene._advance_animations(.16)
                 garden.view.refresh(.16)

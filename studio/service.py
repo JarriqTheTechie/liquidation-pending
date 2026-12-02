@@ -56,6 +56,19 @@ def rule_service(command: str, root: Path, config: dict[str, Any], body: dict[st
 
 def run(command: str, root: Path, args: list[str], body: dict[str, Any] | None = None) -> object:
     root = root.resolve()
+    if command == "mechanic-binding-catalog":
+        from engine.mechanic_bindings import mechanic_binding_catalog
+        return mechanic_binding_catalog(args[0])
+    if command == "mechanic-preview":
+        from engine.mechanic_artwork import preview_builtin
+        from engine.world2d import art_profile
+        request = body or {}
+        kind, slot, level = (request.get(key) for key in ("kind", "slot", "level"))
+        values = request.get("values", {})
+        if (not isinstance(kind, str) or not isinstance(slot, str) or not isinstance(level, str)
+                or not isinstance(values, dict)):
+            raise ValueError("Choose a mechanic graphic and room to preview")
+        return preview_builtin(kind, slot, values, root, level, profile=art_profile(request.get("profile", "pixel-art")))
     if command == "declared-artwork":
         name = Path(args[0]).as_posix().casefold()
         with (root / "project.toml").open("rb") as handle:
@@ -207,7 +220,7 @@ def run(command: str, root: Path, args: list[str], body: dict[str, Any] | None =
 
 if __name__ == "__main__":
     try:
-        body = json.load(sys.stdin) if sys.argv[1].startswith(("rule-", "animation-","adventure-")) or sys.argv[1]=="vector-inspect" else None
+        body = json.load(sys.stdin) if sys.argv[1].startswith(("rule-", "animation-","adventure-")) or sys.argv[1] in ("vector-inspect", "mechanic-preview") else None
         result = run(sys.argv[1], Path(sys.argv[2]).resolve(), sys.argv[3:], body)
         print(json.dumps(result))
     except (ValueError, RuntimeError, OSError, KeyError, TypeError, IndexError) as error:

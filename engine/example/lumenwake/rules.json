@@ -226,6 +226,40 @@
       "room": "lens"
     },
     {
+      "id": "air-bloom.activate",
+      "name": "Use Air Bloom",
+      "group": "journey",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "input.pressed",
+        "filters": {
+          "action": "air-bloom"
+        }
+      },
+      "if": {
+        "op": "eq",
+        "left": {
+          "kind": "variable",
+          "key": "air-bloom"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      },
+      "then": [
+        {
+          "type": "custom.call",
+          "target": "custom.air-bloom",
+          "data": {
+            "upwardSpeed": 310,
+            "usesPerAirborne": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "service",
       "name": "Unlock the return lift from the nursery crown",
       "group": "journey",
@@ -368,7 +402,16 @@
       "lens/solar-iris": false
     }
   },
-  "hooks": [],
+  "hooks": [
+    {
+      "id": "custom.air-bloom",
+      "kind": "action",
+      "payload": {
+        "upwardSpeed": "number",
+        "usesPerAirborne": "int"
+      }
+    }
+  ],
   "capabilities": [],
   "persistence": "checkpoint"
 }

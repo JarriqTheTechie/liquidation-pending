@@ -3,8 +3,8 @@ import { invoke, smooth, errorText, type Node2D, type Project, type Rig } from "
 import { type AnimationValue, type Controller, transitionText } from "./animation";
 import { Choice } from "./AnimationTransitions";
 import { Num } from "./Num";
-import { Swatch } from "./Inspectors";
 import { RigPreview } from "./RigPreview";
+import { SpriteClipPreview } from "./SpriteClipPreview";
 import { Icon } from "./Icon";
 import { TaskDisclosure } from "./TaskDisclosure";
 
@@ -13,14 +13,16 @@ export function ClipPose({art,clip,seconds}:{art:ActorArt;clip:string;seconds:nu
   const sheet=art.node.clips?.[clip], rigClip=art.rig?.clips[clip];
   const duration=rigClip?.duration??sheet?.frames.reduce((n,f)=>n+f.seconds,0)??0;
   const time=duration>0 && (rigClip?.loop??sheet?.loop) ? seconds%duration : Math.min(seconds,duration);
+  const sampling=smooth(art.project.config.artProfile,art.node.sampling);
   if(art.rig)return <RigPreview rig={art.rig} urls={art.project.assetURLs} clip={clip} time={time}
-    smooth={smooth(art.project.config.artProfile,art.node.sampling)} flipX={art.node.flip_x} flipY={art.node.flip_y}/>;
+    smooth={sampling} flipX={art.node.flip_x} flipY={art.node.flip_y} stage/>;
   let end=0;
   const frame=sheet?.frames.find(f=>{end+=f.seconds; return end>time;})??sheet?.frames.at(-1);
-  return <div className="animation-sprite checker" role="img" aria-label={"Sprite preview of "+clip}>
-    <span style={{transform:`scale(${art.node.flip_x?-1:1},${art.node.flip_y?-1:1})`}}>
-      <Swatch src={art.project.assetURLs[art.node.texture??""]} r={frame?.region??art.node.region} px={180}/>
-    </span></div>;
+  const bounds=sheet?.frames.reduce((size,{region})=>({
+    width:Math.max(size.width,region.width),height:Math.max(size.height,region.height),
+  }),{width:0,height:0});
+  return <SpriteClipPreview src={art.project.assetURLs[art.node.texture??""]} region={frame?.region??art.node.region}
+    bounds={bounds} smooth={sampling} flipX={art.node.flip_x} flipY={art.node.flip_y}/>;
 }
 export function AnimationPreview({graph,art,clips,editClip,initialClip,onClip}:{graph?:Controller;art:ActorArt;clips:string[];editClip?:(clip:string)=>void;initialClip?:string;onClip?:(clip:string)=>void}) {
   const [current,setCurrent]=useState(graph?.initial??"");
@@ -62,7 +64,9 @@ export function AnimationPreview({graph,art,clips,editClip,initialClip,onClip}:{
       <Choice label="Animation clip" value={clip} options={clips} change={chooseClip}/>
       {editClip&&<button onClick={()=>editClip(clip)}>Edit clips</button>}
     </div>
-    <ClipPose art={art} clip={clip} seconds={seconds}/>
+    <div className="animation-playback-stage" role="region" aria-label="Animation playback">
+      <ClipPose art={art} clip={clip} seconds={seconds}/>
+    </div>
     <div className="animation-transport">
         <button className="primary" disabled={!length} onClick={()=>{if(ended){elapsed.current=0;setSeconds(0);setPlaying(true);}else setPlaying(!playing);}}>
           <Icon name={playing&&!ended?"stop":"play"}/>{ended?"Replay clip":playing?"Pause clip":"Play clip"}</button>

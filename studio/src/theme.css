@@ -1,31 +1,35 @@
 /* Colors are shared by the editor, its dialogs and the project browser. */
 :root {
   color-scheme: dark;
-  --deep: light-dark(#f5f7f6, #151a1c);
-  --side: light-dark(#fbfcfb, #1a2022);
-  --panel: light-dark(#ffffff, #202729);
-  --input: light-dark(#ffffff, #161c1e);
-  --control: light-dark(#f4f6f5, #293133);
-  --hover: light-dark(#e7eeeb, #343f41);
-  --line: light-dark(#d5ded9, #353f41);
-  --outline: light-dark(#7c8e83, #71837a);
-  --ink: light-dark(#162923, #ecf2ef);
-  --muted: light-dark(#465950, #b2c0ba);
-  --faint: light-dark(#54655d, #a4b1ac);
-  --teal: light-dark(#126448, #9ad9b9);
-  --on-accent: light-dark(#ffffff, #103025);
-  --accent-hover: light-dark(#0c533b, #b3e7ca);
-  --selected: light-dark(#e0efe6, #263c32);
-  --selected-ink: light-dark(#185236, #c6eed7);
-  --selected-line: light-dark(#84a998, #577b66);
+  --studio-control-size: 30px;
+  --studio-radius: 6px;
+  --studio-overlay-radius: 12px;
+  --studio-chrome: light-dark(#fafafb, #181a1e);
+  --deep: light-dark(#f2f3f5, #191b20);
+  --side: light-dark(#fafafb, #1d1f24);
+  --panel: light-dark(#ffffff, #23262c);
+  --input: light-dark(#ffffff, #1b1d22);
+  --control: light-dark(#eef0f2, #2b2e35);
+  --hover: light-dark(#e6e9ec, #343840);
+  --line: light-dark(#dce0e4, #353940);
+  --outline: light-dark(#9099a3, #737c88);
+  --ink: light-dark(#20252d, #f0f1f3);
+  --muted: light-dark(#59636d, #b9bec8);
+  --faint: light-dark(#64717c, #a7aeb9);
+  --teal: light-dark(#176957, #a0decf);
+  --on-accent: light-dark(#ffffff, #153129);
+  --accent-hover: light-dark(#125848, #b6e8dc);
+  --selected: light-dark(#e1eeeb, #2a403b);
+  --selected-ink: light-dark(#1b5c4e, #c9eee5);
+  --selected-line: light-dark(#8baea3, #668f83);
   --warm: light-dark(#794a0d, #ebc58a);
   --warning-bg: light-dark(#fff2da, #362e22);
   --warning-line: light-dark(#bd9b65, #806844);
   --danger: light-dark(#92352e, #ffb3a7);
-  --checker-a: light-dark(#e3e9e5, #293033);
-  --checker-b: light-dark(#edf1ee, #252b2d);
-  --shadow: light-dark(#182b2424, #0006);
-  --backdrop: light-dark(#25352f54, #0e1718ae);
+  --checker-a: light-dark(#e5e8ec, #2b2f36);
+  --checker-b: light-dark(#eff0f3, #25292f);
+  --shadow: light-dark(#1f263129, #0008);
+  --backdrop: light-dark(#262e455c, #0b0c12a8);
   color: var(--ink);
   background-color: var(--deep);
 }
@@ -38,8 +42,6 @@
 a { color: var(--teal); }
 
 /* Reserve a solid accent for primary actions. Navigation uses a quieter tint. */
-.appbar .wf-wide-nav button[aria-current="page"],
-.wf-switch > button,
 .art-entry button[aria-pressed="true"] {
   color: var(--selected-ink);
   background: var(--selected);
@@ -56,10 +58,7 @@ a { color: var(--teal); }
   box-shadow: inset 0 -2px var(--teal);
   border-radius: 0;
 }
-.workflow-shell .wf-find { border-color: transparent; background: var(--control); }
 .workflow-shell kbd { color: var(--faint); font-size: 10px; white-space: nowrap; }
-.wf-menu button[aria-current="page"] { background: var(--selected); color: var(--selected-ink); }
-.wf-menu button:focus-visible { background: var(--hover); }
 .wf-purpose-tabs, .art-entry { gap: 4px; }
 
 /* Keep section labels readable and leave technical values in monospace. */

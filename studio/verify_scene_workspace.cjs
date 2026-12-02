@@ -1,0 +1,596 @@
+// Run with --dev after building Studio, or pass the unpacked release using --exe PATH.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {spawnSync} = require('node:child_process');
+const {setTimeout: delay} = require('node:timers/promises');
+const {parseArgs} = require('node:util');
+const {_electron} = require('playwright-core');
+const {projectAction, tab} = require('./verify_navigation.cjs');
+
+const {values} = parseArgs({options: {
+  dev: {type: 'boolean'},
+  exe: {type: 'string'},
+  'rotation-only': {type: 'boolean'},
+  'animation-link-only': {type: 'boolean'},
+  'animation-project': {type: 'string'},
+}});
+const repo = path.resolve(__dirname, '..');
+const executable = values.dev ? require('electron') : path.resolve(values.exe ?? path.join(
+  repo, 'dist/Liquidation-Studio-Windows-x64/Liquidation Studio.exe',
+));
+const button = (scope, name) => scope.getByRole('button', {name, exact: true});
+const field = (scope, name) => scope.getByLabel(name, {exact: true});
+const read = (root, file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+
+async function persisted(condition, description) {
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    const value = condition();
+    if (value) return value;
+    await delay(50);
+  }
+  assert.fail(description);
+}
+
+async function reveal(control) {
+  await control.waitFor({state: 'attached'});
+  while (!await control.isVisible()) {
+    const handle = await control.evaluateHandle(input => {
+      let summary;
+      for (let row = input.parentElement; row; row = row.parentElement) {
+        if (row instanceof HTMLDetailsElement && !row.open) summary = row.querySelector(':scope > summary');
+      }
+      return summary;
+    });
+    const summary = handle.asElement();
+    try {
+      assert(summary, 'The inspector control should be visible or inside a disclosure.');
+      await summary.click();
+    } finally { await handle.dispose(); }
+  }
+}
+
+function verifyNative(project, env, door, zone) {
+  const python = values.dev ? path.join(repo, '.venv/Scripts/python.exe') :
+    path.join(path.dirname(executable), 'resources/runtime/python.exe');
+  const result = spawnSync(python, ['-B', '-c', `
+import os, sys
+sys.path.insert(0, os.getcwd())
+if sys.argv[1]:
+    sys.path.insert(1, sys.argv[1])
+import engine
+from engine.input import Key
+from main import Sideview
+
+game = Sideview(resume=False)
+door_id, zone_id = sys.argv[2:]
+room = game.room.id
+door = next(row for row in game.room.objects if row.id == door_id)
+zone = next(row for row in game.room.objects if row.id == zone_id)
+key = f"{room}/{door_id}"
+runtime = game.rules.runtime
+runtime.state["doors"][key] = False
+assert not runtime.is_unlocked(room, door_id)
+assert game.controller.position.x < zone.position.x
+
+def tick(key, count=1):
+    frame = engine.InputFrame(held=frozenset([key]))
+    engine.run_headless(scene=game.manager, controls=game.controls, ticks=count, inputs=lambda _: frame)
+
+tick(Key.D, 70)
+assert runtime.is_unlocked(room, door_id), runtime.state["doors"]
+game.controller.teleport(engine.Vec2(door.position.x + door.size.x / 2, game.room.spawn.y))
+tick(Key.E)
+assert game.room.id == door.target_level, game.room.id
+`, values.dev ? repo : '', door, zone], {cwd: project, env, encoding: 'utf8', windowsHide: true, timeout: 30000});
+  assert.equal(result.status, 0, result.stderr || result.error?.message || result.stdout);
+}
+
+async function verify() {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-scene-proof-'));
+  const env = {...process.env, STUDIO_RULE_SAVE_DIR: path.join(work, 'saves')};
+  delete env.ELECTRON_RUN_AS_NODE;
+  const args = ['--user-data-dir=' + path.join(work, 'profile')];
+  if (values['animation-link-only']) args.push('--force-device-scale-factor=1.25');
+  if (values.dev) args.push(__dirname);
+  let passed = false;
+  let page;
+  const app = await _electron.launch({executablePath: executable, env, args, timeout: 45000});
+  try {
+    await app.evaluate(({BrowserWindow, dialog}, folder) => {
+      BrowserWindow.getAllWindows()[0].setSize(1460, 875);
+      dialog.showOpenDialog = async () => ({canceled: false, filePaths: [folder]});
+    }, work);
+    page = await app.firstWindow();
+    page.setDefaultTimeout(15000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await tab(page, 'New').click();
+    await button(page, 'Create side-view adventure').click();
+    const name = 'Scene workspace proof';
+    await field(page, 'Project name').fill(name);
+    await button(page, 'Choose folder').click();
+    const project = path.join(work, name);
+    const levelFile = 'levels/platform.json';
+    const viewport = page.getByRole('region', {name: 'Scene viewport'});
+    const inspector = page.getByRole('complementary', {name: 'Scene inspector'});
+    const tree = page.getByRole('navigation', {name: 'Scene tree'}).or(page.getByLabel('Scene tree', {exact: true}));
+    const canvas = field(viewport, 'Room canvas');
+    await canvas.waitFor();
+    assert.equal(await inspector.isVisible(), false, 'Inspector starts closed.');
+    assert.equal(await tree.isVisible(), false, 'Scene tree starts closed.');
+    const openTree = async () => {
+      if (!await tree.isVisible()) await button(page, 'Show scene tree').click();
+      await tree.waitFor();
+    };
+    const assertTreeSelection = async name => {
+      await openTree();
+      assert.equal(await button(tree, name).getAttribute('aria-current'), 'true');
+      await button(page, 'Inspector').click();
+      await inspector.waitFor();
+    };
+    if (values['animation-link-only']) {
+      const animation = page.getByRole('complementary', {name: 'Animation inspector'});
+      const preview = page.getByRole('region', {name: 'Animation preview', exact: true});
+      const selectedName = locator => locator.evaluate(select => select.selectedOptions[0]?.textContent.trim());
+      const zoomTools = scope => scope.getByRole('group', {name: 'Preview zoom', exact: true});
+      const zoomLevel = tools => field(tools, 'Preview zoom level').innerText();
+      async function artworkPixels(canvas, minimumHeight = 1, maximumHeight = Number.MAX_SAFE_INTEGER) {
+        const bounds = await page.waitForFunction(({element, minimumHeight, maximumHeight}) => {
+          const {width, height} = element;
+          const pixels = element.getContext('2d').getImageData(0, 0, width, height).data;
+          let left = width, right = 0, top = height, bottom = 0;
+          for (let y = 0; y < height; y += 4) for (let x = 0; x < width; x += 4) {
+            if (pixels[(y * width + x) * 4 + 3] < 24) continue;
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+            top = Math.min(top, y);
+            bottom = Math.max(bottom, y);
+          }
+          if (bottom - top < minimumHeight || bottom - top > maximumHeight) return false;
+          return {width, height, drawnHeight: bottom - top, centerX: (left + right) / 2, centerY: (top + bottom) / 2};
+        }, {element: await canvas.elementHandle(), minimumHeight, maximumHeight}, {polling: 100});
+        const result = await bounds.jsonValue();
+        await bounds.dispose();
+        return result;
+      }
+      async function assertPreviewStage() {
+        await preview.waitFor();
+        const [stage, sidebar] = await Promise.all([preview.boundingBox(), animation.boundingBox()]);
+        assert(stage.height > 400, 'The animation preview should have room to show the artwork.');
+        assert(stage.width > sidebar.width, 'The preview should be wider than the animation inspector.');
+        assert(stage.x + stage.width <= sidebar.x + 2, 'The preview should sit beside the inspector in the center column.');
+        return stage;
+      }
+      async function openAnimationFor(name, assetTab) {
+        await openTree();
+        await button(tree, name).click();
+        await button(inspector, 'Open animation editor').click();
+        await animation.waitFor();
+        assert.equal(await tab(page, 'Clips & Poses', 'Animation purposes').getAttribute('aria-selected'), 'true');
+        assert.equal(await tab(page, assetTab, 'Animation assets').getAttribute('aria-selected'), 'true');
+      }
+      async function returnToSelection(name) {
+        await button(page, 'Close tool').click();
+        await canvas.waitFor();
+        await assertTreeSelection(name);
+      }
+      await openAnimationFor('wind-tree', 'Sprite clips');
+      assert.equal(await selectedName(field(animation, 'Sprite')), 'wind-tree');
+      await field(animation, 'New clip name').waitFor();
+      await assertPreviewStage();
+      const spritePreview = field(preview, 'Sprite clip preview');
+      const spriteArt = await artworkPixels(spritePreview.locator('canvas'));
+      assert(spriteArt.drawnHeight > spriteArt.height * .2, 'The sprite preview should show the placed artwork.');
+      assert(Math.abs(spriteArt.centerX - spriteArt.width / 2) < spriteArt.width * .1 &&
+        Math.abs(spriteArt.centerY - spriteArt.height / 2) < spriteArt.height * .1, 'The sprite should be centered.');
+      await tab(preview, 'In scene', 'Preview view').click();
+      await field(preview, 'Room canvas').waitFor();
+      await tab(preview, 'Artwork', 'Preview view').click();
+      await spritePreview.waitFor();
+      await returnToSelection('wind-tree');
+
+      const fixture = path.resolve(values['animation-project'] ?? path.join(repo, 'dist', 'Lumenwake-Orbital-Deco-Studio-Project'));
+      const lensFile = 'levels/lens.json';
+      assert(fs.existsSync(path.join(fixture, lensFile)), 'Pass --animation-project with a Lumenwake Orbital Deco Studio project.');
+      const vectorProject = path.join(work, 'Lumenwake');
+      fs.cpSync(fixture, vectorProject, {recursive: true});
+      const lens = read(vectorProject, lensFile);
+      const crown = lens.world2d.entities.find(node => node.name === 'crown-mechanism');
+      assert.equal(crown?.kind, 'rig', 'The Lens Crown fixture should contain its cutout rig.');
+      await app.evaluate(({dialog}, project) => {
+        dialog.showOpenDialog = async () => ({canceled: false, filePaths: [project]});
+      }, vectorProject);
+      await button(page, 'Project browser').click();
+      await button(page, 'Open project').click();
+      await canvas.waitFor();
+      await openTree();
+      await button(tree, lens.name).click();
+      await openAnimationFor(crown.name, 'Cutout rigs');
+      assert.equal(await selectedName(field(animation, 'Room rig')), crown.name);
+      assert.equal(await field(animation, 'Rig clip').inputValue(), crown.initial_clip);
+      await field(animation, 'Scrub rig').waitFor();
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Rig clip');
+      const rigPreview = field(preview, 'Cutout rig preview');
+      await rigPreview.waitFor();
+      async function assertRigPreview(previousWidth) {
+        const size = await page.waitForFunction(oldWidth => {
+          const canvas = document.querySelector('[aria-label="Animation preview"] canvas[aria-label="Cutout rig preview"]');
+          const rect = canvas?.getBoundingClientRect();
+          if (!rect || rect.width === oldWidth || devicePixelRatio <= 1) return false;
+          if (Math.abs(canvas.width - Math.round(rect.width * devicePixelRatio)) > 1 ||
+              Math.abs(canvas.height - Math.round(rect.height * devicePixelRatio)) > 1) return false;
+          const stage = canvas.closest('[aria-label="Animation preview"]').getBoundingClientRect();
+          const offset = rect.x + rect.width / 2 - (stage.x + stage.width / 2);
+          return {width: rect.width, height: rect.height, offset};
+        }, previousWidth);
+        const art = await size.jsonValue();
+        await size.dispose();
+        const stage = await assertPreviewStage();
+        assert(art.width >= stage.width * .8 && art.height >= stage.height * .8, 'The rig canvas should fill the main preview.');
+        assert(Math.abs(art.offset) <= 2, `The rig canvas should be horizontally centered. Offset was ${art.offset}px.`);
+        return art;
+      }
+      const initialRig = await assertRigPreview();
+      const rigTools = zoomTools(preview);
+      assert.equal(await zoomLevel(rigTools), '100%');
+      const fittedArt = await artworkPixels(rigPreview);
+      await button(rigTools, 'Zoom in').click();
+      assert.equal(await zoomLevel(rigTools), '125%');
+      const zoomedArt = await artworkPixels(rigPreview, fittedArt.drawnHeight * 1.15);
+      assert.equal(zoomedArt.width, fittedArt.width, 'Preview zoom should preserve the canvas backing width.');
+      assert.equal(zoomedArt.height, fittedArt.height, 'Preview zoom should preserve the canvas backing height.');
+      const box = await rigPreview.boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 40, y, {steps: 5});
+      await page.mouse.up();
+      assert((await artworkPixels(rigPreview)).centerX > zoomedArt.centerX + 20,
+        'Dragging a zoomed preview should pan the artwork.');
+      await button(rigTools, 'Fit preview').click();
+      assert.equal(await zoomLevel(rigTools), '100%');
+      const refit = await artworkPixels(rigPreview, fittedArt.drawnHeight - 4, fittedArt.drawnHeight + 4);
+      assert(Math.abs(refit.centerX - fittedArt.centerX) <= 4, 'Fit should restore the original center.');
+      await button(rigTools, 'Zoom in').click();
+      await button(rigTools, 'Zoom out').click();
+      assert.equal(await zoomLevel(rigTools), '100%');
+      await page.mouse.move(x, y);
+      await page.keyboard.down('Control');
+      await page.mouse.wheel(0, -80);
+      await page.keyboard.up('Control');
+      await page.waitForFunction(level => Number.parseInt(level.textContent, 10) > 100,
+        await field(rigTools, 'Preview zoom level').elementHandle());
+      await button(rigTools, 'Fit preview').click();
+      const stageScreenshot = process.env.STUDIO_ANIMATION_STAGE_SCREENSHOT;
+      if (stageScreenshot) await page.screenshot({path: stageScreenshot});
+      await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].setSize(1320, 810));
+      const resizedRig = await assertRigPreview(initialRig.width);
+      assert(resizedRig.width < initialRig.width && resizedRig.height < initialRig.height, 'The rig preview should reflow on resize.');
+      await tab(preview, 'In scene', 'Preview view').click();
+      await field(preview, 'Room canvas').waitFor();
+      assert.equal(await rigPreview.isVisible(), false);
+      await tab(preview, 'Artwork', 'Preview view').click();
+      await assertRigPreview();
+      await tab(page, 'Preview', 'Animation purposes').click();
+      const playback = page.getByRole('region', {name: 'Animation playback', exact: true});
+      const playbackRig = field(playback, 'Cutout rig preview');
+      await playbackRig.waitFor();
+      assert((await playbackRig.boundingBox()).height > 400, 'The playback rig should also use a full-size preview.');
+      assert.equal(await field(page, 'Animation actor').inputValue(), crown.name);
+      const playbackTools = zoomTools(playback);
+      await button(playbackTools, 'Zoom in').click();
+      assert.equal(await zoomLevel(playbackTools), '125%');
+      await returnToSelection(crown.name);
+      assert.deepEqual(errors, []);
+      passed = true;
+      console.log('Verified central animation previews, zoom and fit, HiDPI resize, and return to the scene selection.');
+      return;
+    }
+    const initialCanvas = await canvas.boundingBox();
+    await openTree();
+    assert.deepEqual(await canvas.boundingBox(), initialCanvas, 'Scene tree should overlay the canvas.');
+    await button(page, 'Close scene tree').click();
+    await button(page, 'Assets').click();
+    await page.getByRole('region',{name:'Asset drawer'}).waitFor();
+    assert.deepEqual(await canvas.boundingBox(), initialCanvas, 'Assets should overlay the canvas.');
+    await button(page, 'Close asset library').click();
+    const dimensions = read(project, levelFile);
+    const doorId = 'door-1';
+    const zoneId = 'zone-1';
+    const object = id => read(project, levelFile).objects.find(item => item.id === id);
+    const eventRule = () => read(project, 'rules.json').rules.find(row => row.when?.source === `platform/${zoneId}`);
+    const logic = button(viewport, 'Show logic layer');
+    const zoom = viewport.locator('.canvas-status .mono').last();
+    const centerOfCanvas = async () => {
+      const box = await canvas.boundingBox();
+      return {x: box.x + box.width / 2, y: box.y + box.height / 2};
+    };
+    const cameraReadout = async () => {
+      const center = await centerOfCanvas();
+      await page.mouse.move(center.x - 1, center.y - 1);
+      await page.mouse.move(center.x, center.y);
+      const coordinate = await viewport.locator('.canvas-status .mono').first().textContent();
+      return {point: coordinate.match(/-?\d+/g).map(Number), zoom: await zoom.textContent()};
+    };
+    const assertCentered = (actual, expected, description) => {
+      assert.ok(actual.every((value, index) => Math.abs(value - expected[index]) <= 1),
+        `${description} Expected ${expected}, got ${actual}.`);
+    };
+    const resize = async (width, height) => {
+      const previousWidth = (await canvas.boundingBox()).width;
+      await app.evaluate(({BrowserWindow}, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [width, height]);
+      await page.waitForFunction(oldWidth => {
+        const node = document.querySelector('.scene-viewport canvas');
+        const rect = node.getBoundingClientRect();
+        return rect.width !== oldWidth && node.width === Math.round(rect.width * devicePixelRatio);
+      }, previousWidth);
+    };
+    const roomCenter = [dimensions.width / 2, dimensions.height / 2];
+    const firstFrame = await cameraReadout();
+    assertCentered(firstFrame.point, roomCenter, 'The scene should open centered.');
+    await resize(1050, 675);
+    const narrowFrame = await cameraReadout();
+    assertCentered(narrowFrame.point, roomCenter, 'The fitted scene should stay centered at smaller sizes.');
+    assert.notEqual(narrowFrame.zoom, firstFrame.zoom, 'The fitted room should scale to the available viewport.');
+    await resize(1460, 875);
+
+    async function worldPoint(x, y) {
+      const box = await canvas.boundingBox();
+      const zoom = Math.max(.08, Math.min((box.width - 38) / dimensions.width, (box.height - 48) / dimensions.height, 3));
+      return {x: box.x + (box.width - dimensions.width * zoom) / 2 + x * zoom,
+        y: box.y + (box.height - dimensions.height * zoom) / 2 + y * zoom};
+    }
+    const fit = () => viewport.getByTitle('Fit room', {exact: true}).click();
+    async function clickWorld(x, y) {
+      const point = await worldPoint(x, y);
+      await page.mouse.click(point.x, point.y);
+    }
+    async function dragWorld(x, y, endX, endY) {
+      const a = await worldPoint(x, y), b = await worldPoint(endX, endY);
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(b.x, b.y, {steps: 8});
+      await page.mouse.up();
+    }
+    async function place(type) {
+      await button(page, 'Add').click();
+      const add = page.getByRole('dialog', {name:'Add to scene'});
+      await field(add, 'Find something to add').fill(type);
+      await button(add, type).click();
+      await fit();
+    }
+
+    const artwork = dimensions.world2d.entities.find(item => item.name === 'wind-tree');
+    const originalPose = dimensions.world2d.transforms[artwork.transform];
+    const {x: treeX, y: treeY} = originalPose.position;
+    if (await logic.getAttribute('aria-pressed') === 'true') await logic.click();
+    await button(viewport, 'Rotate artwork').click();
+    await fit();
+    await dragWorld(treeX + 20, treeY, treeX, treeY + 20);
+    const rotation = field(inspector, 'Rotation (°)');
+    await reveal(rotation);
+    const bodyRotation = Number(await rotation.inputValue());
+    assert(Math.abs(bodyRotation - (originalPose.rotation_degrees ?? 0) - 90) < 3, `Rotation was ${bodyRotation}°`);
+    await assertTreeSelection(artwork.name);
+
+    const dial = viewport.locator('[data-rotation-dial]');
+    await dial.waitFor();
+    const centerOf = locator => locator.evaluate(element => {
+      const {x, y, width, height} = element.getBoundingClientRect();
+      return {x: x + width / 2, y: y + height / 2};
+    });
+    const [pivot, handle] = await Promise.all([
+      centerOf(dial.locator('[data-rotation-ring]')),
+      centerOf(dial.locator('[data-rotation-handle]')),
+    ]);
+    const moveAroundDial = async degrees => {
+      const radians = degrees * Math.PI / 180;
+      const dx = handle.x - pivot.x, dy = handle.y - pivot.y;
+      await page.mouse.move(pivot.x + dx * Math.cos(radians) - dy * Math.sin(radians),
+        pivot.y + dx * Math.sin(radians) + dy * Math.cos(radians), {steps: 5});
+    };
+    const travel = 107;
+    const snappedRotation = Math.round((bodyRotation + travel) / 15) * 15;
+    await page.mouse.move(handle.x, handle.y);
+    await page.keyboard.down('Shift');
+    await page.mouse.down();
+    for (const angle of [35, 70, travel]) await moveAroundDial(angle);
+    await page.waitForFunction(expected => Number.parseFloat(
+      document.querySelector('[data-rotation-angle]')?.textContent,
+    ) === expected, snappedRotation);
+    const rotationPreview = process.env.STUDIO_SCENE_ROTATION_SCREENSHOT;
+    if (rotationPreview) await page.screenshot({path: rotationPreview});
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    const rotated = Number(await rotation.inputValue());
+    assert.equal(rotated, snappedRotation, 'The dial should apply the same snapped angle shown during the drag.');
+
+    const treePoint = await worldPoint(treeX, treeY);
+    await page.mouse.click(treePoint.x, treePoint.y, {button: 'right'});
+    const cloneObject = button(viewport, 'Clone object');
+    await cloneObject.waitFor();
+    await page.keyboard.press('Escape');
+    await cloneObject.waitFor({state: 'hidden'});
+    await canvas.waitFor();
+    await page.mouse.click(treePoint.x, treePoint.y, {button: 'right'});
+    await cloneObject.click();
+    const copyName = `${artwork.name}-1`;
+    await assertTreeSelection(copyName);
+    assert.equal(Number(await rotation.inputValue()), rotated);
+    await button(page, 'Save project').click();
+    const savedArt = await persisted(() => {
+      const {world2d} = read(project, levelFile);
+      return world2d.entities.some(item => item.name === copyName) && world2d;
+    }, 'The duplicated artwork was not saved.');
+    const original = savedArt.entities.find(item => item.name === artwork.name);
+    const copy = savedArt.entities.find(item => item.name === copyName);
+    assert.equal(copy.texture, original.texture);
+    assert.notEqual(copy.transform, original.transform);
+    assert.equal(savedArt.transforms[original.transform].rotation_degrees, rotated);
+    assert.equal(savedArt.transforms[copy.transform].rotation_degrees, rotated);
+    assert.deepEqual(savedArt.transforms[copy.transform].position, {x: treeX + 12, y: treeY + 12});
+    if (values['rotation-only']) {
+      assert.deepEqual(errors, []);
+      passed = true;
+      console.log('Verified artwork rotation from the sprite and dial, live snapped degrees, duplication, and save.');
+      return;
+    }
+
+    const fittedZoom = await zoom.textContent();
+    const center = await centerOfCanvas();
+    await page.mouse.move(center.x, center.y);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -85);
+    await page.keyboard.up('Control');
+    await page.waitForFunction(value => document.querySelector('.scene-viewport .canvas-status .mono:last-of-type')?.textContent !== value, fittedZoom);
+    const zoomed = await zoom.textContent();
+    assert.notEqual(zoomed, fittedZoom);
+    const unpanned = await cameraReadout();
+    await page.mouse.down({button: 'middle'});
+    await page.mouse.move(center.x + 37, center.y + 22, {steps: 4});
+    await page.mouse.up({button: 'middle'});
+    const panned = await cameraReadout();
+    assert.notDeepEqual(panned, unpanned, 'Panning should change the world point under the cursor.');
+    await resize(1050, 675);
+    const resizedPan = await cameraReadout();
+    assertCentered(resizedPan.point, panned.point, 'Resizing should preserve the world point at the center of a manual view.');
+    assert.equal(resizedPan.zoom, panned.zoom);
+    await resize(1460, 875);
+    await button(inspector, 'Edit scenery').click();
+    await page.getByText('Scenery inspector', {exact: true}).waitFor();
+    await button(page, 'Close tool').click();
+    await canvas.waitFor();
+    assert.equal(await zoom.textContent(), zoomed);
+    await assertTreeSelection(copyName);
+    assert.deepEqual(await cameraReadout(), panned, 'Coming back from details should restore the same pan and zoom.');
+    await fit();
+    assertCentered((await cameraReadout()).point, roomCenter, 'Fit room should reset the camera to the room center.');
+
+    const backgrounds = [];
+    for (const mode of ['Light', 'Dark']) {
+      await projectAction(page, 'Appearance');
+      const dialog = page.getByRole('dialog', {name: 'Appearance', exact: true});
+      await dialog.getByRole('radio', {name: mode, exact: true}).check();
+      await page.waitForFunction(theme => document.documentElement.dataset.theme === theme, mode.toLowerCase());
+      await button(dialog, 'Done').click();
+      await reveal(rotation);
+      const compact = await rotation.evaluate(input => {
+        const row = input.closest('.scene-property-row');
+        const label = row.firstElementChild.getBoundingClientRect();
+        const field = input.getBoundingClientRect();
+        const css = getComputedStyle(input);
+        return {height: row.getBoundingClientRect().height, labelEnd: label.right, fieldStart: field.left,
+          fieldBg: css.backgroundColor, fieldFg: css.color};
+      });
+      assert(compact.height <= 30 && compact.labelEnd < compact.fieldStart, `Compact property row in ${mode} mode`);
+      assert.notEqual(compact.fieldFg, compact.fieldBg);
+      backgrounds.push(compact.fieldBg);
+    }
+    assert.notEqual(...backgrounds);
+    await button(viewport, 'Move').click();
+
+    if (await logic.getAttribute('aria-pressed') === 'false') await logic.click();
+    await place('Door');
+    await clickWorld(390, 190);
+    await openTree();
+    await button(tree, doorId).click();
+    const destination = field(inspector, 'Destination room');
+    await reveal(destination);
+    await destination.selectOption('waiting');
+    await field(inspector, 'Destination arrival').selectOption('from-platform');
+    await button(viewport, 'Resize').click();
+    await fit();
+    await dragWorld(414, 222, 443, 228);
+    await button(page, 'Save project').click();
+    const door = await persisted(() => object(doorId)?.targetArrival === 'from-platform' && object(doorId), 'The door was not saved.');
+    assert.equal(door.targetLevel, 'waiting');
+    assert(door.width >= 48 && door.height >= 35, JSON.stringify(door));
+
+    await openTree();
+    await button(tree, copyName).click();
+    await fit();
+    const doorPoint = await worldPoint(door.x + door.width / 2, door.y + door.height / 2);
+    await page.mouse.click(doorPoint.x, doorPoint.y, {button: 'right'});
+    await cloneObject.waitFor();
+    await page.keyboard.press('Enter');
+    const doorCopyId = `${doorId}-1`;
+    await assertTreeSelection(doorCopyId);
+    await button(page, 'Save project').click();
+    const doorCopy = await persisted(() => object(doorCopyId), 'The cloned door was not saved.');
+    assert.deepEqual(doorCopy, {...door, id: doorCopyId, x: door.x + 12, y: door.y + 12});
+    await button(page, 'Undo').click();
+    await button(page, 'Save project').click();
+    await persisted(() => !object(doorCopyId), 'Undo did not remove the cloned door.');
+
+    await place('Trigger zone');
+    await dragWorld(145, 190, 207, 223);
+    await assertTreeSelection(zoneId);
+    await button(viewport, 'Move').click();
+    await fit();
+    await logic.click();
+    assert.equal(await logic.getAttribute('aria-pressed'), 'false');
+    await clickWorld(170, 204);
+    await button(inspector, 'Add event').waitFor({state: 'hidden'});
+    await logic.click();
+    assert.equal(await logic.getAttribute('aria-pressed'), 'true');
+    await clickWorld(170, 204);
+    const addEvent = button(inspector, 'Add event');
+    await reveal(addEvent);
+    await addEvent.click();
+    await field(inspector, 'When').selectOption('zone.entered');
+    await field(inspector, 'Then').selectOption('door.unlock');
+    await field(inspector, 'Door').selectOption(`platform/${doorId}`);
+    await button(inspector, 'Create event').click();
+    await button(inspector, `Select ${doorId}`).waitFor();
+    await button(page, 'Save project').click();
+
+    const rule = await persisted(() => object(zoneId) && eventRule(), 'The new zone and rule were not saved together.');
+    const zone = object(zoneId);
+    assert(zone.width >= 58 && zone.height >= 28, JSON.stringify(zone));
+    assert.equal(rule.room, 'platform');
+    assert.deepEqual(rule.when, {event: 'zone.entered', source: `platform/${zoneId}`, filters: {actor: 'platform/player'}});
+    assert.deepEqual(rule.then, [{type: 'door.unlock', target: `platform/${doorId}`}]);
+
+    await button(page, 'Undo').click();
+    await persisted(() => !object(zoneId) && !eventRule(), 'Undo should restore both the level and rules.');
+    assert.deepEqual(object(doorId), door);
+    await button(page, 'Redo').click();
+    await persisted(() => object(zoneId) && eventRule()?.id === rule.id, 'Redo should restore the same zone and rule.');
+    assert.deepEqual(eventRule(), rule);
+
+    await app.evaluate(({dialog}, folder) => {
+      dialog.showOpenDialog = async () => ({canceled: false, filePaths: [folder]});
+    }, project);
+    await button(page, 'Project browser').click();
+    await button(page, 'Open project').click();
+    await canvas.waitFor();
+    await openTree();
+    await button(tree, zoneId).click();
+    await reveal(field(inspector, 'Scene event'));
+    assert.equal(await field(inspector, 'Scene event').inputValue(), rule.id);
+    await button(page, 'Play').click();
+    await page.getByTitle('Stop playtest', {exact: true}).waitFor();
+    await button(page, 'Stop').click();
+    assert.equal(await field(inspector, 'Scene event').inputValue(), rule.id);
+    verifyNative(project, env, doorId, zoneId);
+    assert.deepEqual(errors, []);
+    passed = true;
+    console.log('Verified viewport rotation, duplication and camera return, compact Light and Dark properties, door placement and resize, Logic hit-testing, contextual event editing, joint Undo/Redo, reopen, and native traversal.');
+  } catch (error) {
+    if (page && !page.isClosed()) {
+      const status = await page.locator('.statusbar:visible, [role="alert"]:visible').allTextContents();
+      if (status.length) console.log('Studio status:', status.map(message => message.trim()).join(' | '));
+    }
+    throw error;
+  } finally {
+    await app.close();
+    if (passed && path.dirname(fs.realpathSync(work)) === fs.realpathSync(os.tmpdir()))
+      fs.rmSync(work, {recursive: true, maxRetries: 4});
+    else console.log('Verification workspace:', work);
+  }
+}
+
+verify().catch(error => { console.error(error); process.exitCode = 1; });

@@ -177,7 +177,9 @@ class RuleTests(unittest.TestCase):
         capabilities = sorted({row["capability"] for row in inventory if not row["core"]})
         self.assertGreater(len(inventory), 250)
         self.assertEqual(len(inventory), len({e["id"] for e in inventory}))
-        self.assertTrue(all(row["core"] == row["available"] for row in inventory))
+        native_room_producers = {"Pushable props", "Room objects", "Room perception", "Traversal zones"}
+        self.assertTrue(all(row["core"] == row["available"] or
+                            row["available"] and row["producer"] in native_room_producers for row in inventory))
         self.assertFalse(next(r for r in catalog("depot") if r["id"] == "jump.launched")["available"])
         doc = empty_rules()
         doc["capabilities"] = capabilities
@@ -327,6 +329,8 @@ class RuleTests(unittest.TestCase):
             **{"from": "a", "to": "b"},
         )
         for template in rule_templates():
+            if not template.get("scenarios"):
+                continue
             with self.subTest(template=template["id"]):
                 fragment = instantiate_template(template, bindings, "copy")
                 doc = empty_rules() | {k: v for k, v in fragment.items() if k != "scenarios"}
@@ -336,6 +340,215 @@ class RuleTests(unittest.TestCase):
                     failing = deepcopy(case)
                     failing["then"][0]["op"] = "ne"
                     self.assertFalse(run_scenario(doc, failing)["passed"])
+
+    def test_mechanic_templates_execute_bound_events_and_economy_branches(self) -> None:
+        rooms = {"a": {
+            "objects": [
+                {"id": key, "kind": kind}
+                for key, kind in (
+                    ("switch", "switch"), ("zone", "zone"), ("checkpoint", "checkpoint"),
+                    ("pickup", "pickup"), ("second", "chime"),
+                )
+            ],
+            "world2d": {"entities": [{"name": "lamp", "kind": "sprite"}]},
+        }}
+        bindings = dict(
+            room="a", switch="a/switch", zone="a/zone", checkpoint="a/checkpoint",
+            pickup="a/pickup", pickups=["a/pickup", "a/second"], visual="a/lamp",
+            node="question", choice="yes", ticks=2,
+        )
+
+        def start(template: str, inventory: dict[str, int] | None = None) -> RuleRuntime:
+            fragment = instantiate_template(template, bindings, "example")
+            runtime = RuleRuntime(
+                empty_rules() | {k: v for k, v in fragment.items() if k != "scenarios"},
+                rooms, starter="sideview",
+            )
+            if inventory is not None:
+                runtime.restore({"inventory": inventory})
+            runtime.emit("game.ready", room="a")
+            runtime.enter_room("a")
+            return runtime
+
+        for template, event, source, message in (
+            ("press-to-interact", "interaction.accepted", "switch", "The switch clicks."),
+            ("talk", "interaction.accepted", "switch", "The way ahead is clear."),
+            ("enter-area", "zone.entered", "zone", "You’ve entered a new area."),
+            ("checkpoint-feedback", "checkpoint.activated", "checkpoint", "Checkpoint reached."),
+            ("restart-feedback", "run.restarted", "", "New run started."),
+        ):
+            with self.subTest(template=template):
+                runtime = start(template)
+                data = {"actor": "a/player"} if event == "zone.entered" else {}
+                runtime.emit(event, source=source, data=data)
+                self.assertEqual(runtime.state["message"], message)
+
+        for template, item, amount in (("pickup-inventory", "supply", 1), ("pickup-currency", "coins", 5)):
+            with self.subTest(template=template):
+                runtime = start(template)
+                runtime.emit("pickup.collected", source="second")
+                self.assertEqual(runtime.state["inventory"], {})
+                runtime.emit("pickup.collected", source="pickup")
+                runtime.emit("pickup.collected", source="pickup")
+                self.assertEqual(runtime.state["inventory"], {item: amount})
+
+        for template, payment, cost, reward in (
+            ("shop-purchase", "coins", 5, "supply"),
+            ("item-trade", "parts", 2, "tool"),
+        ):
+            with self.subTest(template=template):
+                runtime = start(template, {payment: cost})
+                runtime.emit("interaction.accepted", source="switch")
+                runtime.emit("interaction.accepted", source="switch")
+                self.assertEqual(runtime.state["inventory"], {payment: 0, reward: 1})
+
+        use_item = start("use-inventory-item", {"supply": 1})
+        trace = use_item.emit("interaction.accepted", source="switch")
+        self.assertIn("inventory.used", [row["event"] for row in trace])
+        use_item.emit("interaction.accepted", source="switch")
+        self.assertEqual(use_item.state["inventory"], {"supply": 0})
+        self.assertEqual(use_item.state["message"], "You need an item to use here.")
+
+        equipment = start("equipment-display", {"lantern": 1})
+        self.assertFalse(equipment.state["visible"]["a/lamp"])
+        equipment.emit("interaction.accepted", source="switch")
+        self.assertTrue(equipment.state["visible"]["a/lamp"])
+        equipment.emit("interaction.accepted", source="switch")
+        self.assertFalse(equipment.state["visible"]["a/lamp"])
+
+        for template, variable, value in (
+            ("collectible-set", "complete", True), ("pickup-score", "score", 20),
+            ("ability-unlock", "unlocked", True),
+        ):
+            with self.subTest(template=template):
+                runtime = start(template)
+                runtime.emit("pickup.collected", source="pickup")
+                runtime.emit("pickup.collected", source="second")
+                self.assertEqual(runtime.state["variables"]["example." + variable], value)
+
+        dialogue = start("dialogue-choice")
+        dialogue.emit("choice.selected", data={"node": "other", "id": "yes"})
+        self.assertFalse(dialogue.state["variables"]["example.chosen"])
+        dialogue.emit("choice.selected", data={"node": "question", "id": "yes"})
+        self.assertTrue(dialogue.state["variables"]["example.chosen"])
+
+        countdown = start("countdown")
+        self.assertEqual(countdown.state["hud"]["timer:example.timer"]["label"], "Time")
+        countdown.advance(1)
+        self.assertFalse(countdown.state["variables"]["example.expired"])
+        countdown.advance(1)
+        self.assertTrue(countdown.state["variables"]["example.expired"])
+
+        rounds = start("timed-rounds")
+        self.assertEqual(rounds.state["hud"]["variable:example.round"]["label"], "Round")
+        self.assertEqual(rounds.state["hud"]["timer:example.timer"]["label"], "Round time")
+        rounds.advance(5)
+        self.assertEqual(rounds.state["variables"]["example.round"], 3)
+        self.assertEqual(rounds.state["objectives"]["example.objective"], "active")
+        rounds.advance(4)
+        self.assertEqual(rounds.state["objectives"]["example.objective"], "complete")
+        self.assertEqual(rounds.state["variables"]["example.round"], 3)
+        self.assertFalse(rounds.state["timers"])
+
+        score = start("pickup-score")
+        self.assertEqual(score.state["hud"]["variable:example.score"]["label"], "Score")
+        score.reset()
+        score.emit("run.restarted")
+        self.assertEqual(score.state["hud"]["variable:example.score"]["label"], "Score")
+
+        outcome = start("run-outcome")
+        for event, result in (("run.won", "won"), ("run.lost", "lost"), ("run.restarted", "")):
+            outcome.emit(event)
+            self.assertEqual(outcome.state["variables"]["example.outcome"], result)
+
+        for template, event, source, payload, expected in (
+            ("run-win", "zone.entered", "zone", {"actor": "a/player"}, "run.win"),
+            ("run-lose", "player.defeated", "", {}, "run.lose"),
+            ("restart-run", "input.pressed", "", {"action": "restart"}, "run.restart"),
+        ):
+            with self.subTest(template=template):
+                actions: list[dict[str, Any]] = []
+                runtime = start(template)
+                runtime.on_action = actions.append
+                runtime.emit(event, source=source, data=payload)
+                self.assertEqual([action["type"] for action in actions], [expected])
+
+        for ability in ("sprint", "dodge"):
+            with self.subTest(ability=ability):
+                runtime = start(f"unlock-{ability}")
+                self.assertFalse(runtime.state["abilities"][ability])
+                runtime.emit("pickup.collected", source="second")
+                self.assertFalse(runtime.state["abilities"][ability])
+                runtime.emit("pickup.collected", source="pickup")
+                self.assertTrue(runtime.state["abilities"][ability])
+
+    def test_second_wave_recipes_exercise_failures_and_completions(self) -> None:
+        rooms = {"route": {"objects": [
+            {"id": key, "kind": kind} for key, kind in (
+                ("one", "switch"), ("two", "switch"), ("three", "switch"), ("gate", "door"),
+                ("parcel", "pickup"), ("extra", "pickup"), ("spare", "pickup"), ("finish", "zone"),
+            )
+        ]}}
+        bindings = dict(
+            first="route/one", second="route/two", third="route/three", door="route/gate",
+            pickup="route/parcel", pickups=["route/parcel", "route/extra", "route/spare"], zone="route/finish",
+            ticks=2,
+        )
+
+        def start(template: str) -> RuleRuntime:
+            fragment = instantiate_template(template, bindings, "puzzle")
+            runtime = RuleRuntime(
+                empty_rules() | {k: v for k, v in fragment.items() if k != "scenarios"}, rooms, starter="depot",
+            )
+            runtime.emit("game.ready", room="route")
+            runtime.emit("run.started", room="route")
+            runtime.enter_room("route")
+            return runtime
+
+        ordered = start("ordered-switches")
+        ordered.emit("interaction.accepted", source="two")
+        self.assertEqual(ordered.state["variables"]["puzzle.sequence"], 0)
+        self.assertFalse(ordered.is_unlocked("route", "gate"))
+        for source in ("one", "two", "three"):
+            ordered.emit("interaction.accepted", source=source)
+        self.assertTrue(ordered.is_unlocked("route", "gate"))
+        with self.assertRaisesRegex(ValueError, "different object"):
+            instantiate_template("ordered-switches", {**bindings, "second": bindings["first"]}, "bad")
+
+        simultaneous = start("simultaneous-switches")
+        simultaneous.emit("switch.on", source="two")
+        self.assertFalse(simultaneous.is_unlocked("route", "gate"))
+        simultaneous.emit("switch.on", source="one")
+        self.assertTrue(simultaneous.is_unlocked("route", "gate"))
+        simultaneous.emit("switch.off", source="two")
+        self.assertFalse(simultaneous.is_unlocked("route", "gate"))
+
+        combo = start("combo-score")
+        combo.emit("pickup.collected", source="parcel")
+        combo.advance(1)
+        combo.emit("pickup.collected", source="extra")
+        self.assertEqual(combo.state["variables"], {"puzzle.score": 25, "puzzle.streak": 2})
+        combo.advance(2)
+        self.assertEqual(combo.state["variables"]["puzzle.streak"], 0)
+        combo.emit("pickup.collected", source="spare")
+        self.assertEqual(combo.state["variables"], {"puzzle.score": 35, "puzzle.streak": 1})
+
+        journey = start("objective-chain")
+        actor = {"actor": "route/player"}
+        journey.emit("zone.entered", source="finish", data=actor)
+        self.assertEqual(journey.state["objectives"], {"puzzle.collect": "active"})
+        journey.emit("pickup.collected", source="parcel")
+        self.assertEqual(journey.state["objectives"]["puzzle.deliver"], "active")
+        journey.emit("zone.entered", source="finish", data=actor)
+        self.assertEqual(journey.state["objectives"], {"puzzle.collect": "complete", "puzzle.deliver": "complete"})
+
+        for picked, expected in ((False, "lost"), (True, "won")):
+            with self.subTest(picked=picked):
+                ending = start("branching-endings")
+                if picked:
+                    ending.emit("pickup.collected", source="parcel")
+                ending.emit("zone.entered", source="finish", data=actor)
+                self.assertEqual(ending.state["runResult"]["outcome"], expected)
 
     def test_validator_collects_multiple_clause_errors_and_keeps_disabled_drafts(self) -> None:
         doc = empty_rules()

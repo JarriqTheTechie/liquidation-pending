@@ -61,6 +61,7 @@ export function useWorkflowHistory<T extends {label: string}>(
     function key(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || !latest.current.label ||
           document.querySelector("[data-studio-overlay]")) return;
+      if (event.key === "Escape" && document.querySelector(":popover-open")) return;
       const editing = event.target instanceof HTMLElement &&
         (event.target.matches("input,textarea,select") || event.target.isContentEditable);
       if (event.key === "BrowserBack" || (event.altKey && event.key === "ArrowLeft") ||

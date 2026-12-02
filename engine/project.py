@@ -102,6 +102,14 @@ def discover(scenes: Iterable[Path], *, files: Iterable[Path] = (), project: Pat
             if root.anchor:
                 raise ValueError("asset_root must be relative to the scene")
             assets = AssetDirectory(_check_project_path(source.parent / root, project))
+            mechanics = _record(scene.get("mechanics", {}))
+            graphics = _record(mechanics.get("graphics", {}))
+            if graphics:
+                graphic_assets = AssetDirectory(project) if project is not None and project != assets.root else assets
+                for key, name in graphics.items():
+                    origin = f"{label} -> mechanic graphic {key!r}"
+                    with _field(origin):
+                        add_asset(graphic_assets, Path(_string(name)), origin)
             if "world2d" in scene:
                 with _field("world2d"):
                     section = _record(scene["world2d"])

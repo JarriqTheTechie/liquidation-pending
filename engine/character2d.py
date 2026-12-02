@@ -14,6 +14,17 @@ def _check_seconds(seconds: float) -> None:
 
 
 @dataclass(frozen=True, slots=True)
+class MotionEnvironment2D:
+    """Local terrain response and external flow for the next character step."""
+
+    speed: float = 1.
+    acceleration: float = 1.
+    braking: float = 1.
+    gravity: float = 1.
+    flow: Vec2 = Vec2()
+
+
+@dataclass(frozen=True, slots=True)
 class CharacterMotion2D:
     """Total world travel, velocity relative to the support, and contact hits for a tick."""
 
@@ -39,14 +50,39 @@ class CharacterMotion2D:
         return next((h for h in self.contacts if h.normal.y >= abs(h.normal.x)), None)
 
 
+@dataclass(frozen=True, slots=True)
+class MobilitySettings2D:
+    """Optional sprint multiplier and dodge speed in px/s, with timing in seconds."""
+
+    sprint_multiplier: float = 1.
+    dodge_speed: float = 0.
+    dodge_duration: float = .16
+    dodge_cooldown: float = .55
+
+    def __post_init__(self) -> None:
+        for name in ("sprint_multiplier", "dodge_speed", "dodge_duration", "dodge_cooldown"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or value < 0:
+                raise ValueError(f"{name} must be finite and nonnegative")
+        if self.sprint_multiplier < 1.:
+            raise ValueError("sprint_multiplier must be at least one")
+        if self.dodge_duration == 0.:
+            raise ValueError("dodge_duration must be positive")
+
+
 class CharacterController2D:
     """Move an existing collider by velocity. Update translating platforms before their riders."""
 
-    def __init__(self, world: CollisionWorld2D, collider: Collider2D) -> None:
+    def __init__(self, world: CollisionWorld2D, collider: Collider2D, *,
+                 mobility: MobilitySettings2D = MobilitySettings2D()) -> None:
         if not world.contains(collider) or collider.sensor:
             raise ValueError("A character needs a registered solid collider in this world")
         self.world = world
         self.collider = collider
+        self.mobility = mobility
+        self.motion_filter: Callable[[Vec2, float], Vec2] | None = None
+        self.environment = MotionEnvironment2D()
+        self._clear_dodge()
         self._support_position = Vec2()
         self._last_position = self.position
         self._platform_positions = self._read_platforms()
@@ -73,6 +109,43 @@ class CharacterController2D:
     @property
     def grounded(self) -> bool:
         return self.support is not None
+
+    def _clear_dodge(self) -> None:
+        self._facing = Vec2(1., 0.)
+        self._dodge_remaining = self._dodge_cooldown = 0.
+        self._dodge_direction = Vec2()
+        self.dodge_direction: Vec2 | None = None
+
+    @property
+    def mobility(self) -> MobilitySettings2D:
+        return self._mobility
+
+    @mobility.setter
+    def mobility(self, settings: MobilitySettings2D) -> None:
+        """Change movement abilities during play. Disabling dodge ends an active dash."""
+        self._mobility = settings
+        if not settings.dodge_speed:
+            self._dodge_remaining = self._dodge_cooldown = 0.
+            self.dodge_direction = None
+
+    def _dodge(self, seconds: float, direction: Vec2, pressed: bool) -> Vec2 | None:
+        settings = self.mobility
+        if seconds == 0.:
+            return None
+        if self._dodge_remaining <= 0.:
+            if direction != Vec2():
+                magnitude = hypot(direction.x, direction.y)
+                self._facing = Vec2(direction.x / magnitude, direction.y / magnitude)
+            if not settings.dodge_speed:
+                return None
+            if pressed and self._dodge_cooldown <= 0.:
+                self._dodge_remaining = settings.dodge_duration
+                self._dodge_cooldown = settings.dodge_duration + settings.dodge_cooldown
+                self._dodge_direction = self._facing
+        self._dodge_cooldown = max(0., self._dodge_cooldown - seconds)
+        self.dodge_direction = self._dodge_direction if self._dodge_remaining > 0. else None
+        self._dodge_remaining = max(0., self._dodge_remaining - seconds)
+        return self.dodge_direction * settings.dodge_speed if self.dodge_direction is not None else None
 
     def _probe(self, velocity: Vec2) -> Hit2D | None:
         floor = self.world.sweep(self.collider, Vec2(0, .05))
@@ -103,6 +176,7 @@ class CharacterController2D:
     def teleport(self, position: Vec2) -> None:
         """Reset motion at a world position and check the surface under the character."""
         self._place(position)
+        self._clear_dodge()
         self._platform_positions = self._read_platforms()
         self._finish(Vec2(), Vec2(), [], self._probe(Vec2()))
 
@@ -110,6 +184,8 @@ class CharacterController2D:
         """Detach from the current support and set an outward velocity, for example after a bounce."""
         if position is not None:
             self._place(position)
+        self._dodge_remaining = 0.
+        self.dodge_direction = None
         self._platform_positions = self._read_platforms()
         self._finish(Vec2(), velocity, [], None)
 
@@ -120,6 +196,8 @@ class CharacterController2D:
             return self.motion
         if not self.world.contains(self.collider):
             raise ValueError("Moving collider does not belong to this world")
+        if self.motion_filter is not None:
+            velocity = self.motion_filter(velocity, seconds)
         start = self.position
         contacts: list[Hit2D] = []
         current = self._read_platforms()
@@ -136,7 +214,7 @@ class CharacterController2D:
                 self.world._slide(self.collider, carry, contacts=contacts, exclude=support)
             moving.pop(support, None)
         first = len(contacts)
-        self.world._slide(self.collider, velocity * seconds, contacts=contacts, moving=moving)
+        self.world._slide(self.collider, (velocity + self.environment.flow) * seconds, contacts=contacts, moving=moving)
         for hit in contacts[first:]:
             component = velocity.x * hit.normal.x + velocity.y * hit.normal.y
             # A catching surface can also cancel a slower outward velocity at impact.
@@ -177,23 +255,30 @@ class TopDownController2D(CharacterController2D):
     """Sweep a character across the map using a digital or analog two-axis input."""
 
     def __init__(self, world: CollisionWorld2D, collider: Collider2D, *,
-                 settings: TopDownSettings2D = TopDownSettings2D()) -> None:
-        super().__init__(world, collider)
+                 settings: TopDownSettings2D = TopDownSettings2D(),
+                 mobility: MobilitySettings2D = MobilitySettings2D()) -> None:
+        super().__init__(world, collider, mobility=mobility)
         self.settings = settings
 
     def _probe(self, velocity: Vec2) -> Hit2D | None:
         # Every direction lies in the ground plane.
         return None
 
-    def step(self, seconds: float, direction: Vec2 = Vec2()) -> CharacterMotion2D:
+    def step(self, seconds: float, direction: Vec2 = Vec2(), *, sprint: bool = False,
+             dodge_pressed: bool = False) -> CharacterMotion2D:
         _check_seconds(seconds)
         magnitude = hypot(direction.x, direction.y)
         if not isfinite(magnitude):
             raise ValueError("direction must be finite")
-        target = direction * (self.settings.speed / max(1., magnitude))
+        dodge = self._dodge(seconds, direction, dodge_pressed)
+        if dodge is not None:
+            return self.move(dodge, seconds)
+        speed = self.settings.speed * self.environment.speed * (self.mobility.sprint_multiplier if sprint else 1.)
+        target = direction * (speed / max(1., magnitude))
         change = target - self.velocity
         distance = hypot(change.x, change.y)
-        rate = self.settings.acceleration if magnitude else self.settings.braking
+        rate = (self.settings.acceleration * self.environment.acceleration if magnitude
+                else self.settings.braking * self.environment.braking)
         velocity = target if distance <= rate * seconds else self.velocity + change * (rate * seconds / distance)
         return self.move(velocity, seconds)
 
@@ -230,8 +315,9 @@ class PlatformerController2D(CharacterController2D):
     """Fixed-tick acceleration, variable jump height, early jump input and ledge grace."""
 
     def __init__(self, world: CollisionWorld2D, collider: Collider2D, *,
-                 settings: PlatformerSettings2D = PlatformerSettings2D()) -> None:
-        super().__init__(world, collider)
+                 settings: PlatformerSettings2D = PlatformerSettings2D(),
+                 mobility: MobilitySettings2D = MobilitySettings2D()) -> None:
+        super().__init__(world, collider, mobility=mobility)
         self.settings = settings
         self._clear_jump()
 
@@ -250,8 +336,8 @@ class PlatformerController2D(CharacterController2D):
         self._clear_jump()
 
     def step(self, seconds: float, *, horizontal: float = 0., jump_pressed: bool = False,
-             jump_held: bool = False) -> CharacterMotion2D:
-        """Advance once using a horizontal axis, a jump press edge, and a held jump state."""
+             jump_held: bool = False, sprint: bool = False, dodge_pressed: bool = False) -> CharacterMotion2D:
+        """Advance with directional input and optional jump, sprint and dodge controls."""
         _check_seconds(seconds)
         self.jumped = False
         if not isfinite(horizontal):
@@ -262,12 +348,14 @@ class PlatformerController2D(CharacterController2D):
         grounded = self.grounded
         self._buffer = settings.jump_buffer if jump_pressed else max(0., self._buffer - seconds)
         self._coyote = settings.coyote_time if grounded else max(0., self._coyote - seconds)
-        target = max(-1., min(1., horizontal)) * settings.speed
+        dodge = self._dodge(seconds, Vec2(horizontal, 0.), dodge_pressed)
+        speed = settings.speed * self.environment.speed * (self.mobility.sprint_multiplier if sprint else 1.)
+        target = max(-1., min(1., horizontal)) * speed
         acceleration = settings.air_acceleration
         if grounded:
             acceleration = settings.acceleration if horizontal else settings.braking
-        change = acceleration * seconds
-        vx = self.velocity.x + max(-change, min(change, target - self.velocity.x))
+        change = acceleration * (self.environment.acceleration if horizontal else self.environment.braking) * seconds
+        vx = dodge.x if dodge is not None else self.velocity.x + max(-change, min(change, target - self.velocity.x))
         vy = self.velocity.y
         if (jump_pressed or self._buffer > 0) and (grounded or self._coyote > 0):
             self.jumped = True
@@ -277,7 +365,10 @@ class PlatformerController2D(CharacterController2D):
         if self._can_shorten and not jump_held and not jump_pressed:
             vy = max(vy, -settings.release_speed)
             self._can_shorten = False
-        vy = min(settings.max_fall_speed, vy + settings.gravity * seconds)
+        gravity = settings.gravity * self.environment.gravity
+        vy = min(settings.max_fall_speed, vy + gravity * seconds)
+        if gravity < 0:
+            vy = max(-settings.max_fall_speed, vy)
         return self.move(Vec2(vx, vy), seconds)
 
 

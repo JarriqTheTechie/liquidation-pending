@@ -14,37 +14,41 @@
 .adv-browser nav button small{font:10px "IBM Plex Mono",Consolas,monospace;color:var(--muted)}
 .adv-objects{display:flex;flex:1;flex-direction:column;min-height:0;border-top:1px solid var(--line)}
 .adv-objects-head,.adv-inspector-head{padding:12px 14px}.adv-objects-head{display:flex;align-items:center;justify-content:space-between}
-.adv-objects-head button,.adv-toolset button,.adv-maptools>button{padding:4px;border:1px solid transparent;background:transparent}
+.adv-objects-head button,.adv-toolset button{padding:4px;border:1px solid transparent;background:transparent}
 .adv-search{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:4px;padding:0 7px;background:var(--input);color:var(--muted)}
 .adv-search input{border:0;background:transparent;outline:0;flex:1;min-width:0;padding:7px 0}.adv-objects>.adv-search{margin:0 8px 7px}
 .adv-object-list{padding:0 6px 12px;overflow:auto;min-height:0}
 .adv-object-list button{display:flex;justify-content:flex-start;gap:8px;font-size:11px;padding:6px 8px;overflow-wrap:anywhere}
 .adv-object-list i{width:6px;height:6px;border:1px solid currentColor;border-radius:2px;flex:none;transform:rotate(45deg);opacity:.8}
 .adv-map-area{display:flex;flex-direction:column;min-height:0;min-width:0}
-.adv-maptools,.adv-map-foot{display:flex;align-items:center;gap:8px;padding:7px 10px;min-height:40px;background:var(--side);color:var(--muted);border-bottom:1px solid var(--line)}
-.adv-maptools select{max-width:160px;font-size:11px}.adv-map-toolname{font-size:11px}
+.adv-maptools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:4px 8px;min-height:36px;background:var(--side);color:var(--muted);border-bottom:1px solid var(--line)}
+.adv-maptools select{max-width:160px;font-size:11px}
+.adv-maptools .adv-toolset button{display:grid;place-items:center;width:27px;height:27px}
+.adv-map-layers,.adv-map-zoom{padding-left:6px;border-left:1px solid var(--line)}
+.adv-map-zoom-value{margin-left:2px;min-width:4ch;font:10px "IBM Plex Mono",Consolas,monospace;text-align:right}
 .adv-toolset{gap:3px}.adv-toolset button[aria-pressed=true]{color:var(--selected-ink);border-color:var(--selected-line);background:var(--selected)}
 .adv-mapboard{flex:1;min-height:0;position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#274752,#162c34)}
 .adv-canvas{width:100%;height:100%;display:block;touch-action:none;user-select:none}
 .adv-canvas.tool-pan{cursor:grab}.adv-canvas.tool-pan:active{cursor:grabbing}.adv-canvas.tool-place,.adv-canvas.tool-route{cursor:crosshair}
 .adv-canvas text{font-family:"Inter","Segoe UI",sans-serif;font-weight:650;paint-order:stroke;stroke:#1b333b;fill:#e3e6d9;stroke-linejoin:round}
-.adv-map-foot{min-height:32px;border:0;border-top:1px solid var(--line);gap:12px;padding:4px 10px;font-size:10px}
-.adv-map-foot label{display:flex;align-items:center;gap:3px}.adv-map-foot input{width:11px;height:11px}
-.adv-inspector-head{border-bottom:1px solid var(--line)}.adv-inspector-head small{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--warm)}
+.adv-inspector-head{padding:9px 12px;border-bottom:1px solid var(--line)}.adv-inspector-head small{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--warm)}
 .adv-inspector-head h2,.adv-sheet h2,.adv-sheet-head h2{font-family:"Inter","Segoe UI",sans-serif;font-size:clamp(16px,1.6vw,24px);line-height:1.2;letter-spacing:-.04em;margin-top:4px}
-.adv-detail-body{overflow:auto;min-height:0;padding:12px 14px}
+.adv-detail-body{overflow:auto;min-height:0;padding:8px 12px}
 .adv-record-id{font:10px "IBM Plex Mono",Consolas,monospace;color:var(--muted);margin-bottom:14px;overflow-wrap:anywhere}
-.adv-field,.adv-sample{display:flex;flex-direction:column;gap:4px;min-width:0;margin-bottom:11px}
-.adv-field>span,.adv-sample{font-size:11px;color:var(--muted)}
-.adv-field input,.adv-field select,.adv-field textarea,.adv-addprop input,.adv-addprop select{width:100%;font-size:12px;background:var(--input);border-color:var(--outline)}
+.adv-field,.adv-check{display:grid;grid-template-columns:minmax(0,41%) minmax(0,1fr);align-items:center;gap:6px;min-width:0;margin:0 0 4px}
+.adv-field>span,.adv-check>span,.adv-sample{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.adv-field:has(textarea),.adv-point .adv-field{grid-template-columns:minmax(0,1fr);gap:3px}
+.adv-field input,.adv-field select,.adv-field textarea,.adv-addprop input,.adv-addprop select{width:100%;min-width:0;min-height:25px;padding:3px 6px;font-size:12px;background:var(--input);border-color:var(--outline)}
+.adv-check{min-height:25px}.adv-check input{justify-self:start;margin:0}
+.adv-sample{display:flex;flex-direction:column;gap:4px;min-width:0}
 .adv-detail-body h4{margin:14px 0 8px;font-size:12px}
-.adv-check,.adv-refchecks label{display:flex;align-items:center;gap:7px;font-size:12px;margin:7px 0}
+.adv-refchecks label{display:flex;align-items:center;gap:7px;margin:7px 0}
 .adv-refchecks{max-height:170px;overflow:auto}.adv-refchecks label{font-size:11px}
 .adv-nested,.adv-overrides{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
 .adv-nested summary{color:var(--ink);font-size:12px;cursor:pointer;margin:4px 0 9px}.adv-nested summary small{color:var(--warm);margin-left:5px}
 .adv-list-field{display:flex;align-items:flex-end;gap:4px}.adv-list-field>.adv-field,.adv-list-field>.adv-nested{flex:1;min-width:0}
 .adv-list-field>button{padding:4px;margin-bottom:10px}
-.adv-point{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5px;min-width:0}.adv-point b{font:10px Consolas;color:var(--muted)}
+.adv-point{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:5px;min-width:0}.adv-point b{font:10px Consolas;color:var(--muted)}
 .adv-addprop,.adv-record-actions{display:flex;gap:6px;align-items:center;margin:9px 0}.adv-addprop>button{padding:6px}
 .adv-minor,.adv-record-actions button{font-size:11px;padding:5px 8px;margin:2px 3px 3px 0}
 .adv-overrides{border-bottom:1px solid var(--line);padding-bottom:10px}
@@ -110,8 +114,6 @@
 .adv-record-menu summary{cursor:pointer}
 .adv-record-menu code{display:block;margin-top:10px}
 .adv-record-actions{margin-top:9px}
-.adv-map-foot{position:relative}
-#adv-map-layers{display:flex;gap:10px;align-items:center}
 .adv-motion:not(:has(>.adv-browser)){grid-template-columns:minmax(0,1fr)}
 .adv-checks-host{display:flex;flex:1;min-height:0}
 .adv-checks-host[hidden]{display:none}
@@ -128,3 +130,70 @@
   .adv-purposebar [aria-expanded=true]{color:var(--teal);border-color:var(--selected-line)}
 }
 .adv-optional-fields {display:flex; flex-wrap:wrap; gap:4px;}
+
+.adventure{position:relative}
+.adv-stage{position:relative;isolation:isolate;flex:1;min-height:0}
+.adv-world-surface,.adv-world-surface>.adv-map-area,.adv-world-surface .adv-mapboard{position:absolute;inset:0}
+.adv-world-surface .adv-mapboard{background:var(--deep)}
+.adv-world-surface .adv-maptools{
+  position:absolute;inset:10px 10px auto;z-index:3;min-height:0;padding:0;
+  border:0;background:transparent;pointer-events:none;
+}
+.adv-world-surface .adv-toolset{
+  min-height:34px;padding:3px;gap:2px;pointer-events:auto;
+  background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px var(--shadow);
+}
+.adv-world-surface .adv-maptools :is(input,select){pointer-events:auto}
+.adv-world-surface .adv-toolset button,.adv-sheet-close,.adv-purposebar>button{
+  display:grid;place-items:center;width:26px;height:26px;min-height:26px;padding:0;
+  border:0;border-radius:4px;background:transparent;color:var(--muted);
+}
+.adv-world-surface .adv-toolset button:hover,.adv-sheet-close:hover,.adv-purposebar>button:hover{background:var(--hover);color:var(--ink)}
+.adv-world-surface .adv-toolset button[aria-expanded=true],.adv-purposebar>button[aria-expanded=true]{
+  background:var(--selected);color:var(--selected-ink);
+}
+.adv-world-surface .adv-map-zoom-value{margin-inline:3px}
+.adv-world-surface .canvas-instruction{
+  position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:3;
+  max-width:calc(100% - 24px);padding:4px 6px 4px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);
+}
+.adv-world-surface>.adv-browser,.adv-world-surface>.adv-inspector{
+  position:absolute;z-index:2;top:53px;bottom:48px;min-height:0;
+  border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 9px 35px var(--shadow);
+}
+.adv-world-surface>.adv-browser{left:10px;width:min(232px,36%);animation:adv-browse-in 140ms ease-out}
+.adv-world-surface>.adv-inspector{right:10px;width:min(320px,44%);animation:adv-inspect-in 140ms ease-out}
+.adv-world-surface .adv-inspector-head h2{font-size:16px}
+.adv-pane-title{min-height:34px;padding:3px 7px 3px 10px;gap:6px;flex:none}
+.adv-pane-title h2{color:var(--ink);font-size:12px;letter-spacing:0;text-transform:none}
+.adv-sheet-close{margin-left:auto}
+.adv-tool-backdrop,.adv-tool-backdrop:hover{
+  position:absolute;inset:0;z-index:4;width:100%;border:0;border-radius:0;
+  background:var(--backdrop);backdrop-filter:blur(2px);cursor:default;
+}
+.adv-tool-sheet{
+  position:absolute;z-index:5;inset:10px 10px 10px auto;display:flex;flex-direction:column;
+  width:min(1290px,calc(100% - 48px));min-width:0;min-height:0;overflow:hidden;
+  background:var(--side);border:1px solid var(--line);border-radius:12px;box-shadow:-12px 12px 50px var(--shadow);
+  animation:adv-inspect-in 150ms ease-out;
+}
+.adv-tool-sheet[hidden]{display:none}
+.adv-tool-sheet>.adv-pane-title{background:var(--panel)}
+.adv-tool-sheet .adv-purposebar{min-height:34px;padding:3px 7px;gap:5px}
+.adv-tool-sheet .adv-purposebar .wf-purpose-tabs button{min-height:25px;padding:3px 7px;font-size:11px}
+.adv-overlay{inset:44px 0 0;backdrop-filter:blur(2px)}
+.adv-overlay>.adv-draft{animation:adv-inspect-in 150ms ease-out}
+.adv-confirm{animation:adv-modal-in 130ms ease-out}
+.adventure>.adv-status{
+  position:absolute;inset:auto auto 12px 10px;z-index:6;max-width:min(460px,45%);width:fit-content;height:auto;
+  padding:4px 7px;gap:5px;min-height:26px;background:var(--panel);border:1px solid var(--line);border-radius:6px;
+  box-shadow:0 5px 16px var(--shadow);pointer-events:none;
+}
+.adventure>.adv-status button{pointer-events:auto}
+.adventure>.adv-status[hidden]{display:none}
+@keyframes adv-browse-in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+@keyframes adv-inspect-in{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
+@keyframes adv-modal-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){
+  .adv-tool-sheet,.adv-world-surface>.adv-browser,.adv-world-surface>.adv-inspector,.adv-overlay>.adv-draft,.adv-confirm{animation:none}
+}

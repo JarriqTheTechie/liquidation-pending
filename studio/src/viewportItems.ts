@@ -1,0 +1,156 @@
+import { transform, type Level, type Obj, type XY } from "./data";
+import type { Frame, StoryRoom } from "./storyData";
+
+const mechanicKinds = ["enemy","prop","physical-object","socket","surface","feature","power-up","stage"] as const;
+export type MechanicSelection = { kind: typeof mechanicKinds[number]; id: string };
+export type ViewportSelection =
+  | { kind: "object"; id: string }
+  | { kind: "entity"; index: number }
+  | { kind: "camera" }
+  | { kind: "shot" | "light" | "interaction" | "crossing" | "target" | "pickup"; id: string }
+  | MechanicSelection;
+
+export function mechanicRows(level: Level, kind: MechanicSelection["kind"]) {
+  const mechanics=level.mechanics;
+  if(!mechanics) return;
+  return {enemy:mechanics.enemies,prop:mechanics.props,"physical-object":mechanics.objects,
+    socket:mechanics.sockets,surface:mechanics.surfaces,feature:mechanics.features,
+    "power-up":mechanics.player?.powerUps,stage:mechanics.stages}[kind];
+}
+
+export function mechanicTarget(level: Level, item: MechanicSelection) {
+  return mechanicRows(level,item.kind)?.find(row=>row.id===item.id);
+}
+
+export function isMechanicItem(item: ViewportSelection | null | undefined): item is MechanicSelection {
+  return !!item && (mechanicKinds as readonly string[]).includes(item.kind);
+}
+export type ViewportLayers = { art: boolean; logic: boolean; collision: boolean };
+export type ViewportCamera = { center: XY; z: number };
+export type ViewportTransform = "move" | "rotate" | "scale";
+export const VIEWPORT_ASSET_TYPE = "application/x-liquidation-asset";
+
+export function sameViewportItem(a: ViewportSelection | null | undefined, b: ViewportSelection) {
+  return a?.kind === b.kind && ("id" in a && "id" in b ? a.id === b.id :
+    "index" in a && "index" in b ? a.index === b.index : b.kind === "camera");
+}
+
+const rectangularKinds = new Set(["solid", "oneway", "hazard", "lift", "door", "zone", "switch", "plate"]);
+const blockingKinds = new Set(["solid", "oneway", "hazard", "lift", "door"]);
+
+export function objectFrame(object: Obj): Frame {
+  const width = object.width ?? (object.kind === "goal" ? 64 : object.kind === "checkpoint" ? 16 : object.kind === "beetle" ? 24 : 20);
+  const height = object.height ?? (object.kind === "goal" ? 96 : object.kind === "checkpoint" ? 50 : object.kind === "spawn" ? 32 : 24);
+  const x = rectangularKinds.has(object.kind) ? object.x : object.x - width / 2;
+  const y = rectangularKinds.has(object.kind) ? object.y : object.y -
+    (["goal", "checkpoint"].includes(object.kind) ? height : height / 2);
+  return {x, y, width, height};
+}
+
+export function objectLayer(object: Obj): "logic" | "collision" {
+  return blockingKinds.has(object.kind) && object.kind !== "door" ? "collision" : "logic";
+}
+
+export function containsFrame(frame: Frame, point: XY, padding = 0) {
+  return point.x >= frame.x - padding && point.y >= frame.y - padding &&
+    point.x <= frame.x + frame.width + padding && point.y <= frame.y + frame.height + padding;
+}
+
+type OverlayShape =
+  | { kind: "rect"; frame: Frame; edge?: boolean }
+  | { kind: "circle"; center: XY; radius: number; marker?: boolean };
+
+export type ViewportOverlay = {
+  item: ViewportSelection;
+  shape: OverlayShape;
+  label: string;
+  color: string;
+  matrix?: DOMMatrix;
+};
+
+type Collider = {
+  entity: number;
+  transform: number;
+  sensor?: boolean;
+  shape: {kind: "circle"; radius: number} | {kind: "box"; width: number; height: number};
+};
+
+export function viewportOverlays(level: Level, story: StoryRoom | undefined, layers: ViewportLayers): ViewportOverlay[] {
+  const result: ViewportOverlay[] = [];
+  if (layers.collision) {
+    const colliders = (level.world2d as Level["world2d"] & {colliders?: Collider[]}).colliders ?? [];
+    for (const collider of colliders) {
+      const entity = level.world2d.entities[collider.entity];
+      if (!entity) continue;
+      const { shape } = collider;
+      result.push({item: {kind: "entity", index: collider.entity}, label: entity.name ?? "Collider",
+        color: collider.sensor ? "#87dbbf" : "#f6b480", matrix: transform(level, collider.transform),
+        shape: shape.kind === "box"
+          ? {kind: "rect", frame: {x: -shape.width / 2, y: -shape.height / 2, width: shape.width, height: shape.height}}
+          : {kind: "circle", center: {x: 0, y: 0}, radius: shape.radius}});
+    }
+  }
+  if (!layers.logic) return result;
+  function rectangle(item: ViewportSelection, frame: Frame, color: string, label: string, edge = false) {
+    result.push({item, shape: {kind: "rect", frame, edge}, color, label});
+  }
+  function marker(item: ViewportSelection, center: XY, radius: number, color: string, label: string) {
+    result.push({item, shape: {kind: "circle", center, radius, marker: true}, color, label});
+  }
+  for (const enemy of level.mechanics?.enemies ?? []) rectangle({kind:"enemy", id:enemy.id},
+    {x:enemy.x-10,y:enemy.y-10,width:20,height:20}, enemy.behavior==="follow"||enemy.behavior==="escort"?"#88d9a8":"#e49184", enemy.id);
+  for (const prop of level.mechanics?.props ?? []) rectangle({kind:"prop", id:prop.id},
+    prop, "#ffd184", prop.id);
+  for(const prop of level.mechanics?.objects??[]) rectangle({kind:"physical-object",id:prop.id},prop,"#ffd184",prop.id);
+  for(const socket of level.mechanics?.sockets??[]) rectangle({kind:"socket",id:socket.id},socket,"#e9a8ff",socket.id);
+  for(const surface of level.mechanics?.surfaces??[]) rectangle({kind:"surface",id:surface.id},surface,"#79cee4",surface.id);
+  for(const feature of level.mechanics?.features??[]) rectangle({kind:"feature",id:feature.id},feature,"#a9d890",feature.label??feature.id);
+  for(const stage of level.mechanics?.stages??[]) rectangle({kind:"stage",id:stage.id},stage,"#8dbdff",stage.label??stage.id);
+  for(const powerUp of level.mechanics?.player?.powerUps??[]) marker({kind:"power-up",id:powerUp.id},powerUp,powerUp.radius??20,"#a9ed8a",powerUp.id);
+  if (!story) return result;
+  const { camera, lighting, interactions, depth, shooting } = story;
+  if (camera) rectangle({kind: "camera"}, {
+    x: camera.x ?? 0, y: camera.y ?? 0, width: camera.width ?? level.width, height: camera.height ?? level.height,
+  }, "#92c3ff", "Camera", true);
+  for (const shot of camera?.shots ?? []) rectangle({kind: "shot", id: shot.id}, shot, "#93e0e2", shot.id, true);
+  for (const light of lighting?.lights ?? []) marker({kind: "light", id: light.id}, light, light.radius, "#f7cd73", light.id);
+  for (const interaction of interactions ?? []) {
+    const path = depth?.interactions?.[interaction.id];
+    marker({kind: "interaction", id: interaction.id}, interaction, interaction.radius ?? 40, "#e2a3ff",
+      (interaction.label ?? interaction.id) + (path ? ` · ${path}` : ""));
+  }
+  for (const crossing of depth?.crossings ?? []) {
+    const item = {kind: "crossing", id: crossing.id} as const;
+    marker(item, crossing.near, crossing.radius ?? 40, "#ffe386", `Near · ${crossing.label || crossing.id}`);
+    marker(item, crossing.far, crossing.radius ?? 40, "#84e9ed", `Far · ${crossing.label || crossing.id}`);
+  }
+  for (const target of shooting?.targets ?? []) rectangle({kind: "target", id: target.id}, {
+    ...target, x: target.x - target.width / 2, y: target.y - target.height / 2,
+  }, "#ffb19c", `${target.id} · ${target.path ?? "both"}`);
+  for (const pickup of shooting?.pickups ?? []) marker({kind: "pickup", id: pickup.id}, pickup, pickup.radius ?? 32,
+    "#b2fa83", `${pickup.id} · ${pickup.path ?? "both"}`);
+  return result;
+}
+
+export function overlayHit(overlay: ViewportOverlay, world: XY, zoom: number) {
+  const { shape, matrix } = overlay;
+  const point = matrix ? matrix.inverse().transformPoint(world) : world;
+  const padding = 6 / zoom;
+  if (shape.kind === "circle") {
+    const distance = Math.hypot(point.x - shape.center.x, point.y - shape.center.y);
+    return shape.marker ? distance <= padding * 1.5 || Math.abs(distance - shape.radius) <= padding : distance <= shape.radius;
+  }
+  const { frame } = shape;
+  if (!shape.edge) return containsFrame(frame, point);
+  return containsFrame(frame, point, padding) && !containsFrame(frame, point, -padding);
+}
+
+export function overlayCorners(overlay: ViewportOverlay): XY[] {
+  const { shape, matrix } = overlay;
+  const box = shape.kind === "rect" ? shape.frame : {
+    x: shape.center.x - shape.radius, y: shape.center.y - shape.radius, width: 2 * shape.radius, height: 2 * shape.radius,
+  };
+  const corners = [{x: box.x, y: box.y}, {x: box.x + box.width, y: box.y},
+    {x: box.x + box.width, y: box.y + box.height}, {x: box.x, y: box.y + box.height}];
+  return matrix ? corners.map(corner => matrix.transformPoint(corner)) : corners;
+}

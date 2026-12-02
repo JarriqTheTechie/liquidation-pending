@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {AnimationDeleteControl,clipUses,type AnimationUse} from "./AnimationDeletion";
 import { ProfileField, SamplingField } from "./ArtProfile";
 import type { AnimationPreview } from "./RigPanel";
@@ -6,7 +7,8 @@ import { invoke, smooth } from "./data";
 import { Icon } from "./Icon";
 import {TaskDisclosure} from "./TaskDisclosure";
 import { Num } from "./Num";
-import { MovementPanel } from "./MovementPanel";
+import { MovementPanel, RoomCameraSettings, supportsRoomMotion } from "./MovementPanel";
+import { SpriteClipPreview } from "./SpriteClipPreview";
 export { Num } from "./Num";
 import {
   type Config,
@@ -142,7 +144,7 @@ export function TilePanel({
     </>
   );
 }
-function DoorDestination({
+export function DoorDestination({
   doc,
   project,
   id,
@@ -467,6 +469,7 @@ export function ClipsPanel({
   srcIndex,
   snapshot,
   preview,
+  previewHost,
   setSrcIndex,
   notify,
   initialClip,
@@ -480,7 +483,8 @@ export function ClipsPanel({
   project: Project;
   srcIndex: number;
   snapshot: (p: Project) => void;
-  preview: (v: AnimationPreview | null) => void;
+  preview?: (v: AnimationPreview | null) => void;
+  previewHost?: HTMLElement | null;
   setSrcIndex: (n: number) => void;
   notify: (s: string) => void;
   initialClip?:string;
@@ -510,6 +514,9 @@ export function ClipsPanel({
   const id = clips[selected] ? selected : (Object.keys(clips)[0] ?? ""),
     clip = clips[id],
     f = clip?.frames[Math.min(frame, clip.frames.length - 1)];
+  const previewBounds = useMemo(() => previewHost && clip ? clip.frames.reduce((bounds, {region}) => ({
+    width: Math.max(bounds.width,region.width), height: Math.max(bounds.height,region.height),
+  }), {width: 0,height: 0}) : undefined, [clip,previewHost]);
   function setSelected(value:string){setSelectedClip(value);onClip?.(value,index);}
   useEffect(()=>{if(initialClip)setSelectedClip(initialClip);},[initialClip]);
   useEffect(() => {
@@ -545,7 +552,7 @@ export function ClipsPanel({
     };
   }, [project.assetURLs, node?.texture]);
   useEffect(() => {
-    if (placementOnly) return;
+    if (placementOnly || !preview) return;
     if (clip) preview({ index, clip: id, frame, time: 0 });
     else preview(null);
     return () => preview(null);
@@ -606,8 +613,14 @@ export function ClipsPanel({
   if (index < 0)
     return <p className="empty">{placementOnly && sprites.length ? "Select a sprite on the canvas or in Room artwork." :
       placementOnly ? "Place a sprite from Assets." : "Place an image as a sprite from the asset browser to animate it."}</p>;
+  const artwork = project.assetURLs[node.texture ?? ""];
+  const isSmooth = smooth(project.config.artProfile, node.sampling);
+  const priorRegion = onion && clip && clip.frames.length > 1 && (frame > 0 || clip.loop)
+    ? clip.frames[(frame + clip.frames.length - 1) % clip.frames.length].region : undefined;
   return (
     <>
+      {previewHost && !placementOnly && createPortal(<SpriteClipPreview key={JSON.stringify([doc.id, index])} src={artwork} region={f?.region ?? node.region}
+        previous={priorRegion} bounds={previewBounds} smooth={isSmooth} flipX={node.flip_x} flipY={node.flip_y}/>, previewHost)}
       <label className="field">
         Sprite
         <select aria-label="Sprite" value={index} onChange={(e) => setSrcIndex(+e.target.value)}>
@@ -767,25 +780,25 @@ export function ClipsPanel({
       </div>
       {clip && f && (
         <>
-          <div
+          {previewHost === undefined && <div
             className="clip-preview checker"
             style={
               {
-                "--art-sampling": smooth(project.config.artProfile, node.sampling) ? "auto" : "pixelated",
+                "--art-sampling": isSmooth ? "auto" : "pixelated",
               } as React.CSSProperties
             }
           >
-            {onion && clip.frames.length > 1 && (frame > 0 || clip.loop) && (
+            {priorRegion && (
               <span className="onion-pose">
                 <Swatch
-                  src={project.assetURLs[node.texture!]}
-                  r={clip.frames[(frame + clip.frames.length - 1) % clip.frames.length].region}
+                  src={artwork}
+                  r={priorRegion}
                   px={104}
                 />
               </span>
             )}
-            <Swatch src={project.assetURLs[node.texture!]} r={f.region} px={104} />
-          </div>
+            <Swatch src={artwork} r={f.region} px={104} />
+          </div>}
           <div className="inline">
             <label className="check">
               <input type="checkbox" checked={onion} onChange={(e) => setOnion(e.target.checked)} />
@@ -983,7 +996,7 @@ export function Settings({
         notify={notify}
       />
       }
-      {purpose==="Camera" && <>
+      {purpose==="Camera" && (supportsRoomMotion(config) ? <RoomCameraSettings config={config} change={change}/> : <>
       {Object.entries(config.settings)
         .filter(([key, v]) => key.startsWith("camera") && typeof v === "number")
         .map(([k, v]) => (
@@ -999,7 +1012,7 @@ export function Settings({
             }
           />
         ))}
-      </>}
+      </>)}
       {purpose==="Campaign" && <>
       <label className="field">
         Starting room

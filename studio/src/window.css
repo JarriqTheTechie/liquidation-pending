@@ -1,7 +1,6 @@
 .app .appbar {
   -webkit-app-region: drag;
   user-select: none;
-  padding-right: 55px;
 }
 .appbar .grow {
   min-width: 24px;
@@ -15,12 +14,11 @@
   -webkit-app-region: no-drag;
 }
 .window-menu.iconbtn {
-  position: fixed;
-  z-index: 70;
-  right: 10px;
-  top: 13px;
-  width: 32px;
-  height: 32px;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  justify-content: center;
   -webkit-app-region: no-drag;
 }
 .window-edge {

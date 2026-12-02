@@ -7,10 +7,66 @@ const {parseArgs} = require('node:util');
 const {_electron} = require('playwright-core');
 
 const {values} = parseArgs({options:{
-  dev:{type:'boolean'}, exe:{type:'string'}, screenshots:{type:'string'},
+  dev:{type:'boolean'}, exe:{type:'string'}, screenshots:{type:'string'}, 'header-only':{type:'boolean'},
 }});
 const root = path.resolve(__dirname, '..');
 const workflows = ['Build','Gameplay','Art','Animation','Playtest'];
+
+async function verifyHeader(app, page, temp) {
+  const button = (name, scope = page) => scope.getByRole('button', {name, exact: true});
+  await app.evaluate(({dialog, Menu}, folder) => {
+    dialog.showOpenDialog = async () => ({canceled: false, filePaths: [folder]});
+    globalThis.headerWindowMenus = [];
+    Menu.prototype.popup = function ({callback}) {
+      globalThis.headerWindowMenus.push(this.items.filter(item => item.type !== 'separator').map(item => item.label));
+      callback();
+    };
+  }, temp);
+  let expectedMenus = 0;
+  async function checkHeader(neighbor, width, height) {
+    await app.evaluate(({BrowserWindow}, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [width, height]);
+    await page.waitForFunction(w => innerWidth === w, width);
+    const [action, menu] = await page.evaluate(names => names.map(name => {
+      const control = Array.from(document.querySelectorAll('button')).find(button =>
+        button.getAttribute('aria-label') === name && button.getClientRects().length);
+      const r = control.getBoundingClientRect();
+      const y = r.top + r.height / 2;
+      return {name, left: r.left, right: r.right, y, hit: [.15, .5, .85].every(fraction =>
+        control.contains(document.elementFromPoint(r.left + r.width * fraction, y)))};
+    }), [neighbor, 'Window menu']);
+    assert(action.right + 2 <= menu.left, `${neighbor} and Window menu should have a gap at ${width}px.`);
+    assert(Math.abs(action.y - menu.y) <= 1, `${neighbor} and Window menu should share the same centerline.`);
+    assert(action.hit && menu.hit, `Both header buttons should remain independently clickable at ${width}px.`);
+    const clicksBefore = expectedMenus++;
+    await button('Window menu').click();
+    const nativeMenus = await app.evaluate(async (_electron, previous) => {
+      const deadline = Date.now() + 2000;
+      while (globalThis.headerWindowMenus.length <= previous && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      return globalThis.headerWindowMenus;
+    }, clicksBefore);
+    assert.equal(nativeMenus.length, expectedMenus);
+    assert.deepEqual(nativeMenus.at(-1), ['Minimize', 'Maximize', 'Close']);
+  }
+  const sizes = [[1460, 875], [980, 650]];
+  await button('Appearance').waitFor();
+  for (const [width, height] of sizes) {
+    await checkHeader('Appearance', width, height);
+    await button('Appearance').click();
+    const appearance = page.getByRole('dialog', {name: 'Appearance', exact: true});
+    await button('Done', appearance).click();
+    await appearance.waitFor({state: 'hidden'});
+  }
+  await page.getByRole('tab', {name: 'New', exact: true}).click();
+  await button('Create side-view adventure').click();
+  await page.getByLabel('Project name', {exact: true}).fill('Header layout proof');
+  await button('Choose folder').click();
+  await button('Play').waitFor();
+  for (const [width, height] of sizes) await checkHeader('Play', width, height);
+  await button('Tools').click();
+  await page.getByRole('dialog', {name: 'Studio tools', exact: true}).waitFor();
+}
 
 async function checkLayout(page, label) {
   const issues = await page.evaluate(()=>{
@@ -55,6 +111,12 @@ async function verify() {
     page.setDefaultTimeout(12000);
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
+    if (values['header-only']) {
+      await verifyHeader(app, page, temp);
+      assert.deepEqual(errors, []);
+      console.log('Verified independent Appearance and Window menu clicks and aligned header actions at wide and minimum window sizes.');
+      return;
+    }
     const button=name=>page.getByRole('button',{name,exact:true});
     async function primary(name,control=button(name)) {
       await control.waitFor();

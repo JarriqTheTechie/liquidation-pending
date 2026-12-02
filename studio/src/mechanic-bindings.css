@@ -1,0 +1,64 @@
+.mechanic-bindings {
+  display: grid;
+  gap: 8px;
+  max-width: 660px;
+  font-size: 12px;
+}
+.mechanic-binding-search {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+}
+.mechanic-binding-search input {
+  width: min(100%, 310px);
+}
+.mechanic-binding-action {
+  display: grid;
+  gap: 4px;
+  padding-block: 5px;
+}
+.mechanic-binding-action + .mechanic-binding-action {
+  border-top: 1px solid var(--line);
+}
+.mechanic-binding-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 23px;
+}
+.mechanic-binding-reset {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 23px;
+  padding: 2px 6px;
+  font-size: inherit;
+}
+.mechanic-binding-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 6px;
+  align-items: baseline;
+}
+.mechanic-binding-row > span {
+  color: var(--muted);
+}
+.mechanic-binding-picks {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.mechanic-binding-picks select {
+  max-width: 100%;
+  min-height: 25px;
+  padding: 3px 5px;
+  font-size: inherit;
+}
+.mechanic-binding-picks .mechanic-binding-add {
+  color: var(--muted);
+}
+.mechanic-binding-overlap {
+  width: 100%;
+  color: var(--muted);
+}

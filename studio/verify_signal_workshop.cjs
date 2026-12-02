@@ -66,7 +66,7 @@ async function verify() {
     await page.getByTitle("Stop playtest", {exact:true}).waitFor();
     assert(await roomPlay.isDisabled());
     await button(page, "Stop").click();
-    await tab(page, "Scene", "Build purposes").click();
+    await tab(page, "Scene settings", "Build purposes").click();
     await expand(page, "Path crossings");
     await page.getByTitle("Fit room", {exact:true}).click();
     const box = await canvas.boundingBox();

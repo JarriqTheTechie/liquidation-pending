@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import {drawRegion} from "./atlas";
 import {drawRig} from "./rig";
 import { transform, smooth, type ArtProfile,type Rig,type Level } from "./data";
+import { viewportOverlays } from "./viewportItems";
 
 const paint: Record<string, string> = {
   door: "#7ecaf0",
@@ -36,6 +37,12 @@ export function MiniMap({
   pick?: (id: string) => void;
 }) {
   const el = useRef<HTMLCanvasElement>(null);
+  function markers(level: Level) {
+    return viewportOverlays(level, undefined, {logic:true,art:false,collision:false}).flatMap(({item,shape,color}) =>
+      "id" in item ? [{id:item.id,color,...(shape.kind==="rect" ? shape.frame : {
+        x:shape.center.x-shape.radius, y:shape.center.y-shape.radius, width:shape.radius*2, height:shape.radius*2,
+      })}] : []);
+  }
   useEffect(() => {
     const canvas = el.current,
       ctx = canvas?.getContext("2d");
@@ -119,6 +126,11 @@ export function MiniMap({
           ctx.strokeRect(x - 3 / s, y - 3 / s, (o.width ?? 10) + 6 / s, (o.height ?? 10) + 6 / s);
         }
       }
+      for (const marker of markers(map)) {
+        ctx.strokeStyle = highlights?.includes(marker.id) ? "#d1ffe0" : marker.color;
+        ctx.lineWidth = (highlights?.includes(marker.id) ? 2 : 1) / s;
+        ctx.strokeRect(marker.x, marker.y, marker.width, marker.height);
+      }
     }
     render();
     const needed = new Set(
@@ -157,7 +169,7 @@ export function MiniMap({
                   const world = transform(doc, n.transform);
                   return [{ id: n.name, x: world.e, y: world.f, width: 0, height: 0 }];
                 });
-                const ranked = [...doc.objects, ...sprites]
+                const ranked = [...doc.objects, ...sprites, ...markers(doc)]
                   .filter((o) => !allowed || allowed.includes(o.id))
                   .map((o) => {
                     const dx = o.width ? Math.max(o.x - x, 0, x - o.x - o.width) : x - o.x,

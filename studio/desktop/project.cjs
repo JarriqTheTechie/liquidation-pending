@@ -17,10 +17,31 @@ const stockScripts = {
     '57e9616bf9819ef6f4db12d1a038be957d7874c82b0c54d685c349dcf4b91608',
   ]},
   bellhop: {
-    'main.py': ['b90316ec0d1ef60020b041d8bd77f2a874ab4042e7b2f6b344117f032f8b8a80'],
-    'presentation.py': ['265524f78b741dac4be2a1954b32f400335e5916c1556fa5f9b42acf04a76757'],
+    'main.py': [
+      'b90316ec0d1ef60020b041d8bd77f2a874ab4042e7b2f6b344117f032f8b8a80',
+      '8b85d17940a3272581343ef40a9a23faa151bcf4d8309f138b91789620f69f55',
+      'aa7a6641f9bcfa8da4c94496bd183dec9b1f2ff2230d10553b6efebc36e97ee3',
+      'e430cf4fac20c38e031ab1e79ba9d41c0b8bf4b8cab40758c93637ba137032fa',
+      '9184942feb2812ff2e73aef96805d92b8d73fc4b2e82bc3bb0af61be38dc6327',
+    ],
+    'game.py': ['d69f44f78507c220387b8948ce2af105921772ee63b6e63556e2748ebed9faa1',
+      'b68c729c5f0d092bd7e2be7488055620d2eca34d702091d6fa5195f5cbb7ebe9'],
+    'presentation.py': [
+      '265524f78b741dac4be2a1954b32f400335e5916c1556fa5f9b42acf04a76757',
+      '31ea82ff9a80ae8c08128858552fa49cbc7cedc936fa968b577b266b3691b88a',
+      '9841c1edfc6000227fc80a57318691858f85b8317fde975e5c1d9916510ecc33',
+      '86afa931aed28a588e68f41bea0a065e18eb60bf34216530f3eae6c7d34fc395',
+      'af24f3d4739537d41da8edd674cef752095ee080c9fe69d1f82149d153693e25',
+    ],
   },
-  depot: {'main.py': ['45fceae5af176a7001e42e6139960bb7a35ed2b5a1d5b788e41258cc3f8fb080']},
+  depot: {'main.py': [
+    '45fceae5af176a7001e42e6139960bb7a35ed2b5a1d5b788e41258cc3f8fb080',
+    '314ee67e4ba898e331d3459d85e42e9d2ad6b58fd1966765ab7a8189159b6bd4',
+    '8e6f3da75e523e05be00ad3824ea414957d349e677a517b5fd151c011f9ec925',
+    'd0585c52c9112c1babedab5f2c1df54756b518ccf601116d8fd20d7eb9f693c6',
+    'ec6596d58b9f268ed2ab61a7622f1328d0c2480479cbfdc154d02f4e127eceb5',
+    '79104c0d393fa0315e63316b56d9c83f603ef6a1600becfbbab3e3bf0e754c84',
+  ]},
 };
 
 function upgradeStockScripts(root, template, starter) {
@@ -28,10 +49,12 @@ function upgradeStockScripts(root, template, starter) {
   const edits = [];
   for (const [name, hashes] of Object.entries(stockScripts[starter])) {
     const before = contents(inside(root, name));
-    if (!before || !hashes.includes(createHash('sha256').update(before.replaceAll('\r\n', '\n')).digest('hex'))) return;
     const after = contents(inside(template, name));
-    if (!after) return;
-    if (after !== before) edits.push({name, before, after});
+    if (!before || !after) return;
+    const normalized = before.replaceAll('\r\n', '\n');
+    if (normalized === after.replaceAll('\r\n', '\n')) continue;
+    if (!hashes.includes(createHash('sha256').update(normalized).digest('hex'))) return;
+    edits.push({name, before, after});
   }
   if (edits.length && read(inside(template, 'game.json')).starter === starter) commit(root, edits);
 }
@@ -131,12 +154,17 @@ class Project {
       return {name,before:contents(inside(this.root,name)),after:after===null ? null : JSON.stringify(after,null,2)+'\n'};
     });
   }
+  ruleState(config = this.config()) {
+    const documents = Object.fromEntries(config.levels.map(l => [l.id, read(this.level(l.id, config))]));
+    const {rules, scenarios} = readRuleFiles(this.root, config);
+    return {documents, rules, scenarios, ruleRevision: revision(config, documents, rules, scenarios)};
+  }
   snapshot(id) {
     const config = this.config(),
       activeLevel = config.levels.some((l) => l.id === id) ? id : config.startLevel;
     const assets = listImages(this.root).sort();
     inspectVectors(assets.filter(isVector).map(name => ({name,bytes:fs.readFileSync(artwork(this.root,name))})));
-    const documents = Object.fromEntries(config.levels.map(l => [l.id, read(this.level(l.id, config))]));
+    const ruleState = this.ruleState(config);
     const rigs = {};
     const visit = (subdir) => {
       const dir = inside(this.root, subdir);
@@ -148,13 +176,12 @@ class Project {
       }
     };
     visit('rigs');
-    const { rules, scenarios } = readRuleFiles(this.root, config);
     this.serial++;
     return {
       path: this.root,
       name: config.title,
       definition: this.definition,
-      documents, rigs, controllers:controllerFiles(this.root), rules, scenarios, ruleRevision: revision(config, documents, rules, scenarios),
+      ...ruleState, rigs, controllers:controllerFiles(this.root),
       ...storyFiles(this),
       ...(hasStory(config.starter) ? { storySounds: listSounds(this.root) } : {}),
       artRequests: read(inside(this.root, '.studio/art-requests.json'), []),

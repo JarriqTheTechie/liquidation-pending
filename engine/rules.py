@@ -6,7 +6,7 @@ from copy import deepcopy
 import json
 from typing import Any
 
-from .rule_catalog import Record, action_catalog as action_catalog, catalog
+from .rule_catalog import MOVEMENT_ABILITIES, Record, action_catalog as action_catalog, catalog
 from .rule_templates import rule_templates as rule_templates, instantiate_template as instantiate_template
 from .rule_validation import (
     diagnose as diagnose,
@@ -101,6 +101,7 @@ class RuleRuntime:
             "doors": dict(initial.get("doors", {})),
             "enabled": dict(initial.get("enabled", {})),
             "switches": dict(initial.get("switches", {})),
+            "abilities": dict(initial.get("abilities", {})),
             "visible": {},
             "inventory": {},
             "objectives": {},
@@ -112,6 +113,9 @@ class RuleRuntime:
             "tags": {},
             "message": "",
             "score": 0,
+            "hud": {},
+            "runResult": {},
+            "restartRequested": False,
         }
         self.trace: deque[Record] = deque(maxlen=512)
         self._initial = self.snapshot()
@@ -160,6 +164,15 @@ class RuleRuntime:
                 state[key] = deepcopy(value)
         if state["tick"] < 0 or state["visit"] < 0:
             raise ValueError("Negative checkpoint tick or visit")
+        result = state["runResult"]
+        if result and (result.get("outcome") not in ("won", "lost") or not isinstance(result.get("message"), str)):
+            raise ValueError("Invalid checkpoint run result.")
+        if not all(isinstance(entry, dict) and entry.get("kind") in ("variable", "timer")
+                   and all(isinstance(entry.get(key), str) for key in ("target", "label", "room"))
+                   for entry in state["hud"].values()):
+            raise ValueError("Invalid checkpoint HUD.")
+        if any(key not in MOVEMENT_ABILITIES or type(value) is not bool for key, value in state["abilities"].items()):
+            raise ValueError("Invalid checkpoint movement ability.")
         for key in ("collected", "visited", "firedRun", "firedVisit"):
             if not all(isinstance(v, str) for v in state[key]):
                 raise ValueError(f"Invalid IDs in checkpoint {key}")
@@ -333,6 +346,18 @@ class RuleRuntime:
                     **data,
                 )
 
+    def exchange_inventory(self, costs: Mapping[str, int], rewards: Mapping[str, int], *,
+                           room: str, source: str) -> bool:
+        """Commit the whole exchange before inventory rules can react to it."""
+        if any(self.state["inventory"].get(item, 0) < count for item, count in costs.items()):
+            return False
+        event = {"room": room, "source": _qualified(room, source)}
+        for action, entries in (("inventory.remove", costs), ("inventory.add", rewards)):
+            for item, count in entries.items():
+                self._action({"type": action, "target": item, "value": count}, event)
+        self._drain()
+        return True
+
     def _action(self, a: Record, e: Record) -> Record:
         op, target, value = a["type"], a.get("target", ""), a.get("value", 0)
         room, source = e["room"], e["source"]
@@ -473,6 +498,25 @@ class RuleRuntime:
                         ticks=before["remaining"],
                     )
             after = deepcopy(timers.get(target))
+        elif op in ("ability.enable", "ability.disable"):
+            before = self.state["abilities"].get(target)
+            after = self.state["abilities"][target] = op == "ability.enable"
+        elif op in ("hud.variable", "hud.timer"):
+            kind = op.removeprefix("hud.")
+            identity = kind + ":" + target
+            before = self.state["hud"].get(identity)
+            after = self.state["hud"][identity] = dict(
+                kind=kind, target=target, label=value, room=room if kind == "timer" else "")
+        elif op in ("run.win", "run.lose"):
+            before = self.state["runResult"]
+            if not before:
+                outcome = "won" if op == "run.win" else "lost"
+                self.state["runResult"] = {"outcome": outcome, "message": value}
+                self._publish("run." + outcome, room, source, reason="rule")
+            after = self.state["runResult"]
+        elif op == "run.restart":
+            before = self.state["restartRequested"]
+            after = self.state["restartRequested"] = True
         elif op.startswith("message."):
             before = self.state["message"]
             after = value if op == "message.show" else ""

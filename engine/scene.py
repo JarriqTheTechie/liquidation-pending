@@ -34,7 +34,7 @@ from .navigation import WaypointGraph
 from .navmesh import NavigationMesh, NavigationProfile
 from .picking import FocusTracker, PickHit
 from .raycast import Ray
-from .sdl import SDL
+from .sdl import GPURect, GPUViewport, SDL
 from .world2d import ArtProfile, Camera2D, Lighting2D, Sprite, Transform2D, _ResolvedSprite
 from .world2d import art_profile as _check_art_profile
 from .vector import VectorArtwork
@@ -346,6 +346,7 @@ class Scene:
         self.physics = physics
         self.art_profile = _check_art_profile(art_profile)
         self.camera2d = camera2d if camera2d is not None else Camera2D()
+        self.split_cameras: tuple[Camera2D, Camera2D] | None = None
         self.lighting2d = lighting2d
         self.collision2d = collision2d
         self.viewport = Viewport()
@@ -1758,9 +1759,26 @@ class _GeometryScene:
             self._sprite_renderer = _SpriteRenderer(self.api, self.device, self.window, self._resources)
         scene = self.manager.current
         panel = self.meshes[id(self.panel)].value
-        self._sprite_renderer.draw(command, render_pass, scene.camera2d, scene.viewport,
-                                   self._sprites, self._sprite_textures, panel.vertices, panel.indices,
-                                   scene.art_profile, scene.lighting2d)
+        def draw(camera: Camera2D, viewport: Viewport) -> None:
+            renderer = self._sprite_renderer
+            assert renderer is not None
+            renderer.draw(command, render_pass, camera, viewport, self._sprites, self._sprite_textures,
+                          panel.vertices, panel.indices, scene.art_profile, scene.lighting2d)
+
+        w, hgt = scene.viewport.window_size
+        dw, dh = scene.viewport.drawable_size or scene.viewport.window_size
+        if scene.split_cameras is None or w < 2 or dw < 2:
+            draw(scene.camera2d, scene.viewport)
+            return
+        left, drawable_left = w // 2, dw // 2
+        api = self.api
+        for camera, x, width, logical in ((scene.split_cameras[0], 0, drawable_left, left),
+                                         (scene.split_cameras[1], drawable_left, dw - drawable_left, w - left)):
+            api.SDL_SetGPUViewport(render_pass, GPUViewport(x, 0, width, dh, 0, 1))
+            api.SDL_SetGPUScissor(render_pass, GPURect(x, 0, width, dh))
+            draw(camera, Viewport(window_size=(logical, hgt), drawable_size=(width, dh)))
+        api.SDL_SetGPUViewport(render_pass, GPUViewport(0, 0, dw, dh, 0, 1))
+        api.SDL_SetGPUScissor(render_pass, GPURect(0, 0, dw, dh))
 
     def draw(self, command: h.CommandBuffer, render_pass: h.RenderPass, aspect: float) -> None:
         self._draw_world_meshes(command, render_pass, aspect)

@@ -1,14 +1,15 @@
 """Rooftop scenery, parallax, sprite animation, and the courier's delivery receipt."""
 
 from dataclasses import dataclass
-from math import atan2, cos, degrees, exp, floor, hypot, pi, sin
+from math import atan2, cos, degrees, floor, hypot, pi, sin
 from typing import TYPE_CHECKING
 
 import engine
 from engine import Vec2
 from engine.assets import AssetDirectory, TextureData
+from engine.checkpoint_art import INACTIVE_FLAG, bellhop_flag
 from engine.control_prompts import ControlPrompt, PromptRow
-from engine.input import Controls, GamepadButton, Key, StickSource
+from engine.input import Controls, InputDevice, StickSource
 from engine.geometry import Color
 
 if TYPE_CHECKING or __package__:
@@ -30,23 +31,6 @@ def _door_sign() -> TextureData:
             "bgdttttdgb", "bgdttttdgb", "bgddddlggb", "bgddddddgb",
             "bgdttttdgb", "bgdttttdgb", "bgddddddgb", "bggggggggb", "bbbbbbbbbb")
     return TextureData(width=10, height=len(rows), rgba=b"".join(bytes.fromhex(colors[c]+"ff") for r in rows for c in r))
-
-
-def _flag() -> TextureData:
-    pixels = bytearray(22 * 38 * 4)
-    for y in range(38):
-        for x in range(22):
-            color = ""
-            if x in (2, 3, 4) and y >= 2:
-                color = "593e39" if x == 2 else "d6ac6f"
-            if 5 <= x <= 21 and 4 <= y <= 15 - (x - 5) // 2:
-                color = "ed8153" if y < 8 - (x - 5) // 6 else "f4c569"
-            if (x - 3)**2 + (y - 2)**2 <= 4:
-                color = "fff1a8"
-            if color:
-                i = 4 * (22 * y + x)
-                pixels[i:i+4] = bytes.fromhex(color + "ff")
-    return TextureData(width=22, height=38, rgba=bytes(pixels))
 
 
 @dataclass(slots=True)
@@ -108,9 +92,12 @@ class View:
         self.chimes = [self.sprite("chime", p, 3, pivot=Vec2(.5, .5),
                                    size=chime_size, region=self.chime_frames[0], name=obj.id)
                        for p, obj in zip(game.chimes, game.pickup_objects, strict=True)]
-        flag = _flag()
-        self.flags = [self.sprite(flag, p - Vec2(3, 38), 1, name=obj.id)
-                      for p, obj in zip(game.checkpoints, game.flag_objects, strict=True)]
+        flag = bellhop_flag()
+        project_art = assets if assets.root == game.campaign.root else AssetDirectory(game.campaign.root)
+        self.flags = [
+            self.sprite(project_art.artwork(path), p, 1, size=Vec2(22, 38), pivot=Vec2(.5, 1), name=obj.id)
+            if (path := game.course.graphics.get(obj.id)) else self.sprite(flag, p - Vec2(3, 38), 1, name=obj.id)
+            for p, obj in zip(game.checkpoints, game.flag_objects, strict=True)]
         for door in game.course.matching("door", "switch", "plate"):
             self.sprite(_door_sign(), door.position, 1, size=door.size, name=door.id)
         self.near_door = False
@@ -131,6 +118,7 @@ class View:
         self.campaign_score: tuple[int, int] | None = None
         self._locomotion = ""
         self._camera_x = 0.
+        self._camera_y = 0.
 
         self.logo = engine.Image(game.campaign.art["logo"], layout=engine.ScreenLayout(
             inset_x=16, inset_y=20, height=55, reference_height=288))
@@ -155,7 +143,7 @@ class View:
         self.end_prompt = self._end_row.label
         self.refresh(0.)
 
-    def sprite(self, art: str | TextureData, position: Vec2, layer: int, *, size: Vec2 | None = None,
+    def sprite(self, art: str | TextureData | engine.VectorArtwork, position: Vec2, layer: int, *, size: Vec2 | None = None,
                region: engine.AtlasRegion | None = None, pivot: Vec2 = TOP_LEFT, name: str | None = None) -> engine.Sprite:
         source = self.game.campaign.art[art] if isinstance(art, str) else art
         sprite = engine.Sprite(source, transform=engine.Transform2D(position=position), region=region,
@@ -197,12 +185,21 @@ class View:
         width, height = scene.viewport.window_size
         camera = scene.camera2d
         camera.zoom = max(height / g.campaign.camera_view_height, width / 640)
+        bounded = g.campaign.camera_bounds_enabled
+        if bounded is True:
+            camera.zoom = max(camera.zoom, width / g.course.width, height / g.course.height)
         visible_w, visible_h = width / camera.zoom, height / camera.zoom
-        target = max(0., min(g.course.width - visible_w, player.x - visible_w * .38))
-        follow = 1 - exp(-g.campaign.camera_follow * seconds)
-        self._camera_x = target if snap else self._camera_x + (target - self._camera_x) * follow
-        y = max(0., min(g.course.height - visible_h, player.y - visible_h*.64))
-        camera.position = Vec2(round(self._camera_x), round(y))
+        target, y = player.x - visible_w * .38, player.y - visible_h * .64
+        if bounded is not False:
+            target = max(0., min(g.course.width - visible_w, target))
+            y = max(0., min(g.course.height - visible_h, y))
+        follow = g.campaign.follow_blend(seconds, snap=snap)
+        self._camera_x += (target - self._camera_x) * follow
+        self._camera_y = y if g.campaign.camera_follow_enabled is None else self._camera_y + (y - self._camera_y) * follow
+        if bounded is True:
+            self._camera_x = max(0., min(g.course.width - visible_w, self._camera_x))
+            self._camera_y = max(0., min(g.course.height - visible_h, self._camera_y))
+        camera.position = Vec2(round(self._camera_x), round(self._camera_y))
         for strip, span, depth, top in ((self.sky, 512, .09, 0), (self.skyline, 480, .32, 107)):
             offset = camera.position.x * depth
             start = floor(offset / span) * span
@@ -227,7 +224,10 @@ class View:
             sprite.transform.position = critter.position
             sprite.region = self.beetle_frames[int(self.elapsed*8) % len(self.beetle_frames)]
         for i, flag in enumerate(self.flags):
-            flag.tint = CREAM if i <= g.checkpoint else Color(.7, .72, .77)
+            if g.flag_objects[i].id in g.course.graphics:
+                flag.opacity = 1. if i <= g.checkpoint else .75
+            else:
+                flag.tint = CREAM if i <= g.checkpoint else INACTIVE_FLAG
         for spark in self.sparks:
             if spark.life > 0:
                 spark.life -= seconds
@@ -246,10 +246,11 @@ class View:
         self.notice.layout.visible = self.notice_timer > 0 and not g.won
         if (self.near_door or self.near_switch) and not g.won and not self.notice.layout.visible:
             label = "Enter door" if self.near_door else "Operate switch"
-            self._hint_row.show(self.controls, (ControlPrompt(label, Key.E, GamepadButton.WEST),))
+            self._hint_row.show(self.controls, (ControlPrompt.action(label, self.controls, "interact"),))
         elif intro > 0 and not self.notice.layout.visible and not g.won:
-            self._hint_row.show(self.controls, (ControlPrompt("Move", "Arrows", StickSource.LEFT),
-                                                ControlPrompt("Jump", Key.SPACE, GamepadButton.SOUTH)))
+            keys = [self.controls.action_label(action, InputDevice.KEYBOARD) for action in ("move.left", "move.right")]
+            self._hint_row.show(self.controls, (ControlPrompt("Move", "/".join(keys), StickSource.LEFT),
+                                                ControlPrompt.action("Jump", self.controls, "jump")))
         else:
             self._hint_row.text("")
         self.hint_plate.layout.visible = self.hint.layout.visible
@@ -267,4 +268,4 @@ class View:
             if self.has_next:
                 self._end_row.text(next_hint)
             else:
-                self._end_row.show(self.controls, (ControlPrompt("Play again", Key.R, GamepadButton.START),))
+                self._end_row.show(self.controls, (ControlPrompt.action("Play again", self.controls, "restart"),))

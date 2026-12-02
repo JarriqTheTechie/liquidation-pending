@@ -1,0 +1,130 @@
+// Verify project-wide mechanic controls from the picker through save, reopen, and reset.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
+const { isDeepStrictEqual, parseArgs } = require("node:util");
+const { _electron } = require("playwright-core");
+const { settings, tab } = require("./verify_navigation.cjs");
+
+const { values } = parseArgs({ options: { exe: { type: "string" }, dev: { type: "boolean" } } });
+const executablePath = values.dev ? require("electron") : path.resolve(values.exe ??
+  path.join(__dirname, "../dist/Liquidation-Studio-Windows-x64/Liquidation Studio.exe"));
+const sandbox = path.join(__dirname, ".pack");
+const button = (scope, name) => scope.getByRole("button", { name, exact: true });
+const input = (scope, name) => scope.getByLabel(name, { exact: true });
+const keyboard = scope => input(scope, "Grapple keyboard binding 1");
+const gamepad = scope => input(scope, "Grapple gamepad binding 1");
+
+async function persist(page, project, expected) {
+  await button(page, "Save project").click();
+  const file = path.join(project, "game.json");
+  const deadline = Date.now() + 12000;
+  let actual;
+  while (Date.now() < deadline) {
+    actual = JSON.parse(fs.readFileSync(file, "utf8")).mechanicBindings?.grapple;
+    if (isDeepStrictEqual(actual, expected)) return;
+    await delay(60);
+  }
+  const status = await page.locator("footer.statusbar").innerText();
+  assert.deepEqual(actual, expected, "Grapple controls did not save. Studio status: " + status);
+}
+
+async function openGrapple(page) {
+  await button(page, "Tools").click();
+  await page.getByRole("menuitem", { name: "Mechanics", exact: true }).click();
+  const picker = page.getByRole("region", { name: "Mechanics", exact: true });
+  await input(picker, "Find mechanics").fill("Grappling swing");
+  await picker.locator(".rule-list").getByRole("button", { name: "Grappling swing" }).click();
+  await picker.getByRole("heading", { name: "Grappling swing", exact: true }).waitFor();
+  const disclosure = picker.locator('details[data-task-section="Controls"]');
+  await disclosure.waitFor();
+  if (await disclosure.getAttribute("open") === null) await disclosure.locator("summary").click();
+  return picker.getByRole("region", { name: "Grapple", exact: true });
+}
+
+async function openControls(page) {
+  await settings(page, "Controls");
+  await input(page, "Find a control").fill("Grapple");
+  const action = page.getByRole("region", { name: "Grapple", exact: true });
+  await action.waitFor();
+  return action;
+}
+
+async function checkBindings() {
+  fs.mkdirSync(sandbox, { recursive: true });
+  const work = fs.mkdtempSync(path.join(sandbox, "verify-mechanic-bindings-"));
+  const project = path.join(work, "Mechanic bindings proof");
+  const env = { ...process.env, STUDIO_CODEX: path.join(work, "offline.exe") };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const args = ["--user-data-dir=" + path.join(work, "profile")];
+  if (values.dev) args.push(__dirname);
+  let app, passed = false;
+  try {
+    app = await _electron.launch({ executablePath, env, args, timeout: 45000 });
+    await app.evaluate(({ BrowserWindow, dialog }, directory) => {
+      BrowserWindow.getAllWindows()[0].setSize(1440, 900);
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] });
+    }, work);
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(18000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await tab(page, "New").click();
+    await button(page, "Create from starter").click();
+    await input(page, "Project name").fill(path.basename(project));
+    await button(page, "Choose folder").click();
+    await input(page, "Room canvas").waitFor();
+
+    const catalog = await page.evaluate(() => window.studio.invoke("mechanicBindingCatalog"));
+    const defaults = catalog.actions.find(action => action.id === "grapple");
+    assert.deepEqual(defaults?.keys, ["Q"]);
+    assert(catalog.byMechanic?.grapple?.includes("grapple"), "Grappling Swing should expose the Grapple action.");
+    assert(catalog.keys.some(choice => choice.id === "H"));
+    assert(catalog.gamepad.some(choice => choice.id === "EAST"));
+
+    const grapple = await openGrapple(page);
+    assert.equal(await keyboard(grapple).inputValue(), "Q");
+    assert.equal(await gamepad(grapple).inputValue(), defaults.gamepad[0] ?? "");
+    await keyboard(grapple).selectOption("H");
+    await gamepad(grapple).selectOption("EAST");
+    const shared = catalog.actions.filter(action => action.id !== "grapple" && action.keys.includes("H"));
+    if (shared.length) await grapple.getByText(/Also used by/).first().waitFor();
+    await persist(page, project, { keys: ["H"], gamepad: ["EAST"] });
+
+    const controls = await openControls(page);
+    assert.equal(await keyboard(controls).inputValue(), "H");
+    assert.equal(await gamepad(controls).inputValue(), "EAST");
+    await app.evaluate(({ dialog }, directory) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] });
+    }, project);
+    await button(page, "Project browser").click();
+    await button(page, "Open project").click();
+    await input(page, "Room canvas").waitFor();
+    const reopened = await openGrapple(page);
+    assert.equal(await keyboard(reopened).inputValue(), "H");
+    assert.equal(await gamepad(reopened).inputValue(), "EAST");
+
+    await keyboard(reopened).selectOption("");
+    assert.equal(await keyboard(reopened).locator("option:checked").innerText(), "Unbound");
+    await persist(page, project, { keys: [], gamepad: ["EAST"] });
+    await button(reopened, "Reset Grapple controls").click();
+    assert.equal(await keyboard(reopened).inputValue(), "Q");
+    assert.equal(await gamepad(reopened).inputValue(), defaults.gamepad[0] ?? "");
+    await persist(page, project, undefined);
+
+    assert.deepEqual(errors, []);
+    passed = true;
+    console.log("Grapple keyboard and gamepad mappings saved, reopened, unbound, and reset in Studio.");
+  } finally {
+    await app?.close();
+    if (passed && path.dirname(fs.realpathSync(work)) === fs.realpathSync(sandbox))
+      fs.rmSync(work, { recursive: true, maxRetries: 4 });
+    else console.log("Verification workspace:", work);
+  }
+}
+
+checkBindings().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

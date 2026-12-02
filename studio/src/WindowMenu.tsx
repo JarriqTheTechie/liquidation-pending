@@ -32,7 +32,7 @@ export function WindowMenu() {
     pointer.current = null;
     void invoke("windowResizeEnd");
   }
-  return createPortal(
+  return (
     <>
       <button
         type="button"
@@ -57,7 +57,7 @@ export function WindowMenu() {
           <circle cx="15" cy="9" r="1.5" />
         </svg>
       </button>
-      {canResize &&
+      {canResize && createPortal(
         edges.map((edge) => (
           <div
             aria-hidden="true"
@@ -82,8 +82,9 @@ export function WindowMenu() {
             onPointerCancel={(e) => end(e.pointerId)}
             onLostPointerCapture={(e) => end(e.pointerId)}
           />
-        ))}
-    </>,
-    document.body,
+        )),
+        document.body,
+      )}
+    </>
   );
 }

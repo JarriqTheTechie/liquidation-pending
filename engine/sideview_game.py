@@ -14,7 +14,7 @@ import engine
 from engine import Vec2
 from engine.control_prompts import ControlPrompt, PromptRow
 from engine.geometry import Color
-from engine.input import Controls, GamepadButton, Key, MouseButton, StickSource
+from engine.input import Controls, GamepadButton, Key
 from engine.rule_menu import RulePauseMenu
 from engine.rule_play import StarterRulePlay
 from engine.sideview_battle import Battle, FIGHTER_SIZE, add_stage, battle_input
@@ -73,13 +73,13 @@ class Sideview:
         self.rules = StarterRulePlay(self.session, root=root, starter=self.project.starter, audio=audio,
                                      save_directory=save_directory, resume=resume and level_id is None and preset is None,
                                      on_action=self._dispatch)
+        self.rules.configure_controls(self.controls)
         self.story_player = StoryPlayer(self.story, self.rules, self._dispatch, self._checkpoint)
         extra = self.rules.saved_extra
         self.presentation: dict[str, dict[str, Any]] = extra.get("presentation", {})
         self.shooter = Shooter(self.story.shooter)
         self.shooter.restore(extra.get("shooter"))
         self._exploration_bindings = dict(self.rules.bindings)
-        self._pause_buttons = self.rules.menu.toggle_buttons
         self.actor_motion: ActorMotion | None = None
         self.initial = level_id or self.project.start_level
         room, point = self.rules.saved_start or (self.initial, None)
@@ -143,24 +143,28 @@ class Sideview:
                     world.set_scope(entity, membership)
         world.set_scope(actor, self.active_path if self.depth else None)
         player.layer = self.path_layers[self.active_path]
-        self.controller = engine.PlatformerController2D(world, collider, settings=self.movement)
+        self.controller = engine.PlatformerController2D(world, collider, settings=self.movement,
+                                                       mobility=self.project.mobility)
         self.controller.teleport(self.room.spawn if arrival is None else arrival)
+        authored_follow = self.project.camera_follow_enabled
         self.view = StoryView(scene, settings, player.transform, Vec2(self.room.width, self.room.height),
-                              self.presentation.setdefault(room_id, {}))
+                              self.presentation.setdefault(room_id, {}),
+                              camera_view_height=self.project.camera_view_height if authored_follow is not None else 360.,
+                              camera_follow=self.project.camera_follow if authored_follow is not None else 9.,
+                              camera_follow_enabled=authored_follow is not False,
+                              camera_bounds_enabled=self.project.camera_bounds_enabled is not False)
         self._prompt_row = PromptRow(scene, engine.ScreenLayout(anchor=engine.Anchor.BOTTOM_LEFT,
             inset_x=12, inset_y=8, height=9, reference_height=300, tint=Color(1., .9, .73), fit=(.93, .03)))
         self.prompt = self._prompt_row.label
         self.story_player.open(room_id, scene)
         self.rules.bind_world(self.room, scene)
-        self.rules.open(self.room, scene, player, arrival=arrival_id, colliders=self.colliders)
+        self.rules.open(self.room, scene, player, arrival=arrival_id, colliders=self.colliders,
+                        controller=self.controller)
         self.shooter.open(room_id, scene, collider, layers=self.path_layers)
         self.rules.bindings = dict(self._exploration_bindings)
-        self.rules.menu.toggle_buttons = self._pause_buttons
         if self.shooter.room is not None and self.shooter.weapon is not None:
             self.rules.bindings.pop("restart", None)
-            self.rules.bindings.update(fire=(MouseButton.LEFT, Key.F, GamepadButton.RIGHT_SHOULDER),
-                                       reload=(Key.R, GamepadButton.NORTH), pause=(Key.P, GamepadButton.START))
-            self.rules.menu.toggle_buttons = self.rules.bindings["pause"]
+            self.rules.bindings.update(fire=self.controls.action_buttons("fire"), reload=self.controls.action_buttons("reload"))
         if self.rules.active:
             for name, motion in self.lifts.items():
                 self.rules.sources.bind_platform(name, motion)
@@ -287,7 +291,6 @@ class Sideview:
         self._return_level = self.manager.level
         self._return_menu = self.rules.menu
         self.rules.menu = RulePauseMenu(self.rules.simulation, self.rules.audio)
-        self.rules.menu.toggle_buttons = (Key.P, GamepadButton.START)
         self.rules.menu.bind(battle.scene)
         battle.scene.on_update = self._battle_tick
         self.manager.switch_to(battle.level)
@@ -358,12 +361,22 @@ class Sideview:
     def _tick(self, seconds: float) -> None:
         if self.rules.menu.opened:
             return
-        if self.controls.pressed(Key.ESCAPE) and not self.story_player.blocked:
+        if self.controls.action_pressed("quit") and not self.story_player.blocked:
             engine.request_quit()
             return
         assert self.view is not None
         self.rules.begin(self.controls, self.scene, self.room,
-                         input_context="crossing" if self.crossing is not None else self.story_player.input_context)
+                         input_context="crossing" if self.crossing is not None else self.story_player.input_context,
+                         seconds=seconds)
+        if self.rules.restart_requested(self.controls):
+            self.rules.restart()
+            self.presentation.clear()
+            self.shooter.reset()
+            self.story_player = StoryPlayer(self.story, self.rules, self._dispatch, self._checkpoint)
+            self.manager.switch_to(self._open(self.initial, None))
+            return
+        if self.rules.present_run_result(self.scene):
+            return
         if self.crossing is not None:
             self._advance_crossing(seconds)
             return
@@ -375,32 +388,36 @@ class Sideview:
             self._prompt_row.text("")
             self.view.update(seconds)
             return
+        if self.rules.turn_input(self.controls, self.controller.position):
+            return
         for motion in self.lifts.values():
             motion.step(seconds)
         controls = self.controls
-        left = controls.held(Key.LEFT, Key.A, GamepadButton.DPAD_LEFT)
-        right = controls.held(Key.RIGHT, Key.D, GamepadButton.DPAD_RIGHT)
+        left = controls.action_held("move.left")
+        right = controls.action_held("move.right")
         horizontal = int(right) - int(left) if left or right else controls.left_stick.x
-        jump = (Key.SPACE, Key.UP, Key.W, GamepadButton.SOUTH)
         previous, grounded = self.controller.position, self.controller.grounded
-        self.controller.step(seconds, horizontal=horizontal, jump_pressed=self.can_jump and controls.pressed(*jump),
-                             jump_held=self.can_jump and controls.held(*jump))
+        self.controller.step(seconds, horizontal=horizontal, jump_pressed=self.can_jump and controls.action_pressed("jump"),
+                             jump_held=self.can_jump and controls.action_held("jump"),
+                             sprint=controls.action_held("sprint") and self.rules.allow_sprint(seconds),
+                             dodge_pressed=controls.action_pressed("dodge"))
         old_path = None
         if self.controller.position.y > self.room.height + 72:
             old_path = self.active_path
             self._set_path(self.spawn_path, self.room.spawn)
             self.view.update(seconds, snap=True)
-        if horizontal:
-            self.player.flip_x = horizontal < 0.
+        facing_x = self.controller.dodge_direction.x if self.controller.dodge_direction is not None else horizontal
+        if facing_x:
+            self.player.flip_x = facing_x < 0.
         self._animate_player()
         self.rules.animate(self.controller.velocity, grounded=self.controller.grounded,
                            landed=self.controller.grounded and not grounded, jumped=self.controller.jumped)
         self.view.update(seconds)
-        position = self.controller.position
         self.rules.observe(self.room, self.scene, self.controller, previous, PLAYER_SIZE * .5,
                            facing="left" if self.player.flip_x else "right", colliders=self.colliders,
-                           jumped=self.controller.jumped, relocated_from=old_path)
-        pressed = controls.pressed(Key.E, GamepadButton.WEST)
+                           jumped=self.controller.jumped, relocated_from=old_path, seconds=seconds)
+        position = self.controller.position
+        pressed = controls.action_pressed("interact")
         interaction = self.story_player.interaction_at(position)
         crossing = self._near_crossing() if interaction is None else None
         pickup = self.shooter.pickup_near(position, self.active_path) if interaction is None and crossing is None else None
@@ -417,14 +434,16 @@ class Sideview:
         if self.rules.notice:
             self._prompt_row.text(dialogue_text(self.rules.notice))
         elif label:
-            self._prompt_row.show(controls, (ControlPrompt(dialogue_text(label), Key.E, GamepadButton.WEST),))
+            prompt = ControlPrompt.from_bindings(dialogue_text(label), controls.action_buttons("interact"))
+            self._prompt_row.show(controls, (prompt,))
         else:
-            prompts = [ControlPrompt("Move", "Arrows", StickSource.LEFT)]
+            prompts = [ControlPrompt.from_bindings("Left", controls.action_buttons("move.left")),
+                       ControlPrompt.from_bindings("Right", controls.action_buttons("move.right"))]
             if self.can_jump:
-                prompts.append(ControlPrompt("Jump", Key.SPACE, GamepadButton.SOUTH))
+                prompts.append(ControlPrompt.from_bindings("Jump", controls.action_buttons("jump")))
             if self.shooter.weapon is not None and self.shooter.room is not None:
-                prompts.extend((ControlPrompt("Fire", "Click/F", GamepadButton.RIGHT_SHOULDER),
-                                ControlPrompt("Reload", Key.R, GamepadButton.NORTH)))
+                prompts.extend((ControlPrompt.from_bindings("Fire", controls.action_buttons("fire")),
+                                ControlPrompt.from_bindings("Reload", controls.action_buttons("reload"))))
             self._prompt_row.show(controls, prompts)
         if interaction:
             if self.rules.active:

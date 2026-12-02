@@ -6,7 +6,7 @@ import type { AnimationLocation } from "./animation";
 
 export interface RuleLocation {
   section: RuleSection;
-  clause: "Rule inspector" | "Trigger" | "Conditions" | "Actions";
+  clause: "Rule inspector" | "Trigger" | "Conditions" | "Actions" | "Alternate actions";
   statePurpose: "Variables" | "Starting state" | "Hooks";
   issuesOpen: boolean;
   selected: string;
@@ -39,9 +39,9 @@ export interface StudioLocation {
   artTab: ArtPurpose;
   drawer: "Browser" | "Inspector";
   homePurpose: "Open" | "New";
-  buildPurpose: "Rooms" | "Tiles" | "Objects" | "Assets" | "Scene" | "Scenery";
+  buildPurpose: "Rooms" | "Tiles" | "Objects" | "Assets" | "Scene" | "Scene settings" | "Scenery";
   animationPurpose: "Clips & Poses" | "Controller" | "Preview";
-  settingsPurpose: "Project" | "Movement" | "Camera" | "Campaign" | "Artwork";
+  settingsPurpose: "Project" | "Movement" | "Controls" | "Camera" | "Campaign" | "Artwork";
   playPurpose: "Run" | "Scenarios" | "Live Trace" | "Issues";
   tracePurpose: "Rules" | "Animation";
   resumeBatch: boolean;

@@ -2,25 +2,40 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 from hashlib import sha256
 import json
 import math
 import os
 from pathlib import Path
+from random import Random
 from typing import Any, cast
 import wave
 
 import engine
+from .advanced_mechanics import RoomFeatures
+from .coop_mechanics import RoomCoop
+from .geometry import Color
 from .input import Button, Controls, GamepadButton, Key
+from .interaction_mechanics import RoomProps
+from .mechanic_bindings import ACTIONS, RULE_INPUT_ALIASES, MechanicBindings, button_label
+from .object_mechanics import RoomObjects
+from .puzzle_mechanics import RoomPuzzles
 from .persistence import SaveSlots
 from .rule_debug import RuleDebugger
 from .rule_menu import RulePauseMenu
 from .rule_sources import RuleSources
+from .room_mechanics import RoomCombat
+from .route_mechanics import RoomRoutes
 from .rule_assets import load_rule_rooms
 from .rules import RuleRuntime, empty_rules
 from .starters import Course, Placement, RoomProgress, RoomSession, STORY_STARTERS
+from .turn_mechanics import RoomTurns
+from .world_mechanics import RoomWorld, WorldState
 from .world2d import Vec2
+from .assets import TextureData
+from .vector import VectorArtwork
 
 
 _BINDINGS: dict[str, tuple[Button, ...]] = {
@@ -56,8 +71,11 @@ class StarterRulePlay:
                  save_directory: Path | None = None, resume: bool = True,
                  on_action: Callable[[dict[str, Any]], None] | None = None) -> None:
         self.session, self.root, self.starter, self.audio = session, root.resolve(), starter, audio
+        self._mechanic_assets = engine.AssetDirectory(self.root)
+        self.graphics: dict[str, TextureData | VectorArtwork] = {}
         self.on_action = on_action
         config = json.loads((root / "game.json").read_bytes())
+        self.mechanic_bindings = MechanicBindings.read(config.get("mechanicBindings"), starter)
         rule_path = config.get("rules")
         self.active = rule_path is not None or os.environ.get("STUDIO_RULE_DEBUG") == "1"
         self.document = empty_rules()
@@ -74,6 +92,9 @@ class StarterRulePlay:
         self.simulation = engine.Simulation()
         self.menu = RulePauseMenu(self.simulation, self.audio)
         self._ended = False
+        self._result_scene: engine.Scene | None = None
+        self._hud_scene: engine.Scene | None = None
+        self._hud_labels: list[engine.Label] = []
         self._audio_ready = False
         self._queued_audio: dict[str, None] = {}
         self.debug = RuleDebugger.from_environment(self.simulation, lambda: self.runtime.snapshot())
@@ -90,6 +111,28 @@ class StarterRulePlay:
         self._object_paths: dict[str, str] = {}
         self._interaction_paths: dict[str, str] = {}
         self._animation: engine.AnimationController2D | None = None
+        self._mobility_body: engine.CharacterController2D | None = None
+        self._base_mobility = engine.MobilitySettings2D()
+        self._ability_flags: tuple[bool | None, bool | None] = (None, None)
+        self.combat: RoomCombat | None = None
+        self._combat_rooms: dict[str, dict[str, Any]] = {}
+        self._combat_controls: Controls | None = None
+        self._combat_checkpoint: tuple[str, Vec2] | None = None
+        self.props: RoomProps | None = None
+        self._saved_props: dict[str, Mapping[str, object]] = {}
+        self.room_objects: RoomObjects | None = None
+        self.room_features: RoomFeatures | None = None
+        self._saved_objects: dict[str, Mapping[str, object]] = {}
+        self._saved_features: dict[str, list[str]] = {}
+        self._room_rng = Random()
+        self.routes: RoomRoutes | None = None
+        self.puzzles: RoomPuzzles | None = None
+        self.turns: RoomTurns | None = None
+        self.room_world: RoomWorld | None = None
+        self.coop: RoomCoop | None = None
+        self.world_state = WorldState()
+        self._coop_joined = False
+        self._stage_progress: dict[str, dict[str, Any]] = {}
         self.room = ""
         self.notice = ""
         self._notice_until = 0
@@ -164,7 +207,26 @@ class StarterRulePlay:
             if self.runtime.room != room:
                 raise ValueError("Checkpoint progress and rules disagree on the current room")
             self.session.progress.update(restored)
+            combat = data.get("roomCombat")
+            if isinstance(combat, dict):
+                self._combat_rooms = {k: v for k, v in combat.items() if k in self.session.courses and isinstance(v, dict)}
+            prop_positions = data.get("roomProps")
+            if isinstance(prop_positions, dict):
+                self._saved_props = {k: v for k, v in prop_positions.items()
+                                     if k in self.session.courses and isinstance(v, dict)}
+            objects, features = data.get("roomObjects"), data.get("roomFeatures")
+            if isinstance(objects, dict):
+                self._saved_objects = {k: v for k, v in objects.items() if k in self.session.courses and isinstance(v, dict)}
+            if isinstance(features, dict):
+                self._saved_features = {k: [identity for identity in v if isinstance(identity, str)]
+                                        for k, v in features.items() if k in self.session.courses and isinstance(v, list)}
+            stages = data.get("stageProgress")
+            if isinstance(stages, dict):
+                self._stage_progress = {k: v for k, v in stages.items() if k in self.session.courses and isinstance(v, dict)}
+            self.world_state.restore(data.get("worldState"))
+            self._coop_joined = data.get("coopJoined") is True
             self.saved_start = (room, Vec2(cast(float, xy[0]), cast(float, xy[1])))
+            self._combat_checkpoint = self.saved_start
             self.saved_extra = extra
             self._loaded = self._restoring = True
         except FileNotFoundError:
@@ -174,6 +236,7 @@ class StarterRulePlay:
             self.emit("load.failed", slot="checkpoint", reason=str(error))
 
     def checkpoint(self, position: Vec2, *, extra: dict[str, Any] | None = None) -> None:
+        self._combat_checkpoint = (self.room, position)
         if self.slots is None:
             return
         progress: dict[str, Any] = {}
@@ -188,6 +251,31 @@ class StarterRulePlay:
         try:
             data: dict[str, Any] = {"room": self.room, "position": [position.x, position.y],
                                     "progress": progress, "rules": self.runtime.snapshot()}
+            if self.combat is not None:
+                self._combat_rooms[self.room] = self.combat.snapshot()
+            if self._combat_rooms:
+                data["roomCombat"] = self._combat_rooms
+            if self.props is not None:
+                self._saved_props[self.room] = self.props.snapshot()
+            if self._saved_props:
+                data["roomProps"] = self._saved_props
+            if self.room_objects is not None:
+                self._saved_objects[self.room] = self.room_objects.snapshot()
+            if self.room_features is not None:
+                self._saved_features[self.room] = self.room_features.snapshot()
+            if self._saved_objects:
+                data["roomObjects"] = self._saved_objects
+            if self._saved_features:
+                data["roomFeatures"] = self._saved_features
+            self._remember_stages()
+            if self._stage_progress:
+                data["stageProgress"] = self._stage_progress
+            if self.world_state.hours is not None:
+                data["worldState"] = self.world_state.snapshot()
+            if self.coop is not None:
+                self._coop_joined = self.coop.joined
+            if self._coop_joined:
+                data["coopJoined"] = True
             if extra is not None:
                 data["extra"] = extra
             self.slots.save("checkpoint", data)
@@ -197,6 +285,25 @@ class StarterRulePlay:
             self.emit("save.completed", slot="checkpoint")
 
     def restart(self) -> None:
+        if self.routes is not None:
+            self.routes.close()
+        self.routes = self.puzzles = self.turns = self.room_world = self.coop = None
+        self._stage_progress.clear()
+        self.world_state = WorldState()
+        self._coop_joined = False
+        self.combat = None
+        self._combat_rooms.clear()
+        self._combat_checkpoint = None
+        if self.props is not None:
+            self.props.close()
+            self.props = None
+        self._saved_props.clear()
+        if self.room_objects is not None:
+            self.room_objects.close()
+            self.room_objects = None
+        self.room_features = None
+        self._saved_objects.clear()
+        self._saved_features.clear()
         self.session.progress.clear()
         self.runtime.reset()
         self._loaded = self._restoring = False
@@ -207,6 +314,7 @@ class StarterRulePlay:
         self._sounds.clear()
         self._queued_audio.clear()
         self._ended = False
+        self._result_scene = None
         self.room = ""
         if self.slots:
             try:
@@ -221,6 +329,15 @@ class StarterRulePlay:
         if kind == "message.show":
             self.notice = str(action.get("value", ""))
             self._notice_until = self.runtime.tick + 140
+        elif kind in ("ability.enable", "ability.disable"):
+            self._apply_abilities()
+        elif self.combat is not None and kind in ("player.heal", "player.restore_stamina", "player.restore_shield", "player.effect"):
+            if kind == "player.effect":
+                self.combat.apply_effect(target)
+            else:
+                operation = {"player.heal": self.combat.heal, "player.restore_stamina": self.combat.restore_stamina,
+                             "player.restore_shield": self.combat.restore_shield}
+                operation[kind](action["value"])
         elif kind == "message.dismiss":
             self.notice = ""
         elif kind == "sound.play":
@@ -231,10 +348,19 @@ class StarterRulePlay:
                 self.audio.stop(channel=target)
             self._sounds.pop(target, None)
         elif kind in ("object.enable", "object.disable", "object.show", "object.hide"):
-            if target in self.sprites:
+            local = target.removeprefix(self.room + "/")
+            enabled = self.runtime.is_enabled(self.room, target)
+            managed = (self.room_objects is not None and target.startswith(self.room + "/")
+                       and self.room_objects.set_object_enabled(local, enabled))
+            if not managed and target in self.sprites:
                 self.sprites[target].visible = self.visible(target)
-            if target in self._colliders and self._world is not None:
-                self._world.set_enabled(self._colliders[target], self.runtime.is_enabled(self.room, target))
+            if not managed and target in self._colliders and self._world is not None and kind in ("object.enable", "object.disable"):
+                self._world.set_enabled(self._colliders[target], enabled)
+            if (self.room_features is not None and target.startswith(self.room + "/")
+                    and kind in ("object.enable", "object.disable")):
+                barrier = self.room_features.barriers.get(local)
+                if barrier is not None:
+                    self.room_features.body.world.set_enabled(barrier, enabled)
         elif kind == "clip.play" and target in self.sprites:
             self.sprites[target].play(str(action["value"]), restart=True)
         elif self.on_action and (step := presentation_step(action)) is not None:
@@ -275,6 +401,83 @@ class StarterRulePlay:
                 self._ended = True
             self.runtime.emit(event, room=self.room, source=source, data=data)
 
+    def _bind_mobility(self, body: engine.CharacterController2D | None) -> None:
+        if self._mobility_body is not body:
+            self._mobility_body = body
+            if body is not None:
+                self._base_mobility = body.mobility
+                self._ability_flags = (None, None)
+                self._apply_abilities()
+
+    def _apply_abilities(self) -> None:
+        body = self._mobility_body
+        if body is None:
+            return
+        overrides = self.runtime.state["abilities"]
+        flags = (overrides.get("sprint"), overrides.get("dodge"))
+        if flags == self._ability_flags:
+            return
+        self._ability_flags = flags
+        base = self._base_mobility
+        sprint, dodge = base.sprint_multiplier, base.dodge_speed
+        if "sprint" in overrides:
+            sprint = (sprint if sprint > 1 else 1.55) if overrides["sprint"] else 1.
+        if "dodge" in overrides:
+            dodge = (dodge or 380.) if overrides["dodge"] else 0.
+        if (sprint, dodge) != (body.mobility.sprint_multiplier, body.mobility.dodge_speed):
+            body.mobility = replace(base, sprint_multiplier=sprint, dodge_speed=dodge)
+
+    def restart_requested(self, controls: Controls) -> bool:
+        self.configure_controls(controls)
+        return self.active and (self.runtime.state["restartRequested"] or
+            bool(self.runtime.state["runResult"] and controls.action_pressed("restart")))
+
+    def _draw_rule_hud(self, scene: engine.Scene) -> None:
+        state = self.runtime.state
+        if scene is not self._hud_scene:
+            self._hud_scene = scene
+            self._hud_labels.clear()
+        lines: list[str] = []
+        for entry in state["hud"].values():
+            if entry["room"] and entry["room"] != self.room:
+                continue
+            target = entry["target"]
+            if entry["kind"] == "timer":
+                remaining = state["timers"].get(target, {}).get("remaining", 0)
+                value: object = f"{math.ceil(remaining / 64)}s"
+            else:
+                room_variables = state["roomVariables"].get(self.room, {})
+                value = room_variables.get(target, state["variables"].get(target, 0))
+            lines.append(f"{entry['label']} {value}")
+        while len(self._hud_labels) < len(lines):
+            row = len(self._hud_labels)
+            label = engine.Label("", layout=engine.ScreenLayout(
+                anchor=engine.Anchor.TOP_RIGHT, inset_x=10, inset_y=29 + row*11, height=8, reference_height=240))
+            scene.add(label)
+            self._hud_labels.append(label)
+        for index, label in enumerate(self._hud_labels):
+            label.layout.visible = index < len(lines)
+            if index < len(lines) and label.text != lines[index]:
+                label.text = lines[index]
+
+    def present_run_result(self, scene: engine.Scene) -> bool:
+        result = self.runtime.state["runResult"]
+        if not self.active or not result:
+            return False
+        self._ended = True
+        if scene is not self._result_scene:
+            self._result_scene = scene
+            scene.add(engine.FilledRect(layout=engine.ScreenLayout(
+                anchor=engine.Anchor.CENTER, width=222, height=61, reference_height=240,
+                tint=Color(.075, .11, .15))))
+            scene.add(engine.Label(result["message"] or ("Victory" if result["outcome"] == "won" else "Game over"),
+                layout=engine.ScreenLayout(anchor=engine.Anchor.CENTER, inset_y=-9, height=11,
+                                           reference_height=240, fit=(.78, 11 / 240))))
+            restart = " / ".join(button_label(button) for button in self.mechanic_bindings.buttons("restart"))
+            scene.add(engine.Label(f"{restart} to restart" if restart else "Restart is unbound", layout=engine.ScreenLayout(
+                anchor=engine.Anchor.CENTER, inset_y=14, height=6, reference_height=240)))
+        return True
+
     def enabled(self, obj: Placement) -> bool:
         return not self.active or self.runtime.is_enabled(self.room, obj.id)
 
@@ -313,28 +516,72 @@ class StarterRulePlay:
             self._animation_trace(record)
 
     def open(self, room: Course, scene: engine.Scene, actor: engine.Sprite | engine.CutoutRig, *, arrival: str = "",
-             colliders: dict[engine.Collider2D, str] | None = None) -> None:
+             colliders: dict[engine.Collider2D, str] | None = None,
+             controller: engine.CharacterController2D | None = None) -> None:
         previous = self.room
+        self._remember_stages()
+        if self.routes is not None:
+            self.routes.close()
+        if self.coop is not None:
+            self._coop_joined = self.coop.joined
+        self.routes = self.puzzles = self.turns = self.room_world = self.coop = None
+        self._bind_mobility(controller)
+        if self.props is not None:
+            self._saved_props[previous] = self.props.snapshot()
+            self.props.close()
+            self.props = None
+        if self.combat is not None:
+            self._combat_rooms[previous] = self.combat.snapshot()
+        if self.room_objects is not None:
+            self._saved_objects[previous] = self.room_objects.snapshot()
+            self.room_objects.close()
+            self.room_objects = None
+        if self.room_features is not None:
+            self._saved_features[previous] = self.room_features.snapshot()
+            self.room_features = None
         if previous and self.active:
             self.sources.objects({})
         self.room = room.id
+        self.graphics = {key: self._mechanic_assets.artwork(file) for key, file in room.graphics.items()}
+        self.combat = None
+        if room.combat is not None:
+            room.combat.validate_scene(scene, self.actor_id)
+            self.combat = RoomCombat(room.combat, scene, actor, self.actor_id, Vec2(room.width, room.height),
+                                     top_down=self.starter == "depot", emit=self._combat_event,
+                                     saved=self._combat_rooms.get(room.id), visible=lambda key: self.visible(key)
+                                     and (self.room_world is None or self.room_world.is_on_duty(key)),
+                                     enabled=lambda key: self.runtime.is_enabled(room.id, key)
+                                     and (self.room_world is None or self.room_world.is_on_duty(key)),
+                                     health_changed=self._combat_health,
+                                     inventory=lambda key: self.runtime.state["inventory"].get(key, 0),
+                                     suspicion_thresholds=self.runtime.thresholds("suspicion.crossed") if self.active else (),
+                                     graphics=self.graphics)
         self._animation = actor.animation_controller
         if self._animation and self.debug:
-            controller = self._animation
-            self._animation_trace({"id": "initial", "from": "", "to": controller.state, "clip": controller.clip,
-                                   "inputs": dict(controller.inputs), "events": [], "finished": False,
+            animation = self._animation
+            self._animation_trace({"id": "initial", "from": "", "to": animation.state, "clip": animation.clip,
+                                   "inputs": dict(animation.inputs), "events": [], "finished": False,
                                    "reason": "Entered room with the controller's initial state"})
         self._plates.clear()
         self.sprites.clear()
+        self._world = scene.collision2d
+        self._colliders = {f"{room.id}/{name}": c for c, name in (colliders or {}).items()}
+        if self._world is not None and self.active:
+            for key, collider in self._colliders.items():
+                self._world.set_enabled(collider, self.runtime.is_enabled(room.id, key))
+        if controller is not None and room.props:
+            self._attach_props(room, scene, controller, actor.layer)
+        if controller is not None:
+            spawns = [feature for feature in room.features if feature.kind == "spawn"]
+            if spawns and not (arrival or self._restoring) and controller.position == room.spawn:
+                spawn = self._room_rng.choices(spawns, [feature.options["weight"] for feature in spawns])[0]
+                controller.teleport(spawn.position + spawn.size * .5)
+            self._attach_advanced(room, scene, controller, actor.layer)
+            self._attach_stages(room, scene, controller, actor)
         if not self.active:
             return
         self.menu.bind(scene)
         self.sources = RuleSources(self.runtime)
-        self._world = scene.collision2d
-        self._colliders = {f"{room.id}/{name}": c for c, name in (colliders or {}).items()}
-        if self._world is not None:
-            for key, collider in self._colliders.items():
-                self._world.set_enabled(collider, self.runtime.is_enabled(room.id, key))
         self.sprites = {f"{room.id}/{e.name}": sprite for e in scene.entities if e.name and
                         isinstance(sprite := scene.get(e), (engine.Sprite, engine.CutoutRig))}
         self.sprites[f"{room.id}/{self.actor_id}"] = actor
@@ -363,10 +610,30 @@ class StarterRulePlay:
         self.sources.objects({})
         self.sources.objects({p.id: self.visible(p.id) for p in room.objects})
 
+    def configure_controls(self, controls: Controls) -> None:
+        controls.mechanic_bindings = self.mechanic_bindings
+
     def begin(self, controls: Controls, scene: engine.Scene, course: Course, *,
-              input_context: str = "gameplay") -> None:
+              input_context: str = "gameplay", seconds: float = 1 / 64) -> None:
+        self.configure_controls(controls)
+        if self.turns is not None and self.turns.open and input_context == "gameplay":
+            input_context = "tactics"
+        controls.separate_players = self.coop is not None
+        self._combat_controls = controls if input_context == "gameplay" else None
+        if self.props is not None:
+            self.props.begin(input_context == "gameplay" and controls.action_held("grab"))
+        if self.room_objects is not None:
+            self.room_objects.begin(self._combat_controls)
+        if self.puzzles is not None:
+            position = self.puzzles.body.position
+            station_has_priority = (self.room_world is not None and self.room_world.station_at(position) is not None
+                                    or self.room_features is not None and self.room_features.station_at(position) is not None)
+            self.puzzles.begin(None if station_has_priority else self._combat_controls, seconds)
+        if self.routes is not None:
+            self.routes.begin(seconds, self._combat_controls)
         if not self.active:
             return
+        self._apply_abilities()
         self.runtime.advance()
         gameplay = input_context == "gameplay"
         point = scene.camera2d.screen_to_world(controls.pointer, scene.viewport) if gameplay and controls.pointer else None
@@ -374,8 +641,15 @@ class StarterRulePlay:
         if point is not None:
             pointed = next((p.id for p in reversed(course.objects)
                             if self.in_scope(p.id) and self.contains(p, point, Vec2())), "")
-        self.sources.input(controls, self.bindings if gameplay else {}, context=input_context, pointer_target=pointed,
+        bindings = {}
+        if gameplay:
+            for name, fallback in self.bindings.items():
+                action = RULE_INPUT_ALIASES.get(name, name)
+                bindings[name] = controls.action_buttons(action) if action in ACTIONS else fallback
+        self.sources.input(controls, bindings, context=input_context, pointer_target=pointed,
                            spatial_inputs=gameplay)
+        if self.runtime.state["hud"] or self._hud_labels:
+            self._draw_rule_hud(scene)
         if self.notice and self.runtime.tick >= self._notice_until:
             previous = self.notice
             self.notice = ""
@@ -395,9 +669,77 @@ class StarterRulePlay:
         return (pos.x-half.x <= point.x <= pos.x+size.x+half.x and
                 pos.y-half.y <= point.y <= pos.y+size.y+half.y)
 
+    def _combat_event(self, event: str, source: str = "", **data: Any) -> None:
+        if self.active and self.runtime.event_available(event):
+            self.emit(event, source, **data)
+
+    def allow_sprint(self, seconds: float) -> bool:
+        return self.combat is None or self.combat.allow_sprint(seconds)
+
+    def turn_input(self, controls: Controls, position: Vec2) -> bool:
+        return self.turns is not None and self.turns.step(controls, position)
+
+    def _combat_health(self, target: str, before: float, after: float) -> None:
+        if self.active and self.runtime.event_available("health.crossed"):
+            self.sources.health(target, before, after)
+
     def observe(self, course: Course, scene: engine.Scene, body: engine.CharacterController2D,
                 previous: Vec2, half: Vec2, *, facing: str, colliders: dict[engine.Collider2D, str] | None = None,
-                jumped: bool = False, bounced: bool = False, relocated_from: str | None = None) -> None:
+                jumped: bool = False, bounced: bool = False, relocated_from: str | None = None,
+                seconds: float = 1 / 64) -> None:
+        if self._mobility_body is None:
+            self._bind_mobility(body)
+        if self.props is None and course.props:
+            actor = scene.get(body.collider.entity)
+            self._attach_props(course, scene, body, actor.layer if isinstance(actor, (engine.Sprite, engine.CutoutRig)) else 0)
+        if self.routes is None and course.routes is not None:
+            actor = scene.get(body.collider.entity)
+            layer = actor.layer if isinstance(actor, (engine.Sprite, engine.CutoutRig)) else 0
+            self._attach_routes(course, scene, body, layer)
+            if self.active and self.routes is not None:
+                for name, sprite in self.routes.sprites.items():
+                    identity = f"{course.id}/{name}"
+                    self.sprites[identity] = sprite
+                    self.sources.bind_sprite(identity, sprite)
+        if self.props is not None and self._combat_controls is not None:
+            self.props.finish(seconds)
+        if self.room_objects is not None:
+            self.room_objects.finish(seconds)
+        controls = self._combat_controls
+        if self.routes is not None:
+            self.routes.finish(seconds, controls)
+            self.routes.camera()
+        if self.puzzles is not None:
+            self.puzzles.finish()
+        if controls is not None:
+            world = self.room_world
+            if world is not None:
+                world.step(seconds, body.position, controls)
+            else:
+                self.world_state.elapsed += seconds
+                if self.world_state.hours is not None:
+                    self.world_state.hours += 24*seconds/self.world_state.day_seconds
+            if self.room_features is not None:
+                self.room_features.step(seconds, controls,
+                    allow_station=world is None or world.station_at(body.position) is None)
+        if controls is not None:
+            checkpoint = self._combat_checkpoint
+            spawn = checkpoint[1] if checkpoint and checkpoint[0] == course.id else course.spawn
+            if self.coop is not None:
+                first_down = self.combat is not None and self.combat.dead
+                wait, revived = self.coop.step(seconds, controls, first_down=first_down, first_safe=spawn,
+                    danger=lambda point: any(self.enabled(row) and self.in_scope(row.id)
+                                            and self.contains(row, point, half) for row in course.matching("hazard")))
+                if first_down and self.combat is not None:
+                    if wait:
+                        body.teleport(previous)
+                        self.combat.respawn = max(self.combat.respawn, seconds*2)
+                    elif revived is not None:
+                        self.combat.respawn = 0.
+                        spawn = revived
+                self.coop.frame_camera()
+            if self.combat is not None:
+                self.combat.step(seconds, controls, body, half, facing=facing, spawn=spawn, path=self.active_path)
         if not self.active:
             return
         self.sources.motion(self.actor_id, body, facing=facing, collider_ids=colliders,
@@ -405,6 +747,8 @@ class StarterRulePlay:
         position = body.position
         self.sources.spatial(self.actor_id, position, (course.width, course.height), self.tile_size)
         plates: set[str] = set()
+        partner_plates: set[str] = set()
+        partner = self.coop.position if self.coop is not None else None
         for obj in course.matching("zone", "switch", "plate", "door", "hazard"):
             eligible = self.in_scope(obj.id)
             was_eligible = self.in_scope(obj.id, path=relocated_from) if relocated_from is not None else eligible
@@ -418,8 +762,11 @@ class StarterRulePlay:
                                    32., eligible=eligible, previously_eligible=was_eligible)
             if eligible and obj.kind == "plate" and self.contains(obj, position, half):
                 plates.add(obj.id)
+            if eligible and obj.kind == "plate" and partner is not None and self.contains(obj, partner, half):
+                plates.add(obj.id)
+                partner_plates.add(obj.id)
         for added in sorted(plates - self._plates):
-            self.emit("plate.pressed", added, actor=self.actor_id)
+            self.emit("plate.pressed", added, actor="player-two" if added in partner_plates else self.actor_id)
         for removed in sorted(self._plates - plates):
             self.emit("plate.released", removed, actor=self.actor_id)
         self._plates = plates
@@ -427,6 +774,81 @@ class StarterRulePlay:
         w, h = scene.viewport.window_size
         self.sources.camera(self.actor_id, (camera.position.x, camera.position.y, w/camera.zoom, h/camera.zoom),
                             self.object_bounds)
+
+    def _attach_props(self, room: Course, scene: engine.Scene, body: engine.CharacterController2D, layer: int) -> None:
+        self.props = RoomProps(room.props, scene, body, Vec2(room.width, room.height), layer,
+                              emit=self._prop_event, saved=self._saved_props.get(room.id), graphics=self.graphics)
+        for crate in self.props.crates:
+            qualified = f"{room.id}/{crate.spec.id}"
+            self._colliders[qualified] = crate.body
+            self.sprites[qualified] = crate.art
+            if self.active:
+                body.world.set_enabled(crate.body, self.runtime.is_enabled(room.id, qualified))
+                crate.art.visible = self.visible(qualified)
+
+    def _prop_event(self, event: str, identity: str) -> None:
+        self.emit(event, identity, actor=self.actor_id)
+
+    def _attach_advanced(self, room: Course, scene: engine.Scene, body: engine.CharacterController2D, layer: int) -> None:
+        if room.room_objects is not None:
+            self.room_objects = RoomObjects(room.room_objects, scene, body, Vec2(room.width, room.height), layer,
+                emit=self._advanced_event, saved=self._saved_objects.get(room.id),
+                enabled=lambda key: self.runtime.is_enabled(room.id, key), visible=self.visible, graphics=self.graphics)
+            for identity, collider in self.room_objects.colliders.items():
+                self._colliders[f"{room.id}/{identity}"] = collider
+                if not self.runtime.is_enabled(room.id, identity):
+                    body.world.set_enabled(collider, False)
+        if any(row.kind != "spawn" for row in room.features):
+            self.room_features = RoomFeatures(room.features, scene, body, room.id, layer,
+                emit=self._advanced_event,
+                exchange=lambda costs, rewards, key: self.runtime.exchange_inventory(costs, rewards, room=room.id, source=key),
+                enabled=lambda key: self.runtime.is_enabled(room.id, key),
+                rng=self._room_rng, saved=self._saved_features.get(room.id), graphics=self.graphics)
+
+    def _advanced_event(self, event: str, identity: str, **data: Any) -> None:
+        self._combat_event(event, identity, actor=self.actor_id, **data)
+
+    def _remember_stages(self) -> None:
+        data = {name: runtime.snapshot() for name, runtime in
+                (("routes", self.routes), ("puzzles", self.puzzles), ("turns", self.turns)) if runtime is not None}
+        if data:
+            self._stage_progress[self.room] = data
+
+    def _restock_room_feature(self, identity: str) -> bool:
+        features = self.room_features
+        if features is None or not any(row.id == identity and row.kind in ("resource", "loot") for row in features.rows):
+            return False
+        features.completed.discard(identity)
+        return True
+
+    def _attach_routes(self, course: Course, scene: engine.Scene, body: engine.CharacterController2D, layer: int) -> None:
+        if course.routes is not None:
+            self.routes = RoomRoutes(course.routes, scene, body, layer, self._advanced_event,
+                top_down=self.starter == "depot", graphics=self.graphics,
+                enabled=lambda key: self.runtime.is_enabled(course.id, key) and self.in_scope(key),
+                saved=self._stage_progress.get(course.id, {}).get("routes"))
+
+    def _attach_stages(self, course: Course, scene: engine.Scene, body: engine.CharacterController2D,
+                       actor: engine.Sprite | engine.CutoutRig) -> None:
+        saved = self._stage_progress.get(course.id, {})
+        def enabled(key: str) -> bool:
+            return self.runtime.is_enabled(course.id, key) and self.in_scope(key)
+        if course.world is not None:
+            self.room_world = RoomWorld(course.world, scene, course.id, actor.layer, self.world_state,
+                emit=self._advanced_event, enabled=enabled,
+                exchange=lambda costs, rewards, key: self.runtime.exchange_inventory(costs, rewards, room=course.id, source=key),
+                quantity=lambda item: self.runtime.state["inventory"].get(item, 0), restock=self._restock_room_feature,
+                graphics=self.graphics)
+        self._attach_routes(course, scene, body, actor.layer)
+        if course.puzzles:
+            self.puzzles = RoomPuzzles(course.puzzles, scene, body, actor.layer, emit=self._advanced_event,
+                enabled=enabled, read_switch=lambda key: self.runtime.state["switches"].get(f"{course.id}/{key}", False),
+                saved=saved.get("puzzles"), graphics=self.graphics)
+        if course.turns is not None:
+            self.turns = RoomTurns(course.turns, scene, self._advanced_event, saved=saved.get("turns"), graphics=self.graphics)
+        if course.coop is not None:
+            self.coop = RoomCoop(course.coop, scene, body, actor, actor.layer, Vec2(course.width, course.height),
+                               self._advanced_event, joined=self._coop_joined, graphics=self.graphics)
 
     def bind_world(self, course: Course, scene: engine.Scene) -> None:
         self.tile_size = next((Vec2(n.tileset.tile_width, n.tileset.tile_height) for n in scene.objects
@@ -438,6 +860,10 @@ class StarterRulePlay:
                      self.contains(p, point, size*.5)), None)
 
     def interaction(self, course: Course, point: Vec2, size: Vec2, pressed: bool) -> Placement | None:
+        if (self.room_features is not None and self.room_features.station_at(point) is not None
+                or self.room_world is not None and self.room_world.station_at(point) is not None
+                or self.puzzles is not None and self.puzzles.interaction_used):
+            return None
         target = self.interaction_target(course, point, size)
         identity = target.id if target is not None else ""
         if self.active:
@@ -485,6 +911,8 @@ class StarterRulePlay:
         engine.request_quit()
 
     def run_frame(self, smoke: Callable[[float], None] | None = None, *, controls: Controls | None = None) -> Callable[[float], None]:
+        if controls is not None:
+            self.configure_controls(controls)
         if self.debug:
             from . import sdl
             def pump() -> bool:

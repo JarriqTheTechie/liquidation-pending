@@ -1,4 +1,5 @@
 import type { RuleDocument, Scenario, ScenarioResult } from "./ruleData";
+import type { RoomMechanics } from "./mechanics";
 export type XY = { x: number; y: number };
 export type Region = XY & { width: number; height: number };
 export type ArtProfile = "pixel-art" | "hand-painted" | "vector";
@@ -107,8 +108,10 @@ export interface Level {
     entities: Node2D[];
   };
   objects: Obj[];
+  mechanics?: RoomMechanics;
 }
 export interface Config {
+  mechanicBindings?: Record<string, import("./MechanicBindings").MechanicBindingOverride>;
   assetGeneration?: { model:string;effort:string;quality?:string };
   artProfile?: ArtProfile;
   rules?: string;

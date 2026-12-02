@@ -10,7 +10,7 @@ from .vector import VectorArtwork, parse_svg
 from .audio import Audio, AudioBus, SpatialVoice
 from .character import CharacterController
 from .character2d import (
-    CharacterController2D, CharacterMotion2D, PlatformerController2D, PlatformerSettings2D, PlatformMotion2D,
+    CharacterController2D, CharacterMotion2D, MobilitySettings2D, PlatformerController2D, PlatformerSettings2D, PlatformMotion2D,
     TopDownController2D, TopDownSettings2D,
 )
 from .collision import ColliderRegistration, TriggerEvent, TriggerVolume
@@ -46,7 +46,7 @@ from .tiles import Tile, TileLayer, TileSet
 
 __all__ = [
     "AnimationController2D", "preview_animation_transition", "validate_animation_controller",
-    "CharacterController2D", "CharacterMotion2D", "PlatformerController2D", "PlatformerSettings2D", "PlatformMotion2D",
+    "CharacterController2D", "CharacterMotion2D", "MobilitySettings2D", "PlatformerController2D", "PlatformerSettings2D", "PlatformMotion2D",
     "TopDownController2D", "TopDownSettings2D",
     "Box2D", "Camera2D", "Circle2D", "Collider2D", "CollisionWorld2D", "Hit2D", "Lighting2D", "PointLight2D", "SensorEvent2D",
     "Sprite", "SpriteClip", "SpriteFrame", "CutoutRig", "Tile", "TileLayer", "TileSet", "Transform2D", "Vec2", "VectorArtwork", "parse_svg",

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Icon, Mark } from "./Icon";
 import { fieldsFor, movementConfig } from "./movement";
+import { supportsRoomMotion } from "./MovementPanel";
 import { Art, artFieldCommands, artPurposeLabels, type ArtworkUse, type ArtPurpose } from "./Art";
 import type { AnimationUse } from "./AnimationDeletion";
 import { AnimationWorkspace } from "./AnimationWorkspace";
@@ -14,14 +15,23 @@ import { AssetGenerationProgress } from "./ArtGeneration";
 import { useStudioBack, initialRuleLocation, type StudioLocation } from "./studioNavigation";
 import {RigPanel,type AnimationPreview} from "./RigPanel";
 import {loadImage,rigChanges,type Rig,type ArtProfile} from "./data";
-import { MapCanvas } from "./MapCanvas";
-import { TilePanel, ObjectPanel, ClipsPanel, Settings, AddLayer, Num } from "./Inspectors";
+import { MapCanvas, VIEWPORT_ASSET_TYPE, type ViewportCamera, type ViewportLayers, type ViewportSelection, type ViewportTransform } from "./MapCanvas";
+import { isMechanicItem, mechanicTarget, objectLayer, sameViewportItem, viewportOverlays } from "./viewportItems";
+import { SceneProperties } from "./SceneProperties";
+import { SceneActionDialog } from "./SceneActionDialog";
+import { cloneMechanic, mechanicClonePosition, nativeMechanics, type NativeMechanic } from "./mechanics";
+import {MechanicGraphic,type MechanicArtAccess} from "./MechanicGraphic";
+import {assignPresetGraphics,graphicKey,graphicSlots,pruneRemovedGraphics,writeGraphic,type GraphicChoices} from "./mechanicGraphics";
+import {RoomMechanicsInspector} from "./RoomMechanicsInspector";
+import { TilePanel, ObjectPanel, ClipsPanel, Settings, AddLayer, DoorDestination, Num, Swatch } from "./Inspectors";
 import {
   clone,
   invoke,
   errorText,
   recoveryKey,
   uid,
+  objectKinds,
+  type XY,
   type Level,
   type Config,
   type Project,
@@ -40,6 +50,7 @@ import { RulesWorkspace, type RulesHandle } from "./RulesWorkspace";
 import { objectReferences, namesUsed, type Problem, type ScenarioResult } from "./ruleData";
 import { ProjectLibrary, StarterBrowser, StarterOptions, type BrowserProject, type StarterMode } from "./StarterBrowser";
 import { WorkflowShell, PurposeTabs, type Workflow } from "./WorkflowShell";
+import { MechanicBindings, type MechanicBindingCatalog, type MechanicBindingsAccess } from "./MechanicBindings";
 import {TaskDisclosure,revealAfterNavigation,revealControl} from "./TaskDisclosure";
 import {DraftChecks,type CheckRow} from "./DraftChecks";
 import { StoryRoom, roomDraft, storyEntities } from "./StoryRoom";
@@ -58,16 +69,19 @@ import "./authoring.css";
 import "./theme.css";
 import "./browser-experience.css";
 import "./story.css";
+import "./scene-workspace.css";
 
 type State = { doc: Level; config: Config; rigs?:Record<string,Rig>; controllers?:Controllers; story?:Story; storyPresets?:StoryPreset[] };
 type HistoryEntry = State | { transaction: string };
 type Modal = "new" | "level" | "layer" | null;
-const buildPurposes = ["Rooms","Scenery","Tiles","Objects","Assets"] as const;
-const storyBuildPurposes = ["Rooms","Scene","Scenery","Tiles","Objects","Assets"] as const;
+const buildPurposes = ["Scene","Rooms","Scenery","Tiles","Objects","Assets"] as const;
+const storyBuildPurposes = ["Scene","Rooms","Scene settings","Scenery","Tiles","Objects","Assets"] as const;
+const defaultViewportLayers:ViewportLayers = {art:true,logic:false,collision:false};
+type ScenePick = {item:ViewportSelection; name?:string};
 const playPurposes = ["Run","Scenarios","Live Trace","Issues"] as const;
 const animationPurposes = ["Clips & Poses","Controller","Preview"] as const;
-const settingsPurposes = ["Project","Movement","Camera","Campaign","Artwork"] as const;
-const rulePurposes = ["Event sheet","State","Event catalog","Templates"] as const;
+const settingsPurposes = ["Project","Movement","Controls","Camera","Campaign","Artwork"] as const;
+const rulePurposes = ["Event sheet","State","Event catalog","Templates","Mechanics"] as const;
 type Tab = StudioLocation["tab"];
 const starterBackdrops: Record<string, string> = {
   "kiln-yard": "kiln-terrace", platform: "harbor", waiting: "waiting-room",
@@ -108,7 +122,16 @@ function App() {
     setFieldRequest(null);
   },[fieldRequest]);
   const [homePurpose,setHomePurpose]=useState<StudioLocation["homePurpose"]>("Open");
-  const [buildPurpose,setBuildPurpose]=useState<StudioLocation["buildPurpose"]>("Rooms");
+  const [buildPurpose,setBuildPurpose]=useState<StudioLocation["buildPurpose"]>("Scene");
+  const [viewportPicks,setViewportPicks]=useState<Record<string,ScenePick|null>>({});
+  const [viewportCameras,setViewportCameras]=useState<Partial<Record<string,ViewportCamera>>>({});
+  const [viewportPreferences,setViewportPreferences]=useState<Record<string,ViewportLayers>>({});
+  const [viewportTransform,setViewportTransform]=useState<ViewportTransform>("move");
+  const [frameRequest,setFrameRequest]=useState(0);
+  const [scenePanel,setScenePanel]=useState<"tree"|"inspector"|"assets"|null>(null);
+  const [sceneAddOpen,setSceneAddOpen]=useState(false);
+  const [sceneEventsHost,setSceneEventsHost]=useState<HTMLDivElement|null>(null);
+  const [sceneHighlights,setSceneHighlights]=useState<string[]>([]);
   const [animationPurpose,setAnimationPurpose]=useState<StudioLocation["animationPurpose"]>("Preview");
   const [settingsPurpose,setSettingsPurpose]=useState<StudioLocation["settingsPurpose"]>("Project");
   const [playPurpose,setPlayPurpose]=useState<StudioLocation["playPurpose"]>("Run");
@@ -145,6 +168,8 @@ function App() {
     mode: "rename" | "delete";
   } | null>(null);
   const [artProfile,setArtProfile]=useState<ArtProfile>("pixel-art"),[animationPreview,setAnimationPreview]=useState<AnimationPreview|null>(null);
+  const [animationView, setAnimationView] = useState<"Artwork" | "In scene">("Artwork");
+  const [animationPreviewHost, setAnimationPreviewHost] = useState<HTMLDivElement | null>(null);
   const [preset, setPreset] = useState<Starter["id"]>("bellhop");
   const [starterMode, setStarterMode] = useState<StarterMode>("example");
   const [firstPlay, setFirstPlay] = useState<{target: string; label: string}>();
@@ -304,6 +329,8 @@ function App() {
       setRuleSelection(undefined);
       setRuleProblem(undefined);
       setRoomDeleteReview(null);
+      setScenePanel(null);
+      setSceneAddOpen(false);
       setEncounterRequest(undefined);
       setFighterRequest(undefined);
       setSequenceRequest(undefined);
@@ -341,7 +368,7 @@ function App() {
     setPreviewLift("");
     setSprite(-1);
     setHidden(new Set());
-    setBuildPurpose("Rooms");
+    setBuildPurpose("Scene");
     setStoryPlacement(null);
     setCrossingPreview("");
     setSceneSelection({crossing:"",target:"",pickup:""});
@@ -367,7 +394,9 @@ function App() {
   }
   function commit(s: State) {
     const prev = live.current;
-    if (!prev || JSON.stringify(prev) === JSON.stringify(s)) return;
+    if (!prev) return;
+    if(prev.doc!==s.doc) pruneRemovedGraphics(prev.doc,s.doc);
+    if (JSON.stringify(prev) === JSON.stringify(s)) return;
     undo.current.push(prev);
     if (undo.current.length > 80) undo.current.shift();
     redo.current = [];
@@ -387,6 +416,16 @@ function App() {
     const story=clone(previous.story);
     edit(story);
     commit({...previous,story});
+  }
+  function applyMechanic(preset: NativeMechanic, values: Record<string, unknown>,graphics:GraphicChoices) {
+    if (!live.current || openProjectPath.current!==project?.path) throw Error("The project changed.");
+    if(Object.values(graphics).some(file=>file&&!project?.assets.includes(file))) throw Error("Choose artwork from this project.");
+    const draft = clone(live.current);
+    preset.apply(draft, values);
+    assignPresetGraphics(live.current.doc,draft.doc,preset.id,graphics);
+    commit(draft);
+    if (viewportOverlays(draft.doc,undefined,{art:false,logic:true,collision:false}).length) revealViewportLayer("logic");
+    notify(preset.name + " applied.");
   }
   function editStoryRoom(edit: (draft:StoryRoomData) => void) {
     const previous=live.current;
@@ -443,14 +482,16 @@ function App() {
     const stationary = s.doc.objects.find((o) => o.kind === "lift" && !o.travelX && !o.travelY);
     if (stationary) throw Error("Set Travel X or Travel Y for lift “" + stationary.id + "” before saving.");
     const base:State = JSON.parse(saved.current);
-    await invoke("saveLevel", { level: s.doc.id, document: s.doc, config: s.config,
+    const result=await invoke<{previousRuleRevision:string;ruleRevision:string}>("saveLevel", { level: s.doc.id, document: s.doc, config: s.config,
       rigChanges:rigChanges(base.rigs,s.rigs), controllerChanges:controllerChanges(base.controllers,s.controllers),storyChanges:storyChanges(base,s) });
+    rulesView.current?.roomSaved(result.previousRuleRevision,result.ruleRevision);
     saved.current = JSON.stringify(s);
     if (live.current === s) localStorage.removeItem(recoveryKey(project.path, s.doc.id));
     setProject((p) =>
       p
         ? {
             ...p,
+            ruleRevision:result.ruleRevision,
             config: s.config, rigs:s.rigs, controllers:s.controllers, story:s.story, storyPresets:s.storyPresets,
             documents: { ...p.documents, [s.doc.id]: s.doc },
             name: s.config.title,
@@ -500,7 +541,7 @@ function App() {
   }
   async function switchLevel(id: string) {
     if (!project || !live.current || id === doc?.id) return;
-    if (dirty) await save();
+    if (dirty || rulesDirty) await save();
     const d = await invoke<Level>("readLevel", { level: id });
     init(
       { ...project, rigs:live.current.rigs, controllers:live.current.controllers, story:live.current.story, storyPresets:live.current.storyPresets,
@@ -509,7 +550,7 @@ function App() {
       live.current!.config,
       true,
     );
-    if (workspace==="level" && buildPurpose==="Scene") openBuild("Scene");
+    if (workspace==="level") openBuild(buildPurpose);
   }
   async function reviewRoomDelete() {
     const id = live.current?.doc.id;
@@ -668,6 +709,37 @@ function App() {
   function snapshot(p: Project) {
     setProject((prev) => (prev ? { ...prev, assetURLs: p.assetURLs, assets: p.assets } : p));
   }
+  const mechanicArt:MechanicArtAccess|undefined=project&&doc?{
+    project:{...project,config:config??project.config},room:doc.id,
+    refresh:next=>{if(openProjectPath.current===next.path) snapshot(next);},
+    busy:generating||textRunning,activity:value=>activity("art",value),
+  }:undefined;
+  const projectPath=project?.path;
+  const bindingStarter=config?.starter;
+  const [bindingCatalog,setBindingCatalog]=useState<{path:string; catalog:MechanicBindingCatalog}>();
+  useEffect(()=>{
+    if(!projectPath||!bindingStarter) return;
+    let current=true;
+    invoke<MechanicBindingCatalog>("mechanicBindingCatalog",{}).then(catalog=>{
+      if(current) setBindingCatalog({path:projectPath,catalog});
+    }).catch(error=>{if(current) setMessage(errorText(error));});
+    return ()=>{current=false;};
+  },[projectPath,bindingStarter]);
+  const mechanicInputs:MechanicBindingsAccess={
+    catalog:bindingCatalog?.path===projectPath?bindingCatalog?.catalog:undefined,
+    current:config?.mechanicBindings??{},
+    change:(id,value)=>{
+      const current=live.current;
+      if(!current) return;
+      const next={...current.config};
+      const overrides={...next.mechanicBindings};
+      if(value) overrides[id]=value;
+      else delete overrides[id];
+      if(Object.keys(overrides).length) next.mechanicBindings=overrides;
+      else delete next.mechanicBindings;
+      commit({...current,config:next});
+    },
+  };
   async function importArtwork() {
     if (!project) return;
     const p = await invoke<Project | null>("importAsset", { level: doc?.id });
@@ -697,12 +769,12 @@ function App() {
     insertSprite(asset, img.naturalWidth, img.naturalHeight);
     openScenery(n);
   }
-  function insertSprite(image: string, width: number, height: number) {
+  function insertSprite(image: string, width: number, height: number, position?:XY) {
     const scale=live.current?.config.artProfile==="hand-painted" ? 1/4 : 1;
     edit((d) => {
       const spawn = d.objects.find((o) => o.kind === "spawn");
       const transform =
-        d.world2d.transforms.push({ position: { x: (spawn?.x ?? 32) + 48, y: spawn?.y ?? 32 } }) - 1;
+        d.world2d.transforms.push({ position: position ?? { x: (spawn?.x ?? 32) + 48, y: spawn?.y ?? 32 } }) - 1;
       d.world2d.entities.push({
         kind: "sprite",
         name: uid(
@@ -780,16 +852,16 @@ function App() {
     snapshot(result);
     if (live.current?.doc.id === doc.id) setRoomBackground(result.imported[0]);
   }
-  function remove() {
-    const o = doc?.objects.find((o) => o.id === selected);
+  function remove(id=selected) {
+    const o = doc?.objects.find((o) => o.id === id);
     if (!o || o.kind === "spawn" || o.kind === "goal") return;
     if (project && doc && objectUses(doc.id, o.id).length) {
       setManageRef({ room: doc.id, id: o.id, newId: o.id, mode: "delete" });
       return;
     }
     edit((d) => {
-      d.objects = d.objects.filter((o) => o.id !== selected);
-    },state?.story?.rooms[doc!.id]?.depth?.objects?.[selected]?room=>renamePathMember(room,"objects",selected):undefined);
+      d.objects = d.objects.filter((o) => o.id !== id);
+    },state?.story?.rooms[doc!.id]?.depth?.objects?.[id]?room=>renamePathMember(room,"objects",id):undefined);
     setSelected("");
   }
   useEffect(() => {
@@ -819,17 +891,25 @@ function App() {
         return;
       }
       if (e.key==="Escape" && storyPlacement) {setStoryPlacement(null);return;}
+      if (e.key==="Escape" && !typing && !dismiss && !modal && !recovery && !showAuthor && !batch && project && !home) {
+        if (!sceneEditor) {openBuild("Scene");return;}
+        if(scenePanel) {setScenePanel(null);return;}
+      }
       if (typing || modal || recovery || showAuthor || batch || !["level","animation","settings","conversations","sequences","combat","playtest","art"].includes(workspace) || !state) return;
       if (e.ctrlKey || e.metaKey) {
+        if (sceneEditor && e.key.toLowerCase()==="d" && canDuplicateScene) {
+          e.preventDefault();duplicateSceneItem();return;
+        }
         if (["z", "y"].includes(e.key.toLowerCase())) {
           e.preventDefault();
-          void action("Updating history", () => step(e.key.toLowerCase() === "z" && !e.shiftKey));
+          void action("Updating history", () => (sceneEditor?sceneHistory:step)(e.key.toLowerCase() === "z" && !e.shiftKey));
         }
         return;
       }
       if (workspace !== "level" || (e.target instanceof Element && e.target.closest('[role="tablist"]'))) return;
       if (e.key === "Delete") {
-        remove();
+        if(sceneEditor) {if(selectedPlacement) remove(selectedPlacement.id);}
+        else remove();
         return;
       }
       const t: Record<string, Tool> = {
@@ -842,12 +922,13 @@ function App() {
         o: "place",
       };
       if (t[e.key]) chooseTool(t[e.key]);
-      if (selected && e.key.startsWith("Arrow")) {
+      const activeObject=sceneEditor ? selectedPlacement?.id : selected;
+      if (activeObject && e.key.startsWith("Arrow")) {
         e.preventDefault();
         const dx = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0,
           dy = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
         edit((d) => {
-          const o = d.objects.find((o) => o.id === selected);
+          const o = d.objects.find((o) => o.id === activeObject);
           if (o) {
             o.x += dx * (e.shiftKey ? 8 : 1);
             o.y += dy * (e.shiftKey ? 8 : 1);
@@ -861,6 +942,7 @@ function App() {
   function chooseTool(t: Tool) {
     setTool(t);
     if (t!=="pan") setDrawer("Inspector");
+    if (sceneEditor) return;
     if (t === "place" || t === "select") {setTab("Objects"); setBuildPurpose("Objects");}
     else if (t !== "pan") {setTab("Tiles"); setBuildPurpose("Tiles");}
   }
@@ -922,6 +1004,14 @@ function App() {
         const node = live.current.doc.world2d.entities[entity];
         if (node?.kind === "tile_layer") {openBuild("Tiles");setLayer(entity);}
         else if (node) {openClips(node.kind === "rig" ? "Rigs" : "Clips");setSprite(entity);}
+      });
+    } else if (use.kind === "mechanic" && use.room && use.id) {
+      const {room,id}=use;
+      void action("Opening mechanic artwork",async()=>{
+        if(id.startsWith("@")) {
+          if(live.current?.doc.id!==room) await switchLevel(room);
+          routeRule("Mechanics");
+        } else await showSceneTarget(room,id);
       });
     } else if (use.kind === "rig" && use.file) {
       const binding = Object.values({...project?.documents,[doc?.id ?? ""]:doc}).flatMap(room =>
@@ -1102,7 +1192,7 @@ function App() {
     setRoomInspector(purpose === "Rooms");
     setBuildPurpose(purpose);
     setDrawer("Inspector");
-    setTab(purpose==="Scene"?"Rooms":purpose==="Scenery"?"Clips":purpose);
+    setTab(purpose==="Scene"||purpose==="Scene settings"?"Rooms":purpose==="Scenery"?"Clips":purpose);
     setStoryPlacement(null);
     setCrossingPreview("");
     setTool(purpose==="Tiles"?"paint":purpose==="Assets"?"pan":"select");
@@ -1119,6 +1209,20 @@ function App() {
     setTab(target);
     setAnimationPurpose("Clips & Poses");
     setWorkspace("animation");
+  }
+  function openEntityAnimation(index: number) {
+    const node = live.current?.doc.world2d.entities[index];
+    if (node?.kind !== "sprite" && node?.kind !== "rig") return;
+    const rig = node.kind === "rig";
+    setSprite(index);
+    setAnimationView("Artwork");
+    setAnimationLocation({actor: node.name ?? "Actor " + (index + 1), section: lastControllerSection.current, clip: node.initial_clip});
+    openClips(rig ? "Rigs" : "Clips");
+    revealAfterNavigation(() => {
+      const inspector = document.querySelector('[aria-label="Animation inspector"]');
+      return inspector?.querySelector<HTMLElement>(rig ? '[aria-label="Rig clip"]' : ".clip-list button.on") ??
+        inspector?.querySelector<HTMLElement>(rig ? '[aria-label="Room rig"]' : '[aria-label="New clip name"]');
+    });
   }
   function rememberClip(clip:string,index:number){
     setSprite(index);setAnimationLocation(old=>({...old,clip,frame:undefined,actor:doc?.world2d.entities[index]?.name??"Actor "+(index+1)}));
@@ -1211,13 +1315,168 @@ function App() {
     notify("Object and references renamed.");
   }
   const clipEditor=workspace==="animation" && animationPurpose==="Clips & Poses";
+  const previewInScene = clipEditor && animationView === "In scene";
   const sceneryEditor = workspace === "level" && buildPurpose === "Scenery";
   const ruleTestVisible=workspace==="playtest" && (playPurpose==="Scenarios" || playPurpose==="Issues" || (playPurpose==="Live Trace" && tracePurpose==="Rules"));
   const animationTraceVisible=workspace==="playtest" && playPurpose==="Live Trace" && tracePurpose==="Animation";
-  const storyScene=workspace==="level" && buildPurpose==="Scene" && !!state?.story;
+  const sceneEditor=workspace==="level" && buildPurpose==="Scene";
+  const storyScene=workspace==="level" && buildPurpose==="Scene settings" && !!state?.story;
   const roomPanel = workspace === "level" && !storyScene && roomInspector;
   const backgroundNode = doc ? roomBackground(doc) : undefined;
   const background = backgroundNode?.texture;
+  const viewportKey=JSON.stringify([project?.path,doc?.id]);
+  const layerKey="studio.scene.layers:"+(project?.path??"");
+  const viewportLayers=viewportPreferences[layerKey]??defaultViewportLayers;
+  const roomPick=viewportPicks[viewportKey];
+  const picked=roomPick?.item;
+  const placedNode=picked?.kind==="entity" && doc ? (roomPick?.name
+    ? doc.world2d.entities.findIndex(node=>node.name===roomPick?.name) : picked.index) : -1;
+  const viewportPick:ViewportSelection|null=picked?.kind==="entity"
+    ? placedNode>=0 && doc?.world2d.entities[placedNode] ? {kind:"entity",index:placedNode} : null
+    : picked?.kind==="object" && !doc?.objects.some(object=>object.id===picked.id) ? null
+    : isMechanicItem(picked) && (!doc || !mechanicTarget(doc,picked)) ? null : picked??null;
+  const selectedPlacement=viewportPick?.kind==="object" ? doc?.objects.find(o=>o.id===viewportPick.id) : undefined;
+  const selectedVisual=viewportPick?.kind==="entity" ? doc?.world2d.entities[viewportPick.index] : undefined;
+  const selectedFeature=viewportPick?.kind==="feature" ? doc?.mechanics?.features?.find(row=>row.id===viewportPick.id) : undefined;
+  const selectedStage=viewportPick?.kind==="stage" ? doc?.mechanics?.stages?.find(row=>row.id===viewportPick.id) : undefined;
+  const eventSource=selectedPlacement??(selectedVisual?.name ? {id:selectedVisual.name,kind:selectedVisual.kind}:
+    viewportPick&&"id" in viewportPick ? {id:viewportPick.id,
+      kind:selectedStage?.kind??selectedFeature?.kind??(viewportPick.kind==="physical-object"?"room-object":viewportPick.kind)}:undefined);
+  const sceneHistory=(back:boolean)=>rulesView.current?.hasDraftHistory(back) ? rulesView.current.step(back) : step(back);
+  useEffect(()=>{
+    if(!project?.path) return;
+    try {
+      const stored=JSON.parse(localStorage.getItem(layerKey)??"null") as ViewportLayers|null;
+      if(stored && [stored.art,stored.logic,stored.collision].every(value=>typeof value==="boolean"))
+        setViewportPreferences(old=>({...old,[layerKey]:stored}));
+    } catch { /* Editor preferences are optional. */ }
+  },[layerKey,project?.path]);
+  useEffect(()=>{if(sceneEventsHost) setRulesMounted(true);},[sceneEventsHost]);
+
+  function changeViewportLayers(next:ViewportLayers) {
+    setViewportPreferences(old=>({...old,[layerKey]:next}));
+    try { localStorage.setItem(layerKey,JSON.stringify(next)); } catch { /* Editor preferences are optional. */ }
+  }
+  function revealViewportLayer(layer:keyof ViewportLayers) {
+    if(!viewportLayers[layer]) changeViewportLayers({...viewportLayers,[layer]:true});
+  }
+  function pickSceneItem(item:ViewportSelection|null, reveal=false) {
+    const level=live.current?.doc;
+    if(!level || !project) return;
+    const node=item?.kind==="entity"?level.world2d.entities[item.index]:undefined;
+    const object=item?.kind==="object"?level.objects.find(row=>row.id===item.id):undefined;
+    setViewportPicks(old=>({...old,[JSON.stringify([project.path,level.id])]:item?{item,name:node?.name}:null}));
+    if(item) setScenePanel("inspector");
+    else if(!reveal) setScenePanel(old=>old==="inspector"?null:old);
+    if(reveal && item) {
+      setDrawer("Inspector");
+      revealViewportLayer(node?"art":object?objectLayer(object):"logic");
+    }
+    setSelected(object?.id??"");
+    if(item?.kind==="entity") {
+      if(node?.kind==="tile_layer") {setLayer(item.index);setTile(1);}
+      else if(node) setSprite(item.index);
+    }
+  }
+  function placeInScene(objectKind:string) {
+    const blocking=["solid","oneway","hazard","lift"].includes(objectKind);
+    setKind(objectKind);setTool("place");revealViewportLayer(blocking?"collision":"logic");
+  }
+  function openSceneItemDetails(item:ViewportSelection) {
+    if(item.kind==="object") {setSelected(item.id);openBuild("Objects");return;}
+    if(item.kind==="entity") {
+      if(live.current?.doc.world2d.entities[item.index]?.kind==="tile_layer") {setLayer(item.index);openBuild("Tiles");}
+      else openScenery(item.index);
+      return;
+    }
+    openBuild("Scene settings");
+    if(item.kind==="crossing"||item.kind==="target"||item.kind==="pickup") selectSceneItem(item.kind,item.id);
+    const name=item.kind==="camera"?"Camera and shots":"id" in item?item.id:"";
+    revealAfterNavigation(()=>document.querySelector<HTMLElement>(
+      '.story-scene-inspector details[data-task-section="'+CSS.escape(name)+'"] > summary'));
+  }
+  async function showSceneTarget(roomId:string,id:string) {
+    if(roomId!==live.current?.doc.id) await switchLevel(roomId);
+    openBuild("Scene");
+    const level=live.current?.doc;
+    if(!level) return;
+    if(level.objects.some(object=>object.id===id)) {pickSceneItem({kind:"object",id},true);return;}
+    const index=level.world2d.entities.findIndex(node=>node.name===id);
+    if(index>=0) {pickSceneItem({kind:"entity",index},true);return;}
+    const marker=viewportOverlays(level,live.current?.story?.rooms[level.id],{art:true,logic:true,collision:true})
+      .find(({item})=>"id" in item && item.id===id);
+    if(marker) pickSceneItem(marker.item,true);
+  }
+  async function placeSceneAsset(file:string,position?:XY) {
+    const roomId=live.current?.doc.id;
+    const path=project?.path;
+    if(!roomId || !path || !project) return;
+    const index=live.current!.doc.world2d.entities.length;
+    const rig=live.current?.rigs?.[file];
+    if(rig) {
+      edit(level=>{
+        const spawn=level.objects.find(object=>object.kind==="spawn");
+        const transform=level.world2d.transforms.push({position:position??{x:(spawn?.x??32)+48,y:spawn?.y??32}})-1;
+        level.world2d.entities.push({kind:"rig",name:uid("rig",level.world2d.entities.map(node=>node.name??"")),
+          transform,rig:file,layer:2,initial_clip:Object.keys(rig.clips)[0]});
+      });
+    } else {
+      if(!project.assetURLs[file]) return;
+      const image=await loadImage(project.assetURLs[file]);
+      if(openProjectPath.current!==path || live.current?.doc.id!==roomId) return;
+      insertSprite(file,image.naturalWidth,image.naturalHeight,position);
+    }
+    pickSceneItem({kind:"entity",index},true);setTool("select");
+  }
+  function canDuplicateSceneItem(item:ViewportSelection|null) {
+    const level=live.current?.doc;
+    if (!level || !item) return false;
+    if (item.kind==="entity") {
+      const entity=level.world2d.entities[item.index];
+      return !!entity && !!level.world2d.transforms[entity.transform];
+    }
+    if (isMechanicItem(item)) return !!mechanicClonePosition(level,item);
+    return item.kind==="object" && level.objects.some(object=>object.id===item.id && !["spawn","goal"].includes(object.kind));
+  }
+  const canDuplicateScene=canDuplicateSceneItem(viewportPick);
+  function duplicateSceneItem(item:ViewportSelection|null=viewportPick) {
+    const level=live.current?.doc;
+    if(!level || !item || !canDuplicateSceneItem(item)) return;
+    const placement=item.kind==="object" ? level.objects.find(object=>object.id===item.id) : undefined;
+    const visual=item.kind==="entity" ? level.world2d.entities[item.index] : undefined;
+    const offset=(value:number,length:number)=>Math.max(0,Math.min(length-1,value+12));
+    const room=live.current?.story?.rooms[level.id];
+    const ids=sceneIds(level,room??{});
+    if(isMechanicItem(item)) {
+      const position=mechanicClonePosition(level,item);
+      if(!position) return;
+      let selection=item;
+      edit(draft=>{selection=cloneMechanic(draft,item,position,ids);});
+      pickSceneItem(selection,true);
+      setTool("select");
+      setViewportTransform("move");
+    } else if(placement) {
+      const object=clone(placement), member=room?.depth?.objects?.[object.id];
+      object.id=uid(object.id,ids);
+      object.x=offset(object.x,level.width-(object.width??0)+1);
+      object.y=offset(object.y,level.height-(object.height??0)+1);
+      edit(draft=>{draft.objects.push(object);}, member ? draft=>{
+        if(draft.depth) (draft.depth.objects??={})[object.id]=member;
+      }:undefined);
+      pickSceneItem({kind:"object",id:object.id},true);
+    } else if(visual) {
+      const entity=clone(visual);
+      const transform=clone(level.world2d.transforms[entity.transform]);
+      transform.position={x:(transform.position?.x??0)+12,y:(transform.position?.y??0)+12};
+      entity.name=uid(entity.name??entity.kind,ids);
+      delete entity.scene_index;
+      edit(draft=>{
+        entity.transform=draft.world2d.transforms.push(transform)-1;
+        draft.world2d.entities.push(entity);
+      });
+      pickSceneItem({kind:"entity",index:level.world2d.entities.length},true);
+    }
+  }
   function sceneryDeleteControl(index: number, label: string) {
     const node = doc?.world2d.entities[index];
     if (!doc || !node || !["sprite", "tile_layer", "rig"].includes(node.kind)) return null;
@@ -1242,7 +1501,7 @@ function App() {
         <ul>{uses.map(({label, editor, section, record}, i) => <li key={i}>
           {label === "Player artwork" ? label : <button onClick={() => {
             if (editor === "Scene") {
-              openBuild("Scene");
+              openBuild("Scene settings");
               if (section) revealAfterNavigation(() => document.querySelector<HTMLElement>(
                 '.story-scene-inspector details[data-task-section="' + CSS.escape(section) + '"] > summary',
               ));
@@ -1308,7 +1567,7 @@ function App() {
     workspace==="settings" ? "Settings · "+settingsPurpose :
     workspace==="conversations" ? "Conversations" : workspace==="sequences" ? "Sequences" : workspace==="combat" ? "Combat" :
     workspace==="playtest" ? (playPurpose==="Live Trace"?tracePurpose+" trace":playPurpose) :
-    workspace==="animation" ? (clipEditor?tab:animationLocation.section) :
+    workspace==="animation" ? (clipEditor?(tab==="Rigs"?"Cutout rigs":"Sprite clips"):animationLocation.section) :
     workspace==="art" ? artPurposeLabels[artTab] :
     workspace==="rules" ? (ruleLocation.section==="Event sheet" && ruleLocation.dependency?"Map and references":
       ruleLocation.section==="Event sheet" && ruleLocation.clause!=="Rule inspector"?ruleLocation.clause:ruleLocation.section) :
@@ -1343,7 +1602,7 @@ function App() {
           ? () => setBatch(false)
           : showAuthor
             ? () => setShowAuthor(false)
-            : null;
+            : sceneAddOpen ? () => setSceneAddOpen(false) : null;
   const backNav = useStudioBack(
     route,
     async (target) => {
@@ -1393,7 +1652,7 @@ function App() {
   const lastGameplay=useRef<"rules"|"settings"|"conversations"|"sequences"|"combat">("rules");
   if (workspace==="rules" || workspace==="settings" || storyGameplay) lastGameplay.current=workspace;
   function openWorkflow(next:Workflow) {
-    if (next==="Build") openBuild(buildPurpose);
+    if (next==="Build") openBuild("Scene");
     if (next==="Gameplay") {
       if(lastGameplay.current==="rules") routeRule(lastRulePurpose.current); else setWorkspace(lastGameplay.current);
     }
@@ -1526,10 +1785,17 @@ function App() {
     {label:"Source tag",selector:'[aria-label="Source tag"]',clause:"Trigger"},
     {label:"Firing policy",selector:'[aria-label="Firing policy"]'},
     {label:"Rule scope",selector:'[aria-label="Rule scope"]'},
-    {label:"Alternate actions",selector:'[data-task-section="Alternate actions"] > summary'},
+    {label:"Alternate actions",selector:'[data-event-row="else"]',clause:"Alternate actions"},
     {label:"Map and references",selector:'[aria-label="Referenced object"]'},
   ] satisfies {label:string;selector:string;clause?:typeof ruleLocation.clause}[];
   const commands=[
+    {id:"scene-frame",label:"Frame selection",group:"Scene",disabled:!sceneEditor||!viewportPick,run:()=>setFrameRequest(n=>n+1)},
+    {id:"scene-duplicate",label:"Duplicate selection",group:"Scene",disabled:!sceneEditor||!canDuplicateScene,run:duplicateSceneItem},
+    ...(["move","rotate","scale"] as const).map(transform=>({id:"scene-transform-"+transform,
+      label:transform==="scale"?"Scale selection":transform[0].toUpperCase()+transform.slice(1)+" selection",group:"Scene",
+      disabled:!sceneEditor,run:()=>{setTool("select");setViewportTransform(transform);}})),
+    ...(["art","logic","collision"] as const).map(layer=>({id:"scene-layer-"+layer,label:"Toggle "+layer+" layer",group:"Scene",
+      disabled:!sceneEditor,run:()=>changeViewportLayers({...viewportLayers,[layer]:!viewportLayers[layer]})})),
     {id:"new-rule",label:"New rule",group:"Gameplay · Rules",keywords:"create when event template",run:()=>{
       routeRule("Event catalog");
       revealAfterNavigation(()=>document.querySelector<HTMLElement>('.rules-workspace [aria-label="Find events"]'));
@@ -1538,10 +1804,14 @@ function App() {
       disabled:label!=="Map and references" && !(rulesView.current?.currentDraft()?.rules.rules??project?.rules?.rules)?.length,
       run:()=>openRuleControl(selector,clause??"Rule inspector",label==="Map and references")})),
     ...(config ? fieldsFor(config) : []).map(f=>({id:"movement-"+f.key,label:f.label,group:"Gameplay · Movement",run:()=>settingsField("Movement",f.label)})),
-    ...Object.entries(config?.settings??{}).filter(([k,v])=>k.startsWith("camera")&&typeof v==="number").map(([k])=>{
-      const label=k.replace(/([A-Z])/g," $1");
-      return {id:"camera-"+k,label,group:"Gameplay · Camera",run:()=>settingsField("Camera",label)};
-    }),
+    ...(config && supportsRoomMotion(config) ? ["Sprint speed multiplier", "Dodge speed (px/s)",
+      "Dodge duration (s)", "Dodge recovery (s)"] : []).map(label=>({id:"movement-"+label,label,
+      group:"Gameplay · Movement",run:()=>settingsField("Movement",label)})),
+    ...(config && supportsRoomMotion(config) ? ["Camera follow","Camera bounds","Camera view height (px)",
+      ...(config.settings.cameraFollowEnabled!==0?["Camera follow response"]:[])]
+      : Object.entries(config?.settings??{}).filter(([key,value])=>key.startsWith("camera")&&typeof value==="number")
+        .map(([key])=>key.replace(/([A-Z])/g," $1"))
+    ).map(label=>({id:"camera-"+label,label,group:"Gameplay · Camera",run:()=>settingsField("Camera",label)})),
     ...(["Game title","Movement preset","Starting room"] as const).map(label=>({id:"field-"+label,label,group:"Gameplay · Settings",keywords:label==="Starting room"?"Starting level":"",
       run:()=>settingsField(label==="Game title"?"Project":label==="Starting room"?"Campaign":"Movement",label)})),
     ...(["Collision","Name","Draw order"] as const).map(label=>({id:"tile-field-"+label,label:label==="Name"?"Tile layer name":label==="Collision"?"Tile collision":"Tile layer draw order",
@@ -1549,11 +1819,11 @@ function App() {
     {id:"tile-grid",label:"Toggle tile grid",group:"Build · Tiles",run:()=>{openBuild("Tiles");requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>('.classic-editor [title="Toggle tile grid"]')?.click());}},
     ...(["id","x","y","width","height"] as const).map(key=>({id:"object-field-"+key,label:"Object "+(key==="id"?"ID":key),group:"Build · Objects",keywords:"transform position size identity",
       disabled:!doc?.objects.some(o=>o[key]!=null),run:()=>objectField(key)})),
-    ...(state?.story?storyBuildPurposes:buildPurposes).map(p=>({id:"build-"+p,label:p,group:"Build",keywords:p==="Rooms"?"level map":p==="Scene"?"camera shots weather rain lighting parallax NPC inspections path crossing targets ammo pickups":"",run:()=>openBuild(p)})),
+    ...(state?.story?storyBuildPurposes:buildPurposes).map(p=>({id:"build-"+p,label:p,group:"Build",keywords:p==="Rooms"?"level map":p==="Scene settings"?"camera shots weather rain lighting parallax NPC inspections path crossing targets ammo pickups":"",run:()=>openBuild(p)})),
     ...(config?.starter==="sideview"||config?.starter==="sideview-action"?[{id:"scene-path-crossings",label:"Path crossings",group:"Build · Scene",keywords:"near far paths place crossing depth",
-      run:()=>{openBuild("Scene");revealAfterNavigation(()=>document.querySelector<HTMLElement>("#room-crossings button"));}}]:[]),
+      run:()=>{openBuild("Scene settings");revealAfterNavigation(()=>document.querySelector<HTMLElement>("#room-crossings button"));}}]:[]),
     ...(config?.starter==="sideview-action"?[{id:"scene-shooting",label:"Targets and pickups",group:"Build · Scene",keywords:"ammo range targets",
-      run:()=>{openBuild("Scene");revealAfterNavigation(()=>document.querySelector<HTMLElement>("#room-shooting button"));}}]:[]),
+      run:()=>{openBuild("Scene settings");revealAfterNavigation(()=>document.querySelector<HTMLElement>("#room-shooting button"));}}]:[]),
     ...(state?.story?[{id:"story-conversations",label:"Conversations",group:"Gameplay",keywords:"dialogue branches story",run:()=>setWorkspace("conversations")},
       {id:"story-sequences",label:"Sequences",group:"Gameplay",keywords:"story ordered cues",run:()=>setWorkspace("sequences")},
       {id:"story-combat",label:"Combat",group:"Gameplay",keywords:"fighter move arena encounter guard projectile",run:()=>setWorkspace("combat")}]:[]),
@@ -1592,23 +1862,186 @@ function App() {
   if (adventureProject?.adventure) return <AdventureWorkspace key={adventureProject.path} project={adventureProject}
     firstPlayLabel={firstPlay?.label} onFirstPlay={()=>setFirstPlay(undefined)}
     onHome={()=>{setAdventureProject(null);setWorkspace("home");refreshHome();}}/>;
+  const toolSheetOpen=!home && !!game && !sceneEditor;
+  const sceneSurface=game && project && doc && config && state ? <>
+        <div className="scene-workspace">
+          <div className="scene-tools" aria-label="Scene actions" role="toolbar">
+            <div className="scene-tool-group">
+              <button className="scene-room-button" title="Scene tree" aria-label="Show scene tree" aria-expanded={scenePanel==="tree"}
+                onClick={()=>setScenePanel(old=>old==="tree"?null:"tree")}><Icon name="layers" size={15}/><span>{doc.name}</span><Icon name="chev" size={11}/></button>
+              <button className="iconbtn" aria-label="Add" title="Add to scene" aria-haspopup="dialog" onClick={()=>setSceneAddOpen(true)}><Icon name="plus" size={16}/></button>
+            </div>
+            <div className="scene-tool-group">
+              <button className="iconbtn" aria-pressed={scenePanel==="assets"} aria-label="Assets" title="Asset library"
+                onClick={()=>setScenePanel(old=>old==="assets"?null:"assets")}><Icon name="asset" size={15}/></button>
+              <button className="iconbtn" aria-pressed={scenePanel==="inspector"} aria-label="Inspector" title="Inspector"
+                onClick={()=>setScenePanel(old=>old==="inspector"?null:"inspector")}><Icon name="settings" size={15}/></button>
+            </div>
+            <div className="scene-tool-group">
+              <button className="iconbtn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!undo.current.length&&!rulesView.current?.hasDraftHistory(true)}
+                onClick={()=>void action("Undoing change",()=>sceneHistory(true))}><Icon name="undo" size={15}/></button>
+              <button className="iconbtn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!redo.current.length&&!rulesView.current?.hasDraftHistory(false)}
+                onClick={()=>void action("Redoing change",()=>sceneHistory(false))}><Icon name="redo" size={15}/></button>
+              <button className="iconbtn" aria-label="Duplicate selection" title="Duplicate selection (Ctrl+D)" disabled={!canDuplicateScene}
+                onClick={()=>duplicateSceneItem()}><Icon name="copy" size={15}/></button>
+            </div>
+          </div>
+          <nav className="scene-tree scene-overlay-panel" aria-label="Scene tree" hidden={scenePanel!=="tree"}>
+            <div className="scene-pane-heading"><b>Scene tree</b><span className="grow"/>
+              <button className="iconbtn" aria-label="New room" title="New room" onClick={()=>openModal("level")}><Icon name="plus" size={14}/></button>
+              <button className="iconbtn" aria-label="Close scene tree" title="Close" onClick={()=>setScenePanel(null)}><Icon name="close" size={14}/></button>
+            </div>
+            {config.levels.map(level=><button key={level.id} className="scene-tree-row"
+              aria-current={level.id===doc.id&&!viewportPick?"true":undefined} onClick={()=>{
+                if(level.id===doc.id) {pickSceneItem(null,true);setScenePanel("inspector");}
+                else void action("Opening room",()=>switchLevel(level.id));
+              }}><Icon name="map" size={14}/><span>{level.id===doc.id?doc.name:project.documents?.[level.id]?.name??level.id}</span></button>)}
+            <TaskDisclosure scope="scene.tree" name="Artwork" defaultOpen>
+              {doc.world2d.entities.map((node,index)=>["sprite","rig","tile_layer"].includes(node.kind)&&
+                <button key={node.name??index} className="scene-tree-row" aria-current={viewportPick?.kind==="entity"&&viewportPick.index===index?"true":undefined}
+                  onClick={()=>{pickSceneItem({kind:"entity",index},true);setTool("select");}}>
+                  <Icon name={node.kind==="tile_layer"?"layers":"asset"} size={13}/><span>{node.name??node.kind}</span></button>)}
+            </TaskDisclosure>
+            <TaskDisclosure scope="scene.tree" name="Gameplay objects" defaultOpen>
+              {doc.objects.map(object=><button key={object.id} className="scene-tree-row" aria-current={selectedPlacement?.id===object.id?"true":undefined}
+                onClick={()=>{pickSceneItem({kind:"object",id:object.id},true);setTool("select");}}>
+                <span className={"obj-dot "+object.kind}/><span>{object.id}</span></button>)}
+              {viewportOverlays(doc,state.story?.rooms[doc.id],{art:false,logic:true,collision:false})
+                .filter(({item})=>item.kind!=="object"&&item.kind!=="entity")
+                .filter(({item},i,rows)=>rows.findIndex(row=>sameViewportItem(row.item,item))===i)
+                .map(({item,label})=><button key={JSON.stringify(item)} className="scene-tree-row" aria-current={sameViewportItem(viewportPick,item)?"true":undefined}
+                  onClick={()=>{pickSceneItem(item,true);setTool("select");}}><Icon name="rules" size={13}/><span>{label}</span></button>)}
+            </TaskDisclosure>
+          </nav>
+          <section aria-label="Scene viewport" className="scene-viewport">
+            <MapCanvas key={viewportKey} doc={doc} project={{...project,config,rigs:state.rigs}} build
+              layer={layer} tile={tile} tool={tool} kind={kind} hidden={hidden} selected={selectedPlacement?.id??""}
+              tools={selectedVisual?.kind==="tile_layer"?["select","paint","erase","fill","rectangle","pan"]:["select","pan"]}
+              lockSpriteAspect={sceneryAspect} animationPreview={animationPreview} previewLift={selectedPlacement?.id===previewLift?previewLift:""}
+              storyRoom={state.story?.rooms[doc.id]} sceneIds={state.story?sceneIds(doc,state.story.rooms[doc.id]??{}):undefined}
+              onSelect={()=>{}} onTool={chooseTool} message={notify}
+              onCommit={document=>{const current=live.current;if(current?.doc.id===document.id)commit({...current,doc:document});}}
+              scene={{layers:viewportLayers,selection:viewportPick,onSelect:pickSceneItem,camera:viewportCameras[viewportKey],
+                canDuplicate:canDuplicateSceneItem,onDuplicate:duplicateSceneItem,
+                onCameraChange:camera=>setViewportCameras(old=>({...old,[viewportKey]:camera})),frameRequest,
+                transform:viewportTransform,onTransform:value=>{setTool("select");setViewportTransform(value);},
+                onLayersChange:changeViewportLayers,highlights:sceneHighlights,
+                onDropAsset:(file,position)=>void action("Placing artwork",()=>placeSceneAsset(file,position))}}/>
+            {scenePanel==="assets" && <section className="scene-assets scene-overlay-panel" aria-label="Asset drawer">
+              <div className="scene-assets-head"><Icon name="search" size={15}/><input type="search" aria-label="Search assets" placeholder="Find artwork" value={search} onChange={event=>setSearch(event.target.value)}/>
+                <button className="iconbtn" aria-label="Import artwork" title="Import artwork" onClick={()=>void action("Importing artwork",importArtwork)}><Icon name="upload" size={15}/></button>
+                <button className="iconbtn" aria-label="Use as background" title="Use selected artwork as background" disabled={!asset||!project.assetURLs[asset]} onClick={()=>setRoomBackground(asset)}><Icon name="paintbox" size={15}/></button>
+                <button className="iconbtn" aria-label="Close asset library" title="Close" onClick={()=>setScenePanel(null)}><Icon name="close" size={15}/></button>
+              </div>
+              <div className="scene-asset-list">
+                {[...project.assets,...Object.keys(state.rigs??{})].filter(file=>file.toLowerCase().includes(search.toLowerCase())).map(file=><button
+                  key={file} title={file} className={asset===file?"selected":""} draggable
+                  onDragStart={event=>{event.dataTransfer.setData(VIEWPORT_ASSET_TYPE,file);event.dataTransfer.effectAllowed="copy";}}
+                  onClick={()=>setAsset(file)} onDoubleClick={()=>void action("Placing artwork",()=>placeSceneAsset(file))}>
+                  {project.assetURLs[file]?<img src={project.assetURLs[file]} alt="" draggable={false}/>:<Icon name="film" size={20}/>}
+                  <span>{file.split("/").pop()}</span>
+                </button>)}
+              </div>
+            </section>}
+          </section>
+          <aside className="scene-inspector scene-overlay-panel" aria-label="Scene inspector" hidden={scenePanel!=="inspector"}>
+            <div className="scene-pane-heading"><b>Inspector</b><span className="grow"/>
+              <button className="iconbtn" aria-label="Close scene inspector" title="Close" onClick={()=>setScenePanel(null)}><Icon name="close" size={14}/></button>
+            </div>
+            <div className="scene-inspector-body" key={JSON.stringify([viewportKey,viewportPick])}>
+              {isMechanicItem(viewportPick)
+                ? <RoomMechanicsInspector doc={doc} edit={edit} selection={viewportPick} art={mechanicArt}/>
+                : <SceneProperties doc={doc} storyRoom={state.story?.rooms[doc.id]} selection={viewportPick} project={{...project,config,rigs:state.rigs}}
+                edit={edit} editStory={editStoryRoom} openDetails={openSceneItemDetails}
+                openArtwork={index=>{const texture=doc.world2d.entities[index]?.texture;if(texture) artwork(texture,"sprite sheet");}}
+                openAnimation={openEntityAnimation}/>}
+              {selectedPlacement?.kind==="checkpoint" && mechanicArt && graphicSlots("checkpoint").map(slot=>{
+                const key=graphicKey(slot,selectedPlacement.id)!;
+                return <MechanicGraphic key={key} access={mechanicArt} slot={slot} name="Checkpoint"
+                  value={doc.mechanics?.graphics?.[key]??""} footprint={selectedPlacement}
+                  builtIn={{kind:"checkpoint",values:{...selectedPlacement}}}
+                  choose={file=>edit(draft=>writeGraphic(draft,key,file))}/>;
+              })}
+              {selectedPlacement?.kind==="door" && <TaskDisclosure scope="scene.inspector.door" name="Destination" defaultOpen>
+                <DoorDestination doc={doc} id={selectedPlacement.id} edit={edit} project={{...project,config}}/>
+              </TaskDisclosure>}
+              {selectedVisual?.kind==="tile_layer" && selectedVisual.tileset && <TaskDisclosure scope="scene.inspector.tile" name="Tile palette" defaultOpen>
+                <div className="scene-palette">{selectedVisual.tileset.tiles.map((slot,i)=><button type="button" key={i}
+                  aria-label={"Paint with tile "+(i+1)} aria-pressed={tile===i+1&&tool==="paint"} title={"Paint with tile "+(i+1)}
+                  onClick={()=>{setLayer(placedNode);setTile(i+1);setTool("paint");}}>
+                    <Swatch src={project.assetURLs[selectedVisual.tileset!.texture]} r={slot.region} px={24}/>
+                  </button>)}</div>
+              </TaskDisclosure>}
+              {!viewportPick && <>
+                <RoomMechanicsInspector doc={doc} edit={edit}/>
+                <TaskDisclosure scope="scene.inspector.room" name="Background" summary={background?.split("/").pop()}>{backgroundFields}</TaskDisclosure>
+                {state.story && <button onClick={()=>openBuild("Scene settings")}>Scene settings</button>}
+                <button onClick={()=>openBuild("Rooms")}>Room tools</button>
+              </>}
+              {(!viewportPick || eventSource) && <TaskDisclosure scope={"scene.inspector."+(eventSource?.kind??"room")} name="Events" defaultOpen={eventSource?.kind==="zone"}>
+                <div ref={scenePanel==="inspector"?setSceneEventsHost:undefined}/>
+              </TaskDisclosure>}
+              <TaskDisclosure scope={"scene.inspector."+(eventSource?.kind??"room")} name="Script hooks">
+                <button onClick={()=>{routeRule("State");setRuleLocation(old=>({...old,statePurpose:"Hooks"}));}}>Open registered hooks</button>
+              </TaskDisclosure>
+              {viewportPick && <TaskDisclosure scope={"scene.inspector."+(selectedVisual?.kind??selectedPlacement?.kind??viewportPick.kind)} name="Collision">
+                <label className="field">Show collision shapes<input type="checkbox" checked={viewportLayers.collision}
+                  onChange={event=>changeViewportLayers({...viewportLayers,collision:event.target.checked})}/></label>
+              </TaskDisclosure>}
+              {selectedVisual && sceneryDeleteControl(placedNode,selectedVisual.kind==="tile_layer"?"Delete tile layer":selectedVisual.kind==="rig"?"Delete rig placement":"Delete sprite")}
+              {selectedPlacement&&!["spawn","goal"].includes(selectedPlacement.kind)&&<button onClick={()=>remove(selectedPlacement.id)}>Delete object</button>}
+            </div>
+          </aside>
+          {sceneAddOpen && <SceneActionDialog dismiss={()=>setSceneAddOpen(false)} actions={[
+            {label:"Mechanics",group:"Logic",icon:"rules",run:()=>routeRule("Mechanics")},
+            {label:"Artwork or rig",group:"Artwork",icon:"asset",run:()=>{setScenePanel("assets");revealViewportLayer("art");}},
+            {label:"Import background",group:"Artwork",icon:"upload",run:()=>void action("Importing background",importRoomBackground)},
+            {label:"Generate background",group:"Artwork",icon:"sparks",run:()=>generatePlacedArtwork({kind:"background",room:doc.id})},
+            {label:"Tile layer",group:"Artwork",icon:"layers",run:()=>setModal("layer")},
+            ...(project.definition?.kinds??objectKinds(config)).map(k=>({label:k==="zone"?"Trigger zone":k[0].toUpperCase()+k.slice(1),
+              group:"Gameplay",icon:k==="zone"?"rules":"place",run:()=>{setScenePanel(null);placeInScene(k);}})),
+          ]}/>}
+        </div>
+      </> : null;
   return (
-    <main className="app" data-art-profile={config?.artProfile??"pixel-art"}>
+    <main className="app studio-redesign" data-art-profile={config?.artProfile??"pixel-art"}>
       {dismiss && backButton}
       {home || !game ? <header className="appbar">
         {!dismiss && backButton}
-        <span className="brand"><Mark/><span>Liquidation <b>Studio</b></span></span>
+        <span className="brand"><Mark/><span>Liquidation Studio</span></span>
         <span className="grow"/>
-        <button className="appearance-launch" onClick={controllers} aria-haspopup="dialog">Controllers</button>
-        <button className="appearance-launch" onClick={appearance} aria-haspopup="dialog">Appearance</button><WindowMenu/>
+        <button className="iconbtn appearance-launch" aria-label="Controllers" title="Controllers" onClick={controllers} aria-haspopup="dialog"><Icon name="controls" size={15}/></button>
+        <button className="iconbtn appearance-launch" aria-label="Appearance" title="Appearance" onClick={appearance} aria-haspopup="dialog"><Icon name="settings" size={15}/></button><WindowMenu/>
       </header> : <WorkflowShell workflow={workflow} projectName={config!.title} onWorkflow={openWorkflow}
+        sceneActive={sceneEditor} sceneTools={[
+          {id:"scene-mechanics",label:"Mechanics",run:()=>routeRule("Mechanics")},
+          {id:"scene-rules",label:"Rules",run:()=>routeRule("Event sheet")},
+          {id:"scene-art",label:"Art",run:()=>openWorkflow("Art")},
+          {id:"scene-animation",label:"Animation",run:()=>openWorkflow("Animation")},
+          {id:"scene-room-tools",label:"Room tools",run:()=>openBuild("Rooms")},
+          {id:"scene-gameplay-tools",label:"Gameplay tools",run:()=>openWorkflow("Gameplay")},
+          {id:"scene-playtest-tools",label:"Playtest tools",run:()=>openWorkflow("Playtest")},
+        ]}
         onProjects={()=>navigate("home")} back={{label:dismiss?"":backNav.label,run:()=>void backNav.back()}}
         onSave={()=>void action("Saving",save)} dirty={dirty||rulesDirty} playing={playing} onPlay={togglePlay}
         firstPlayLabel={firstPlay?.target === playTarget ? firstPlay.label : undefined}
         playTarget={playLabel} playDescription={playTargetName}
         locked={!!busy || !!dismiss || !!recovery} projectActions={projectActions} commands={commands}/>}
+      <div className="studio-chassis">
+        {!home && game && <section className="studio-editor-stage" aria-label="Editor" inert={toolSheetOpen} aria-hidden={toolSheetOpen||undefined}>
+          {sceneSurface}
+        </section>}
+        {toolSheetOpen && <button type="button" className="studio-tool-scrim" aria-label="Return to scene" tabIndex={-1}
+          onClick={()=>openBuild("Scene")}/>}
+        <section className={home?"studio-home-surface":"studio-tool-sheet"} hidden={!home&&!toolSheetOpen}
+          aria-label={home?"Projects":routeLabel}>
+          {toolSheetOpen&&<div className="studio-tool-heading"><b>{routeLabel}</b><span className="grow"/>
+            <button type="button" className="iconbtn" aria-label="Close tool" title="Close tool (Esc)" onClick={()=>openBuild("Scene")}>
+              <Icon name="close" size={15}/>
+            </button>
+          </div>}
       {!home && game && <div className="classic-purpose-bar">
-        {workflow==="Build" && <PurposeTabs label="Build purposes" items={state?.story?storyBuildPurposes:buildPurposes} value={buildPurpose} onChange={openBuild}/>}
+        {workflow==="Build" && !sceneEditor && <PurposeTabs label="Build purposes" items={state?.story?storyBuildPurposes:buildPurposes} value={buildPurpose} onChange={openBuild}/>}
         {workflow==="Gameplay" && <PurposeTabs label="Gameplay purposes" items={state?.story?["Rules","Conversations","Sequences","Combat","Settings"] as const:["Rules","Settings"] as const}
           value={workspace==="settings"?"Settings":workspace==="conversations"?"Conversations":workspace==="sequences"?"Sequences":workspace==="combat"?"Combat":"Rules"}
           onChange={v=>v==="Rules"?routeRule(lastRulePurpose.current):setWorkspace(v==="Conversations"?"conversations":v==="Sequences"?"sequences":v==="Combat"?"combat":"settings")}/>}
@@ -1694,7 +2127,8 @@ function App() {
           <button className="iconbtn" aria-label="Redo settings" disabled={!redo.current.length} onClick={()=>action("Redoing change",()=>step(false))}><Icon name="redo"/></button>
         </div>
           {settingsPurpose==="Movement" && <button onClick={()=>ask("movement",config.movementPreset)}><Icon name="sparks" size={14}/>Revise movement</button>}
-          <Settings config={config} change={c=>commit({...state,config:c})} project={project} notify={notify} purpose={settingsPurpose}/>
+          {settingsPurpose==="Controls" ? <MechanicBindings bindings={mechanicInputs}/> :
+            <Settings config={config} change={c=>commit({...state,config:c})} project={project} notify={notify} purpose={settingsPurpose}/>}
         </section></>}
       {(clipEditor || sceneryEditor || (workspace==="level" && (tab==="Tiles" || tab==="Objects" || (roomPanel && tab==="Rooms")))) && <div className="classic-drawer-switch">
         <PurposeTabs label="Editor panels" items={["Browser","Inspector"] as const} value={drawer} onChange={setDrawer}/>
@@ -1721,12 +2155,12 @@ function App() {
             /> : <ProjectLibrary key={recent?.[0]?.path ?? "first-project"} recent={recent} showcases={showcases}
               starter={starters.find(item=>item.id==="bellhop")} create={() => openModal("new", "bellhop")}
               open={path => {
-                if (project?.path === path) openBuild(buildPurpose);
+                if (project?.path === path) openBuild("Scene");
                 else changeProject(() => open(path));
               }} />}
           </div>
         </div>
-      ) : game && project && doc && config && state ? (
+      ) : !sceneEditor && game && project && doc && config && state ? (
         workspace!=="level" && !clipEditor ? null : (
           <>
             <div className="document-bar">
@@ -1762,7 +2196,7 @@ function App() {
                 <Icon name="redo" />
               </button>
             </div>
-            <div data-drawer={drawer} className={"editor classic-editor "+(storyScene?"rooms story-scene":tab==="Rooms"?"rooms":tab==="Assets"?"assets":"editing")+(roomPanel?" room-inspecting":"")}>
+            <div data-drawer={drawer} className={"editor classic-editor "+(storyScene?"rooms story-scene":tab==="Rooms"?"rooms":tab==="Assets"?"assets":"editing")+(roomPanel?" room-inspecting":"")+(clipEditor?" animation-clip-editor":"")}>
               <aside className="left">
                 {tab==="Rooms" && <>
                 <div className="section-head">
@@ -1859,8 +2293,16 @@ function App() {
                 </div>
                 </>}
               </aside>
-              <div className="center">
-                {tab!=="Assets" && <MapCanvas
+              <div className="center" role={clipEditor?"region":undefined} aria-label={clipEditor?"Animation preview":undefined}>
+                {clipEditor && <>
+                  <div className="animation-stage-toolbar">
+                    <PurposeTabs label="Preview view" items={["Artwork", "In scene"] as const} value={animationView} onChange={setAnimationView}/>
+                  </div>
+                  <div className="animation-stage-host" ref={setAnimationPreviewHost} hidden={previewInScene}>
+                    <p className="animation-stage-empty">Select artwork to preview it.</p>
+                  </div>
+                </>}
+                {tab!=="Assets" && (!clipEditor || previewInScene) && <MapCanvas
                   doc={doc}
                   build={!clipEditor}
                   project={{ ...project, config,rigs:state.rigs }}
@@ -1974,7 +2416,7 @@ function App() {
                   {playRoom&&<div className="room-play-action">{playRoom}</div>}
                   {backgroundFields}
                   <p className="quiet">Room size {doc.width} × {doc.height}</p>
-                  {state.story && <button onClick={() => openBuild("Scene")}>Scene settings</button>}
+                  {state.story && <button onClick={() => openBuild("Scene settings")}>Scene settings</button>}
                   <button disabled={!!busy || playing} onClick={() => void action("Checking room references", reviewRoomDelete)}>Delete room</button>
                 </div>
               </aside>}
@@ -1986,7 +2428,7 @@ function App() {
                   change={editStoryRoom} placement={storyPlacement} onPlace={mode=>{setCrossingPreview("");setStoryPlacement(mode);}}
                   starter={project.config.starter} selected={sceneSelection} onSelect={selectSceneItem} preview={crossingPreview} onPreview={setCrossingPreview}/></div>
               </aside>}
-              {!roomPanel && tab!=="Rooms" && tab!=="Assets" && <aside className="inspector">
+              {!roomPanel && tab!=="Rooms" && tab!=="Assets" && <aside className="inspector" aria-label={clipEditor?"Animation inspector":undefined}>
                 <div className="pane-title">
                   <Icon name="settings" />
                   {sceneryEditor?"Scenery":tab==="Rigs"?"Rig":tab==="Clips"?"Sprite":tab==="Tiles"?"Tile":"Object"} inspector
@@ -2115,13 +2557,15 @@ function App() {
                       openAnimationUse={openAnimationUse}
                       placementAspect={sceneryEditor ? {locked: sceneryAspect, change: setSceneryAspect} : undefined}
                       edit={edit}
-                      snapshot={snapshot} preview={setAnimationPreview}
+                      snapshot={snapshot} preview={clipEditor&&!previewInScene?undefined:setAnimationPreview}
+                      previewHost={clipEditor ? animationPreviewHost : undefined}
                       srcIndex={sprite}
                       setSrcIndex={setSprite}
                       notify={notify}
                     />
                   ) : tab==="Rigs" ? (
-                    <RigPanel doc={doc} project={{...project,config,rigs:state.rigs,controllers:state.controllers,story:state.story}} index={sprite} select={setSprite} preview={setAnimationPreview}
+                    <RigPanel doc={doc} project={{...project,config,rigs:state.rigs,controllers:state.controllers,story:state.story}} index={sprite} select={setSprite}
+                      preview={previewInScene ? setAnimationPreview : undefined} previewHost={animationPreviewHost} stagePreview
                       initialClip={animationLocation.clip} onClip={rememberClip}
                       openAnimationUse={openAnimationUse}
                       art={target=>artwork(target,"rig part")} change={fn=>{
@@ -2172,9 +2616,15 @@ function App() {
           location={ruleLocation}
           setLocation={setRuleLocation}
           room={doc?.id ?? project.activeLevel}
+          mechanics={doc&&config?nativeMechanics(config,doc,state?.story):[]}
+          applyMechanic={applyMechanic}
+          mechanicArt={mechanicArt}
+          mechanicInputs={mechanicInputs}
           setPlaying={setPlaying} openSection={routeRule}
           openIssues={()=>openPlay("Issues")}
           visible={workspace === "rules" || ruleTestVisible}
+          sceneEvents={sceneEditor&&sceneEventsHost?{target:sceneEventsHost,object:eventSource,openRule:openRuleReference,
+            showTarget:(room,id)=>action("Selecting rule target",()=>showSceneTarget(room,id)),highlights:setSceneHighlights}:undefined}
           selection={ruleSelection}
           updated={acceptRuleSave}
           ask={(s) => ask("rules", s)}
@@ -2183,30 +2633,40 @@ function App() {
           history={step}
           canUndo={!!undo.current.length}
           canRedo={!!redo.current.length}
-          showObject={async (room, id) => {
-            try {
-              if (room !== doc?.id) await switchLevel(room);
-              setWorkspace("level");
-              setTool("select");
-              const level = live.current?.doc;
-              const index = level?.world2d.entities.findIndex((n) => n.name === id) ?? -1;
-              if (level?.objects.some((o) => o.id === id) || index < 0) {
-                openBuild("Objects");
-                setSelected(id);
-              } else if (level?.world2d.entities[index].kind === "tile_layer") {
-                setLayer(index);
-                openBuild("Tiles");
-              } else {
-                setSprite(index);
-                openClips(level?.world2d.entities[index].kind==="rig"?"Rigs":"Clips");
-              }
-            } catch (e) {
-              setMessage(errorText(e));
-            }
-          }}
+          showObject={(room,id)=>action("Selecting rule target",()=>showSceneTarget(room,id))}
           retarget={(room, id) => setManageRef({ room, id, newId: id, mode: "rename" })}
         />
       )}
+      {project && artMounted && (
+        <div style={{ display: workspace === "art" ? "flex" : "none", flex: 1, minHeight: 0 }}>
+          <Art
+            key={project.path}
+            project={{...project,config:config??project.config}}
+            asset={asset}
+            onAsset={setAsset}
+            tab={artTab}
+            onTab={setArtTab}
+            onSnapshot={snapshot}
+            notice={notify}
+            busy={generating || textRunning}
+            ownBusy={generating}
+            onBusy={(v) => activity("art", v)}
+            intent={artIntent}
+            onDraftReady={(target,id)=>setReadyArt({target,id})}
+            onDraftUsed={id=>setReadyArt(previous=>previous?.id===id?null:previous)}
+            onPlaceDraft={placeArtDraft}
+            beforeDelete={save}
+            onDeletion={(next,id)=>{
+              undo.current.push({transaction:id});redo.current=[];snapshot(next);refreshHistory(n=>n+1);
+            }}
+            openArtworkUse={openArtworkUse}
+            deletionHistory={{canUndo:!!undo.current.length,canRedo:!!redo.current.length,
+              step:back=>void action("Updating history",()=>step(back))}}
+          />
+        </div>
+      )}
+        </section>
+      </div>
       {roomDeleteReview && project && <RoomDeletion review={roomDeleteReview} busy={!!busy}
         close={() => setRoomDeleteReview(null)} follow={use => void action("Opening room reference", () => openRoomUse(use))}
         confirm={() => void action("Deleting room", confirmRoomDelete)}/>}
@@ -2245,34 +2705,6 @@ function App() {
               </button>}
             </footer>
           </section>
-        </div>
-      )}
-      {project && artMounted && (
-        <div style={{ display: workspace === "art" ? "flex" : "none", flex: 1, minHeight: 0 }}>
-          <Art
-            key={project.path}
-            project={{...project,config:config??project.config}}
-            asset={asset}
-            onAsset={setAsset}
-            tab={artTab}
-            onTab={setArtTab}
-            onSnapshot={snapshot}
-            notice={notify}
-            busy={generating || textRunning}
-            ownBusy={generating}
-            onBusy={(v) => activity("art", v)}
-            intent={artIntent}
-            onDraftReady={(target,id)=>setReadyArt({target,id})}
-            onDraftUsed={id=>setReadyArt(previous=>previous?.id===id?null:previous)}
-            onPlaceDraft={placeArtDraft}
-            beforeDelete={save}
-            onDeletion={(next,id)=>{
-              undo.current.push({transaction:id});redo.current=[];snapshot(next);refreshHistory(n=>n+1);
-            }}
-            openArtworkUse={openArtworkUse}
-            deletionHistory={{canUndo:!!undo.current.length,canRedo:!!redo.current.length,
-              step:back=>void action("Updating history",()=>step(back))}}
-          />
         </div>
       )}
       {author && (
@@ -2316,14 +2748,12 @@ function App() {
           notify={notify}
         />
       )}
-      <footer className="statusbar" role="status">
-        <span className="live-dot" />
+      <footer className="statusbar" role="status" hidden={!message&&!generating&&!readyArt}>
         {generating && project && <AssetGenerationProgress projectPath={project.path} compact />}
         {readyArt && !generating && workspace!=="home" &&
           <button onClick={()=>{artwork(readyArt.target,"sprite",readyArt.id);setReadyArt(null);}}>Review draft</button>}
-        <span>{message || (!home && doc ? doc.width + " × " + doc.height + " px" : "Ready")}</span>
-        <span className="grow" />
-        {project && !home && <span className="mono">{project.config.title}</span>}
+        <span>{message}</span>
+        {message && !busy && !generating && <button className="iconbtn" title="Dismiss status" aria-label="Dismiss status" onClick={()=>notify("")}><Icon name="close" size={12}/></button>}
       </footer>
       {recovery && project && doc && (
         <div className="modal-back">
@@ -2363,7 +2793,8 @@ function App() {
             commit({ ...state, doc: d });
             setLayer(d.world2d.entities.indexOf(n));
             setTile(1);
-            openBuild("Tiles");
+            if(sceneEditor) {pickSceneItem({kind:"entity",index:d.world2d.entities.indexOf(n)},true);setTool("paint");}
+            else openBuild("Tiles");
             setModal(null);
           }}
         />

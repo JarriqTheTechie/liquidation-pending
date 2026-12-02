@@ -3,8 +3,8 @@ from math import nan
 from unittest import TestCase
 
 from engine import (
-    Box2D, CharacterController2D, Circle2D, CollisionWorld2D, Entity, PlatformerController2D,
-    PlatformerSettings2D, PlatformMotion2D, Transform2D, Vec2,
+    Box2D, CharacterController2D, Circle2D, CollisionWorld2D, Entity, MobilitySettings2D, PlatformerController2D,
+    PlatformerSettings2D, PlatformMotion2D, TopDownController2D, TopDownSettings2D, Transform2D, Vec2,
 )
 
 
@@ -12,6 +12,30 @@ STEP = 1 / 64
 
 
 class CharacterTests(TestCase):
+    def test_optional_sprint_and_dodge_use_direction_and_recovery(self) -> None:
+        world = CollisionWorld2D()
+        actor = world.add(Entity(), Transform2D(), Box2D(2, 2))
+        body = TopDownController2D(world, actor, settings=TopDownSettings2D(speed=80., acceleration=10000.),
+                                  mobility=MobilitySettings2D(sprint_multiplier=1.5, dodge_speed=240.,
+                                                              dodge_duration=2 * STEP, dodge_cooldown=STEP))
+        self.assertEqual(body.step(STEP, Vec2(1, 0), sprint=True).velocity, Vec2(120, 0))
+        dodge = body.step(STEP, Vec2(0, -1), dodge_pressed=True)
+        self.assertEqual(dodge.velocity, Vec2(0, -240))
+        self.assertEqual(body.step(STEP, Vec2(1, 0), dodge_pressed=True).velocity, Vec2(0, -240))
+        body.step(STEP, Vec2(-1, 0), dodge_pressed=True)
+        self.assertIsNone(body.dodge_direction)
+        self.assertEqual(body.step(STEP, dodge_pressed=True).velocity, Vec2(-240, 0))
+        body.teleport(Vec2())
+        self.assertEqual(body.step(STEP, dodge_pressed=True).velocity, Vec2(240, 0))
+
+        platform_world = CollisionWorld2D()
+        actor = platform_world.add(Entity(), Transform2D(), Box2D(2, 2))
+        platform_world.add(Entity(), Transform2D(position=Vec2(0, 2)), Box2D(100, 2))
+        platformer = PlatformerController2D(platform_world, actor, mobility=MobilitySettings2D(dodge_speed=240.))
+        jump = platformer.step(STEP, horizontal=-1., jump_pressed=True, jump_held=True, dodge_pressed=True)
+        self.assertEqual(jump.velocity.x, -240.)
+        self.assertLess(jump.velocity.y, 0.)
+
     def test_slide_reports_floor_wall_ceiling_and_velocity(self) -> None:
         world = CollisionWorld2D()
         actor = world.add(Entity(), Transform2D(), Box2D(2, 2))

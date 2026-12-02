@@ -2,13 +2,23 @@
 
 from dataclasses import dataclass, field
 import json
-from math import isfinite
+from math import exp, isfinite
 from pathlib import Path
 from typing import Self
 
 import engine
 from engine import Vec2
+from .interaction_mechanics import PushableSpec
 from .world2d import ArtProfile, art_profile
+from .advanced_mechanics import Feature
+from .object_mechanics import RoomObjectSpec
+from .room_mechanics import RoomCombatSpec
+from .coop_mechanics import CoopSpec
+from .mechanic_stages import Stage
+from .puzzle_mechanics import PuzzleSpec
+from .route_mechanics import RouteMechanicsSpec
+from .turn_mechanics import TurnSpec
+from .world_mechanics import WorldSpec
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,6 +212,16 @@ class Course:
     height: float
     spawn: Vec2
     objects: tuple[Placement, ...]
+    combat: RoomCombatSpec | None = None
+    props: tuple[PushableSpec, ...] = ()
+    room_objects: RoomObjectSpec | None = None
+    features: tuple[Feature, ...] = ()
+    routes: RouteMechanicsSpec | None = None
+    puzzles: tuple[PuzzleSpec, ...] = ()
+    turns: TurnSpec | None = None
+    world: WorldSpec | None = None
+    coop: CoopSpec | None = None
+    graphics: dict[str, str] = field(default_factory=dict)
 
     @property
     def goal(self) -> Vec2:
@@ -226,10 +246,18 @@ class StarterProject:
     pickup_label: str = "Parcels"
     art_profile: ArtProfile = "pixel-art"
     blank: bool = False
+    mobility: engine.MobilitySettings2D = engine.MobilitySettings2D()
+    camera_follow_enabled: bool | None = None
+    camera_bounds_enabled: bool | None = None
 
     @property
     def movement(self) -> Movement:
         return self.movement_presets[self.movement_preset]
+
+    def follow_blend(self, seconds: float, *, snap: bool = False) -> float:
+        if snap:
+            return 1.
+        return 0. if self.camera_follow_enabled is False else 1. - exp(-self.camera_follow * seconds)
 
     @classmethod
     def load(cls, root: Path) -> Self:
@@ -241,6 +269,9 @@ class StarterProject:
             if starter_id not in STARTERS:
                 raise ValueError(f"unknown starter {starter_id!r}")
             starter = STARTERS[starter_id]
+            if "mechanicBindings" in doc:
+                from .mechanic_bindings import MechanicBindings
+                MechanicBindings.read(doc["mechanicBindings"], starter_id)
             rows = _records(doc["levels"])
             levels = {_text(row, "id"): _relative(root, _text(row, "path")) for row in rows}
             start = _text(doc, "startLevel")
@@ -252,12 +283,28 @@ class StarterProject:
             art = {key: _relative(root, _text(images, key)) for key in dict.fromkeys((*starter.art_roles, *images))}
             view_height = _number(settings, "cameraViewHeight", positive=True)
             follow = _number(settings, "cameraFollow", positive=True)
+            flags: dict[str, bool] = {}
+            for key in ("cameraFollowEnabled", "cameraBoundsEnabled"):
+                if key in settings:
+                    value = _number(settings, key)
+                    if value not in (0., 1.):
+                        raise ValueError(f"{key} must be zero or one")
+                    flags[key] = bool(value)
+            defaults = engine.MobilitySettings2D()
+            mobility = engine.MobilitySettings2D(
+                sprint_multiplier=_number(settings, "sprintMultiplier") if "sprintMultiplier" in settings else defaults.sprint_multiplier,
+                dodge_speed=_number(settings, "dodgeSpeed") if "dodgeSpeed" in settings else defaults.dodge_speed,
+                dodge_duration=_number(settings, "dodgeDuration") if "dodgeDuration" in settings else defaults.dodge_duration,
+                dodge_cooldown=_number(settings, "dodgeCooldown") if "dodgeCooldown" in settings else defaults.dodge_cooldown,
+            )
             label = _text(doc, "pickupLabel") if "pickupLabel" in doc else "Parcels"
             blank = doc.get("blank", False)
             if not isinstance(blank, bool):
                 raise ValueError("blank must be a boolean")
             return cls(root, _text(doc, "title"), levels, start, active, presets, view_height, follow, art, starter_id,
-                       label, art_profile(doc.get("artProfile", "pixel-art")), blank)
+                       label, art_profile(doc.get("artProfile", "pixel-art")), blank, mobility=mobility,
+                       camera_follow_enabled=flags.get("cameraFollowEnabled"),
+                       camera_bounds_enabled=flags.get("cameraBoundsEnabled"))
         except (ValueError, OSError, KeyError) as error:
             raise ValueError(f"{path}: {error}") from error
 
@@ -281,8 +328,47 @@ class StarterProject:
                 raise ValueError("level requires one spawn")
             if self.starter == "bellhop" and len(goal) != 1:
                 raise ValueError("Bellhop level requires one goal")
-            return Course(level_id, _text(doc, "name"), _number(doc, "width", positive=True),
-                          _number(doc, "height", positive=True), spawn[0], objects)
+            size = Vec2(_number(doc, "width", positive=True), _number(doc, "height", positive=True))
+            mechanics = _record(doc.get("mechanics", {}))
+            graphics = {}
+            for key, value in _record(mechanics.get("graphics", {})).items():
+                if not key.strip() or not isinstance(value, str) or Path(value).suffix.lower() not in (".png", ".svg"):
+                    raise ValueError("Mechanic graphics need named PNG or SVG project artwork")
+                graphics[key] = _relative(self.root, value)
+            combat = RoomCombatSpec.read(mechanics)
+            prop_ids = {obj.id for obj in objects} | {STARTERS[self.starter].player}
+            if combat is not None:
+                prop_ids.update(enemy.id for enemy in combat.enemies)
+            if any(mechanics.get(key) for key in ("props", "objects", "sockets", "surfaces", "features", "player", "stages")):
+                artwork = _records(_record(doc.get("world2d", {})).get("entities", []))
+                prop_ids.update(str(row["name"]) for row in artwork if row.get("name"))
+            player = _record(mechanics.get("player", {}))
+            for power_up in _records(player.get("powerUps", [])):
+                name = _text(power_up, "id")
+                if name in prop_ids:
+                    raise ValueError(f"Duplicate room object {name!r}")
+                prop_ids.add(name)
+            props = PushableSpec.read(mechanics, size, prop_ids)
+            prop_ids.update(prop.id for prop in props)
+            room_objects = RoomObjectSpec.read(mechanics, size, prop_ids)
+            if room_objects is not None:
+                prop_ids.update(spec.area.id for spec in room_objects.objects)
+                prop_ids.update(spec.area.id for spec in room_objects.sockets)
+                prop_ids.update(spec.area.id for spec in room_objects.surfaces)
+            features = Feature.read(mechanics, size, prop_ids)
+            prop_ids.update(feature.id for feature in features)
+            stages = Stage.read(mechanics, size, prop_ids)
+            coop = CoopSpec.read(stages)
+            if coop and ("player-two" in prop_ids or any(row.id == "player-two" for row in stages)):
+                raise ValueError("Local co-op reserves the player-two ID")
+            if (props or room_objects or features or stages) and self.starter == "platformfighter":
+                raise ValueError("Room mechanics belong to exploration rooms")
+            return Course(level_id, _text(doc, "name"), size.x, size.y, spawn[0], objects,
+                          combat=combat, props=props, room_objects=room_objects, features=features,
+                          routes=RouteMechanicsSpec.read(mechanics, size, prop_ids),
+                          puzzles=PuzzleSpec.read(mechanics, size, prop_ids),
+                          turns=TurnSpec.read(list(row.fields for row in stages)),
+                          world=WorldSpec.read(stages), coop=coop, graphics=graphics)
         except (ValueError, OSError, KeyError) as error:
             raise ValueError(f"{path}: {error}") from error
 
@@ -303,6 +389,11 @@ def validate_project(root: Path) -> StarterProject:
     definition = STARTERS[project.starter]
     for room_id in rooms.courses:
         level = project._scene(room_id)
+        combat = rooms.courses[room_id].combat
+        if combat is not None:
+            if project.starter == "platformfighter":
+                raise ValueError(f"{room_id}: room combat belongs to exploration rooms")
+            combat.validate_scene(level.scene, definition.player)
         actor = level.scene.get(level.scene.entity(definition.player))
         if not isinstance(actor, (engine.Sprite, engine.CutoutRig)) or not set(definition.clips).issubset(actor.clips):
             raise ValueError(f"{room_id}: the {definition.player} needs {', '.join(definition.clips)} animation clips")
@@ -311,7 +402,7 @@ def validate_project(root: Path) -> StarterProject:
         except (ValueError, RuntimeError) as error:
             raise ValueError(f"{room_id}: {error}") from error
     assets = engine.AssetDirectory(root)
-    for image in set(project.art.values()):
+    for image in set(project.art.values()).union(*(room.graphics.values() for room in rooms.courses.values())):
         assets.artwork(image)
     return project
 

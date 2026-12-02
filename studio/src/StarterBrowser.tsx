@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "./Icon";
 import { ProfileField } from "./ArtProfile";
 import { TaskDisclosure } from "./TaskDisclosure";
@@ -31,9 +31,8 @@ function ProjectCover({ title, identity, custom, example }: {
       onError={() => setFailed(previous => previous.includes(url) ? previous : [...previous, url])}/>
   </div>;
 
-  // Give projects without artwork a recognizable cover in the same space as a game image.
-  const words = title.trim().split(/\s+/);
-  const initials = (words.length > 1 ? [...words[0]][0] + [...words[words.length - 1]][0] : [...words[0]].slice(0, 2).join("")).toUpperCase();
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  const initials = (words.length > 1 ? [...words[0]][0] + [...words[words.length - 1]][0] : [...(words[0] ?? "")].slice(0, 2).join("")).toUpperCase();
   let hue = 0;
   for (const letter of identity) hue = (hue * 31 + letter.codePointAt(0)!) % 360;
   return <div className="project-cover title-cover" data-cover-kind="title" aria-hidden="true"
@@ -54,47 +53,54 @@ export function ProjectLibrary({ recent, showcases, starter, create, open }: {
   create: () => void;
   open: (path: string) => void;
 }) {
-  const [inspected, setInspected] = useState("");
-  if (!recent) return <p className="quiet">Loading projects…</p>;
-  const preview = recent.length ? recent.find(p => p.path === inspected) ?? showcases.find(p => p.path === inspected) ?? recent[0] : undefined;
-  const title = preview?.name ?? starter?.label ?? "Bellhop on the Breeze";
-  const bundled = preview ? preview.example && exampleCovers[preview.example] : covers[starter?.coverKey ?? "bellhop"];
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const recentLabel = useId(), examplesLabel = useId();
+  if (!recent) return <p className="project-library-status" role="status">Loading projects…</p>;
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const visible = (project: BrowserProject) => {
+    const text = `${project.name} ${project.path} ${project.profile ?? ""}`.toLowerCase();
+    return words.every(word => text.includes(word));
+  };
+  const recentPaths = new Set(recent.map(project => project.path.replaceAll("\\", "/").toLowerCase()));
+  const examples = showcases.filter(project => !recentPaths.has(project.path.replaceAll("\\", "/").toLowerCase()));
+  const filteredRecent = recent.filter(visible), filteredExamples = examples.filter(visible);
 
   function projectRow(project: BrowserProject) {
-    function inspect() { if (preview) setInspected(project.path); }
-    return <button key={project.path} className="project-row" title={project.path}
-      data-previewed={preview?.path === project.path || undefined} aria-description={project.path}
-      onPointerEnter={inspect} onFocus={inspect} onClick={() => open(project.path)}>
-      <span><strong>{project.name}</strong><small>{project.profile ? project.profile + " · " : ""}{shortFolder(project.path)}</small></span>
-      <Icon name="arrow" size={17} />
+    return <button key={project.path} className="project-row" title={project.path} aria-label={project.name}
+      aria-description={project.path} onClick={() => open(project.path)}>
+      <ProjectCover title={project.name} identity={project.path} custom={project.coverURL}
+        example={project.example ? exampleCovers[project.example] : undefined} />
+      <span className="project-row-name"><strong>{project.name}</strong><small>{shortFolder(project.path)}</small></span>
+      {project.profile && <small className="project-row-profile">{project.profile}</small>}
+      <Icon name="arrow" size={15} />
     </button>;
   }
 
-  return <div className={"project-library" + (preview ? "" : " first-library")}>
-    <div className="library-index">
-      {recent.length ? <section aria-labelledby="recent-heading">
-        <h2 className="library-list-title" id="recent-heading">Recent projects</h2>
-        {recent.slice(0, 4).map(projectRow)}
-        {recent.length > 4 && <TaskDisclosure scope="projects.library" name="More recent projects" summary={recent.length - 4}>
-          {recent.slice(4).map(projectRow)}
-        </TaskDisclosure>}
-      </section> : <section className="first-project" aria-labelledby="first-project-heading">
-        <h2 id="first-project-heading">Create your first game</h2>
-        <p>Start with Bellhop on the Breeze, a platformer with two rooms you can play and edit.</p>
-        <button className="primary" onClick={create}>Create a platformer <Icon name="arrow" size={16} /></button>
-      </section>}
-      {showcases.length > 0 && <TaskDisclosure scope="projects.library" name="Example projects" summary={showcases.length}>
-        {showcases.map(projectRow)}
-      </TaskDisclosure>}
-    </div>
-    <figure className="library-preview" aria-label="Project preview">
-      <ProjectCover title={title} identity={preview?.path ?? "bellhop"} custom={preview?.coverURL} example={bundled} />
-      <figcaption>
-        <strong className="preview-title">{title}</strong>
-        {preview?.profile && <span className="preview-profile">{preview.profile}</span>}
-        <span className="preview-path" title={preview?.path}>{preview?.path ?? starter?.category ?? "Platformer"}</span>
-      </figcaption>
-    </figure>
+  return <div className="project-library">
+    {!recent.length && !words.length && <section className="first-project" aria-label="Start a project">
+      <ProjectCover title={starter?.label ?? "Platformer"} identity="bellhop" example={covers[starter?.coverKey ?? "bellhop"]} />
+      <button className="first-project-action" onClick={create}>
+        <span><strong>Create a platformer</strong><small>{starter?.exampleName ?? "Bellhop on the Breeze"}</small></span>
+        <Icon name="arrow" size={16} />
+      </button>
+    </section>}
+    {!!(recent.length || examples.length) && <div className="project-search" role="search">
+      <Icon name="search" size={15} />
+      <input ref={search} type="search" aria-label="Find a project" placeholder="Find a project" value={query} onChange={event => setQuery(event.target.value)} />
+      {query && <button className="project-search-clear" type="button" aria-label="Clear project search" onClick={() => { setQuery(""); search.current?.focus(); }}>
+        <Icon name="close" size={13} />
+      </button>}
+    </div>}
+    {!!filteredRecent.length && <section aria-labelledby={recentLabel}>
+      <h2 className="library-list-title" id={recentLabel}>Recent projects</h2>
+      <div className="project-list">{filteredRecent.map(projectRow)}</div>
+    </section>}
+    {!!filteredExamples.length && <section aria-labelledby={examplesLabel}>
+      <h2 className="library-list-title" id={examplesLabel}>Example projects</h2>
+      <div className="project-list">{filteredExamples.map(projectRow)}</div>
+    </section>}
+    {!!words.length && !filteredRecent.length && !filteredExamples.length && <p className="project-library-status" role="status">No matching projects.</p>}
   </div>;
 }
 
@@ -124,37 +130,17 @@ export function StarterBrowser({
 }) {
   return (
     <div className="starter-shelf">
-      {starters.map((card) => {
-        const examples = card.fighterRules?.map(variant => `${variant.exampleName} (${variant.label})`).join(" or ")
-          ?? (card.exampleName !== card.label ? card.exampleName : "");
-        return (
-          <article className="starter-tile" key={card.id}>
-            <ProjectCover title={card.label} identity={card.id} example={card.coverKey ? covers[card.coverKey] : undefined} />
-            <div className="starter-caption">
-              <span className="starter-genre">{card.category}</span>
-              <h2>{card.label}</h2>
-              <p>{card.description}{examples && <small className="starter-examples">{examples}</small>}</p>
-              <div className="starter-actions">
-                {card.modes.includes("example")&&<button className="starter-create" onClick={() => choose(card.id, "example")}>
-                  {card.createLabel}{" "}
-                  <Icon name="arrow" size={14} />
-                </button>}
-                <button className="starter-blank" aria-label={`Blank ${card.category.toLowerCase()} project`}
-                  onClick={() => choose(card.id, "blank")} disabled={!card.modes.includes("blank")}>Blank project</button>
-              </div>
-            </div>
-          </article>
-        );
-      })}
+      {starters.map(card => <button key={card.id} className="starter-tile" aria-label={card.createLabel}
+        onClick={() => choose(card.id, card.modes.includes("example") ? "example" : "blank")}>
+        <ProjectCover title={card.label} identity={card.id} example={card.coverKey ? covers[card.coverKey] : undefined} />
+        <span className="starter-caption">
+          <strong>{card.label}</strong>
+          <small>{card.description}</small>
+        </span>
+        <Icon name="arrow" size={15} />
+      </button>)}
       {starters.some(starter=>starter.idea) && <button className="browser-idea" aria-label="Create from idea" onClick={idea}>
-        <span className="idea-glyph">
-          <Icon name="sparks" size={23} />
-        </span>
-        <span>
-          <b>Create from idea</b>
-          <small>Describe your game and review a playable first draft.</small>
-        </span>
-        <Icon name="arrow" />
+        <Icon name="sparks" size={16} /><strong>Create from idea</strong><Icon name="arrow" size={15} />
       </button>}
     </div>
   );

@@ -49,8 +49,8 @@ function Field(p:FieldProps) {
   const setChoice=(index:number)=>p.selectEntry(path,index);
   const name=p.name||fieldLabel(section,key),ref=references[key];
   const list=ref&&typeof value!=="number"&&!(section==="rules"&&key==="source")?records(data,ref):[];
-  if(typeof value==="boolean")return <label className="adv-check"><input aria-label={name} type="checkbox" checked={value}
-    onChange={e=>change(e.target.checked)}/>{name}</label>;
+  if(typeof value==="boolean")return <label className="adv-check"><span>{name}</span><input aria-label={name}
+    type="checkbox" checked={value} onChange={e=>change(e.target.checked)}/></label>;
   if(Array.isArray(value)){
     const items=value;
     if((key==="requires"||key==="items")&&list.length&&value.every(v=>typeof v==="string"))return <details className="adv-nested">

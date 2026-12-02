@@ -1,0 +1,31 @@
+.rule-condition.rule-condition--compact {
+  display:grid; gap:7px; min-width:0; padding:0;
+  background:transparent; border:0; border-radius:0;
+}
+.rule-condition--compact .rule-condition-head {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px 7px; min-width:0;
+}
+.rule-condition--compact .rule-condition-head > .field { flex:1 1 158px; }
+.rule-condition--compact .field {
+  display:grid; grid-template-columns:minmax(54px,.85fr) minmax(0,1.15fr);
+  align-items:center; min-width:0; gap:5px; margin:0;
+}
+.rule-condition--compact .field > :is(input, select, textarea) { min-width:0; width:100%; min-height:26px; padding:3px 6px; }
+.rule-condition--compact .rule-conditions {
+  display:grid; gap:10px; min-width:0; margin-inline-start:4px; padding-inline-start:11px;
+  border-inline-start:1px solid var(--line);
+}
+.rule-condition--compact .rule-conditions:empty { display:none; }
+.rule-condition--compact .rule-conditions > .rule-condition-branch { position:relative; padding:0; border:0; }
+.rule-condition-branch::before {
+  content:""; position:absolute; inset-block-start:13px; inset-inline-start:-12px;
+  width:9px; border-block-start:1px solid var(--line); pointer-events:none;
+}
+.rule-condition--compact .rule-pair {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr)); gap:7px;
+}
+.rule-condition--compact .rule-operand { display:grid; gap:4px; min-width:0; }
+.rule-condition--compact .rule-item-tools { display:flex; align-items:center; gap:2px; margin-inline-start:auto; }
+.rule-condition--compact .rule-item-tools button { width:24px; min-width:0; min-height:24px; padding:0; justify-content:center; }
+.rule-condition--compact .rule-item-tools:has(button:nth-child(1):disabled + button:nth-child(2):disabled) button:nth-child(-n + 2) { display:none; }
+.rule-condition--compact .rule-condition-add { justify-self:start; gap:4px; min-height:26px; padding:3px 6px; }

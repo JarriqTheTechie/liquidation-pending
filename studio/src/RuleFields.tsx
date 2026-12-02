@@ -4,10 +4,12 @@ import type {Rig,ArtProfile} from "./data";
 import { Icon } from "./Icon";
 import {TaskDisclosure} from "./TaskDisclosure";
 import { MiniMap } from "./StudioMap";
+import "./rule-condition-tree.css";
 import {
   actionTypes,
   blankCondition,
   displayId,
+  movementAbilities,
   listObjects,
   type CatalogEvent,
   type Condition,
@@ -484,71 +486,78 @@ export function ConditionEditor({
   ctx,
   event,
   path = "if",
+  compact = false,
+  controls,
 }: {
   condition: Condition;
   change: (v: Condition) => void;
   ctx: Context;
   event?: string;
   path?: string;
+  compact?: boolean;
+  controls?: ReactNode;
 }) {
-  const c = condition,
-    group = groups.includes(c.op);
+  const c = condition;
+  const group = groups.includes(c.op);
+  const children = c.conditions ?? [];
+  const operator = (
+    <Choice
+      name="Condition operator"
+      value={c.op}
+      options={[
+        { value: "all", label: "All conditions" },
+        { value: "any", label: "Any condition" },
+        { value: "not", label: "Not" },
+        ...Object.entries({
+          eq: "Equals",
+          ne: "Does not equal",
+          gt: "Greater than",
+          gte: "At least",
+          lt: "Less than",
+          lte: "At most",
+        }).map(([value, label]) => ({ value, label })),
+      ]}
+      choose={(op) =>
+        change(
+          groups.includes(op)
+            ? { op, conditions: op === "not" ? [children[0] ?? blankCondition()] : children }
+            : {
+                op,
+                left: c.left ?? { kind: "literal", value: true },
+                right: c.right ?? { kind: "literal", value: true },
+              },
+        )
+      }
+    />
+  );
   return (
-    <div className="rule-condition" data-clause={path}>
-      <Choice
-        name="Condition operator"
-        value={c.op}
-        options={[
-          { value: "all", label: "All conditions" },
-          { value: "any", label: "Any condition" },
-          { value: "not", label: "Not" },
-          ...Object.entries({
-            eq: "Equals",
-            ne: "Does not equal",
-            gt: "Greater than",
-            gte: "At least",
-            lt: "Less than",
-            lte: "At most",
-          }).map(([value, label]) => ({ value, label })),
-        ]}
-        choose={(op) =>
-          change(
-            groups.includes(op)
-              ? {
-                  op,
-                  conditions:
-                    op === "not" ? [(c.conditions ?? [])[0] ?? blankCondition()] : (c.conditions ?? []),
-                }
-              : {
-                  op,
-                  left: c.left ?? { kind: "literal", value: true },
-                  right: c.right ?? { kind: "literal", value: true },
-                },
-          )
-        }
-      />
+    <div className={"rule-condition" + (compact ? " rule-condition--compact" : "")} data-clause={path}>
+      {compact ? <div className="rule-condition-head">{operator}{controls}</div> : operator}
       {group ? (
         <>
           <div className="rule-conditions">
-            {c.conditions?.map((child, i) => (
-              <div key={i}>
+            {children.map((child, i) => (
+              <div key={i} className={compact ? "rule-condition-branch" : undefined}>
                 <ConditionEditor
                   ctx={ctx}
                   event={event}
                   condition={child}
                   path={path + ".conditions." + i}
-                  change={(v) =>
-                    change({ ...c, conditions: c.conditions!.map((old, j) => (i === j ? v : old)) })
-                  }
+                  compact={compact}
+                  controls={compact && <ItemTools index={i} count={children.length} label={"condition " + (i + 1)}
+                    move={to => change({ ...c, conditions: moved(children, i, to) })}
+                    remove={() => change({ ...c, conditions: children.filter((_, j) => j !== i) })}/>}
+                  change={(v) => change({ ...c, conditions: children.map((old, j) => (i === j ? v : old)) })}
                 />
-                <button onClick={() => change({ ...c, conditions: c.conditions!.filter((_, j) => j !== i) })}>
+                {!compact && <button onClick={() => change({ ...c, conditions: children.filter((_, j) => j !== i) })}>
                   Remove condition
-                </button>
+                </button>}
               </div>
             ))}
           </div>
-          {(c.op !== "not" || !c.conditions?.length) && (
-            <button onClick={() => change({ ...c, conditions: [...(c.conditions ?? []), blankCondition()] })}>
+          {(c.op !== "not" || !children.length) && (
+            <button type="button" className={compact ? "rule-condition-add" : undefined}
+              onClick={() => change({ ...c, conditions: [...children, blankCondition()] })}>
               <Icon name="plus" size={12} />
               Add condition
             </button>
@@ -620,7 +629,7 @@ export function ActionEditor({
           values={a.target ? [a.target] : []}
           change={(v) => change({ ...a, target: v[0] ?? "" })}
         />
-      ) : ["variable", "flag"].includes(prefix) ? (
+      ) : ["variable", "flag"].includes(prefix) || native?.target === "variable" ? (
         <Choice
           name="Action target"
           value={a.target ?? ""}
@@ -636,6 +645,15 @@ export function ActionEditor({
           options={ctx.catalog.filter((e) => e.available).map((e) => ({ value: e.id, label: e.label }))}
           choose={(target) => change({ ...a, target })}
         />
+      ) : prefix === "ability" ? (
+        <Choice name="Action target" value={a.target ?? ""} blank="Choose an ability"
+          options={movementAbilities} choose={target=>change({...a,target})}/>
+      ) : native?.target === "effect" ? (
+        <Choice name="Action target" value={a.target ?? ""} blank="Choose an effect"
+          options={[...new Set(Object.values(ctx.docs).flatMap(room => [
+            ...(room.mechanics?.player?.effects ?? []), ...(room.mechanics?.player?.powerUps ?? []),
+          ].map(effect => effect.id)))]}
+          choose={target => change({...a, target})} />
       ) : prefix === "custom" ? (
         <Choice
           name="Action target"
@@ -652,7 +670,7 @@ export function ActionEditor({
           values={a.target ? [a.target] : []}
           change={(v) => change({ ...a, target: v[0] ?? "" })}
         />
-      ) : !["message", "sound"].includes(prefix) || native?.target ? (
+      ) : (native ? !!native.target : !["message", "sound"].includes(prefix)) ? (
         <Typed
           name="Action target"
           type="string"

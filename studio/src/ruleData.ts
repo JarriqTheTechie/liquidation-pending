@@ -101,6 +101,10 @@ export interface RuleDraft {
   rules: RuleDocument;
   scenarios: Scenario[];
 }
+export interface MechanicSetup {
+  kind: "setup" | "art" | "audio" | "controls" | "optional";
+  text: string;
+}
 export interface RuleTemplate {
   id: string;
   name: string;
@@ -111,11 +115,19 @@ export interface RuleTemplate {
   groups?: RuleGroup[];
   initial?: RuleDocument["initial"];
   scenarios?: Scenario[];
+  mechanicGroup?: string;
+  nativePreset?: string;
+  setup?: MechanicSetup[];
+  graphics?: Record<string,string>;
 }
 export interface Binding {
   id: string;
   label: string;
   kind: string;
+  objectKind?: string;
+  defaultValue?: Primitive;
+  min?: number;
+  step?: number;
 }
 export interface Problem {
   scenarioId?: string;
@@ -165,6 +177,7 @@ export interface RulesWorkspaceData extends RuleDraft {
 }
 export type Rooms = Record<string, Level>;
 export type Option = { value: string; label: string };
+export const movementAbilities = [{value:"sprint",label:"Sprint"},{value:"dodge",label:"Dodge"}];
 export const blankCondition = (): Condition => ({
   op: "eq",
   left: { kind: "literal", value: true },
@@ -180,7 +193,15 @@ export function listObjects(docs: Rooms, kind?: string, actor?: string): Option[
     const sprites = d.world2d.entities
       .filter((e) => (!kind || kind === "sprite") && ["sprite","rig"].includes(e.kind))
       .map((e) => e.name);
-    return [...new Set([...objects, ...sprites, ...(actor && (!kind || kind === "actor") ? [actor] : [])])]
+    const enemies = !kind || kind === "enemy" || kind === "actor" ? (d.mechanics?.enemies ?? []).map(enemy=>enemy.id) : [];
+    const props = !kind || kind === "prop" ? (d.mechanics?.props ?? []).map(prop=>prop.id) : [];
+    const placed = [
+      ["room-object", d.mechanics?.objects], ["socket", d.mechanics?.sockets], ["surface", d.mechanics?.surfaces],
+      ["feature", d.mechanics?.features], ["power-up", d.mechanics?.player?.powerUps], ["stage",d.mechanics?.stages],
+    ] as const;
+    const mechanics = placed.flatMap(([type, rows]) => !kind || kind === type ? (rows ?? []).map(row => row.id) : []);
+    const actors=(!kind||kind==="actor")?[actor,...(d.mechanics?.stages?.some(stage=>stage.kind==="local-coop")?["player-two"]:[])]:[];
+    return [...new Set([...objects, ...sprites, ...enemies, ...props, ...mechanics, ...actors.filter((id):id is string=>!!id)])]
       .filter(Boolean)
       .map((id) => ({ value: d.id + "/" + id, label: d.name + " / " + id }));
   });
@@ -195,8 +216,13 @@ export function expression(x?: Operand): string {
   return displayId(x.kind) + " " + (x.key || "…");
 }
 const symbols: Record<string, string> = { eq: "=", ne: "≠", gt: ">", gte: "≥", lt: "<", lte: "≤" };
+export function hasConditionalBranch(c?: Condition) {
+  return !!c && (c.op !== "all" || c.conditions?.length !== 0);
+}
 export function describeCondition(c?: Condition): string {
   if (!c) return "Always";
+  if (c.conditions?.length === 0)
+    return c.op === "all" ? "Always" : c.op === "any" ? "Never (no alternatives)" : "Missing condition";
   if (c.conditions) return displayId(c.op) + " (" + c.conditions.map(describeCondition).join(", ") + ")";
   return [expression(c.left), symbols[c.op] || c.op, expression(c.right)].join(" ");
 }
@@ -230,6 +256,7 @@ export const ruleSections = [
   "Event catalog",
   "State",
   "Templates",
+  "Mechanics",
   "Scenarios",
   "Debugger",
 ] as const;

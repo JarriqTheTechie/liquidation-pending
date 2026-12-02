@@ -5,13 +5,14 @@ from copy import deepcopy
 from typing import Any
 from .rule_genre_semantics import GENRE_BOUNDARIES
 from .rule_semantics import CORE_BOUNDARIES
-from .starters import STORY_STARTERS
+from .starters import SIDEVIEW_ADVENTURE_STARTERS, STORY_STARTERS
 
 
 Record = dict[str, Any]
 _EVENTS: dict[str, Record] = {}
 _ACTION_ROWS: list[Record] = []
 VALUE_TYPES = ("bool", "int", "number", "string", "object")
+MOVEMENT_ABILITIES = ("sprint", "dodge")
 
 
 def _events(
@@ -206,6 +207,14 @@ _events(
     "switch.on switch.off plate.pressed plate.released door.locked door.unlocked door.traversed "
     "hazard.activated hazard.deactivated hazard.triggered",
     "actor:object target:object",
+)
+_events(
+    "Interaction and mechanisms",
+    "Pushable props",
+    "resolved motion",
+    "object.pulled",
+    "actor:object",
+    aliases="crate,grab,drag",
 )
 _events(
     "Pickups and inventory",
@@ -436,6 +445,10 @@ _DETAILS = {
         "An interaction was attempted on a target and refused; reason identifies the gate.",
         "Looking at a locked door without interacting does not produce a denial.",
     ),
+    "object.pulled": (
+        "The player moves a grabbed prop while retreating.",
+        "A held prop that is blocked by a wall or stays still registers no pull.",
+    ),
     "room.revisited": (
         "A room was entered after a previous visit in this run.",
         "The first entry and hydrating a saved room do not count as a revisit.",
@@ -510,6 +523,10 @@ _context(
     ("ai.target_acquired", "ai.target_changed", "ai.target_lost", "sight.gained", "sight.lost"),
     {"target": ("object", "dispatch/courier")},
 )
+_context(("suspicion.crossed",), {
+    "previous": ("number", 40), "value": ("number", 60),
+    "threshold": ("number", 50), "direction": ("string", "up"),
+})
 _context(
     ("path.found", "path.blocked", "path.failed", "destination.reached"),
     {"destination": ("string", "east-exit")},
@@ -565,6 +582,59 @@ _context(
 )
 
 
+_NATIVE_ROOM_EVENTS = {
+    "object.carried", "object.dropped", "object.thrown", "object.broken",
+    "ai.target_acquired", "ai.target_lost", "ai.heard_noise", "sight.gained", "sight.lost",
+    "suspicion.crossed", "behavior.changed",
+    "ladder.mounted", "ladder.dismounted", "grapple.attached", "grapple.released",
+}
+_NEW_ROOM_EVENTS: set[str] = set()
+
+
+def _room_events(family: str, producer: str, ids: str, fields: str = "") -> None:
+    _events(family, producer, "resolved motion", ids, fields)
+    for event in ids.split():
+        _EVENTS[event]["required"] = list(_EVENTS[event]["payload"])
+    _NEW_ROOM_EVENTS.update(ids.split())
+    _NATIVE_ROOM_EVENTS.update(ids.split())
+
+
+_room_events("Object handling", "Room objects", "object.caught bounce.activated", "actor:object")
+_room_events("Object handling", "Room objects", "object.stacked socket.filled socket.emptied", "actor:object target:object")
+_room_events("Traversal and physics", "Room surfaces", "surface.entered surface.exited", "actor:object kind:string")
+_room_events("AI, navigation and stealth", "Room perception", "ai.help_called escort.completed", "actor:object target:object")
+_room_events("Interaction and mechanisms", "Interaction stations", "mechanic.completed", "actor:object seconds:number")
+_room_events("Interaction and mechanisms", "Interaction stations", "mechanic.charged", "actor:object charge:number seconds:number")
+_room_events("Interaction and mechanisms", "Interaction stations", "mechanic.timed", "actor:object success:bool")
+_room_events("Building and economy", "Room crafting", "mechanic.gathered mechanic.crafted mechanic.loot", "actor:object item:string amount:int")
+_room_events("Building and economy", "Room crafting", "mechanic.built", "actor:object")
+_room_events("Building and economy", "Room crafting", "mechanic.denied", "actor:object reason:string")
+_room_events("Health, combat and abilities", "Player resources", "power_up.collected", "actor:object")
+_room_events("Challenges", "Room race", "race.started", "actor:object")
+_room_events("Challenges", "Room race", "race.split race.lap_completed race.completed", "actor:object lap:int elapsed:number seconds:number")
+_room_events("Movement and travel", "Waypoint routes", "route.arrived", "actor:object waypoint:int")
+_room_events("Movement and travel", "Waypoint routes", "route.departed route.branched", "actor:object waypoint:int destination:int")
+_room_events("Movement and travel", "Waypoint routes", "vehicle.boarded vehicle.exited camera.rail_entered camera.rail_exited", "actor:object")
+_room_events("Traversal and physics", "Traversal zones",
+    "ledge.grabbed ledge.mantled ledge.released wall.slide_started wall.slide_ended wall.jumped zipline.mounted zipline.dismounted",
+    "actor:object")
+_room_events("Puzzles and board games", "Room puzzles",
+    "puzzle.switch_changed puzzle.power_changed puzzle.light_changed puzzle.arrived", "actor:object active:bool")
+_room_events("Puzzles and board games", "Room puzzles", "puzzle.spring_activated", "actor:object")
+_room_events("Puzzles and board games", "Tactical board",
+    "tactics.turn_started tactics.turn_ended tactics.round_started tactics.round_ended "
+    "tactics.unit_moved tactics.unit_committed tactics.points_changed tactics.points_exhausted",
+    "actor:object unit:string side:string round:int points:int")
+_room_events("Health, combat and abilities", "Room guard", "guard.broken", "target:object amount:number")
+_room_events("World simulation", "Game clock", "world.day_changed", "actor:object day:int")
+_room_events("World simulation", "Game clock", "world.weather_changed", "actor:object previous:string value:string")
+_room_events("World simulation", "Game clock", "world.schedule_changed", "actor:object target:object present:bool")
+_room_events("World simulation", "Game clock", "world.restocked", "actor:object target:object")
+_room_events("Building and economy", "Inventory stations",
+    "economy.traded economy.storage_changed economy.production_started economy.produced", "actor:object item:string amount:int")
+_room_events("Local multiplayer", "Local co-op", "coop.joined coop.left coop.downed coop.revived", "actor:object target:object")
+
+
 def _actions(ids: str, target: str = "", value: str = "", description: str = "") -> None:
     for name in ids.split():
         label = name.replace(".", " ").title()
@@ -586,6 +656,13 @@ _actions("timer.start", "timer", "int", "Start a timer for a positive number of 
 _actions("timer.cancel timer.pause timer.resume", "timer")
 _actions("message.show", "", "string")
 _actions("message.dismiss")
+_actions("hud.variable", "variable", "string", "Show a live project or room variable in the HUD.")
+_actions("hud.timer", "timer", "string", "Show a named timer in the room HUD.")
+_actions("run.win run.lose", "", "string", "End the current run and show a result message.")
+_actions("run.restart", "", "", "Start the current game over at its initial room.")
+_actions("ability.enable ability.disable", "ability", "", "Enable or disable the player's sprint or dodge.")
+_actions("player.heal player.restore_stamina player.restore_shield", "", "number")
+_actions("player.effect", "effect", "", "Apply a named status effect with its authored duration.")
 _actions("clip.play", "sprite", "string")
 _actions("sound.play sound.stop", "sound")
 _actions("light.set", "light", "number", "Fade a room light to the given intensity. Use room/light as the target.")
@@ -598,8 +675,11 @@ _actions("custom.call", "hook")
 
 def action_catalog(hooks: Iterable[Mapping[str, Any]] = (), *, starter: str = "") -> list[Record]:
     """Action arguments are typed picker inputs; named hook signatures live in the project."""
-    return deepcopy([row for row in _ACTION_ROWS if starter in STORY_STARTERS or
-                     row["id"] not in ("light.set", "weather.rain", "wind.gust", "prop.shake")])
+    return deepcopy([
+        row for row in _ACTION_ROWS
+        if (starter in STORY_STARTERS or row["id"] not in ("light.set", "weather.rain", "wind.gust", "prop.shake"))
+        and (not row["id"].startswith(("run.", "ability.", "hud.", "player.")) or starter in ("bellhop", "depot", "sideview", "sideview-action"))
+    ])
 
 
 def catalog(
@@ -612,22 +692,33 @@ def catalog(
     capabilities = set(capabilities)
     if starter in STORY_STARTERS:
         capabilities.update(("combat", "weapons"))
+    exploration = starter in ("bellhop", "depot") or starter in SIDEVIEW_ADVENTURE_STARTERS
     records = []
     for event, row in _EVENTS.items():
         reason = ""
         if (row["platformer"] and starter != "bellhop" and starter not in STORY_STARTERS) or (
-            event == "enemy.defeated" and starter != "bellhop"
+            event == "enemy.defeated" and starter != "bellhop" and "combat" not in capabilities
         ):
             reason = "Requires the platformer starter."
         elif (
             event.startswith(("save.", "load.")) or event in ("checkpoint.restored", "run.resumed")
         ) and persistence != "checkpoint":
             reason = "Requires checkpoint persistence."
+        elif event == "object.pulled" and not exploration:
+            reason = "Requires an exploration room with pushable props."
+        elif event in _NEW_ROOM_EVENTS and not exploration:
+            reason = "Requires an exploration room."
         elif row["capability"] and row["capability"] not in capabilities and not (
             starter in STORY_STARTERS and event.startswith(("conversation.", "dialogue.", "choice.", "cutscene."))
-        ):
+        ) and not (exploration and (event == "object.pushed" or event in _NATIVE_ROOM_EVENTS)):
             reason = f"Requires the {row['capability']} provider."
-        records.append(dict(deepcopy(row), available=not reason, unavailableReason=reason))
+        details = dict(family="Interaction and mechanisms", producer="Pushable props", phase="resolved motion",
+                       capability="") if event == "object.pushed" and exploration else {}
+        if exploration and event in _NATIVE_ROOM_EVENTS and event not in _NEW_ROOM_EVENTS:
+            producer = ("Room objects" if event.startswith("object.") else "Traversal zones"
+                        if event.startswith(("grapple.","ladder.")) else "Room perception")
+            details.update(producer=producer, capability="")
+        records.append(dict(deepcopy(row), **details, available=not reason, unavailableReason=reason))
     for hook in hooks:
         if isinstance(hook, Mapping) and hook.get("kind") == "event" and isinstance(hook.get("id"), str):
             payload = hook.get("payload", {})

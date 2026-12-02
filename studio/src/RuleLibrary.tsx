@@ -5,21 +5,37 @@ import { RemoveStoryRecord, type StoryUse } from "./StoryRemoval";
 import { useState } from "react";
 import { clone, errorText, invoke, uid } from "./data";
 import { Icon } from "./Icon";
+import { Num } from "./Num";
+import { mechanicGroups, type NativeMechanic } from "./mechanics";
+import {MechanicGraphic,type MechanicArtAccess} from "./MechanicGraphic";
+import {MechanicBindings,hasCustomMechanicBindings,type MechanicBindingsAccess} from "./MechanicBindings";
+import {graphicKey,graphicSlots,type GraphicChoices} from "./mechanicGraphics";
 import { Choice, Field, JsonObject, ObjectPicker, Typed, type Context } from "./RuleFields";
 import {
   displayId,
+  movementAbilities,
   namesUsed,
   objectReferences,
   ruleSummary,
   textOf,
   type CatalogEvent,
+  type Binding,
+  type MechanicSetup,
   type RuleDocument,
   type RuleDraft,
+  type RuleRow,
   type RuleTemplate,
   type Variable,
 } from "./ruleData";
 
-export function EventCatalog({ catalog, add, templates }: { catalog: CatalogEvent[]; add: (e: string) => void; templates:()=>void }) {
+export function EventCatalog({ catalog, rules, rooms, editRule, add, templates }: {
+  catalog: CatalogEvent[];
+  rules: RuleRow[];
+  rooms: Context["docs"];
+  editRule: (id: string) => void;
+  add: (e: string) => void;
+  templates: () => void;
+}) {
   const [query, setQuery] = useState(""),
     [family, setFamily] = useState(""),
     [all, setAll] = useState(false),
@@ -34,6 +50,7 @@ export function EventCatalog({ catalog, add, templates }: { catalog: CatalogEven
         .includes(query.trim().toLowerCase()),
   );
   const event = rows.find((e) => e.id === selected) ?? rows[0];
+  const existing = event ? rules.filter(rule => rule.when.event === event.id) : [];
   return (
     <div className="rule-wide">
       <div className="rule-toolbar">
@@ -93,6 +110,18 @@ export function EventCatalog({ catalog, add, templates }: { catalog: CatalogEven
                 </button>
               </div>
               <p>{event.description}</p>
+              {existing.length > 0 && <section className="rule-catalog-existing" aria-label="Existing rules">
+                <h3>Existing rules</h3>
+                {existing.map(rule => {
+                  const name = rule.name || rule.id;
+                  const scope = rule.room ? rooms[rule.room]?.name ?? rule.room : "Any room";
+                  const detail = rule.enabled === false ? scope + " · Disabled" : scope;
+                  return <button type="button" key={rule.id} aria-label={"Edit " + name} aria-description={detail}
+                    onClick={() => editRule(rule.id)}>
+                    <span>{name}<small>{detail}</small></span><Icon name="arrow" size={14}/>
+                  </button>;
+                })}
+              </section>}
               <TaskDisclosure scope="classic.gameplay.catalog" name="Event details">
               <h3>Does not fire when</h3>
               <p>{event.negative}</p>
@@ -294,6 +323,20 @@ export function RuleState({
           >
             Set starting state
           </button>
+          {ctx.actions?.some(action=>action.id==="ability.enable")&&<TaskDisclosure scope="classic.gameplay.state" name="Starting abilities">
+            {movementAbilities.map(ability=>{
+              const value=b.initial.abilities?.[ability.value];
+              return <Choice key={ability.value} name={"Starting "+ability.label.toLowerCase()}
+                value={typeof value==="boolean"?String(value):""}
+                blank="Use movement settings" options={[{value:"false",label:"Locked"},{value:"true",label:"Unlocked"}]}
+                choose={next=>{
+                  const abilities={...b.initial.abilities};
+                  if(next) abilities[ability.value]=next==="true";
+                  else delete abilities[ability.value];
+                  change({...b,initial:{...b.initial,abilities}});
+                }}/>;
+            })}
+          </TaskDisclosure>}
           <details><summary>Advanced initial state</summary>
           <JsonObject
             name="Starting doors, object enablement and switches (JSON)"
@@ -343,38 +386,166 @@ type Insert = {
   initial?: RuleDocument["initial"];
   scenarios?: RuleDraft["scenarios"];
 };
+const mechanicLibraryKey = "studio.mechanics.presets.v1";
+const setupLabels: Record<MechanicSetup["kind"], string> = {
+  setup: "Scene or rules",
+  art: "Art required",
+  audio: "Audio required",
+  controls: "In play",
+  optional: "Optional",
+};
+
+function setupFor(template: RuleTemplate, native?: NativeMechanic | ""): MechanicSetup[] {
+  const declared = (native || undefined)?.setup ?? template.setup;
+  if (Array.isArray(declared)) {
+    return declared.filter(row => row && Object.hasOwn(setupLabels, row.kind) &&
+      typeof row.text === "string" && row.text.trim());
+  }
+  // Older rule presets can still identify dependencies from their actual events and actions.
+  const rows: MechanicSetup[] = [];
+  const rules=template.rules ?? [];
+  const events=rules.map(rule=>rule.when.event);
+  const actions=rules.flatMap(rule=>[...rule.then,...(rule.else??[])]);
+  if (template.bindings.some(binding=>!["number","decimal","text","sound"].includes(binding.kind))) {
+    rows.push({kind:"setup",text:"Choose the project rooms and objects called for in the fields below. Place any missing objects in Scene first."});
+  } else if (rules.some(rule=>rule.when.source || rule.when.sources?.length ||
+    [...rule.then,...(rule.else??[])].some(action=>/^(door|object|switch)\./.test(action.type)))) {
+    rows.push({kind:"setup",text:"Check that the rooms and object IDs used in Included rules exist in this project."});
+  }
+  if (actions.some(action=>action.type==="custom.call") ||
+      events.some(event=>event.startsWith("custom."))) {
+    rows.push({kind:"setup",text:"Register the game hooks used by these rules in this project."});
+  }
+  if (actions.some(action=>action.type==="clip.play") ||
+      events.some(event=>/^(clip\.|frame\.reached$|marker\.reached$)/.test(event))) {
+    rows.push({kind:"art",text:"Assign a sprite or rig with the animation clips used by these rules. Add any animation markers named in the rules."});
+  }
+  if (template.bindings.some(binding=>binding.kind==="sound") ||
+      actions.some(action=>action.type.startsWith("sound.")) ||
+      events.some(event=>event.startsWith("sound."))) {
+    rows.push({kind:"audio",text:"Import the WAV files used by these rules and set the cue paths to those project files."});
+  }
+  return rows;
+}
+
+function SetupChecklist({rows,customControls=false}: {rows: MechanicSetup[];customControls?:boolean}) {
+  const required=rows.some(row=>row.kind==="setup" || row.kind==="art" || row.kind==="audio");
+  const groups=(Object.keys(setupLabels) as MechanicSetup["kind"][]).map(kind=>({
+    kind, entries:rows.filter(row=>row.kind===kind),
+  })).filter(group=>group.entries.length);
+  return <section className="mechanic-setup" aria-label="Mechanic setup">
+    <h3 className={required?"requires-setup":undefined}>{required?"Required setup":"Ready to apply"}</h3>
+    {!groups.length&&<p className="quiet">Uses the current project setup.</p>}
+    {groups.length>0&&<dl>
+      {groups.map(({kind,entries})=><div key={kind} data-kind={kind}>
+        <dt>{kind==="controls"&&customControls?"Default controls":setupLabels[kind]}</dt>
+        <dd>{entries.length===1?entries[0].text:<ul>{entries.map((row,i)=><li key={i}>{row.text}</li>)}</ul>}</dd>
+      </div>)}
+    </dl>}
+  </section>;
+}
+
+function savedMechanics(): RuleTemplate[] {
+  try {
+    const entries: unknown = JSON.parse(localStorage.getItem(mechanicLibraryKey) ?? "[]");
+    return Array.isArray(entries) ? entries.filter(entry=>entry && typeof entry.id === "string" &&
+      typeof entry.name === "string" && Array.isArray(entry.bindings)) : [];
+  } catch { return []; }
+}
+
 export function RuleTemplates({
   ctx,
   draft,
   templates,
   insert,
   notify,
+  mechanics,
+  catalog,
+  applyNative,
+  art,
+  bindings: controls,
+  runApply,
 }: {
   ctx: Context;
   draft: RuleDraft;
   templates: RuleTemplate[];
   insert: (v: Insert) => void;
   notify: (v: string) => void;
+  mechanics?: NativeMechanic[];
+  catalog?: CatalogEvent[];
+  applyNative?: (preset: NativeMechanic, values: Record<string, unknown>, graphics:GraphicChoices) => void;
+  art?:MechanicArtAccess;
+  bindings?:MechanicBindingsAccess;
+  runApply: (apply: () => Promise<void>) => Promise<void>;
 }) {
-  const [imported, setImported] = useState<RuleTemplate[]>([]),
-    all = [...templates.filter((t) => !imported.some((i) => i.id === t.id)), ...imported],
-    [id, setId] = useState(all[0]?.id ?? ""),
-    template = all.find((t) => t.id === id) ?? all[0];
+  const picker = mechanics !== undefined;
+  const [imported, setImported] = useState<RuleTemplate[]>([]);
+  const [presets, setPresets] = useState(savedMechanics);
+  const [search, setSearch] = useState("");
+  const [group, setGroup] = useState("");
+  const [id, setId] = useState("");
+  const [presetName, setPresetName] = useState("");
+  const sources = picker ? [...mechanics,...templates.filter(template=>template.mechanicGroup),...presets] : templates;
+  const availableEvents = new Set(catalog?.filter(event=>event.available).map(event=>event.id));
+  const availableActions = ctx.actions && new Set(ctx.actions.map(action=>action.id));
+  const all = [...sources.filter(template=>!imported.some(other=>other.id===template.id)), ...imported]
+    .filter(template=>{
+      if (!picker) return true;
+      if (template.nativePreset && !mechanics.some(native=>native.id===template.nativePreset)) return false;
+      const rules = template.rules ?? [];
+      return (!catalog || rules.every(rule=>rule.when.event.startsWith("$") || availableEvents.has(rule.when.event))) &&
+        (!availableActions || rules.every(rule=>[...rule.then,...(rule.else??[])].every(action=>availableActions.has(action.type))));
+    });
+  const visible = all.filter(template=>(!group || (template.mechanicGroup??"My presets")===group) &&
+    [template.name, template.description, template.mechanicGroup].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const template = visible.find(item=>item.id===id) ?? visible[0];
+  const native = template?.nativePreset && mechanics?.find(item=>item.id===template.nativePreset);
+  const controlIds=picker&&template?(controls?.catalog?.byMechanic?.[native?native.id:template.id]??[]):[];
+  const customControls=!!controls&&hasCustomMechanicBindings(controls.current,controlIds);
   const [bindings, setBindings] = useState<Record<string, unknown>>({}),
+    [graphics,setGraphics]=useState<GraphicChoices>({}),
     [prefix, setPrefix] = useState(""),
     [issue, setIssue] = useState(""),
     [exporting, setExporting] = useState(false),
     [chosen, setChosen] = useState<string[]>([]),
     [name, setName] = useState(""),
     [busy, setBusy] = useState(false);
+  const choices = Object.fromEntries((template?.bindings??[]).map(field=>[field.id,
+    (template?.id === id ? bindings[field.id] : undefined) ?? field.defaultValue]));
+  const slots=native?graphicSlots(native.id):[];
+  const roomDoc=art?ctx.docs[art.room]??art.project.document:undefined;
+  const stage=native&&roomDoc?.mechanics?.stages?.find(row=>row.kind===native.id);
+  const artwork=Object.fromEntries(slots.map(slot=>{
+    const key=graphicKey(slot,stage?stage.id:undefined);
+    const existing=key?roomDoc?.mechanics?.graphics?.[key]:"";
+    const saved=template?.graphics?.[slot.id];
+    const fallback=saved&&art?.project.assets.includes(saved)?saved:existing??"";
+    return [slot.id,(template?.id===id?graphics[slot.id]:undefined)??fallback];
+  }));
+  function storePreset(template: RuleTemplate) {
+    const next = [...presets.filter(item=>item.id!==template.id),{...template,mechanicGroup:"My presets"}];
+    localStorage.setItem(mechanicLibraryKey,JSON.stringify(next));
+    setPresets(next);
+    setGroup("");
+    setSearch("");
+    select(template);
+    notify("Mechanic preset saved.");
+  }
   function select(t: RuleTemplate) {
     setId(t.id);
     setBindings({});
+    setGraphics({});
     setPrefix("");
     setIssue("");
+    setPresetName("");
   }
   function bind(k: string, v: unknown) {
-    setBindings({ ...bindings, [k]: v });
+    if (template?.id !== id && template) {setId(template.id);setGraphics({});}
+    setBindings({ ...(template?.id===id?bindings:{}), [k]: v });
+  }
+  function chooseGraphic(key:string,file:string) {
+    if(template?.id!==id&&template){setId(template.id);setBindings({});}
+    setGraphics({...((template?.id===id)?graphics:{}),[key]:file});
   }
   async function task(f: () => Promise<void>) {
     setIssue("");
@@ -447,6 +618,11 @@ export function RuleTemplates({
         bindings: [...inputs, ...roomBindings],
         ...(replace({ rules: rows, variables: vars, groups, initial, scenarios: tests }) as object),
       };
+      if (picker) {
+        storePreset(data as RuleTemplate);
+        setExporting(false);
+        return;
+      }
       const saved = await invoke("exportRuleTemplate", { template: data });
       if (saved) {
         setExporting(false);
@@ -457,23 +633,24 @@ export function RuleTemplates({
   return (
     <div className="rule-wide">
       <div className="rule-toolbar">
-        <h2>Rule templates</h2>
+        <h2>{picker?"Mechanics":"Rule templates"}</h2>
         <button
           disabled={busy}
           onClick={() =>
             task(async () => {
               const data = await invoke<RuleTemplate | null>("importRuleTemplate");
               if (data) {
+                if (picker) { storePreset({...data,id:uid(data.id,all.map(item=>item.id))}); return; }
                 setImported((old) => [...old.filter((t) => t.id !== data.id), data]);
                 select(data);
               }
             })
           }
         >
-          Import template
+          {picker?"Import preset":"Import template"}
         </button>
         <button disabled={!draft.rules.rules.length} onClick={() => setExporting(!exporting)}>
-          Export rules as template
+          {picker?"Save rules as preset":"Export rules as template"}
         </button>
       </div>
       {issue && (
@@ -481,9 +658,15 @@ export function RuleTemplates({
           {issue}
         </p>
       )}
+      {picker&&!exporting&&<div className="rule-facet mechanics-search">
+        <Field name="Find mechanics"><input type="search" aria-label="Find mechanics" placeholder="Find a mechanic"
+          value={search} onChange={event=>{setSearch(event.target.value);setPresetName("");}}/></Field>
+        <Choice name="Mechanic group" value={group} choose={value=>{setGroup(value);setPresetName("");}}
+          options={[...mechanicGroups]} blank="All mechanics"/>
+      </div>}
       {exporting ? (
         <div className="rule-detail">
-          <h3>Export template</h3>
+          <h3>{picker?"Save rules as preset":"Export template"}</h3>
           <Field name="Template name">
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
@@ -505,19 +688,19 @@ export function RuleTemplates({
           <div className="rule-toolbar">
             <button onClick={() => setExporting(false)}>Cancel</button>
             <button className="primary" disabled={!name.trim() || !chosen.length || busy} onClick={download}>
-              Choose template file
+              {picker?"Save preset":"Choose template file"}
             </button>
           </div>
         </div>
       ) : (
         <div className="rule-split">
           <aside className="rule-list">
-            {all.map((t, i) => (
+            {visible.map((t, i) => (
               <button key={t.id + i} className={template?.id === t.id ? "on" : ""} onClick={() => select(t)}>
                 <Icon name="layers" />
                 <span>
                   {t.name}
-                  <small>{t.bindings?.length ?? 0} inputs</small>
+                  <small>{picker?t.mechanicGroup??"My presets":(t.bindings?.length??0)+" inputs"}</small>
                 </span>
               </button>
             ))}
@@ -526,29 +709,38 @@ export function RuleTemplates({
             {template ? (
               <>
                 <h2>{template.name}</h2>
-                <p className="quiet">{template.description}</p>
-                <Field name="Instance prefix">
+              {template.description&&<p className="quiet">{template.description}</p>}
+                {(picker||template.mechanicGroup)&&<SetupChecklist rows={setupFor(template,native)} customControls={customControls}/>}
+                {controls&&!!controlIds.length&&<TaskDisclosure scope="mechanics" name="Controls"
+                  summary={customControls?"Custom":undefined}>
+                  <p className="quiet">Bindings apply across this project.</p>
+                  <MechanicBindings bindings={controls} actionIds={controlIds}/>
+                </TaskDisclosure>}
+                {!native&&<Field name="Instance prefix">
                   <input
                     placeholder={template.id}
-                    value={prefix}
+                    value={template.id===id?prefix:""}
                     onChange={(e) => setPrefix(e.target.value)}
                   />
-                </Field>
+                </Field>}
                 {(template.bindings ?? []).map((b) => (
                   <div key={b.id}>
                     {b.kind === "room" ? (
                       <Choice
                         name={b.label}
-                        value={String(bindings[b.id] ?? "")}
+                        value={String(choices[b.id] ?? "")}
                         choose={(v) => bind(b.id, v)}
                         options={Object.values(ctx.docs).map((d) => ({ value: d.id, label: d.name }))}
                         blank="Choose room…"
                       />
+                    ) : b.kind === "decimal" ? (
+                      <Num label={b.label} value={Number(choices[b.id] ?? 0)} min={b.min} step={b.step}
+                        change={value=>bind(b.id,value)}/>
                     ) : b.kind === "number" || b.kind === "text" ? (
                       <Typed
                         name={b.label}
                         type={b.kind}
-                        value={(bindings[b.id] as string | number) ?? ""}
+                        value={(choices[b.id] as string | number) ?? ""}
                         change={(v) => bind(b.id, v)}
                       />
                     ) : (
@@ -556,12 +748,12 @@ export function RuleTemplates({
                         ctx={ctx}
                         name={b.label}
                         multiple={b.kind === "objects"}
-                        kind={["object", "objects"].includes(b.kind) ? undefined : b.kind}
+                        kind={b.objectKind??(["object", "objects"].includes(b.kind) ? undefined : b.kind)}
                         values={
-                          Array.isArray(bindings[b.id])
-                            ? (bindings[b.id] as string[])
-                            : bindings[b.id]
-                              ? [String(bindings[b.id])]
+                          Array.isArray(choices[b.id])
+                            ? (choices[b.id] as string[])
+                            : choices[b.id]
+                              ? [String(choices[b.id])]
                               : []
                         }
                         change={(v) => bind(b.id, b.kind === "objects" ? v : (v[0] ?? ""))}
@@ -569,7 +761,11 @@ export function RuleTemplates({
                     )}
                   </div>
                 ))}
-                <h3>Included rules</h3>
+                {art&&slots.map(slot=><MechanicGraphic key={template.id+"/"+slot.id} access={art} slot={slot}
+                  name={template.name} value={artwork[slot.id]} footprint={choices}
+                  builtIn={native?{kind:native.id,values:choices}:undefined}
+                  choose={file=>chooseGraphic(slot.id,file)}/>)}
+                {!!template.rules?.length&&<h3>Included rules</h3>}
                 {template.rules?.map((r) => (
                   <p key={r.id}>
                     {r.name} · {ruleSummary(r)}
@@ -581,27 +777,43 @@ export function RuleTemplates({
                     busy ||
                     template.bindings?.some(
                       (b) =>
-                        bindings[b.id] === undefined ||
-                        bindings[b.id] === "" ||
-                        (Array.isArray(bindings[b.id]) && !(bindings[b.id] as unknown[]).length),
+                        choices[b.id] === undefined ||
+                        choices[b.id] === "" ||
+                        (Array.isArray(choices[b.id]) && !(choices[b.id] as unknown[]).length),
                     )
                   }
                   onClick={() =>
-                    task(async () => {
+                    task(() => runApply(async () => {
+                      if (native) {
+                        applyNative?.(native,choices,artwork);
+                        return;
+                      }
+                      const used = draft.rules.groups.map(group=>group.id);
+                      const instance = (template.id===id?prefix.trim():"") ||
+                        (picker && used.includes(template.id) ? uid(template.id,used) : template.id);
                       const part = await invoke<Insert>("instantiateRuleTemplate", {
                         template,
-                        bindings,
-                        prefix: prefix.trim() || template.id,
+                        bindings:choices,
+                        prefix: instance,
                       });
                       insert(part);
-                    })
+                    }))
                   }
                 >
-                  Insert template
+                  {picker?"Apply mechanic":"Insert template"}
                 </button>
+                {picker&&native&&<TaskDisclosure scope="mechanics" name="Save settings as preset">
+                  <Field name="Preset name"><input value={presetName} onChange={event=>setPresetName(event.target.value)}/></Field>
+                  <button type="button" disabled={!presetName.trim()||busy} onClick={()=>void task(async()=>{
+                    storePreset({id:uid(native.id+"-preset",all.map(item=>item.id)),name:presetName.trim(),
+                      nativePreset:native.id,description:native.description,setup:native.setup,graphics:artwork,bindings:native.bindings.map(field=>({
+                        ...field,defaultValue:choices[field.id] as Binding["defaultValue"],
+                      }))});
+                  })}>Save preset</button>
+                </TaskDisclosure>}
               </>
             ) : (
-              <p className="empty">Import a rule template to bind it to this project.</p>
+              <p className="empty">{picker?"No compatible mechanics match this search.":"Import a rule template to bind it to this project."}</p>
             )}
           </section>
         </div>

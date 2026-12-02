@@ -10,7 +10,7 @@ from .collision2d import Collider2D
 from .combat2d import CombatBox, _segment_hit
 from .cutout import CutoutRig
 from .geometry import Color
-from .input import Controls, GamepadButton, Key, MouseButton
+from .input import Controls, GamepadButton, MouseButton
 from .scene import Scene
 from .ui import Anchor, Label, ScreenLayout
 from .world2d import Sprite, Transform2D, Vec2
@@ -159,7 +159,7 @@ class Shooter:
             if isinstance(values, dict):
                 for target in room.targets:
                     value = values.get(target.id)
-                    if type(value) in (int, float) and 0 <= value <= target.health:
+                    if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= target.health:
                         self.health.setdefault(room_id, {})[target.id] = float(value)
             items = collected.get(room_id) if isinstance(collected, dict) else None
             if isinstance(items, list):
@@ -263,13 +263,13 @@ class Shooter:
                 emit("reload.completed", "player", weapon=self.weapon.id, amount=amount)
                 emit("ammunition.changed", "player", weapon=self.weapon.id, amount=amount)
             return
-        if (controls.pressed(Key.R, GamepadButton.NORTH) and self.reserve > 0
+        if (controls.action_pressed("reload") and self.reserve > 0
                 and self.magazine < self.weapon.magazine):
             self.reload_remaining = self.weapon.reload_seconds
             self._show_ammo()
             emit("reload.started", "player", weapon=self.weapon.id, amount=0)
             return
-        if self.cooldown > 0 or not controls.pressed(MouseButton.LEFT, Key.F, GamepadButton.RIGHT_SHOULDER):
+        if self.cooldown > 0 or not controls.action_pressed("fire"):
             return
         self.cooldown = self.weapon.fire_interval
         if self.magazine == 0:
@@ -280,9 +280,10 @@ class Shooter:
     def _direction(self, controls: Controls, origin: Vec2, facing: int) -> Vec2:
         assert self.scene is not None
         vec = Vec2(float(facing), 0.)
-        if controls.pressed(MouseButton.LEFT) and controls.pointer is not None:
+        bindings = controls.action_buttons("fire")
+        if controls.pointer is not None and any(isinstance(button, MouseButton) and controls.pressed(button) for button in bindings):
             vec = self.scene.camera2d.screen_to_world(controls.pointer, self.scene.viewport) - origin
-        elif controls.pressed(GamepadButton.RIGHT_SHOULDER):
+        elif any(isinstance(button, GamepadButton) and controls.pressed(button) for button in bindings):
             stick = controls.right_stick
             if hypot(stick.x, stick.y) > .05:
                 vec = Vec2(stick.x, stick.y)

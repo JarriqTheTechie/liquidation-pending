@@ -22,11 +22,12 @@ type Props = {
   preview?: (p: AnimationPreview | null) => void;
   assetOnly?: boolean;
   previewHost?: HTMLElement|null;
+  stagePreview?: boolean;
   initialClip?: string;
   onClip?: (clip:string,index:number)=>void;
   openAnimationUse?:(use:AnimationUse)=>void;
 };
-export function RigPanel({ project, doc, index, select, change, art, preview, assetOnly=false,previewHost,initialClip,onClip,openAnimationUse }: Props) {
+export function RigPanel({ project, doc, index, select, change, art, preview, assetOnly=false,previewHost,stagePreview,initialClip,onClip,openAnimationUse }: Props) {
   const [purpose,setPurpose]=useState<"Skeleton"|"Parts"|"Motion">("Motion");
   const files = project.rigs ?? {},
     entities = doc.world2d.entities;
@@ -132,8 +133,9 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
   const proposed = fileName.trim(),
     destination = "rigs/" + proposed + ".json";
   const texture = project.assets[0];
-  const rigView = rig && node && <RigPreview rig={rig} urls={project.assetURLs}
+  const rigView = rig && node && <RigPreview key={JSON.stringify([doc.id, active?.i, filename])} rig={rig} urls={project.assetURLs}
     clip={mode==="clip"?clipName:""} time={time} smooth={smooth(project.config.artProfile,node.sampling)}
+    stage={stagePreview}
     flipX={node.flip_x} flipY={node.flip_y} part={purpose==="Parts"?part?.id:undefined}
     setPivot={pivot=>{if(part)edit(r=>{r.parts.find(p=>p.id===part.id)!.pivot=pivot;});}}/>;
   return (
@@ -200,7 +202,7 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
       {rig && node && active && (
         <>
           {!assetOnly&&<p className="quiet file-label">{filename}</p>}
-          {previewHost?createPortal(rigView,previewHost):!assetOnly&&rigView}
+          {previewHost?createPortal(rigView,previewHost):!assetOnly&&!stagePreview&&rigView}
           {!assetOnly&&<details>
             <summary>Rig placement</summary>
             <div className="two-col">

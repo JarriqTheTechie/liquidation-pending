@@ -9,6 +9,23 @@ from engine.story_view import StoryView, validate_view, validate_view_action
 
 
 class StoryViewTests(TestCase):
+    def test_room_follow_and_bounds_can_be_disabled_without_moving_scripted_shots(self) -> None:
+        player = Transform2D(position=Vec2(25, 60))
+        scene = Scene()
+        scene.viewport = Viewport(window_size=(600, 300))
+        frame = {"shots": [{"id": "door", "x": 400, "y": 0, "width": 100, "height": 200,
+                            "camera": {"mode": "fixed", "x": 200, "width": 600, "height": 300}}]}
+        view = StoryView(scene, {"camera": frame}, player, Vec2(1000, 400), {}, camera_view_height=200.,
+                         camera_follow_enabled=False, camera_bounds_enabled=False)
+        view.update(0., snap=True)
+        self.assertEqual(scene.camera2d.position.x, -175.)
+        player.position = Vec2(300, 60)
+        view.update(.25)
+        self.assertEqual(scene.camera2d.position.x, -175.)
+        player.position = Vec2(450, 60)
+        view.update(.25)
+        self.assertEqual(scene.camera2d.position.x, 200.)
+
     def test_zone_priority_cut_ease_and_restore(self) -> None:
         player = Transform2D(position=Vec2(25, 60))
         scene = Scene()

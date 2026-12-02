@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from .assets import TextureData
 from .control_glyphs import DIRECTIONS, GLYPHS, LINE_HEIGHT, SCALE, XBOX_FACE_COLORS, glyph_sheet
-from .input import Button, Controls, GamepadButton, GamepadFamily, GamepadState, InputDevice, Key, StickSource
+from .input import Button, Controls, GamepadButton, GamepadFamily, GamepadState, InputDevice, Key, MouseButton, StickSource
 from .mesh_builder import AtlasRegion
 from .ui import FontAtlas, Label, ScreenLayout, TextAlign, _default_font
 
@@ -49,8 +49,15 @@ class ControlPrompt:
     @classmethod
     def from_bindings(cls, label: str, bindings: Iterable[Button]) -> ControlPrompt:
         keys = tuple(bindings)
-        return cls(label, next((key for key in keys if isinstance(key, Key)), None),
+        keyboard: KeyboardPrompt = next((key for key in keys if isinstance(key, Key)), None)
+        if keyboard is None:
+            keyboard = next((f"{key.name.title()} mouse" for key in keys if isinstance(key, MouseButton)), None)
+        return cls(label, keyboard,
                    next((key for key in keys if isinstance(key, GamepadButton)), None))
+
+    @classmethod
+    def action(cls, label: str, controls: Controls, action: str) -> ControlPrompt:
+        return cls.from_bindings(label, controls.action_buttons(action))
 
 
 class _Automatic(Enum):

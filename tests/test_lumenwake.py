@@ -11,12 +11,65 @@ import engine
 from engine.example.lumenwake.campaign import ROOT
 from engine.example.lumenwake.main import Lumenwake, recorded_inputs, replay
 from engine.example.lumenwake_orbital import materialize
+from engine.input import GamepadButton, Key
 from engine.project import project_manifest
 from engine.rules import run_scenario
 from engine.starters import validate_project
 
 
 class GardenTests(TestCase):
+    def test_air_bloom_rule_controls_launch_strength_and_uses(self) -> None:
+        with TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            root = shutil.copytree(ROOT, work / "garden", ignore=shutil.ignore_patterns(".studio", "__pycache__"))
+            rule_path = root / "rules.json"
+            rules = json.loads(rule_path.read_bytes())
+            activation = next(rule for rule in rules["rules"] if rule["id"] == "air-bloom.activate")
+
+            def launches(*, level: str = "arboretum", blocked: str = "") -> list[float]:
+                rule_path.write_text(json.dumps(rules), encoding="utf-8")
+                garden = Lumenwake(root=root, level_id=level, save_directory=work / "saves", resume=False)
+                speeds: list[float] = []
+
+                def observe(row: dict[str, Any]) -> None:
+                    if row["event"] == "jump.launched" and row["data"].get("reason") == "air-bloom":
+                        speeds.append(garden.game.controller.velocity.y)
+
+                garden.rules.runtime.on_trace = observe
+                buttons = {
+                    8: Key.SPACE, 9: Key.X, 11: GamepadButton.EAST, 13: Key.X,
+                    99: Key.X, 100: Key.SPACE, 101: Key.X,
+                }
+
+                def inputs(tick: int) -> engine.InputFrame:
+                    if tick == 9 and blocked == "death":
+                        body = garden.game.controller
+                        body.teleport(engine.Vec2(body.position.x, garden.game.course.height + 64))
+                    elif tick == 9 and blocked == "win":
+                        garden.game.won = True
+                    held = frozenset((buttons[tick],)) if tick in buttons else frozenset()
+                    return engine.InputFrame(held=held)
+
+                engine.run_headless(scene=garden.manager, controls=garden.controls, ticks=103, inputs=inputs)
+                return speeds
+
+            self.assertEqual(launches(level="intake"), [])
+            self.assertEqual(launches(), [-310., -310.])
+            self.assertEqual(launches(blocked="death"), [-310.])
+            self.assertEqual(launches(blocked="win"), [])
+            activation["then"][0]["data"].update(upwardSpeed=360, usesPerAirborne=2)
+            self.assertEqual(launches(), [-360., -360., -360.])
+
+            activation["if"]["right"]["value"] = False
+            self.assertEqual(launches(), [])
+            activation["if"]["right"]["value"] = True
+            activation["enabled"] = False
+            self.assertEqual(launches(), [])
+            rules["rules"].remove(activation)
+            self.assertEqual(launches(), [])
+            rules["hooks"].clear()
+            self.assertEqual(launches(), [-310., -310.])
+
     def test_a_single_landing_edit_drives_painted_and_vector_keepers(self) -> None:
         with TemporaryDirectory() as tmp:
             work = Path(tmp)

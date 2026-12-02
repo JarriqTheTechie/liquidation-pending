@@ -3,6 +3,13 @@ const tab = (page, name, group) => (group ? page.getByRole("tablist", {name:grou
   .getByRole("tab", {name, exact:true});
 
 async function workflow(page, name) {
+  const tools = page.getByRole("button", {name:"Tools", exact:true});
+  if (await tools.isVisible()) {
+    await tools.click();
+    const item = ({Build:"Room tools",Gameplay:"Gameplay tools",Playtest:"Playtest tools"})[name] ?? name;
+    await page.getByRole("menuitem", {name:item, exact:true}).click();
+    return;
+  }
   const picker = page.getByRole("button", {name:"Workflow", exact:true});
   if (await picker.isVisible()) {
     await picker.click();

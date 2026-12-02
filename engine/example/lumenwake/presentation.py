@@ -9,7 +9,8 @@ import unicodedata
 import engine
 from engine import Vec2
 from engine.assets import AssetDirectory, TextureData
-from engine.geometry import Color
+from engine.geometry import Color, WHITE
+from engine.input import Controls, InputDevice
 from engine.starters import Placement
 
 if TYPE_CHECKING or __package__:
@@ -66,7 +67,8 @@ class Particle:
 
 
 class View:
-    def __init__(self, scene: engine.Scene, game: Game, assets: AssetDirectory, *, zoom: float = 1.) -> None:
+    def __init__(self, scene: engine.Scene, game: Game, assets: AssetDirectory, *,
+                 zoom: float = 1., controls: Controls | None = None) -> None:
         self.scene, self.game = scene, game
         self.zoom = zoom
         self.time = 0.
@@ -76,7 +78,7 @@ class View:
         self.particle_index = 0
         self.near_switch = False
         self.state: dict[str, Any] = {}
-        self.gamepad = False
+        self.controls = controls if controls is not None else Controls()
         self.camera = Vec2()
         self.room = game.course
         metrics = json.loads((game.campaign.root/"ui/advances.json").read_bytes())
@@ -125,9 +127,16 @@ class View:
         self.hazards = [self.sprite(art.get("pollen_veil","") or VEIL,p.position,p.size,3,pivot=ORIGIN,name=p.id) for p in game.hazards]
         self.pollen = [[self.sprite(halo,p.position,Vec2(3.5,4.5),4)
                         for _ in range(max(11,round(p.size.y/4.5)))] for p in game.hazards]
-        self.wells = [self.sprite(self.seed_art,p.position-Vec2(0,20),Vec2(12,16),3,name=p.id) for p in game.flag_objects]
-        self.well_parts = []
+        project_art = assets if assets.root == game.campaign.root else AssetDirectory(game.campaign.root)
+        self.wells: list[engine.Sprite] = []
+        self.well_parts: list[tuple[engine.Sprite, ...]] = []
         for p in game.flag_objects:
+            if path := game.course.graphics.get(p.id):
+                self.wells.append(self.sprite(project_art.artwork(path), p.position, Vec2(26, 32), 3,
+                                              pivot=FOOT, name=p.id, tint=WHITE))
+                self.well_parts.append(())
+                continue
+            self.wells.append(self.sprite(self.seed_art,p.position-Vec2(0,20),Vec2(12,16),3,name=p.id))
             foot = self.sprite(self.ledge,p.position,Vec2(18,5),2,pivot=FOOT)
             stem = self.sprite(leaf,p.position-Vec2(0,3),Vec2(4,10),2,pivot=FOOT)
             cradle = self.sprite(rim,p.position-Vec2(0,10),Vec2(14,5),2,pivot=FOOT)
@@ -172,10 +181,10 @@ class View:
         self.end_title.spacing=3
         self.end_story=self.label("Across the dark, the ring gardens answer.",0,-1,12,engine.Anchor.CENTER,IVORY)
         self.end_score=self.label("",0,19,10,engine.Anchor.CENTER,MINT)
-        self.end_prompt=self.label("R / Start to plant another dawn",0,39,9.5,engine.Anchor.CENTER,IVORY)
+        self.end_prompt=self.label("",0,39,9.5,engine.Anchor.CENTER,IVORY)
         self.refresh(0.,snap=True)
 
-    def sprite(self, texture: str | TextureData, position: Vec2, size: Vec2, layer: int, *,
+    def sprite(self, texture: str | TextureData | engine.VectorArtwork, position: Vec2, size: Vec2, layer: int, *,
                pivot: Vec2 = Vec2(.5,.5), name: str | None = None, tint: Color = IVORY, opacity: float = 1.) -> engine.Sprite:
         s=engine.Sprite(texture,transform=engine.Transform2D(position=position),size=size,layer=layer,
                         tint=tint,opacity=opacity,pivot=pivot)
@@ -275,19 +284,28 @@ class View:
         g=self.game
         camera=self.scene.camera2d
         w,h=self.scene.viewport.window_size
-        camera.zoom=max(h/g.campaign.camera_view_height,w/self.room.width,h/self.room.height)*self.zoom
+        base_zoom = h / g.campaign.camera_view_height
+        bounded = g.campaign.camera_bounds_enabled is not False
+        if bounded:
+            base_zoom = max(base_zoom, w / self.room.width, h / self.room.height)
+        camera.zoom = base_zoom * self.zoom
         visible=Vec2(w/camera.zoom,h/camera.zoom)
         location=g.controller.position
-        desired=Vec2(max(0.,min(self.room.width-visible.x,location.x-visible.x*.40)),
-                     max(0.,min(self.room.height-visible.y,location.y-visible.y*.63)))
-        self.camera=desired if snap else self.camera+(desired-self.camera)*(1-exp(-g.campaign.camera_follow*seconds))
+        desired = location - Vec2(visible.x * .40, visible.y * .63)
+        if bounded:
+            desired = Vec2(max(0., min(self.room.width - visible.x, desired.x)),
+                           max(0., min(self.room.height - visible.y, desired.y)))
+        self.camera += (desired - self.camera) * g.campaign.follow_blend(seconds, snap=snap)
+        if bounded:
+            self.camera = Vec2(max(0., min(self.room.width - visible.x, self.camera.x)),
+                               max(0., min(self.room.height - visible.y, self.camera.y)))
         camera.position=self.camera
         # Cover the view without stretching the painting. Pan a small amount over its overscan.
         ratio=16/9
         picture_w=max(visible.x,visible.y*ratio)*1.15
         picture_h=picture_w/ratio
-        pan_x=self.camera.x/max(1.,self.room.width-visible.x)
-        pan_y=self.camera.y/max(1.,self.room.height-visible.y)
+        pan_x=max(0., min(1., self.camera.x/max(1.,self.room.width-visible.x)))
+        pan_y=max(0., min(1., self.camera.y/max(1.,self.room.height-visible.y)))
         self.scenery.size=Vec2(picture_w,picture_h)
         self.scenery.transform.position=camera.position-Vec2((picture_w-visible.x)*(.23+.54*pan_x),
                                                            (picture_h-visible.y)*(.25+.50*pan_y))
@@ -318,6 +336,9 @@ class View:
             well=g.flag_objects[i]
             attuned=i<=g.checkpoint
             s.visible=g.enabled(well) and self.state.get("visible",{}).get(f"{self.room.id}/{well.id}",True)
+            if not self.well_parts[i]:
+                s.opacity=1. if attuned else .75
+                continue
             s.transform.position=well.position-Vec2(0,21+1.5*sin(self.time*2+i))
             s.tint=Color(.97,1.,.92) if attuned else Color(.83,.80,.65)
             for part in self.well_parts[i]:
@@ -335,19 +356,23 @@ class View:
                 particle.sprite.transform.rotation_degrees+=seconds*76
                 particle.velocity+=Vec2(0,25*seconds)
         self.notice_timer=max(0.,self.notice_timer-seconds)
+        binding = self.controls.action_label
         if self.notice_timer<=0:
             nearby=next((p for p in self.room.matching("door","switch") if
                          abs(p.position.x+p.size.x*.5-location.x)<32 and abs(p.position.y+p.size.y*.5-location.y)<42),None)
             if nearby:
-                self.caption.text=("X" if self.gamepad else "E")+("   Turn shutter wheel" if nearby.kind=="switch" else "   Enter iris")
+                self.caption.text=binding("interact")+("   Turn shutter wheel" if nearby.kind=="switch" else "   Enter iris")
             elif self.room.id=="intake":
-                self.caption.text=("Stick to move  |  A jump  |  X use  |  Y pause" if self.gamepad else
-                                   "A/D or arrows to move  |  Space jump  |  E use  |  P pause")
+                move = "Left stick" if self.controls.prompt_device is InputDevice.GAMEPAD else (
+                    f"{binding('move.left')}/{binding('move.right')}")
+                self.caption.text=f"{move} to move  |  {binding('jump')} jump  |  {binding('interact')} use  |  {binding('pause')} pause"
             elif self.room.id=="arboretum":
-                self.caption.text=("A jump  |  B in air to bloom  |  X use  |  Y pause" if self.gamepad else
-                                   "Space jump  |  X in air to bloom  |  E use  |  P pause")
+                self.caption.text=(f"{binding('jump')} jump  |  {binding('air-bloom')} in air to bloom  |  "
+                                   f"{binding('interact')} use  |  {binding('pause')} pause")
             else:
                 self.caption.text="Find both filaments, then stand on the focus plate."
+        if g.won:
+            self.end_prompt.text=f"{binding('restart')} to plant another dawn"
         for item in (self.card,self.end_title,self.end_story,self.end_score,self.end_prompt):
             item.layout.visible=g.won
         self.strip.layout.visible=self.caption.layout.visible=not g.won

@@ -1,7 +1,6 @@
 """Walk the depot, collect parcels and use the marked doors to switch rooms."""
 
 from argparse import ArgumentParser
-from math import exp
 from pathlib import Path
 
 import engine
@@ -9,7 +8,7 @@ from engine import Vec2
 from engine.assets import TextureData
 from engine.control_prompts import ControlPrompt, PromptRow, prompt_text
 from engine.geometry import Color
-from engine.input import Controls, GamepadButton, Key, StickSource
+from engine.input import Controls, InputDevice, StickSource
 from engine.rule_play import StarterRulePlay
 from engine.starters import RoomProgress, RoomSession, StarterProject
 
@@ -40,6 +39,7 @@ class Depot:
         self.rules = StarterRulePlay(self.session, root=root, starter="depot", audio=audio,
                                      save_directory=save_directory, resume=resume and level_id is None)
         self.controls = Controls()
+        self.rules.configure_controls(self.controls)
         self.initial = level_id or self.project.start_level
         self.total = sum(len(room.matching("pickup")) for room in self.session.courses.values())
         room, point = self.rules.saved_start or (self.initial, None)
@@ -59,7 +59,8 @@ class Depot:
         assert scene.collision2d is not None
         settings = self.project.movement
         assert isinstance(settings, engine.TopDownSettings2D)
-        self.controller = engine.TopDownController2D(scene.collision2d, physical, settings=settings)
+        self.controller = engine.TopDownController2D(scene.collision2d, physical, settings=settings,
+                                                     mobility=self.project.mobility)
         self.controller.teleport(arrival if arrival is not None else self.room.spawn)
         self.colliders = {}
         if self.project.blank:
@@ -92,6 +93,15 @@ class Depot:
         for obj in self.room.matching("door"):
             scene.add(engine.Sprite(self.project.art["door"], size=obj.size, layer=1,
                                     transform=engine.Transform2D(position=obj.position + obj.size * .5)), name=obj.id)
+        project_art = level.assets if level.assets.root == self.project.root else engine.AssetDirectory(self.project.root)
+        self.checkpoint_art: dict[str, engine.Sprite] = {}
+        named = {entity.name for entity in scene.entities}
+        for obj in self.room.matching("checkpoint"):
+            if path := self.room.graphics.get(obj.id):
+                marker = engine.Sprite(project_art.artwork(path), size=Vec2(20, 20), layer=1,
+                                       transform=engine.Transform2D(position=obj.position))
+                scene.add(marker, name=None if obj.id in named else obj.id)
+                self.checkpoint_art[obj.id] = marker
         self._camera(0., snap=True)
         scene.on_update = self.update
         self._panel(8, 7, 142, 23, engine.Anchor.TOP_LEFT)
@@ -104,7 +114,8 @@ class Depot:
             inset_x=13, inset_y=9, height=7, reference_height=240, tint=CREAM, fit=(.93, 7 / 240)))
         self.prompt = self._prompt_row.label
         self.rules.bind_world(self.room, scene)
-        self.rules.open(self.room, scene, self.player, arrival=arrival_id, colliders=self.colliders)
+        self.rules.open(self.room, scene, self.player, arrival=arrival_id, colliders=self.colliders,
+                        controller=self.controller)
         self._refresh_hud()
         return level
 
@@ -122,17 +133,26 @@ class Depot:
     def _camera(self, seconds: float, *, snap: bool = False) -> None:
         camera = self.scene.camera2d
         w, h = self.scene.viewport.window_size
-        camera.zoom = max(h / self.project.camera_view_height, w / self.room.width, h / self.room.height)
+        camera.zoom = h / self.project.camera_view_height
+        bounded = self.project.camera_bounds_enabled is not False
+        if bounded:
+            camera.zoom = max(camera.zoom, w / self.room.width, h / self.room.height)
         pos = self.controller.position
         view = Vec2(w / camera.zoom, h / camera.zoom)
-        target = Vec2(max(0., min(self.room.width-view.x, pos.x-view.x/2)),
-                      max(0., min(self.room.height-view.y, pos.y-view.y/2)))
-        follow = 1. if snap else 1 - exp(-self.project.camera_follow * seconds)
+        target = pos - view * .5
+        if bounded:
+            target = Vec2(max(0., min(self.room.width - view.x, target.x)),
+                          max(0., min(self.room.height - view.y, target.y)))
+        follow = self.project.follow_blend(seconds, snap=snap)
         position = camera.position + (target - camera.position) * follow
-        camera.position = Vec2(max(0., min(self.room.width - view.x, position.x)),
-                               max(0., min(self.room.height - view.y, position.y)))
+        camera.position = (Vec2(max(0., min(self.room.width - view.x, position.x)),
+                                max(0., min(self.room.height - view.y, position.y))) if bounded else position)
 
     def _refresh_hud(self) -> None:
+        for i, obj in enumerate(self.room.matching("checkpoint")):
+            if marker := self.checkpoint_art.get(obj.id):
+                marker.visible = self.rules.visible(obj.id)
+                marker.opacity = 1. if i == self.saved.checkpoint else .75
         total = sum(len(state.collected) for state in self.session.progress.values())
         self.score.text = f"{self.project.pickup_label} {total}/{self.total}" if self.total or not self.project.blank else ""
         nearby = self.rules.interaction_target(self.room, self.controller.position, PLAYER_SIZE)
@@ -140,14 +160,16 @@ class Depot:
             self._prompt_row.text(self.rules.notice)
         elif nearby is not None:
             label = f"Enter {self.session.courses[nearby.target_level].name}" if nearby.kind == "door" else "Operate switch"
-            self._prompt_row.show(self.controls, (ControlPrompt(label, Key.E, GamepadButton.WEST),))
+            self._prompt_row.show(self.controls, (ControlPrompt.action(label, self.controls, "interact"),))
         elif total == self.total and total:
-            action = ControlPrompt("Replay", Key.R, GamepadButton.START)
+            action = ControlPrompt.action("Replay", self.controls, "restart")
             self._prompt_row.text(f"All {self.project.pickup_label.lower()} found!   " + prompt_text(self.controls, (action,)))
         else:
-            actions = [ControlPrompt("Move", "WASD", StickSource.LEFT)]
+            keys = [self.controls.action_label("move." + direction, InputDevice.KEYBOARD)
+                    for direction in ("left", "right", "up", "down")]
+            actions = [ControlPrompt("Move", "/".join(keys), StickSource.LEFT)]
             if self.room.matching("door"):
-                actions.append(ControlPrompt("Use door", Key.E, GamepadButton.WEST))
+                actions.append(ControlPrompt.action("Use door", self.controls, "interact"))
             self._prompt_row.show(self.controls, actions)
 
     def update(self, seconds: float) -> None:
@@ -159,32 +181,37 @@ class Depot:
 
     def _tick(self, seconds: float) -> None:
         keys = self.controls
-        self.rules.begin(keys, self.scene, self.room)
-        if keys.pressed(Key.ESCAPE):
+        self.rules.begin(keys, self.scene, self.room, seconds=seconds)
+        if keys.action_pressed("quit"):
             engine.request_quit()
             return
-        if keys.pressed(Key.R, GamepadButton.START):
+        if self.rules.restart_requested(keys) or keys.action_pressed("restart"):
             self.rules.restart()
             self.manager.switch_to(self._open(self.initial))
             return
-        dx = int(keys.held(Key.RIGHT, Key.D, GamepadButton.DPAD_RIGHT)) - int(
-            keys.held(Key.LEFT, Key.A, GamepadButton.DPAD_LEFT))
-        dy = int(keys.held(Key.DOWN, Key.S, GamepadButton.DPAD_DOWN)) - int(
-            keys.held(Key.UP, Key.W, GamepadButton.DPAD_UP))
+        if self.rules.present_run_result(self.scene):
+            return
+        if self.rules.turn_input(keys, self.controller.position):
+            return
+        dx = int(keys.action_held("move.right")) - int(keys.action_held("move.left"))
+        dy = int(keys.action_held("move.down")) - int(keys.action_held("move.up"))
         direction = Vec2(dx, dy) if dx or dy else Vec2(keys.left_stick.x, -keys.left_stick.y)
         previous = self.controller.position
-        motion = self.controller.step(seconds, direction)
-        if direction.x:
-            self.player.flip_x = direction.x < 0
+        motion = self.controller.step(seconds, direction,
+                                      sprint=keys.action_held("sprint") and self.rules.allow_sprint(seconds),
+                                      dodge_pressed=keys.action_pressed("dodge"))
+        facing = self.controller.dodge_direction or direction
+        if facing.x:
+            self.player.flip_x = facing.x < 0
         if self.player.animation_controller is None:
             clip = "walk" if abs(motion.velocity.x) + abs(motion.velocity.y) > 1 else "idle"
             if clip != self._locomotion or not self.player.playing:
                 self.player.play(clip)
             self._locomotion = clip
-        point = self.controller.position
         self._camera(seconds)
         self.rules.observe(self.room, self.scene, self.controller, previous, PLAYER_SIZE * .5,
-                           facing="left" if self.player.flip_x else "right", colliders=self.colliders)
+                           facing="left" if self.player.flip_x else "right", colliders=self.colliders, seconds=seconds)
+        point = self.controller.position
         for i, sprite in enumerate(self.pickups):
             obj = self.pickup_objects[i]
             sprite.visible = i not in self.saved.collected and self.rules.visible(obj.id)
@@ -222,7 +249,7 @@ class Depot:
                     self.saved.goals.add(obj.id)
                     self.rules.emit("goal.reached", obj.id)
         self.rules.animate(motion.velocity)
-        door = self.rules.interaction(self.room, point, PLAYER_SIZE, keys.pressed(Key.E, GamepadButton.WEST))
+        door = self.rules.interaction(self.room, point, PLAYER_SIZE, keys.action_pressed("interact"))
         if door is not None:
             room, destination = self.session.destination(door)
             self.manager.switch_to(self._open(room, destination, door.target_arrival))

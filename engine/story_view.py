@@ -59,6 +59,12 @@ def _bounds(row: Record, room: Vec2) -> tuple[float, float, float, float]:
     return x, y, row.get("width", room.x - x), row.get("height", room.y - y)
 
 
+def _clamp_camera(position: Vec2, visible: Vec2, bounds: tuple[float, float, float, float]) -> Vec2:
+    x, y, width, height = bounds
+    return Vec2(x + (width - visible.x) / 2 if visible.x > width else max(x, min(x + width - visible.x, position.x)),
+                y + (height - visible.y) / 2 if visible.y > height else max(y, min(y + height - visible.y, position.y)))
+
+
 def _inside_room(row: Record, scope: str, room: Vec2) -> None:
     x, y, width, height = _bounds(row, room)
     if x < 0 or y < 0 or width <= 0 or height <= 0 or x + width > room.x or y + height > room.y:
@@ -200,8 +206,13 @@ class StoryView:
     """Render one side-view room while recording durable lighting and weather changes."""
 
     def __init__(self, scene: Scene, settings: Record, player: Transform2D, room_size: Vec2,
-                 state: dict[str, Any]) -> None:
+                 state: dict[str, Any], *, camera_view_height: float = 360., camera_follow: float = 9.,
+                 camera_follow_enabled: bool = True, camera_bounds_enabled: bool = True) -> None:
         self.scene, self.settings, self.player, self.room_size = scene, settings, player, room_size
+        self.camera_view_height = camera_view_height
+        self.camera_follow = camera_follow
+        self.camera_follow_enabled = camera_follow_enabled
+        self.camera_bounds_enabled = camera_bounds_enabled
         self.follow_points: tuple[Vec2, ...] = ()
         self.camera: Record = settings.get("camera", {})
         self.shots: dict[str, Record] = {shot["id"]: shot for shot in self.camera.get("shots", [])}
@@ -249,12 +260,15 @@ class StoryView:
                                        binding.get("sway", 0.), binding.get("swaySpeed", .6), index * 2.3)
         self.update(0., snap=True)
 
-    def _target(self, frame: Record) -> tuple[Vec2, float]:
+    def _target(self, frame: Record, *, room_default: bool) -> tuple[Vec2, float]:
         window_w, window_h = self.scene.viewport.window_size
-        x, y, width, height = _bounds(frame, self.room_size)
+        bounds = _bounds(frame, self.room_size)
+        x, y, width, height = bounds
         fixed = frame.get("mode", "follow") == "fixed"
-        view_height = height if fixed else min(height, frame.get("viewHeight", 360.))
-        zoom = max(window_w / width, window_h / view_height) * frame.get("zoom", 1.)
+        bounded = fixed or not room_default or self.camera_bounds_enabled
+        view_height = height if fixed else frame.get("viewHeight", self.camera_view_height if room_default else 360.)
+        zoom = max(window_w / width, window_h / min(height, view_height)) if bounded else window_h / view_height
+        zoom *= frame.get("zoom", 1.)
         points = self.follow_points
         if not fixed and points:
             low = Vec2(min(p.x for p in points), min(p.y for p in points))
@@ -263,12 +277,8 @@ class StoryView:
         visible_w, visible_h = window_w / zoom, window_h / zoom
         if fixed:
             return Vec2(x + (width - visible_w) / 2, y + (height - visible_h) / 2), zoom
-        point = self.player.transform_point(Vec2())
-        target_x = x + (width - visible_w) / 2 if visible_w > width else max(
-            x, min(x + width - visible_w, point.x - visible_w / 2))
-        target_y = y + (height - visible_h) / 2 if visible_h > height else max(
-            y, min(y + height - visible_h, point.y - visible_h * .64))
-        return Vec2(target_x, target_y), zoom
+        target = self.player.transform_point(Vec2()) - Vec2(visible_w / 2, visible_h * .64)
+        return (_clamp_camera(target, Vec2(visible_w, visible_h), bounds) if bounded else target), zoom
 
     def _shot(self) -> str:
         if self._locked_shot is not None:
@@ -283,7 +293,8 @@ class StoryView:
         identity = self._shot()
         shot = self.shots.get(identity)
         frame = shot["camera"] if shot is not None else self.camera
-        position, zoom = self._target(frame)
+        room_default = shot is None
+        position, zoom = self._target(frame, room_default=room_default)
         changed = identity != self._active_shot or self._shot_duration is not None
         if changed:
             settings = shot or self.shots.get(self._active_shot, {})
@@ -305,10 +316,19 @@ class StoryView:
             camera.zoom = initial_zoom + (zoom - initial_zoom) * blend
             if ratio == 1.:
                 self._transition = None
-        elif frame.get("mode", "follow") == "fixed" or zoom != camera.zoom:
+        elif frame.get("mode", "follow") == "fixed":
+            camera.position, camera.zoom = position, zoom
+        elif room_default and not self.camera_follow_enabled:
+            if zoom != camera.zoom and self.camera_bounds_enabled:
+                window_w, window_h = self.scene.viewport.window_size
+                camera.position = _clamp_camera(camera.position, Vec2(window_w / zoom, window_h / zoom),
+                                                _bounds(frame, self.room_size))
+            camera.zoom = zoom
+        elif zoom != camera.zoom:
             camera.position, camera.zoom = position, zoom
         else:
-            blend = 1. - exp(-9. * seconds)
+            response = self.camera_follow if room_default else 9.
+            blend = 1. - exp(-response * seconds)
             camera.position = camera.position + (position - camera.position) * blend
             camera.zoom = zoom
 

@@ -8,7 +8,7 @@ const { parseArgs } = require("node:util");
 const { _electron } = require("playwright-core");
 
 async function main() {
-  const { values } = parseArgs({ options: { exe: { type: "string" } } });
+  const { values } = parseArgs({ options: { exe: { type: "string" }, "sheet-only": { type: "boolean" } } });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "studio-rules-editor-"));
   const env = { ...process.env, STUDIO_CODEX: path.join(dir, "offline.exe") };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -22,7 +22,8 @@ async function main() {
   });
   let window;
   try {
-    await app.evaluate(({ dialog }, dir) => {
+    await app.evaluate(({ BrowserWindow, dialog }, dir) => {
+      BrowserWindow.getAllWindows()[0].setSize(1440, 900);
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
     }, dir);
     const page = (window = await app.firstWindow());
@@ -52,8 +53,29 @@ async function main() {
     await field("Find events").fill("pickup.collected");
     await button("Create rule from event").click();
     await field("Rule name").fill("Courier arrival message");
+
+    const flow = page.getByRole("region", { name: "Rule flow", exact: true });
+    const stage = clause => flow.locator(`[data-event-row="${clause}"]`);
+    const condition = path => flow.locator(`[data-clause="${path}"]`);
+    const addCondition = path => condition(path).getByRole("button", { name: "Add condition", exact: true }).last().click();
+    const x = async locator => (await locator.boundingBox()).x;
+    assert.equal(await x(stage("then")), await x(stage("if")), "An unconditional Then should align with If.");
+    await button("Edit conditions").click();
+    await addCondition("if");
+    await condition("if.conditions.0").getByLabel("Condition operator", { exact: true }).selectOption("any");
+    await addCondition("if.conditions.0");
+    await addCondition("if");
+    const [groupX, nestedX, siblingX] = await Promise.all(
+      ["if.conditions.0", "if.conditions.0.conditions.0", "if.conditions.1"].map(path => x(condition(path))),
+    );
+    assert(nestedX > groupX, "Conditions within a group should be further indented.");
+    assert.equal(siblingX, groupX, "Conditions after a nested group should dedent to the sibling level.");
+
     await button("Edit actions").click();
     await button("Add then action").click();
+    const thenFields = flow.locator('[data-clause="then.0"]');
+    assert.equal(await x(thenFields.getByLabel("Action type", { exact: true })),
+      await x(thenFields.getByLabel("Action value", { exact: true })), "Action fields should align in the same column.");
     await field("Action value").fill("Your parcel is ready");
     await button("Undo rule edit").click();
     assert.equal(await field("Action value").inputValue(), "Message");
@@ -68,9 +90,85 @@ async function main() {
     await page.keyboard.press("Control+k");
     await field("Find a command").fill("Alternate actions");
     await field("Find a command").press("Enter");
+    await button("Add else action").waitFor();
+    assert.equal(await stage("else").getAttribute("aria-expanded"), "true", "Finder should expand the Else branch.");
     await button("Add else action").click();
-    await page.locator('[data-clause="else"]').getByLabel("Action value").fill("Come back later");
+    await flow.locator('[data-clause="else"]').getByLabel("Action value").fill("Come back later");
+    await button("Edit alternate actions").click();
+    const [whenRow, ifRow, thenRow, elseRow] = await Promise.all(
+      ["when", "if", "then", "else"].map(clause => stage(clause).boundingBox()),
+    );
+    assert(whenRow.y < ifRow.y && ifRow.y < thenRow.y && thenRow.y < elseRow.y, "The rows should follow execution order.");
+    assert(whenRow.x < ifRow.x, "The trigger should be one level above the rule branches.");
+    assert(thenRow.x > ifRow.x, "A conditional Then should indent under If.");
+    assert.equal(elseRow.x, ifRow.x, "Else should dedent and align with If.");
+    const summaries = await flow.innerText();
+    assert.match(summaries, /Your parcel is ready/);
+    assert.match(summaries, /Come back later/);
+    if (values["sheet-only"]) {
+      await page.keyboard.press("Control+k");
+      await field("Find a command").fill("Rule scope");
+      await field("Find a command").press("Enter");
+      await field("Rule scope").selectOption("dispatch");
+      const settings = page.locator('details[open][data-task-section="Rule settings"] > summary');
+      if (await settings.isVisible()) await settings.click();
+    }
     await save();
+    const readRules = () => JSON.parse(fs.readFileSync(path.join(dir, "Depot Rules", "rules.json"), "utf8"));
+    const authoredRule = readRules().rules.find(rule => rule.name === "Courier arrival message");
+    assert(authoredRule, "The rule and its branches should be saved to disk.");
+    assert.equal(authoredRule.if.conditions[0].op, "any");
+    assert.equal(authoredRule.if.conditions[0].conditions[0].op, "eq");
+    assert.equal(authoredRule.if.conditions[1].op, "eq");
+    assert.equal(authoredRule.then[0].value, "Your parcel is ready");
+    assert.equal(authoredRule.else[0].value, "Come back later");
+    if (values["sheet-only"]) {
+      const screenshot = process.env.STUDIO_RULE_SHEET_SCREENSHOT;
+      if (screenshot) await page.screenshot({ path: screenshot });
+      const duplicate = button("Duplicate");
+      if (!await duplicate.isVisible()) await page.locator('summary[aria-label="Rule settings"]').click();
+      await duplicate.click();
+      const otherName = "Parcel pickup reminder";
+      await field("Rule name").fill(otherName);
+      await save();
+      const beforeEdit = readRules().rules;
+      const otherRule = beforeEdit.find(rule => rule.name === otherName);
+      assert(otherRule && otherRule.id !== authoredRule.id, "The catalog fixture should have two rules for the same event.");
+      await tab(page, "Event catalog").click();
+      await field("Find events").fill("pickup.collected");
+      const existing = page.getByRole("region", { name: "Existing rules", exact: true });
+      await existing.getByRole("button", { name: "Edit " + authoredRule.name, exact: true }).click();
+      assert.equal(await tab(page, "Event sheet").getAttribute("aria-selected"), "true");
+      assert.equal(await field("Rule name").inputValue(), authoredRule.name);
+      await button("Edit actions").click();
+      const actionValue = thenFields.getByLabel("Action value", { exact: true });
+      assert.equal(await actionValue.inputValue(), authoredRule.then[0].value);
+      const updatedMessage = "Your updated parcel is ready";
+      await actionValue.fill(updatedMessage);
+      await save();
+      const afterEdit = readRules().rules;
+      assert.deepEqual(afterEdit.map(rule => rule.id), beforeEdit.map(rule => rule.id),
+        "Editing the selected event should preserve all rule IDs and avoid duplication.");
+      assert.equal(afterEdit.find(rule => rule.id === authoredRule.id).then[0].value, updatedMessage);
+      assert.deepEqual(afterEdit.find(rule => rule.id === otherRule.id), otherRule);
+      await button("Close tool").click();
+      await button("Inspector").click();
+      const inspector = page.getByRole("complementary", { name: "Scene inspector" });
+      const events = inspector.locator('details[data-task-section="Events"]');
+      if (await events.getAttribute("open") === null) await events.locator("summary").first().click();
+      await field("Scene event").selectOption(authoredRule.id);
+      const outline = inspector.getByRole("group", { name: "Event outline", exact: true });
+      assert.match(await outline.locator('[data-branch="then"]').innerText(), /Your updated parcel is ready/);
+      assert.match(await outline.locator('[data-branch="else"]').innerText(), /Come back later/);
+      assert(await x(outline.locator('[data-branch="then"]')) > await x(outline.locator('[data-branch="else"]')),
+        "The Inspector should also dedent Else relative to Then.");
+      await field("Scene event").selectOption(otherRule.id);
+      await button("Edit event").click();
+      assert.equal(await field("Rule name").inputValue(), otherName);
+      assert.deepEqual(errors, []);
+      console.log("Verified event sheet branches and editing an existing rule from the catalog and Scene Inspector.");
+      return;
+    }
     await tab(page, "Event catalog").click();
     await field("Include unavailable events").check();
     await field("Find events").fill("combat");
@@ -92,10 +190,14 @@ async function main() {
     await save();
     await workflow(page,"Gameplay");
     await tab(page, "Event sheet").click();
+    if (!await button("Map and references").isVisible()) {
+      await page.locator('summary[aria-label="Rule settings"]').click();
+    }
     await button("Map and references").click();
     await field("Referenced object").selectOption("dispatch/to-sorting");
     await button("Open in level").click();
-    assert.equal(await field("Selected object").inputValue(), "to-sorting");
+    const sceneInspector = page.getByRole("complementary", { name: "Scene inspector" });
+    await sceneInspector.getByText("Door destination", { exact: true }).waitFor();
     await workflow(page, "Gameplay");
     await tab(page, "State").click();
     await button("New variable").click();
@@ -138,7 +240,7 @@ async function main() {
     await tab(page,"Rules","Gameplay purposes").click();
     await ruleName.waitFor();
     await save();
-    const book = JSON.parse(fs.readFileSync(path.join(dir, "Depot Rules", "rules.json"), "utf8"));
+    const book = readRules();
     const levelFile = JSON.parse(
       fs.readFileSync(path.join(dir, "Depot Rules", "levels", "dispatch.json"), "utf8"),
     );

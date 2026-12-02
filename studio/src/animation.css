@@ -7,6 +7,85 @@
   background: var(--deep);
 }
 .animation-workspace[hidden] { display: none; }
+.animation-stage-toolbar {
+  display: flex;
+  flex: none;
+  padding: 3px 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.animation-stage-host,
+.animation-playback-stage {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  background: var(--deep);
+}
+.animation-stage-host[hidden] { display: none; }
+.animation-stage-empty {
+  margin: auto;
+  padding: 12px;
+  color: var(--muted);
+}
+.animation-stage-empty:not(:only-child) { display: none; }
+.rig-preview-stage,
+.animation-stage-sprite {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+}
+.rig-preview-region,
+.sprite-preview-region {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.rig-preview-stage .rig-preview-region canvas,
+.sprite-preview-region > canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  touch-action: none;
+}
+.animation-stage-sprite { position: relative; }
+.rig-preview-stage > button { margin: 6px auto; }
+.animation-preview-zoom {
+  position: absolute;
+  z-index: 1;
+  inset: auto 10px 10px auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius, 6px);
+  background: var(--panel);
+  box-shadow: 0 4px 14px var(--shadow);
+}
+.animation-preview-zoom button { width: 26px; height: 26px; padding: 0; }
+.animation-preview-zoom output {
+  min-width: 39px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1200px) {
+  .classic-editor.animation-clip-editor {
+    grid-template-columns: clamp(145px, 14vw, 190px) minmax(0, 1fr) clamp(220px, 20vw, 300px);
+  }
+}
 .animation-header, .animation-file, .animation-files, .animation-nav {
   display: flex;
   align-items: center;
@@ -54,14 +133,14 @@
 .animation-add .field { flex: 1; margin-bottom: 0; }
 .animation-conditions select, .animation-binding select { max-width: 100%; }
 .animation-columns.preview { grid-template-columns: minmax(250px, 1.2fr) minmax(220px, 1fr); }
-.animation-sprite { height: 225px; display: grid; place-items: center; }
 .animation-columns.preview input[type=range] { width: 100%; }
-.animation-playback {width:min(100%,860px); margin-inline:auto; padding:14px 22px; overflow:auto;}
+.animation-body:has(> .animation-playback) { display: flex; }
+.animation-playback { flex:1; display:flex; flex-direction:column; min-width:0; padding:12px 16px; }
+.animation-playback-stage { flex:1 0 230px; }
+.animation-playback > :not(.animation-playback-stage) { flex:none; }
 .animation-playback-head,.animation-transport,.animation-scrub {display:flex; align-items:center; gap:12px;}
 .animation-playback-head {justify-content:space-between; margin-bottom:10px;}
 .animation-playback-head .field {min-width:180px; margin:0;}
-.animation-playback .rig-preview,.animation-playback .animation-sprite {height:clamp(150px,32vh,330px);}
-.animation-playback .rig-preview canvas {width:100%; height:100%; object-fit:contain;}
 .animation-transport {margin:10px 0 6px;}
 .animation-scrub {flex:1; min-width:0;}
 .animation-scrub input {flex:1; min-width:70px;}

@@ -4,6 +4,89 @@ import { availableName, defaultMovement, fieldsFor, validPreset } from "./moveme
 import { Num } from "./Num";
 import { TaskDisclosure } from "./TaskDisclosure";
 
+const roomStarters = ["bellhop", "depot", "sideview", "sideview-action"];
+const mobilityDefaults = {sprintMultiplier:1, dodgeSpeed:0, dodgeDuration:.16, dodgeCooldown:.55};
+
+export function supportsRoomMotion(config: Config) {
+  return roomStarters.includes(config.starter ?? "bellhop");
+}
+
+type SettingsProps = {config: Config; change: (config: Config) => void};
+
+function MobilitySettings({config, change}: SettingsProps) {
+  const {settings}=config;
+  const update=(key:keyof typeof mobilityDefaults, value:number)=>
+    change({...config, settings:{...settings, [key]:value}});
+  function reset() {
+    const next={...settings};
+    for (const key of Object.keys(mobilityDefaults)) delete next[key];
+    change({...config, settings:next});
+  }
+  return <TaskDisclosure scope="classic.gameplay.movement" name="Sprint and dodge">
+    <Num label="Sprint speed multiplier" min={1} step={.05}
+      value={settings.sprintMultiplier??mobilityDefaults.sprintMultiplier} change={value=>update("sprintMultiplier",value)}
+      help="Hold Shift or press and hold the left stick to sprint. Set to 1 for normal speed."/>
+    <Num label="Dodge speed (px/s)" min={0} value={settings.dodgeSpeed??mobilityDefaults.dodgeSpeed}
+      change={value=>update("dodgeSpeed",value)} help="Press Ctrl or the gamepad Back button. Set to 0 to disable dodge."/>
+    <Num label="Dodge duration (s)" positive step={.01} value={settings.dodgeDuration??mobilityDefaults.dodgeDuration}
+      change={value=>update("dodgeDuration",value)}/>
+    <Num label="Dodge recovery (s)" min={0} step={.05} value={settings.dodgeCooldown??mobilityDefaults.dodgeCooldown}
+      change={value=>update("dodgeCooldown",value)} help="Wait this long after a dodge before starting another."/>
+    <button type="button" disabled={!Object.keys(mobilityDefaults).some(key=>Object.hasOwn(settings,key))}
+      onClick={reset}>Restore sprint and dodge defaults</button>
+  </TaskDisclosure>;
+}
+
+export function RoomCameraSettings({config, change}: SettingsProps) {
+  const {settings}=config;
+  const sideview=config.starter==="sideview"||config.starter==="sideview-action";
+  const builtinSideview=sideview&&settings.cameraFollowEnabled===undefined;
+  const response=builtinSideview?9:settings.cameraFollow;
+  const viewHeight=builtinSideview?360:settings.cameraViewHeight;
+  const modeValue=(value:number|undefined)=>value===undefined?"default":String(value);
+  function update(key:"cameraFollowEnabled"|"cameraBoundsEnabled"|"cameraFollow"|"cameraViewHeight", value:number|undefined) {
+    const next={...settings};
+    if(builtinSideview && key!=="cameraBoundsEnabled" && value!==undefined) {
+      next.cameraFollow=response;
+      next.cameraViewHeight=viewHeight;
+      next.cameraFollowEnabled=1;
+    }
+    if(value===undefined) delete next[key];
+    else next[key]=value;
+    change({...config, settings:next});
+  }
+  return <section className="movement-panel">
+    <label className="field">
+      Camera follow
+      <select aria-label="Camera follow" value={modeValue(settings.cameraFollowEnabled)} onChange={event=>{
+        const value=event.currentTarget.value;
+        update("cameraFollowEnabled",value==="default"?undefined:Number(value));
+      }}>
+        <option value="default">Starter default</option>
+        <option value="1">Follow player</option>
+        <option value="0">Hold on room entry</option>
+      </select>
+      {sideview&&<small className="field-help">Authored camera shots keep their own framing.</small>}
+    </label>
+    <Num label="Camera view height (px)" positive value={viewHeight}
+      change={value=>update("cameraViewHeight",value)}
+      help="The height of the view in world pixels. A smaller value zooms closer."/>
+    {settings.cameraFollowEnabled!==0&&<Num label="Camera follow response" positive step={.25} value={response}
+      change={value=>update("cameraFollow",value)} help="A higher value makes the camera catch up faster."/>}
+    <label className="field">
+      Camera bounds
+      <select aria-label="Camera bounds" value={modeValue(settings.cameraBoundsEnabled)} onChange={event=>{
+        const value=event.currentTarget.value;
+        update("cameraBoundsEnabled",value==="default"?undefined:Number(value));
+      }}>
+        <option value="default">Starter default</option>
+        <option value="1">Fit inside room</option>
+        <option value="0">Unrestricted</option>
+      </select>
+    </label>
+  </section>;
+}
+
 type NameAction = "Create" | "Duplicate" | "Rename";
 export function MovementPanel({
   config,
@@ -138,6 +221,7 @@ export function MovementPanel({
       {fine.length>0 && <TaskDisclosure scope="classic.gameplay.movement" name="Fine movement settings">
         {fine.map(fieldInput)}
       </TaskDisclosure>}
+      {supportsRoomMotion(config)&&<MobilitySettings config={config} change={change}/>}
       <TaskDisclosure scope="classic.gameplay.movement" name="Manage presets">
       <div className="preset-actions">
         {(["Create", "Duplicate", "Rename"] as const).map((action) => (

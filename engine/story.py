@@ -15,7 +15,7 @@ import wave
 import engine
 from .control_prompts import ControlPrompt, PromptRow, prompt_text
 from .geometry import Color
-from .input import Button, Controls, GamepadButton, Key
+from .input import Controls
 from .rule_assets import load_rule_rooms
 from .rule_play import presentation_step, StarterRulePlay
 from .sideview_battle import CombatProject
@@ -28,10 +28,6 @@ type Record = dict[str, Any]
 
 _ID = re.compile(r"[a-zA-Z0-9_.-]+\Z")
 _VIEW_ACTIONS = frozenset({"camera", "light", "weather", "gust", "shake", "fade"})
-_NAVIGATE_UP: tuple[Button, ...] = (Key.UP, Key.W, GamepadButton.DPAD_UP)
-_NAVIGATE_DOWN: tuple[Button, ...] = (Key.DOWN, Key.S, GamepadButton.DPAD_DOWN)
-_ADVANCE: tuple[Button, ...] = (Key.ENTER, Key.E, Key.SPACE, GamepadButton.SOUTH)
-_DISMISS: tuple[Button, ...] = (Key.ESCAPE, GamepadButton.EAST)
 _PUNCTUATION: dict[str, str | int | None] = {
     "’": "'", "‘": "'", "“": '"', "”": '"', "—": "-", "–": "-", "…": "...",
 }
@@ -544,11 +540,12 @@ class StoryPlayer:
     def _guide_text(self) -> str:
         node = self.story.conversations[self._conversation]["nodes"][self._node]
         suffix = "Confirm" if self._choices else "Continue" if node.get("next") else "Close"
-        prompts = [ControlPrompt.from_bindings(suffix, _ADVANCE)]
+        prompts = [ControlPrompt.action(suffix, self._controls, "dialogue.advance")]
         if self._choices:
-            prompts.insert(0, ControlPrompt("Select", (Key.UP, Key.DOWN), (GamepadButton.DPAD_UP, GamepadButton.DPAD_DOWN)))
+            prompts[:0] = [ControlPrompt.action("Previous", self._controls, "dialogue.up"),
+                           ControlPrompt.action("Next", self._controls, "dialogue.down")]
         if not self._sequence and (self._choices or node.get("next")):
-            prompts.append(ControlPrompt.from_bindings("Back", _DISMISS))
+            prompts.append(ControlPrompt.action("Back", self._controls, "dialogue.dismiss"))
         return prompt_text(self._controls, prompts)
 
     def _present(self) -> None:
@@ -596,17 +593,17 @@ class StoryPlayer:
         if not self.blocked:
             return False
         if self._conversation:
-            if not self._sequence and controls.pressed(*_DISMISS):
+            if not self._sequence and controls.action_pressed("dialogue.dismiss"):
                 self._end_dialogue(completed=False)
                 return True
             size = self.scene.viewport.drawable_size or self.scene.viewport.window_size
-            direction = int(controls.pressed(*_NAVIGATE_DOWN)) - int(controls.pressed(*_NAVIGATE_UP))
+            direction = int(controls.action_pressed("dialogue.down")) - int(controls.action_pressed("dialogue.up"))
             if direction and self._choices:
                 self._selected = (self._selected + direction) % len(self._choices)
                 self._present()
             elif size != self._viewport_size or self._guide_text() != self._guide.label.text:
                 self._present()
-            if controls.pressed(*_ADVANCE):
+            if controls.action_pressed("dialogue.advance"):
                 current = self.story.conversations[self._conversation]["nodes"][self._node]
                 if self._choices:
                     current = self._choices[self._selected]

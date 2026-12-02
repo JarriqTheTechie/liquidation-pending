@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import engine
-from engine.input import Controls, GamepadButton, Key
+from engine.input import Controls
 from engine.rule_play import StarterRulePlay
 from engine.starters import RoomProgress, RoomSession
 
@@ -28,6 +28,7 @@ class Bellhop:
         self.session = RoomSession(self.campaign)
         self.rules = StarterRulePlay(self.session, root=root, starter="bellhop", audio=audio,
                                      save_directory=save_directory, resume=resume and level_id is None)
+        self.rules.configure_controls(self.controls)
         self._initial = level_id or self.campaign.start_level
         self._order = tuple(self.campaign.levels)
         self.deliveries: dict[str, tuple[int, int]] = {}
@@ -50,7 +51,8 @@ class Bellhop:
         self.view = View(level.scene, self.game, level.assets, self.controls)
         self.view.has_next = self._order.index(level_id) + 1 < len(self._order)
         self.rules.bind_world(course, self.scene)
-        self.rules.open(course, self.scene, self.game.player, arrival=arrival_id, colliders=self.game.colliders)
+        self.rules.open(course, self.scene, self.game.player, arrival=arrival_id, colliders=self.game.colliders,
+                        controller=self.game.controller)
         if self.rules.active:
             for lift in self.game.lifts:
                 self.rules.sources.bind_platform(lift.placement.id, lift.motion)
@@ -83,15 +85,19 @@ class Bellhop:
 
     def _tick(self, seconds: float) -> None:
         g, controls = self.game, self.controls
-        self.rules.begin(controls, self.scene, g.course)
-        if controls.pressed(Key.ESCAPE):
+        self.rules.begin(controls, self.scene, g.course, seconds=seconds)
+        if controls.action_pressed("quit"):
             engine.request_quit()
             return
-        restart = controls.pressed(Key.R, GamepadButton.START)
-        if restart and (g.won or self.rules.active):
+        restart = controls.action_pressed("restart")
+        if self.rules.restart_requested(controls) or (restart and (g.won or self.rules.active)):
             self.deliveries.clear()
             self.rules.restart()
             self.manager.switch_to(self._open(self._initial))
+            return
+        if self.rules.present_run_result(self.scene):
+            return
+        if self.rules.turn_input(controls, g.controller.position):
             return
         if g.won and self.view.has_next:
             self._arrival += seconds
@@ -104,12 +110,13 @@ class Bellhop:
         old_position = g.controller.position
         defeated = {i for i, critter in enumerate(g.critters) if critter.defeated}
         was_grounded, was_falling = g.grounded, g.velocity.y >= 0
-        left = controls.held(Key.LEFT, Key.A, GamepadButton.DPAD_LEFT)
-        right = controls.held(Key.RIGHT, Key.D, GamepadButton.DPAD_RIGHT)
+        left = controls.action_held("move.left")
+        right = controls.action_held("move.right")
         horizontal = int(right) - int(left) if right or left else controls.left_stick.x
-        jump_keys = (Key.SPACE, Key.UP, Key.W, GamepadButton.SOUTH)
-        g.update(seconds, horizontal=horizontal, jump_pressed=controls.pressed(*jump_keys),
-                 jump_held=controls.held(*jump_keys), restart_pressed=restart)
+        g.update(seconds, horizontal=horizontal, jump_pressed=controls.action_pressed("jump"),
+                 jump_held=controls.action_held("jump"), restart_pressed=restart,
+                 sprint=controls.action_held("sprint") and self.rules.allow_sprint(seconds),
+                 dodge_pressed=controls.action_pressed("dodge"))
         nearby = self.rules.interaction_target(g.course, g.controller.position, engine.Vec2(18, 32))
         self.view.near_door = nearby is not None and nearby.kind == "door"
         self.view.near_switch = nearby is not None and nearby.kind == "switch"
@@ -119,7 +126,8 @@ class Bellhop:
                            jumped=launched or bool(stomps), respawned=restart or g.deaths != old_deaths)
         if not restart and old_deaths == g.deaths:
             self.rules.observe(g.course, self.scene, g.controller, old_position, engine.Vec2(9, 16),
-                facing="left" if g.player.flip_x else "right", colliders=g.colliders, jumped=launched, bounced=bool(stomps))
+                facing="left" if g.player.flip_x else "right", colliders=g.colliders, jumped=launched,
+                bounced=bool(stomps), seconds=seconds)
         for i in stomps:
             self.rules.emit("enemy.defeated", g.course.matching("beetle")[i].id, actor="courier")
         if restart:
@@ -167,7 +175,7 @@ class Bellhop:
                 self.sound("finish")
         if not (restart or g.won or g.deaths != old_deaths):
             selected = self.rules.interaction(g.course, g.controller.position, engine.Vec2(18, 32),
-                                              controls.pressed(Key.E, GamepadButton.WEST))
+                                              controls.action_pressed("interact"))
             if selected:
                 self._travel(*self.session.destination(selected), selected.target_arrival)
                 return

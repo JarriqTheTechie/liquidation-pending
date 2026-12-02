@@ -1,10 +1,13 @@
+import json
 from pathlib import Path
+from shutil import copytree
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from engine.combat2d import CombatInput
 from engine.controller_settings import ControllerSettings
 from engine.input import Controls, GamepadButton as Pad, GamepadState, Key
-from engine.platformfighter import LocalSeats
+from engine.platformfighter import LocalSeats, fighter_input
 from engine.platformfighter_game import FighterGame, TrainingMove
 
 
@@ -13,6 +16,39 @@ TICK = 1 / 64
 
 
 class PlatformFighterTests(TestCase):
+    def test_project_movement_bindings_apply_to_matches_and_each_assigned_seat(self) -> None:
+        with TemporaryDirectory() as folder:
+            root = copytree(ROOT, Path(folder) / "fighter")
+            manifest = root / "game.json"
+            data = json.loads(manifest.read_bytes())
+            data["mechanicBindings"] = {"move.right": {"keys": ["Y"], "gamepad": ["RIGHT_STICK"]},
+                                       "jump": {"keys": ["T"], "gamepad": ["LEFT_STICK"]}}
+            manifest.write_text(json.dumps(data))
+            game = FighterGame(root, "yard-duel")
+            controls = game.controls
+            controls._press(Key.D)
+            controls._press(Key.SPACE)
+            neutral = fighter_input(controls)
+            self.assertEqual((neutral.horizontal, neutral.jump_pressed), (0., False))
+            controls._press(Key.Y)
+            controls._press(Key.T)
+            active = fighter_input(controls)
+            self.assertEqual((active.horizontal, active.jump_pressed, active.jump_held), (1., True, True))
+            hint = game.hint.label.text
+            self.assertIn("[Y] Right", hint)
+            self.assertIn("[T] Jump", hint)
+            first, second = GamepadState(), GamepadState()
+            controls._gamepads.update({1: first, 2: second})
+            seats = LocalSeats.start(controls.gamepads)
+            assert seats is not None
+            first._press(Pad.DPAD_RIGHT)
+            first._press(Pad.SOUTH)
+            second._press(Pad.RIGHT_STICK)
+            second._press(Pad.LEFT_STICK)
+            p1, p2 = seats.inputs(controls)
+            self.assertEqual((p1.horizontal, p1.jump_pressed), (0., False))
+            self.assertEqual((p2.horizontal, p2.jump_pressed), (1., True))
+
     def test_focused_practice_uses_the_selected_fighter_and_encounter_without_a_preset(self) -> None:
         game = FighterGame(ROOT, training=TrainingMove("catwalks", "ivo", "sweep"))
         session = game.session

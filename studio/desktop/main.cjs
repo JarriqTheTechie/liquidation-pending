@@ -396,6 +396,11 @@ async function invoke(command, payload) {
   const p = project;
   if (!p) throw new Error('Open a project first.');
   switch (command) {
+    case 'mechanicBindingCatalog':
+      return JSON.parse(await run([service, 'mechanic-binding-catalog', p.root, p.config().starter], p.root));
+    case 'mechanicPreview':
+      if (payload.projectPath !== p.root) throw Error('Open the mechanic in the current project.');
+      return JSON.parse(await run([service, 'mechanic-preview', p.root], p.root, payload));
     case 'importStorySound': {
       if (!hasStory(p.definition?.id)) throw Error('Open a side-view story project.');
       const selected = await dialog.showOpenDialog(win,{title:'Import a WAV for the sequence', properties:['openFile'],
@@ -605,8 +610,9 @@ async function invoke(command, payload) {
     case 'saveLevel':
       await validateEdits(p,payload,ruleService);
       if (project !== p) throw Error('The project changed before saving.');
+      const previousRuleRevision = p.ruleState().ruleRevision;
       p.save(payload);
-      return true;
+      return {previousRuleRevision,ruleRevision:p.ruleState().ruleRevision};
     case 'play':
       return play(p, payload.level, payload);
     case 'stopPlay':
@@ -729,11 +735,14 @@ async function invoke(command, payload) {
     case 'saveArtDefaults':
       return p.art.defaults(payload);
     case 'generateArt':
+      if (payload.projectPath && payload.projectPath !== p.root) throw Error('Open the graphic in the current project.');
       return generateAsset(p, payload);
     case 'cancelArt':
       return cancelGeneration('art');
     case 'adoptArt':
     case 'restoreArt':
+      if (payload.projectPath && payload.projectPath !== p.root) throw Error('Open the graphic in the current project.');
+      if (payload.newAsset && fs.existsSync(artwork(p.root, payload.target))) throw Error('A graphic already uses that filename. Generate another draft.');
       p.art.adopt(payload);
       return p.snapshot(payload.level);
     case 'cropArt':

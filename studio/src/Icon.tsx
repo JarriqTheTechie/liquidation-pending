@@ -26,6 +26,8 @@ const paths: Record<string, string> = {
   visible: "M2 12q10-13 20 0-10 13-20 0zM9 12a3 3 0 106 0 3 3 0 10-6 0",
   hidden: "M3 3l18 18M2 12q5-7 9-6m3 0q5 1 8 6-3 4-6 5M5 15q4 4 8 3",
   close: "M5 5l14 14M5 19L19 5",
+  copy: "M8 8h12v12H8zM4 15V4h11",
+  controls: "M7 7h10c2 0 3 2 4 6l1 3c.5 2-1 3-3 2l-4-3H9l-4 3c-2 1-3.5 0-3-2l1-3c1-4 2-6 4-6zM6 11v4m-2-2h4m8-1h.01m3 2h.01",
   settings: "M3 6h9m5 0h4M3 12h2m5 0h11M3 18h11m5 0h2M12 3h5v6h-5zM5 9h5v6H5zM14 15h5v6h-5z",
   upload: "M12 17V3m-6 6l6-6 6 6M3 16v5h18v-5",
   check: "M3 12l6 6L21 5",

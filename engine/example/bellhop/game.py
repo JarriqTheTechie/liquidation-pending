@@ -72,7 +72,8 @@ class Game:
         world = scene.collision2d
         assert world is not None
         self.world = world
-        self.controller = engine.PlatformerController2D(world, self._actor, settings=campaign.movement)
+        self.controller = engine.PlatformerController2D(world, self._actor, settings=campaign.movement,
+                                                       mobility=campaign.mobility)
 
         def place(name: str, position: Vec2, shape: engine.Box2D | engine.Circle2D,
                   *, solid: bool = False, one_way: bool = False) -> engine.Collider2D:
@@ -138,7 +139,8 @@ class Game:
         return self.controller.grounded
 
     def update(self, seconds: float, *, horizontal: float = 0., jump_pressed: bool = False,
-               jump_held: bool = False, restart_pressed: bool = False) -> None:
+               jump_held: bool = False, restart_pressed: bool = False, sprint: bool = False,
+               dodge_pressed: bool = False) -> None:
         if restart_pressed:
             self.restart()
             return
@@ -151,9 +153,11 @@ class Game:
         for lift in self.lifts:
             lift.motion.step(seconds)
         old_feet = self.player.transform.position.y + _HALF_HEIGHT
-        self.controller.step(seconds, horizontal=horizontal, jump_pressed=jump_pressed, jump_held=jump_held)
-        if horizontal:
-            self.player.flip_x = horizontal < 0
+        self.controller.step(seconds, horizontal=horizontal, jump_pressed=jump_pressed, jump_held=jump_held,
+                             sprint=sprint, dodge_pressed=dodge_pressed)
+        facing_x = self.controller.dodge_direction.x if self.controller.dodge_direction is not None else horizontal
+        if facing_x:
+            self.player.flip_x = facing_x < 0
         contacts = self.world.overlap(self._actor)
         danger = next((self._hazards[c] for c in contacts if c in self._hazards and self.enabled(self._hazards[c])), None)
         if self.player.transform.position.y > self.course.height + 32 or danger:

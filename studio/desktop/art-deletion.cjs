@@ -26,6 +26,12 @@ function assetUses(snapshot, state, file, declared) {
         label: `${room.name ?? room.id} · ${entity.name ?? entity.kind}`,
       });
     }
+    for (const [key, texture] of Object.entries(room.mechanics?.graphics ?? {})) {
+      if (samePath(texture, file)) uses.push({
+        kind: 'mechanic', room: room.id, id: key.split('/')[0],
+        label: `${room.name ?? room.id} · Mechanic graphic · ${key}`,
+      });
+    }
   }
   for (const [rig, data] of Object.entries(snapshot.rigs ?? {})) {
     for (const part of data.parts ?? [])

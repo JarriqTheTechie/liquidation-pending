@@ -1,0 +1,78 @@
+.mechanic-graphic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 7px 10px;
+}
+.mechanic-graphic > label { display: grid; gap: 4px; flex: 1 1 140px; min-width: 0; }
+.mechanic-graphic > label > select { min-width: 0; width: 100%; }
+.mechanic-graphic > [role="alert"] { flex-basis: 100%; }
+.mechanic-graphic-status { flex-basis: 100%; }
+.mechanic-graphic-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.mechanic-graphic-actions button { white-space: nowrap; }
+.mechanic-graphic-preview {
+  --art-sampling: auto;
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 0;
+}
+.mechanic-graphic-preview[data-pixel-art] { --art-sampling: pixelated; }
+.mechanic-preview-expand {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(132px, 24vh, 216px);
+  padding: 10px;
+  background: repeating-conic-gradient(var(--checker-a) 0% 25%,var(--checker-b) 0% 50%) 0 0 / 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+  overflow: hidden;
+}
+.mechanic-preview-expand:hover {
+  background: repeating-conic-gradient(var(--checker-a) 0% 25%,var(--checker-b) 0% 50%) 0 0 / 16px 16px;
+  border-color: var(--outline);
+}
+.mechanic-preview-expand > img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  image-rendering: var(--art-sampling);
+}
+.mechanic-preview-expand > span {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--panel);
+  font-size: 12px;
+}
+.scene-inspector .mechanic-preview-expand { height: 132px; }
+.modal.mechanic-preview-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(1060px, calc(100vw - 32px));
+  height: min(740px, calc(100vh - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 14px;
+  overflow: hidden;
+}
+.mechanic-preview-dialog::backdrop { background: var(--backdrop); }
+.mechanic-preview-heading { display: flex; justify-content: space-between; gap: 10px; }
+.mechanic-preview-heading h2 { margin: 0 0 3px; font-size: 17px; }
+.mechanic-preview-heading p, .mechanic-preview-size { margin: 0; overflow-wrap: anywhere; }
+.mechanic-preview-dialog .art-image-viewport {
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+  overflow: hidden;
+}
+.mechanic-preview-size { font-size: 12px; }
+.mechanic-graphic-dialog { max-height: 90vh; overflow: auto; }
+.mechanic-graphic-dialog textarea { resize: vertical; }
+.mechanic-graphic-back { z-index: 200; }

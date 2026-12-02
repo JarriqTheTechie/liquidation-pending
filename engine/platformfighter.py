@@ -10,7 +10,8 @@ from math import isclose
 from .combat2d import CombatEvent, CombatInput, Winner
 from .combat_timeline import COMBAT_HZ
 from .controller_settings import ControllerSettings
-from .input import Controls, GamepadButton as Pad, GamepadState, Key
+from .input import Button, Controls, GamepadButton as Pad, GamepadState, Key
+from .mechanic_bindings import DEFAULT_BINDINGS, MechanicBindings
 from .sideview_battle import Battle, MatchSpec
 
 type LocalDevices = Iterable[int] | Mapping[int, GamepadState]
@@ -25,7 +26,7 @@ def _identities(devices: LocalDevices) -> dict[int, str | None]:
 
 
 def fighter_input(controls: Controls | GamepadState, *, keyboard: bool = True, gamepad: bool = True,
-                  grounded: bool = False) -> CombatInput:
+                  grounded: bool = False, bindings: MechanicBindings | None = None) -> CombatInput:
     """Read strike edges and held movement from a player's assigned input."""
     def held(keys: tuple[Key, ...], pad: Pad) -> bool:
         return (keyboard and controls.held(*keys)) or (gamepad and controls.held(pad))
@@ -34,12 +35,17 @@ def fighter_input(controls: Controls | GamepadState, *, keyboard: bool = True, g
         bindings = (*keys,) if keyboard else ()
         return controls.pressed(*bindings, pad) if gamepad else controls.pressed(*bindings)
 
-    left = held((Key.A, Key.LEFT), Pad.DPAD_LEFT)
-    right = held((Key.D, Key.RIGHT), Pad.DPAD_RIGHT)
+    movement = bindings or (controls.mechanic_bindings if isinstance(controls, Controls) else DEFAULT_BINDINGS)
+
+    def seat_buttons(action: str) -> tuple[Button, ...]:
+        return tuple(button for button in movement.buttons(action) if (gamepad if isinstance(button, Pad) else keyboard))
+
+    left = controls.held(*seat_buttons("move.left"))
+    right = controls.held(*seat_buttons("move.right"))
     horizontal = int(right) - int(left) if left or right else controls.left_stick.x if gamepad else 0.
-    jump = (Key.SPACE, Key.W, Key.UP)
+    jump = seat_buttons("jump")
     return CombatInput(
-        horizontal=horizontal, jump_pressed=pressed(jump, Pad.SOUTH), jump_held=held(jump, Pad.SOUTH),
+        horizontal=horizontal, jump_pressed=controls.pressed(*jump), jump_held=controls.held(*jump),
         attack=pressed((Key.J,), Pad.WEST), heavy=pressed((Key.K,), Pad.NORTH),
         projectile=pressed((Key.L,), Pad.DPAD_UP if grounded else Pad.DPAD_DOWN), special=pressed((Key.I,), Pad.EAST),
         guard=held((Key.LEFT_SHIFT, Key.RIGHT_SHIFT), Pad.LEFT_SHOULDER),
@@ -114,7 +120,8 @@ class LocalSeats:
         def input_for(device: int | None) -> CombatInput:
             if device is None:
                 return fighter_input(controls, gamepad=False, grounded=grounded)
-            return fighter_input(controls.gamepads[device], keyboard=False, grounded=grounded)
+            return fighter_input(controls.gamepads[device], keyboard=False, grounded=grounded,
+                                 bindings=controls.mechanic_bindings)
 
         return input_for(self.first), input_for(self.second)
 

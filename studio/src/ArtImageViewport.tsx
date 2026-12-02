@@ -12,11 +12,13 @@ function visibleOffset(offset: number, pane: number, image: number) {
   return Math.max(-limit, Math.min(limit, offset));
 }
 
-export function ArtImageViewport({ src, alt, children }: { src?: string; alt: string; children?: ReactNode }) {
+export function ArtImageViewport({ src, alt, children, fitLabel = "Frame", showDimensions = false }: {
+  src?: string; alt: string; children?: ReactNode; fitLabel?: string; showDimensions?: boolean;
+}) {
   const surface = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; startX: number; startY: number; x: number; y: number } | null>(null);
   const [pane, setPane] = useState({ width: 0, height: 0 });
-  const [image, setImage] = useState<{ src: string; width: number; ratio: number }>();
+  const [image, setImage] = useState<{ src: string; width: number; height: number; ratio: number }>();
   const [view, setView] = useState(framed);
 
   useLayoutEffect(() => {
@@ -92,19 +94,20 @@ export function ArtImageViewport({ src, alt, children }: { src?: string; alt: st
             // lays out height:auto at the exact intrinsic aspect ratio.
             const box = node.getBoundingClientRect();
             const ratio = box.height && box.width ? box.width / box.height : node.naturalWidth / node.naturalHeight;
-            setImage({ src, width: node.naturalWidth, ratio });
+            setImage({ src, width: node.naturalWidth, height: node.naturalHeight, ratio });
           }}
-          onError={() => setImage({ src, width: 0, ratio: 0 })}
+          onError={() => setImage({ src, width: 0, height: 0, ratio: 0 })}
         />}
         {!src ? children : loaded?.ratio === 0 && <span className="art-empty">Couldn’t display this image.</span>}
       </div>
       {src && <div className="art-view-controls" role="group" aria-label={alt + " view controls"}>
         <div className="art-view-actions">
           <button type="button" disabled={!usable} onClick={() => setView(framed)} title="Fit the whole image in this pane">
-            <Icon name="fit" size={14} />Frame
+            <Icon name="fit" size={14} />{fitLabel}
           </button>
           <button type="button" disabled={!usable} onClick={() => setView({ ...view, x: 0, y: 0 })} title="Center at the current zoom">Center</button>
         </div>
+        {showDimensions && usable && <span className="quiet" aria-label="Image dimensions">{loaded.width} × {loaded.height} px</span>}
         <div className="art-view-actions">
           <button type="button" aria-label="Zoom out" title="Zoom out" disabled={!usable || scale <= minScale} onClick={() => zoomTo(scale / 1.25)}><Icon name="minus" size={14} /></button>
           <button type="button" className="art-view-scale" aria-label="Actual size" aria-description={usable ? "Current zoom " + percent + "%" : undefined}

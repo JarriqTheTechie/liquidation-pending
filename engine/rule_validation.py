@@ -6,7 +6,7 @@ from pathlib import PurePosixPath
 import re
 from typing import Any
 
-from .rule_catalog import Record, VALUE_TYPES, action_catalog, catalog
+from .rule_catalog import MOVEMENT_ABILITIES, Record, VALUE_TYPES, action_catalog, catalog
 
 
 def empty_rules() -> Record:
@@ -45,6 +45,18 @@ def room_objects(rooms: Mapping[str, Any] | None, starter: str = "depot") -> dic
         for row in level.get("objects", []):
             if row.get("id"):
                 result[f"{room}/{row['id']}"] = row
+        mechanics = level.get("mechanics", {})
+        if isinstance(mechanics, Mapping):
+            player = mechanics.get("player", {})
+            for key, kind in (("props", "prop"), ("enemies", "enemy"), ("objects", "room-object"),
+                              ("sockets", "socket"), ("surfaces", "surface"), ("features", "feature"),
+                              ("powerUps", "power-up"), ("stages", "stage")):
+                rows = player.get(key, []) if key == "powerUps" and isinstance(player, Mapping) else mechanics.get(key, [])
+                for row in rows if isinstance(rows, list) else ():
+                    if isinstance(row, Mapping) and isinstance(identity := row.get("id"), str) and identity:
+                        result.setdefault(f"{room}/{identity}", dict(id=identity, kind=kind))
+                        if key == "stages" and row.get("kind") == "local-coop":
+                            result.setdefault(f"{room}/player-two", dict(id="player-two", kind="actor"))
     return result
 
 
@@ -184,6 +196,14 @@ class _Check:
         else:
             self.problem(path, "Unknown condition operator.")
 
+    def abilities(self, values: Any, path: str) -> None:
+        if not isinstance(values, dict):
+            self.problem(path, "Expected a map of movement ability names to booleans.")
+            return
+        for name, value in values.items():
+            if name not in MOVEMENT_ABILITIES or type(value) is not bool:
+                self.problem(f"{path}.{name}", "Choose sprint or dodge and a boolean state.")
+
     def action(self, act: Any, path: str) -> None:
         if (
             not isinstance(act, dict)
@@ -205,8 +225,10 @@ class _Check:
                 self.problem(path, "Flags require a boolean variable.")
             elif op == "variable.add" and var.get("type") not in ("int", "number"):
                 self.problem(path, "Addition requires a numeric variable.")
-            else:
+            elif op != "hud.variable":
                 value_type = var.get("type", "scalar") if op in ("variable.set", "variable.add") else ""
+        elif target_type == "ability" and target not in MOVEMENT_ABILITIES:
+            self.problem(path + ".target", "Choose sprint or dodge.")
         elif target_type in ("door", "object", "switch", "sprite"):
             kinds = ("sprite", "rig") if target_type == "sprite" else (target_type,)
             self.ref(target, path + ".target", kinds if target_type != "object" else ())
@@ -257,7 +279,8 @@ class _Check:
             if not minimum <= act["value"] <= maximum:
                 self.problem(path + ".value", f"Choose a value from {minimum} to {maximum}.")
         elif (
-            op in ("inventory.add", "inventory.remove", "inventory.use", "timer.start", "objective.advance")
+            op in ("inventory.add", "inventory.remove", "inventory.use", "timer.start", "objective.advance",
+                   "player.heal", "player.restore_stamina", "player.restore_shield")
             and act["value"] <= 0
         ):
             self.problem(path + ".value", "Choose a positive quantity.")
@@ -322,6 +345,7 @@ class _Check:
         if not isinstance(initial, dict):
             self.problem("initial", "Expected a map of initial state.")
         else:
+            self.abilities(initial.get("abilities", {}), "initial.abilities")
             for key, kinds in (("doors", ("door",)), ("enabled", ()), ("switches", ("switch",))):
                 values = initial.get(key, {})
                 if not isinstance(values, dict):
@@ -471,6 +495,7 @@ def diagnose_scenarios(
         if not isinstance(given, dict):
             check.problem(path + ".given", "Expected a map of starting state.")
         else:
+            check.abilities(given.get("abilities", {}), path + ".given.abilities")
             for field in ("doors", "enabled", "visible", "switches"):
                 values = given.get(field, {})
                 if not isinstance(values, dict):

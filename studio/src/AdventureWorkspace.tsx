@@ -42,7 +42,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   const [compact,setCompact]=useState(()=>window.matchMedia("(max-width:1199px)").matches);
   useEffect(()=>{
     const media=window.matchMedia("(max-width:1199px)");
-    function resize(){setCompact(media.matches);if(!media.matches)setLocation(l=>({...l,panel:undefined}));}
+    function resize(){setCompact(media.matches);if(!media.matches)setLocation(l=>l.tab==="World"?l:{...l,panel:undefined});}
     media.addEventListener("change",resize);return ()=>media.removeEventListener("change",resize);
   },[]);
   const [cropPicker,setCropPicker]=useState(false);
@@ -50,6 +50,8 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   const [confirm,setConfirm]=useState<"remove"|"reload"|null>(null);
   const active=useRef(false),dirty=motion.dirty||JSON.stringify(base.current.data)!==JSON.stringify(data);
   const {section,id,tab}=location,row=findRecord(data,section,id),rows=records(data,section);
+  const worldActive=tab==="World";
+  const worldLocation=worldActive?location:last.current.get("Build/World")??initialDestination(data,"World","districts");
   const removalBlockers=confirm==="remove"&&id?recordRemovalBlockers(data,section,id):[];
   const player=playerMotion(data,motion.assets);
   const locked=Boolean(busy||drafting||creatingArt);
@@ -111,9 +113,9 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   }
   function navigate(s:string,selected:string,panel?:Location["panel"]){
     const previous=s===section?location:destination(tab,s);
-    go({...previous,id:selected,entries:previous.id===selected?previous.entries:undefined,fieldGroup:previous.id===selected?previous.fieldGroup:undefined,panel:compact?panel:undefined});
+    go({...previous,id:selected,entries:previous.id===selected?previous.entries:undefined,fieldGroup:previous.id===selected?previous.fieldGroup:undefined,panel:worldActive||compact?panel:undefined});
   }
-  function selectCollection(s:string){go(destination(tab,s));}
+  function selectCollection(s:string){go({...destination(tab,s),panel:worldActive?location.panel:undefined});}
   function switchPurpose(w:Workflow,p:string){
     const saved=last.current.get(w+"/"+p);
     if(saved){go({...saved,panel:undefined});return;}
@@ -123,7 +125,13 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     if(w==="Playtest")go(destination("Playtests",p));
     if(w==="Art")go(destination("Art",p));
   }
+  function showWorld(){
+    if(worldActive)return;
+    go(last.current.get("Build/World")??initialDestination(current.current,"World","districts"));
+    requestAnimationFrame(()=>document.querySelector<HTMLElement>(".adv-world-surface .adv-maptools button")?.focus());
+  }
   function switchWorkflow(w:Workflow){
+    if(w==="Build"){showWorld();return;}
     if(w===workflow)return;
     const saved=last.current.get(w);
     if(saved){go({...saved,panel:undefined});return;}
@@ -158,10 +166,10 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     requestAnimationFrame(()=>document.getElementById("adventure-"+location.panel+"-toggle")?.focus());
   }
   const overlay=cropPicker?{label:"editor",dismiss:()=>setCropPicker(false)}:confirm?{label:"editor",dismiss:()=>setConfirm(null)}:ai?{label:"editor",dismiss:()=>setAi(false)}:
-    compact&&location.panel?{label:purpose,dismiss:closeDrawer}:null;
+    (worldActive||compact)&&location.panel?{label:purpose,dismiss:closeDrawer}:null;
   const route={...location,label:tab==="Art"?artPurposeLabels[section as ArtPurpose]:[locationLabel(location),row&&id?titleOf(row):""].filter(Boolean).join(" / ")};
   const navigation=useWorkflowHistory(route,l=>{const v=resolveRecord(l);return JSON.stringify([v.tab,v.section,v.id,v.fieldGroup,v.asset]);},project.path,
-    restored=>go({...restored,panel:compact?restored.panel:undefined}),overlay,s=>message(s,true),navigationLocked,locked?undefined:{label:"Projects",run:home});
+    restored=>go({...restored,panel:restored.tab==="World"||compact?restored.panel:undefined}),overlay,s=>message(s,true),navigationLocked,locked?undefined:{label:"Projects",run:home});
   useEffect(()=>{
     function key(e:KeyboardEvent){
       const key=e.key.toLowerCase(),target=e.target as HTMLElement;
@@ -197,7 +205,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     const t=worlds.includes(s)?"World":"Campaign";
     pendingFocus.current=fieldLabel(s,field);
     go({...destination(t,s),id:sourceId,fieldGroup:fieldPurpose(s,record,field),entries,
-      panel:compact&&!object(current.current[s])?"inspect":undefined});
+      panel:t==="World"||compact&&!object(current.current[s])?"inspect":undefined});
   }
   const filter=location.filter||"",search=filter.toLowerCase(),setFilter=(v:string)=>setLocation(l=>({...l,filter:v}));
   const visibleRows=rows.filter(r=>[titleOf(r),str(r.id)].join(" ").toLowerCase().includes(search));
@@ -226,7 +234,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       return ()=>{
         if(key)pendingFocus.current=fieldLabel(s,key);
         go({...destination(t,s),id:str(record.id),fieldGroup:key?fieldPurpose(s,record,key):undefined,
-          panel:compact&&!object(data[s])?"inspect":undefined});
+          panel:t==="World"||compact&&!object(data[s])?"inspect":undefined});
       };
     }
   }
@@ -290,7 +298,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
             const canAdd=optional[s]?.includes(key);
             const record=selected&&(key in selected || canAdd)?selected:candidates.find(r=>key in r)??candidates[0];
             pendingFocus.current=key in record||s==="instances"&&key==="overrides"?label:"Add "+label;
-            go({...destination(t,s),id:str(record.id),fieldGroup:fieldPurpose(s,record,key),panel:compact&&!object(data[s])?"inspect":undefined});
+            go({...destination(t,s),id:str(record.id),fieldGroup:fieldPurpose(s,record,key),panel:t==="World"||compact&&!object(data[s])?"inspect":undefined});
           }});
       }
     }
@@ -313,37 +321,64 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       navigate={(s,v)=>navigate(s,v,"inspect")} selectGroup={fieldGroup=>setLocation(l=>({...l,fieldGroup}))}
       selectEntry={(key,index)=>setLocation(l=>({...l,entries:{...l.entries,[key]:index}}))}
       duplicate={()=>append(row)} remove={()=>{flushInput();setConfirm("remove");}}/></>:<p className="empty">Choose a record to edit its properties.</p>;
-  function panelToggle(panel:"browse"|"inspect",label:string){return <button id={"adventure-"+panel+"-toggle"} aria-expanded={location.panel===panel}
-    aria-controls={"adventure-"+panel} onClick={()=>location.panel===panel?closeDrawer():setLocation(l=>({...l,panel}))}>{label}</button>;}
+  function panelToggle(panel:"browse"|"inspect",label:string,icon:string){
+    return <button type="button" id={"adventure-"+panel+"-toggle"} title={label} aria-label={label}
+      aria-expanded={location.panel===panel} aria-controls={"adventure-"+panel}
+      onClick={()=>location.panel===panel?closeDrawer():setLocation(l=>({...l,panel}))}><Icon name={icon} size={15}/></button>;
+  }
+  const draftButton=canDraft&&<button className="adv-ai" disabled={locked} aria-label={draftLabel}
+    title={draftLabel+" with AI"} onClick={()=>setAi(true)}><Icon name="sparks" size={15}/></button>;
+  const recordBrowser=<aside id="adventure-browse" className="adv-browser" aria-label="Browse records">
+    <div className="adv-pane-title"><Icon name={tabIcons[tab]}/><h2>{worldActive?"Catalog":tab==="Screens"?"Screens":purpose}</h2>
+      {worldActive&&<button className="adv-sheet-close" title="Close catalog" aria-label="Close catalog" onClick={closeDrawer}><Icon name="close" size={15}/></button>}</div>
+    {sections.length>1&&<nav aria-label={purpose+" collections"}>{sections.map(s=><button key={s} aria-current={s===section?"page":undefined}
+      onClick={()=>selectCollection(s)}><span>{sectionTitle(s)}</span>{Array.isArray(data[s])&&<small>{records(data,s).length}</small>}</button>)}</nav>}
+    {tab!=="Campaign"&&<div className="adv-objects"><div className="adv-objects-head"><h3>{sectionTitle(section)}</h3>
+      <button title={"Add "+recordName(section)} aria-label={"Add "+recordName(section)} onClick={()=>append()}><Icon name="plus" size={15}/></button></div>
+      <label className="adv-search"><Icon name="search" size={13}/><input aria-label="Filter world records" value={filter} placeholder="Filter records" onChange={e=>setFilter(e.target.value)}/></label>
+      <div className="adv-object-list">{visibleRows.map(r=><button key={str(r.id)} className={r.id===id?"selected":""} aria-current={r.id===id?"true":undefined}
+        onClick={()=>navigate(section,str(r.id),"inspect")}><i/>{titleOf(r)}</button>)}
+        {!visibleRows.length&&<p className="empty">{filter?"No matches. Try another search.":"No "+sectionTitle(section).toLowerCase()+" yet."}</p>}
+      </div></div>}
+  </aside>;
+  const tools=[{id:"adventure-screens",label:"Screens",run:()=>go(destination("Screens","screens"))},
+    ...(["Gameplay","Art","Animation","Playtest"] as const).map(label=>({id:"adventure-"+label,label,run:()=>switchWorkflow(label)}))];
   return <main className="app adventure" data-art-profile={project.config.artProfile||"vector"}>
     <WorkflowShell workflow={workflow} projectName={project.name} onWorkflow={switchWorkflow} onProjects={()=>void home()}
       playTarget="Game" playDescription={project.name} firstPlayLabel={firstPlayLabel}
       back={{label:navigation.label,run:()=>void navigation.back()}} onSave={()=>{flushInput();void action("Saving",save);}} dirty={dirty}
       playing={playing} onPlay={togglePlay} locked={!!busy||drafting||ai||!!confirm||cropPicker} navigationLocked={navigationLocked||ai||!!confirm||cropPicker}
       projectsDisabled={locked||ai||!!confirm||cropPicker} playDisabled={locked||ai||!!confirm||cropPicker} saveDisabled={locked||ai||!!confirm||cropPicker}
-      projectActions={projectActions} commands={commands}/>
-    {tab!=="Art"&&<div className="adv-purposebar"><PurposeTabs label={workflow+" purposes"} items={purposeLists[workflow]} value={purpose}
-      onChange={p=>switchPurpose(workflow,p)} panelId="adventure-purpose-panel"/><span className="grow"/>
-      {editable&&compact&&<>{(tab!=="Campaign"||sections.length>1)&&panelToggle("browse","Browse")}{!singleton&&panelToggle("inspect","Inspector")}</>}
-      {canDraft&&<button className="adv-ai" disabled={locked} title={draftLabel+" with AI"} onClick={()=>setAi(true)}><Icon name="sparks" size={14}/>{draftLabel}</button>}
+      projectActions={projectActions} commands={commands} sceneActive={worldActive} sceneLabel="World" sceneTools={tools}/>
+    <div className="adv-stage">
+    <div className="adv-world-surface" inert={!worldActive}>
+      <AdventureMap data={data} urls={project.assetURLs} location={worldLocation}
+        navigate={(section,id,inspect)=>navigate(section,id,inspect||location.panel==="inspect"?"inspect":undefined)} edit={edit} notice={message}
+        controls={worldActive&&<div className="adv-toolset adv-panel-tools" role="group" aria-label="World panels">
+          {panelToggle("browse","Browse","layers")}{panelToggle("inspect","Inspector","settings")}{draftButton}
+        </div>}
+        changeView={patch=>setLocation(l=>({...l,map:{...l.map,...patch}}))}/>
+      {worldActive&&location.panel==="browse"&&recordBrowser}
+      {worldActive&&location.panel==="inspect"&&<aside id="adventure-inspect" className="adv-inspector" aria-label="Record inspector">
+        <div className="adv-pane-title"><Icon name="settings" size={15}/><h2>Inspector</h2>
+          <button className="adv-sheet-close" title="Close inspector" aria-label="Close inspector" onClick={closeDrawer}><Icon name="close" size={15}/></button></div>
+        {inspector}
+      </aside>}
+    </div>
+    {!worldActive&&<button className="adv-tool-backdrop" aria-label="Close Studio tool" onClick={showWorld}/>}
+    <section className="adv-tool-sheet" role="dialog" aria-label={tab==="Screens"?"Screens":workflow} hidden={worldActive}>
+    {!worldActive&&<div className="adv-pane-title"><Icon name={tabIcons[tab]} size={15}/><h2>{tab==="Screens"?"Screens":workflow}</h2>
+      <button className="adv-sheet-close" title="Back to world" aria-label="Back to world" onClick={showWorld}><Icon name="close" size={15}/></button></div>}
+    {!worldActive&&tab!=="Art"&&<div className="adv-purposebar">{tab!=="Screens"&&<PurposeTabs label={workflow+" purposes"}
+      items={purposeLists[workflow]} value={purpose}
+      onChange={p=>switchPurpose(workflow,p)} panelId="adventure-purpose-panel"/>}<span className="grow"/>
+      {editable&&compact&&<>{(tab!=="Campaign"||sections.length>1)&&panelToggle("browse","Browse","layers")}{!singleton&&panelToggle("inspect","Inspector","settings")}</>}
+      {draftButton}
     </div>}
-    {editable&&<div role="tabpanel" id="adventure-purpose-panel" aria-label={purpose} className={"adv-work tab-"+tab.toLowerCase()+(singleton?" singleton":"")+(location.panel?" drawer-"+location.panel:"")+
+    {!worldActive&&editable&&<div role="tabpanel" id="adventure-purpose-panel" aria-label={purpose} className={"adv-work tab-"+tab.toLowerCase()+(singleton?" singleton":"")+(location.panel?" drawer-"+location.panel:"")+
       (tab==="Campaign"&&sections.length===1?" no-browser":"")}>
       {compact&&location.panel&&<button className="adv-scrim" aria-label="Close panel" onClick={closeDrawer}/>}
-      {(tab!=="Campaign"||sections.length>1)&&<aside id="adventure-browse" className="adv-browser" aria-label="Browse records">
-        <div className="adv-pane-title"><Icon name={tabIcons[tab]}/><h2>{tab==="World"?"World browser":tab==="Screens"?"Screens":purpose}</h2></div>
-        {sections.length>1&&<nav aria-label={purpose+" collections"}>{sections.map(s=><button key={s} aria-current={s===section?"page":undefined}
-          onClick={()=>selectCollection(s)}><span>{sectionTitle(s)}</span>{Array.isArray(data[s])&&<small>{records(data,s).length}</small>}</button>)}</nav>}
-        {tab!=="Campaign"&&<div className="adv-objects"><div className="adv-objects-head"><h3>{sectionTitle(section)}</h3>
-          <button title={"Add "+recordName(section)} aria-label={"Add "+recordName(section)} onClick={()=>append()}><Icon name="plus" size={14}/>Add</button></div>
-          <label className="adv-search"><Icon name="search" size={13}/><input aria-label="Filter world records" value={filter} placeholder="Filter records" onChange={e=>setFilter(e.target.value)}/></label>
-          <div className="adv-object-list">{visibleRows.map(r=><button key={str(r.id)} className={r.id===id?"selected":""}
-            onClick={()=>navigate(section,str(r.id),"inspect")}><i/>{titleOf(r)}</button>)}
-            {!visibleRows.length&&<p className="empty">{filter?"No matches. Try another search.":"No "+sectionTitle(section).toLowerCase()+" yet."}</p>}
-          </div></div>}
-      </aside>}
-      {tab==="World"&&<AdventureMap data={data} urls={project.assetURLs} location={location} navigate={navigate} edit={edit} notice={message}
-        changeView={patch=>setLocation(l=>({...l,map:{...l.map,...patch}}))}/>}
+      {(tab!=="Campaign"||sections.length>1)&&recordBrowser}
       {tab==="Campaign"&&!singleton&&<AdventureTable data={data} section={section} id={id} select={s=>navigate(section,s,"inspect")}
         create={event=>append(undefined,event)} search={filter} setSearch={setFilter}/>}
       {tab==="Screens"&&<AdventureScreens data={data} id={id} select={s=>navigate("screens",s)} edit={edit}
@@ -363,7 +398,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
         const targetTab:AdventureTab=(worlds as string[]).includes(collection)?"World":collection==="screens"?"Screens":"Campaign";
         const target=use.id??str(records(current.current,collection)[0]?.id);
         const record=findRecord(current.current,collection,target);
-        go({...destination(targetTab,collection),id:target,panel:compact?"inspect":undefined,
+        go({...destination(targetTab,collection),id:target,panel:targetTab==="World"||compact?"inspect":undefined,
           fieldGroup:record&&use.field?fieldPurpose(collection,record,use.field):undefined});
       }}
       onTab={section=>go({...location,tab:"Art",section})}/></div>}
@@ -376,20 +411,22 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       play={debug=>action("Starting",()=>play(debug))}
       check={checkAdventure} checkRequest={checkRequest} checkRevision={tab==="Playtests"&&section==="Run"?JSON.stringify([data,motion.assets]):""}
       linkIssue={issueDestination} inspectIssues={inspectDraft}/></div>
-    {cropPicker&&<div className="adv-overlay"><section className="adv-confirm" role="dialog" aria-label="Choose a sprite to crop">
+    </section>
+    </div>
+    {cropPicker&&<div className="adv-overlay" onClick={e=>{if(e.target===e.currentTarget&&!busy)setCropPicker(false);}}><section className="adv-confirm" role="dialog" aria-modal="true" aria-label="Choose a sprite to crop">
       <h2>Choose a sprite to crop</h2><p>Import a PNG to crop it in Art / Adjust.</p>
       <div><button disabled={!!busy} onClick={()=>setCropPicker(false)}>Cancel</button><button className="primary" disabled={!!busy} onClick={()=>void action("Importing artwork",async()=>{
         const next=await invoke<Project|null>("importAsset",{});if(!next)return;
         setProject(next);const name=next.assets.find(s=>/\.png$/i.test(s)&&!project.assets.includes(s))||next.assets.find(s=>/\.png$/i.test(s));
         if(name)go({...destination("Art","crop"),asset:name});else message("Choose a PNG sprite to crop.",true);
       })}>Import PNG</button></div></section></div>}
-    {ai&&<div className="adv-overlay"><AdventureDraft data={tab==="Animation"?player.document:data} section={section} id={id}
+    {ai&&<div className="adv-overlay" onClick={e=>{if(e.target===e.currentTarget&&!drafting)setAi(false);}}><AdventureDraft data={tab==="Animation"?player.document:data} section={section} id={id}
       actor={tab==="Animation"?{campaign:data,slot:section==="Poses & clips"?"rig":"controller"}:undefined}
       required={project.config.assetGeneration} apply={tab==="Animation"?d=>motion.edit(a=>{
         const revised=d as unknown as typeof player.raw;
         a.rigs[player.file]=revised.rig;a.controllers[player.controller]=revised.controller;
       }):replace} close={()=>setAi(false)} activity={setDrafting}/></div>}
-    {confirm&&<div className="adv-overlay"><section className="adv-confirm" role="dialog" aria-labelledby="adventure-confirm-title">
+    {confirm&&<div className="adv-overlay" onClick={e=>{if(e.target===e.currentTarget)setConfirm(null);}}><section className="adv-confirm" role="dialog" aria-modal="true" aria-labelledby="adventure-confirm-title">
       <h2 id="adventure-confirm-title">{confirm==="remove"?"Remove "+(row?titleOf(row):"record")+"?":"Reopen the saved campaign?"}</h2>
       <p>{confirm==="remove"?removalBlockers.length?"Resolve these references before removing the record.":"Undo restores this record.":"This replaces the current draft with the version on disk."}</p>
       {removalBlockers.length>0&&<ul>{removalBlockers.map(({description,location},index)=><li key={index}>
@@ -401,12 +438,12 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
           base.current=fresh.adventure!;setProject(fresh);motion.reset(fresh);undo.current=[];redo.current=[];update(base.current.data);message("Campaign reopened.");});
       }}>{confirm==="remove"?"Remove record":"Reload campaign"}</button></div>
     </section></div>}
-    <footer className={"statusbar adv-status "+(issue?"warning":"")} role="status"><span className="adv-status-light"/><span>{busy?busy+"…":msg||project.name}</span>
+    <footer className={"statusbar adv-status "+(issue?"warning":"")} role="status" hidden={!busy&&!msg&&!creatingArt&&!readyArt}><span className="adv-status-light"/><span>{busy?busy+"…":msg}</span>
       {creatingArt&&<AssetGenerationProgress projectPath={project.path} compact/>}
       {readyArt&&!creatingArt&&<button onClick={()=>{
         go({...destination("Art","history"),asset:readyArt.target});
         setReviewIntent({target:readyArt.target,kind:"sprite",revision:readyArt.id,nonce:Date.now()});
         setReadyArt(null);
-      }}>Review draft</button>}<span className="grow"/><small>Vector · Top-down 2D</small></footer>
+      }}>Review draft</button>}</footer>
   </main>;
 }

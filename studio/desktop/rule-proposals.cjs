@@ -62,7 +62,8 @@ function touchedRule(base, op) {
     const doc = base.documents[room];
     references.set(
       ref,
-      doc?.objects.find((o) => o.id === id) ?? doc?.world2d?.entities.find((e) => e.name === id),
+      doc?.objects.find((o) => o.id === id) ?? doc?.world2d?.entities.find((e) => e.name === id)
+      ?? mechanicsObjects(doc).find((row) => row.id === id),
     );
   };
   const trackVariable = (key) =>
@@ -88,6 +89,15 @@ function touchedRule(base, op) {
   return [current, [...references], base.rules?.capabilities, base.rules?.hooks, base.rules?.persistence];
 }
 
+function mechanicsObjects(doc) {
+  const mechanics=doc?.mechanics;
+  return [
+    ['enemy', mechanics?.enemies], ['prop', mechanics?.props], ['room-object', mechanics?.objects],
+    ['socket', mechanics?.sockets], ['surface', mechanics?.surfaces], ['feature', mechanics?.features],
+    ['power-up', mechanics?.player?.powerUps], ['stage', mechanics?.stages],
+  ].flatMap(([kind, rows]) => (rows ?? []).map(row => ({ ...row, kind: row.kind ?? kind })));
+}
+
 function ruleContext(base, catalog, actions) {
   return {
     rules: base.rules,
@@ -95,7 +105,8 @@ function ruleContext(base, catalog, actions) {
     rooms: Object.fromEntries(
       Object.entries(base.documents).map(([id, doc]) => [
         id,
-        doc.objects.map((o) => ({ id: o.id, kind: o.kind, tags: o.tags })),
+        [...doc.objects.map((o) => ({ id: o.id, kind: o.kind, tags: o.tags })),
+          ...mechanicsObjects(doc).map(({id, kind}) => ({id, kind}))],
       ]),
     ),
     events: (catalog ?? []).filter((e) => e.available).map((e) => [e.id, e.payload]),

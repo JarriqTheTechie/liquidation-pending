@@ -133,6 +133,10 @@ class RuleSources:
                     **data,
                 )
 
+    def health(self, target: str, before: float, after: float) -> None:
+        """Publish the authored health thresholds crossed by a committed change."""
+        self._threshold("health.crossed", target, before, after, target=target, amount=abs(after-before))
+
     def motion(
         self,
         source: str,

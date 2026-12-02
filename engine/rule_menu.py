@@ -4,7 +4,7 @@ from collections.abc import Callable
 import engine
 from .control_prompts import ControlPrompt, PromptRow
 from .geometry import Color
-from .input import Controls, GamepadButton, Key
+from .input import Controls
 from .rule_sources import RuleSources
 
 
@@ -13,9 +13,6 @@ class RulePauseMenu:
         self.simulation, self.audio = simulation, audio
         self.opened = self.confirming = False
         self.selected = 0
-        self.toggle_buttons = (Key.P, GamepadButton.NORTH)
-        self.controls = {"up": (Key.UP, GamepadButton.DPAD_UP), "down": (Key.DOWN, GamepadButton.DPAD_DOWN),
-                         "confirm": (Key.ENTER, GamepadButton.SOUTH), "cancel": (Key.ESCAPE, GamepadButton.WEST)}
 
     def bind(self, scene: engine.Scene) -> None:
         def layout(y: float, h: float) -> engine.ScreenLayout:
@@ -32,10 +29,10 @@ class RulePauseMenu:
         self.guide.label.layout.fit = (.85, 5 / 240)
 
     def frame(self, controls: Controls, sources: RuleSources, abandon: Callable[[], None], actor: str) -> None:
-        if not self.opened and (self.simulation.paused or not controls.pressed(*self.toggle_buttons)):
+        toggle = controls.action_pressed("pause")
+        if not self.opened and (self.simulation.paused or not toggle):
             return
         opened = self.opened
-        toggle = controls.pressed(*self.toggle_buttons)
         if not opened:
             self.opened = True
             self.confirming = False
@@ -47,13 +44,14 @@ class RulePauseMenu:
             sources.setting("muted", self.audio is None or self.audio.bus("default").muted)
         menu = "abandon" if self.confirming else "pause"
         choices = ("back", "quit") if self.confirming else ("resume", "sound", "abandon")
-        cancel = opened and (toggle or controls.pressed(*self.controls["cancel"]))
-        confirm = opened and controls.pressed(*self.controls["confirm"])
-        direction = int(controls.pressed(*self.controls["down"])) - int(controls.pressed(*self.controls["up"]))
+        cancel = opened and (toggle or controls.action_pressed("menu.cancel"))
+        confirm = opened and controls.action_pressed("menu.confirm")
+        direction = int(controls.action_pressed("menu.down")) - int(controls.action_pressed("menu.up"))
         if opened:
             self.selected = (self.selected + direction) % len(choices)
         choice = choices[self.selected]
-        sources.input(controls, self.controls, context=menu)
+        sources.input(controls, {name: controls.action_buttons("menu." + name)
+                                 for name in ("up", "down", "confirm", "cancel")}, context=menu)
         sources.ui_focus(choice)
         sources.selection(menu, choice, confirm=confirm)
         if confirm:
@@ -92,9 +90,8 @@ class RulePauseMenu:
             label.layout.visible = self.opened and i < len(labels)
             if i < len(labels):
                 label.text = ("> " if self.selected == i else "") + labels[i]
-        prompts = (ControlPrompt("Select", "Up/Down", (GamepadButton.DPAD_UP, GamepadButton.DPAD_DOWN)),
-                   ControlPrompt.from_bindings("Confirm", self.controls["confirm"]),
-                   ControlPrompt.from_bindings("Back", self.controls["cancel"]))
+        prompts = tuple(ControlPrompt.action(label, controls, action) for label, action in (
+            ("Previous", "menu.up"), ("Next", "menu.down"), ("Confirm", "menu.confirm"), ("Back", "menu.cancel")))
         self.guide.show(controls, prompts if self.opened else ())
         # Menu inputs have been consumed in render time while fixed ticks were paused.
         controls._finish_frame()

@@ -1,10 +1,12 @@
+import json
 from pathlib import Path
+from shutil import copytree
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 import engine
 from engine.example.sideview_action.main import ROOT, Sideview
-from engine.input import GamepadButton, Key, MouseButton
+from engine.input import GamepadButton, Key, MouseButton, Stick
 from engine.project import project_manifest
 
 
@@ -58,6 +60,40 @@ class SignalWorkshopTests(TestCase):
         self.assertEqual(game.active_path, "near")
         self.assertAlmostEqual(game.controller.position.x, 635)
         self.assertGreater(game.player.layer, pier.layer)
+
+    def test_reassigned_fire_aims_with_the_device_that_fired(self) -> None:
+        root = copytree(ROOT, self.saves / "project")
+        manifest = root / "game.json"
+        config = json.loads(manifest.read_bytes())
+        config["mechanicBindings"] = {"fire": {"keys": ["O"], "gamepad": ["EAST"]},
+                                     "reload": {"keys": ["Y"]}, "move.right": {"keys": ["I"]}}
+        manifest.write_text(json.dumps(config))
+        self.game = Sideview(root, level_id=ROOM, save_directory=self.saves, resume=False)
+        shooter = self.game.shooter
+        target = engine.Vec2(485, 184)
+        self.press(GamepadButton.RIGHT_SHOULDER)
+        self.press(Key.F)
+        self.assertEqual(shooter.magazine, 3)
+        self.press(MouseButton.LEFT, target)
+        self.assertLess(shooter.last_shot.end.y, shooter.last_shot.start.y)
+        self.advance(18)
+        self.advance(1, MouseButton.RIGHT, Key.O, pointer=target)
+        self.assertAlmostEqual(shooter.last_shot.end.y, shooter.last_shot.start.y)
+        self.advance(18)
+        frame = engine.InputFrame(held=frozenset({GamepadButton.EAST}), right_stick=Stick(-1., 0.))
+        engine.run_headless(scene=self.game.manager, controls=self.game.controls, ticks=1, inputs=lambda _: frame)
+        self.assertLess(shooter.last_shot.end.x, shooter.last_shot.start.x)
+        self.press(Key.R)
+        self.assertEqual(shooter.reload_remaining, 0)
+        self.press(Key.Y)
+        self.assertGreater(shooter.reload_remaining, 0)
+        start = self.game.controller.position.x
+        self.advance(5, Key.RIGHT)
+        self.assertEqual(self.game.controller.position.x, start)
+        self.advance(5, Key.I)
+        self.assertGreater(self.game.controller.position.x, start)
+        for hint in ("[I] Right", "[O] Fire", "[Y] Reload"):
+            self.assertIn(hint, self.game.prompt.text)
 
     def test_instant_shots_stop_at_the_nearest_target_or_wall_and_respect_depth(self) -> None:
         game = self.game

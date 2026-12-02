@@ -96,7 +96,7 @@ async function main() {
     const original = read(storyPath);
 
     await workflow(page, "Build");
-    await tab(page, "Scene").click();
+    await tab(page, "Scene settings").click();
     await page.getByLabel("Lighting", { exact: true }).click();
     await page.getByLabel("Ambient intensity", { exact: true }).fill("0.71");
     await page.getByLabel("Rain and wind", { exact: true }).click();

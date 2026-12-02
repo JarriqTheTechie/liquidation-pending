@@ -7,7 +7,8 @@ async function verify(){
   const work=fs.mkdtempSync(path.join(os.tmpdir(),'nassau-studio-'));
   const project=path.join(work,'project'), copy=path.join(work,'exported');
   fs.cpSync(path.resolve(process.argv[3]||path.join(__dirname,'../proj')),project,{recursive:true});
-  const fixture=process.env.STUDIO_ADVENTURE_UI_FIXTURE==='1',windows=path.join(work,'windows');
+  const fixture=process.env.STUDIO_ADVENTURE_UI_FIXTURE==='1',viewportOnly=process.env.STUDIO_ADVENTURE_VIEWPORT_ONLY==='1';
+  const windows=path.join(work,'windows');
   const data=()=>JSON.parse(fs.readFileSync(path.join(project,'campaign.json'),'utf8'));
   if (fixture) {
     // A renderer smoke test can run while the production illustrations are still being generated.
@@ -23,8 +24,12 @@ async function verify(){
     const file=path.join(project,'rigs/banker.json'),rig=JSON.parse(fs.readFileSync(file));retarget(rig);fs.writeFileSync(file,JSON.stringify(rig));
   }
   const original=data(), exe=process.argv[2]||path.join(__dirname,'node_modules/electron/dist/electron.exe');
-  const referenceDir='.studio/asset-generation/references',firstBoard=fs.readdirSync(path.join(project,referenceDir)).sort()[0];
-  const boardSource=path.join(work,firstBoard);fs.copyFileSync(path.join(project,referenceDir,firstBoard),boardSource);
+  let boardSource=project;
+  if(!viewportOnly){
+    const referenceDir=path.join(project,'.studio/asset-generation/references');
+    const firstBoard=fs.readdirSync(referenceDir).sort()[0];
+    boardSource=path.join(work,firstBoard);fs.copyFileSync(path.join(referenceDir,firstBoard),boardSource);
+  }
   const args=[...(!process.argv[2]?[__dirname]:[]),'--user-data-dir='+path.join(work,'profile')];
   const env={...process.env, STUDIO_CODEX:path.join(work,'offline.exe')};delete env.ELECTRON_RUN_AS_NODE;
   let app;
@@ -42,8 +47,8 @@ async function verify(){
     const collection=name=>page.locator('.adv-browser nav').getByRole('button',{name:new RegExp('^'+name)});
     const tab=name=>page.getByRole('tab',{name,exact:true});
     async function workflow(name){
-      if(await button('Workflow').isVisible()){await button('Workflow').click();await page.getByRole('menuitem',{name,exact:true}).click();}
-      else await button(name).click();
+      if(name==='Build'){await button('World').click();return;}
+      await button('Tools').click();await page.getByRole('menuitem',{name,exact:true}).click();
     }
     async function projectAction(name){
       await button('Project').click();
@@ -60,8 +65,87 @@ async function verify(){
     }
     await resize(1440,930);
     await button('Open project').click();
-    await field('Adventure world map').waitFor();
+    const map=field('Adventure world map');
+    await map.waitFor();
     assert.equal(await page.locator('svg [data-map-section="instances"]').count(),original.instances.length);
+    assert.equal(await page.locator('.adv-world-surface :is(.adv-browser,.adv-inspector)').count(),0);
+    const mapBounds=await map.boundingBox(),stageBounds=await page.locator('.adv-stage').boundingBox();
+    assert.equal(mapBounds.width,stageBounds.width,'World map fills the workspace');
+    assert.equal(mapBounds.height,stageBounds.height,'World map fills the workspace');
+    const cityCenter=[['x','width'],['y','height']].map(([axis,size])=>
+      (Math.min(...original.districts.map(d=>d[axis]))+Math.max(...original.districts.map(d=>d[axis]+d[size])))/2);
+    async function assertCityCentered(){
+      const distance=await map.evaluate((svg,[x,y])=>{
+        const center=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());
+        const frame=svg.getBoundingClientRect();
+        return Math.hypot(center.x-frame.x-frame.width/2,center.y-frame.y-frame.height/2);
+      },cityCenter);
+      assert(distance<1,'The fitted city is centered within one screen pixel');
+    }
+    await assertCityCentered();
+    const fitted=await map.getAttribute('viewBox');
+    await button('Pan map').click();
+    await page.mouse.move(mapBounds.x+mapBounds.width/2,mapBounds.y+mapBounds.height/2);
+    await page.mouse.down();
+    await page.mouse.move(mapBounds.x+mapBounds.width/2+60,mapBounds.y+mapBounds.height/2+40,{steps:4});
+    await page.mouse.up();
+    const panned=await map.getAttribute('viewBox');
+    assert.notEqual(panned,fitted);
+    await resize(980,650);
+    assert.equal(await map.getAttribute('viewBox'),panned,'Resizing preserves a manually panned view');
+    await button('Fit city').click();await assertCityCentered();
+    await resize(1440,930);await assertCityCentered();
+    await button('Select and move').click();
+    await button('Browse').click();
+    await collection('Routes').click();
+    await page.locator('.adv-object-list button').first().click();
+    const routeSpeed=field('Route speed');
+    assert(await routeSpeed.evaluate(input=>{
+      const label=input.closest('label'),caption=label.querySelector('span');
+      return Math.abs(input.getBoundingClientRect().top-caption.getBoundingClientRect().top)<input.offsetHeight&&input.offsetHeight<=30;
+    }), 'Inspector values sit beside their captions in compact rows');
+    await button('Zoom in').click();
+    const zoomed=await map.getAttribute('viewBox');
+    await workflow('Gameplay');
+    await page.getByRole('dialog',{name:'Gameplay'}).waitFor();
+    await button('Back to world').click();
+    assert.equal(await map.getAttribute('viewBox'),zoomed);
+    assert.equal(await routeSpeed.inputValue(),String(original.routes[0].speed));
+    const layers=page.getByRole('group',{name:'Map layers'});
+    const toggle=name=>layers.getByRole('button',{name,exact:true});
+    for(const [name,section] of [['Art','instances'],['Routes','routes'],['District guides','districts']]){
+      const hitAreas=map.locator('[data-map-section="'+section+'"]');
+      assert(await hitAreas.count()>0);
+      const control=toggle(name);
+      await control.focus();await page.keyboard.press('Space');
+      assert.equal(await control.getAttribute('aria-pressed'),'false');
+      assert.equal(await hitAreas.count(),0);
+      assert.equal(await map.getAttribute('viewBox'),zoomed);
+      assert.equal(await routeSpeed.inputValue(),String(original.routes[0].speed));
+      await control.click();
+      assert.equal(await control.getAttribute('aria-pressed'),'true');
+      assert(await hitAreas.count()>0);
+    }
+    await toggle('Routes').click();
+    await button('Add route point').click();
+    assert.equal(await toggle('Routes').getAttribute('aria-pressed'),'true');
+    await toggle('Routes').click();
+    assert.equal(await button('Select and move').getAttribute('aria-pressed'),'true');
+    await toggle('Routes').click();await button('Fit city').click();
+    await button('Close inspector').click();
+    await resize(980,650);
+    await toggle('Art').click();await toggle('Routes').click();
+    await map.locator('[data-map-section="districts"]').first().click();
+    assert(await page.locator('.adv-inspector').isVisible(),'Clicking a map record opens the compact inspector');
+    await page.keyboard.press('Escape');
+    await toggle('Art').click();await toggle('Routes').click();
+    await resize(1440,930);
+    assert.deepEqual(data(),original,'Map layers, framing and selection leave the campaign unchanged');
+    if(viewportOnly){
+      assert.deepEqual(errors,[]);
+      console.log('Studio verified Adventure map layers, compact inspector, viewport selection and framing.');
+      return;
+    }
     if(process.env.STUDIO_ADVENTURE_CAPTURE){
       await page.evaluate(async()=>{const urls=[...new Set([...document.querySelectorAll('svg image')].map(i=>i.getAttribute('href')).filter(Boolean))];
         await Promise.all(urls.map(src=>{const image=new Image();image.src=src;return image.decode();}));});
@@ -75,7 +159,8 @@ async function verify(){
       console.log('Packaged Studio passed '+await page.locator('.adv-test-row').count()+' authored campaign scenarios.');
       await workflow('Build');
     }
-    await collection('Routes').click();
+    await button('Browse').click();await collection('Routes').click();
+    await page.locator('.adv-object-list button').first().click();
     await field('Route speed').fill('23');await field('Route speed').press('Enter');
     await button('Add route point').click();
     await field('Adventure world map').click({position:{x:150,y:165}});
@@ -84,7 +169,7 @@ async function verify(){
     await field('Find prefab').fill(original.prefabs.at(-1).name);
     await field('Placement prefab').selectOption(original.prefabs.at(-1).id);
     await field('Adventure world map').click({position:{x:220,y:175}});
-    await collection('Prefabs').click();await field('Filter world records').fill('service-bank');
+    await button('Browse').click();await collection('Prefabs').click();await field('Filter world records').fill('service-bank');
     await page.locator('.adv-object-list button').first().click();
     await tab('Appearance').click();
     const interior=page.locator('details.adv-nested').filter({has:page.locator('summary').filter({hasText:/^interior actor$/i})});
@@ -136,7 +221,7 @@ async function verify(){
     assert.deepEqual(fs.readFileSync(campaignFile),originalBytes);
     await duration.fill('181');await duration.press('Enter');
     assert.equal(saved.prefabs.find(p=>p.id==='service-bank').interiorActor.scale,1.75);
-    await workflow('Build');await tab('Screens').click();await field('Screen preview state').waitFor();
+    await workflow('Screens');await field('Screen preview state').waitFor();
     await field('City chart preview').first().waitFor();
     const layout=page.getByRole('combobox',{name:'Layout',exact:true});
     const layouts=await layout.locator('option').allTextContents();assert(layouts.includes('map')&&layouts.includes('ledger')&&layouts.includes('pressures'));
@@ -200,7 +285,7 @@ async function verify(){
       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(windows,'game/campaign.json'))),archive);
     }
     await resize(980,650);
-    await workflow('Build');await tab('World').click();
+    await workflow('Build');
     assert(await field('Adventure world map').isVisible());
     assert(!await field('Filter world records').isVisible());
     await button('Browse').click();await collection('Routes').click();

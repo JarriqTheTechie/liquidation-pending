@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from argparse import ArgumentParser
 from dataclasses import dataclass, replace
+import json
 from math import ceil
 from pathlib import Path
 from textwrap import wrap
@@ -13,6 +14,7 @@ from .combat_timeline import COMBAT_HZ
 from .control_prompts import ControlPrompt, PromptRow, StickPrompt, prompt_line_height, prompt_lines
 from .geometry import Color
 from .input import Controls, GamepadButton as Pad, GamepadState, Key, StickSource
+from .mechanic_bindings import DEFAULT_BINDINGS, MechanicBindings
 from .platformfighter import LocalSeats, MatchSession, fighter_input
 from .sideview_battle import Battle, BattleSpec, DummyMode, MatchMode, MatchSpec
 from .starters import RoomSession, StarterProject
@@ -37,13 +39,11 @@ _STICK_RELEASE = .33
 _STICK_REPEAT_DELAY = .36
 _STICK_REPEAT = .11
 _FIGHT_PROMPTS = (
-    ControlPrompt("Move", "A/D", StickSource.LEFT), ControlPrompt("Jump", Key.SPACE, Pad.SOUTH),
     ControlPrompt("Light", Key.J, Pad.WEST), ControlPrompt("Heavy", Key.K, Pad.NORTH),
     ControlPrompt("Projectile", Key.L, Pad.DPAD_DOWN), ControlPrompt("Special", Key.I, Pad.EAST),
     ControlPrompt("Guard", Key.LEFT_SHIFT, Pad.LEFT_SHOULDER), ControlPrompt("Evade", Key.Q, Pad.RIGHT_SHOULDER),
 )
 _GROUNDED_PROMPTS = (
-    ControlPrompt("Move", "A/D", StickSource.LEFT), ControlPrompt("Jump", Key.SPACE, Pad.SOUTH),
     ControlPrompt("Crouch", Key.S, Pad.DPAD_DOWN), ControlPrompt("Light", Key.J, Pad.WEST),
     ControlPrompt("Heavy", Key.K, Pad.NORTH), ControlPrompt("Throw", Key.O, Pad.LEFT_STICK),
     ControlPrompt("Projectile", Key.L, Pad.DPAD_UP), ControlPrompt("Special", Key.I, Pad.EAST),
@@ -121,6 +121,8 @@ class FighterGame:
         if not self.combat.encounters:
             raise ValueError("Add at least one combat encounter with two fighters and spawn positions")
         self.controls = Controls()
+        config = json.loads((self.project.root / "game.json").read_bytes())
+        self.controls.mechanic_bindings = MechanicBindings.read(config.get("mechanicBindings"), self.project.starter)
         self.audio = audio
         if preset is not None and preset not in self.combat.matches:
             raise ValueError(f"Unknown match {preset!r}. Choose from {', '.join(self.combat.matches)}")
@@ -398,7 +400,15 @@ class FighterGame:
         self.status.layout.fit = (min(1., content_width / self._viewport_width), 15 / _REFERENCE_HEIGHT)
 
     def _control_prompts(self, training: bool) -> tuple[ControlPrompt, ...]:
-        prompts = _GROUNDED_PROMPTS if self.grounded else _FIGHT_PROMPTS
+        directions = ("move.left", "move.right")
+        movement: tuple[ControlPrompt, ...]
+        if all(self.controls.action_buttons(action) == DEFAULT_BINDINGS.buttons(action) for action in directions):
+            movement = (ControlPrompt("Move", "A/D", StickSource.LEFT),)
+        else:
+            movement = tuple(ControlPrompt.from_bindings(label, self.controls.action_buttons(action))
+                             for action, label in zip(directions, ("Left", "Right"), strict=True))
+        jump = ControlPrompt.from_bindings("Jump", self.controls.action_buttons("jump"))
+        prompts = (*movement, jump, *(_GROUNDED_PROMPTS if self.grounded else _FIGHT_PROMPTS))
         if not self.grounded and training:
             prompts = (*prompts, ControlPrompt("Reset", Key.R, Pad.BACK))
         if training and self.training_move:
@@ -490,8 +500,8 @@ class FighterGame:
             player = session.battle.combat.player
             self.clock.text = f"{_DUMMIES[self.match.dummy]}   Combo {player.combo_hits}   Best {session.combo_best}"
             if self.training_move:
-                move = player.spec.moves[self.training_move]
-                self.clock.text = f"{player.spec.name}   {move.name}   |   {self.clock.text}"
+                practice_move = player.spec.moves[self.training_move]
+                self.clock.text = f"{player.spec.name}   {practice_move.name}   |   {self.clock.text}"
             if self.grounded:
                 prefix = "Paused" if session.training_paused else "Running"
                 text = f"{prefix}   Frame {session.training_frame}"
