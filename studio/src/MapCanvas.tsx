@@ -131,6 +131,7 @@ type ViewportScene = {
   transform?: ViewportTransform;
   onTransform?: (tool: ViewportTransform) => void;
   onLayersChange?: (layers: ViewportLayers) => void;
+  assetPlacement?: {file: string; cancel: () => void};
   onDropAsset?: (asset: string, position: XY) => void;
   highlights?: string[];
 };
@@ -948,6 +949,11 @@ export function MapCanvas(p: Props) {
     const at = point(e),
       tool = e.button === 1 || e.altKey ? "pan" : p.tool;
     e.currentTarget.style.removeProperty("cursor");
+    if (scene?.assetPlacement && e.button === 0 && !e.altKey) {
+      if (containsFrame({x:0,y:0,width:p.doc.width,height:p.doc.height},at))
+        scene.onDropAsset?.(scene.assetPlacement.file,at);
+      return;
+    }
     if (p.onStoryPlace && e.button === 0 && !e.altKey) {
       if(at.x>=0 && at.y>=0 && at.x<p.doc.width && at.y<p.doc.height) p.onStoryPlace({x:Math.round(at.x),y:Math.round(at.y)});
       return;
@@ -1057,7 +1063,7 @@ export function MapCanvas(p: Props) {
     setCursor(at);
     const d = drag.current;
     if (!d) {
-      if (p.tool === "select" && scene && !p.storyPlacement) {
+      if (p.tool === "select" && scene && !p.storyPlacement && !scene.assetPlacement) {
         const rotation = selectedSprite !== undefined && hitRotation(p.doc,selectedSprite,at);
         const corner = rotation ? undefined : (selectedSprite === undefined || rotateMode ? undefined : hitCorner(p.doc,selectedSprite,at)) ?? hitObjectCorner(p.doc,at);
         const handle=stageLinks&&pickStageHandle(stageLinks,at,view.z);
@@ -1195,7 +1201,10 @@ export function MapCanvas(p: Props) {
           <Icon name="visible" />
         </button>}
       </div>
-      {(p.build || scene) && !["pan","select"].includes(p.tool) && <div className="canvas-instruction">
+      {scene?.assetPlacement ? <div className="canvas-instruction">
+        <span role="status">Click the scene to place {scene.assetPlacement.file.split("/").pop()}.</span>
+        <button aria-label="Cancel artwork placement" onClick={scene.assetPlacement.cancel}>Cancel</button>
+      </div> : (p.build || scene) && !["pan","select"].includes(p.tool) && <div className="canvas-instruction">
         <span>{p.tool==="place" ? scene && p.kind==="zone" ? "Draw a trigger zone in the room." : "Click the room to place a "+p.kind+"."
           :p.tool==="erase"?"Drag to erase tiles.":p.tool==="fill"?"Click a tile to fill its connected area.":p.tool==="rectangle"?"Drag to paint a rectangle.":"Choose a tile, then drag to paint."}</span>
         <button onClick={()=>{finish(true);p.onTool("pan");}}>Cancel</button>
@@ -1205,7 +1214,7 @@ export function MapCanvas(p: Props) {
           ref={canvas}
           aria-label="Room canvas"
           tabIndex={0}
-          className={"tool-" + (p.onStoryPlace?"place":p.tool)}
+          className={"tool-" + (p.onStoryPlace || scene?.assetPlacement?"place":p.tool)}
           onPointerDown={start}
           onPointerMove={move}
           onPointerUp={() => finish()}
@@ -1229,10 +1238,11 @@ export function MapCanvas(p: Props) {
               event.preventDefault();
               event.stopPropagation();
               frameSelection();
-            } else if (event.key === "Escape" && (scene ? drag.current : drag.current?.sprite)) {
+            } else if (event.key === "Escape" && (scene?.assetPlacement || (scene ? drag.current : drag.current?.sprite))) {
               event.preventDefault();
               event.stopPropagation();
               finish(true);
+              scene?.assetPlacement?.cancel();
             }
           }}
           onContextMenu={event => {

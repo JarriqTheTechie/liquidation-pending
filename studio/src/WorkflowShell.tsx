@@ -245,7 +245,7 @@ export function WorkflowShell(props: HeaderProps) {
     {id:"shell-play",label:playing?"Stop playtest":playLabel,group:"Playtest",
       keywords:props.playDescription,run:props.onPlay,disabled:props.playDisabled??props.locked},
   ];
-  const projectIcons: Record<string,string>={"shell-projects":"folder","art-requests":"asset",validate:"check",export:"export",
+  const projectIcons: Record<string,string>={"shell-projects":"folder","import-artwork":"upload","art-requests":"asset",validate:"check",export:"export",
     "export-game":"export","export-editable":"folder",undo:"undo",redo:"redo",reload:"rotate",
     "studio-controllers":"rig","studio-appearance":"paintbox"};
   const toolIcons: Record<string,string>={...icons,Rules:"rules","Room tools":"map",

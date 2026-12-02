@@ -3,7 +3,7 @@ const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {Project,listImages} = require('./project.cjs');
 const {inside,read} = require('./files.cjs');
-const {contents,commit} = require('./edits.cjs');
+const {artRequestsFile,contents,commit} = require('./edits.cjs');
 const {inspectVectors,isVector} = require('./vector.cjs');
 const {artPolicy,directionReferences,assertReferences} = require('./art-direction.cjs');
 
@@ -37,7 +37,8 @@ class AdventureProject extends Project {
     }
     this.serial++;
     return {path:this.root,name:config.title,config,adventure,assets,rigs,controllers,
-      assetURLs:Object.fromEntries(assets.map(f=>[f,this.url(f)])),artRequests:[]};
+      assetURLs:Object.fromEntries(assets.map(f=>[f,this.url(f)])),
+      artRequests:read(inside(this.root,artRequestsFile),[])};
   }
   async saveCampaign(request, service) {
     const name = this.config().adventure, original = contents(inside(this.root,name));

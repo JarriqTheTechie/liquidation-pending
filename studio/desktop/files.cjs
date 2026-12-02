@@ -62,6 +62,9 @@ function targetName(name) {
   }
   return name.replaceAll('\\', '/');
 }
+function artTargetKey(name) {
+  return name.replace(/[\\/]+/g, '/').toLowerCase();
+}
 function imageInfo(bytes) {
   if (
     bytes.length < 33 ||
@@ -84,4 +87,4 @@ function imageInfo(bytes) {
   }
   throw new Error('The PNG is incomplete.');
 }
-module.exports = { inside, write, read, json, png, artwork, artworkInfo, targetName, imageInfo };
+module.exports = { inside, write, read, json, png, artwork, artworkInfo, targetName, artTargetKey, imageInfo };

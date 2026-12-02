@@ -284,6 +284,12 @@ export async function invoke<T>(command: string, payload?: unknown): Promise<T> 
   if (!window.studio) throw Error("Open Liquidation Studio in its desktop window to access your projects.");
   return (await window.studio.invoke(command, payload)) as T;
 }
+export function importProjectArtwork(level?: string) {
+  return invoke<(Project & { imported: string[] }) | null>("importAsset", { level });
+}
+export function importedArtworkMessage(files: string[]) {
+  return files.length === 1 ? "Imported " + files[0] + "." : "Imported " + files.length + " artwork files.";
+}
 export const clone = <T>(value: T): T => structuredClone(value);
 export type Edit = (action: (level: Level) => void) => void;
 export type Tool = "select" | "paint" | "erase" | "fill" | "rectangle" | "place" | "pan";

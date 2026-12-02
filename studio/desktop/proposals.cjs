@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const { createHash, randomUUID } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
-const { inside, read, artwork, artworkInfo } = require('./files.cjs');
+const { inside, read, artwork, artworkInfo, artTargetKey } = require('./files.cjs');
 const { listImages } = require('./project.cjs');
 const { artRequestsFile } = require('./edits.cjs');
 const { presetDocument } = require('./movement.cjs');
@@ -552,8 +552,9 @@ function rebaseProposal(project, draft) {
   for (const { target } of artRequests) {
     if (!isDeepStrictEqual(draft.base.assets[target], base.assets[target]))
       conflicts.push('The artwork changed since generation: ' + target);
-    const before = draft.base.queuedArt?.findLast((request) => request.target === target);
-    const latest = base.queuedArt.findLast((request) => request.target === target);
+    const key = artTargetKey(target);
+    const before = draft.base.queuedArt?.findLast((request) => artTargetKey(request.target) === key);
+    const latest = base.queuedArt.findLast((request) => artTargetKey(request.target) === key);
     if (!isDeepStrictEqual(before, latest))
       conflicts.push('The queued art request changed since generation: ' + target);
   }

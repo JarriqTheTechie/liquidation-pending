@@ -44,7 +44,6 @@ export interface StudioLocation {
   settingsPurpose: "Project" | "Movement" | "Controls" | "Camera" | "Campaign" | "Artwork";
   playPurpose: "Run" | "Scenarios" | "Live Trace" | "Issues";
   tracePurpose: "Rules" | "Animation";
-  resumeBatch: boolean;
   resumeAuthor: boolean;
   rules: RuleLocation;
   animation: AnimationLocation;

@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { commit, contents, recover } = require('./edits.cjs');
+const { artRequestsFile, commit, contents, recover } = require('./edits.cjs');
 const { createHash, randomUUID } = require('node:crypto');
 const { inside, write, read, json, artwork, artworkInfo } = require('./files.cjs');
 const {isVector, inspectVectors} = require('./vector.cjs');
@@ -184,7 +184,7 @@ class Project {
       ...ruleState, rigs, controllers:controllerFiles(this.root),
       ...storyFiles(this),
       ...(hasStory(config.starter) ? { storySounds: listSounds(this.root) } : {}),
-      artRequests: read(inside(this.root, '.studio/art-requests.json'), []),
+      artRequests: read(inside(this.root, artRequestsFile), []),
       compatibilityNotice: legacyScripts(this.root, this.template, read(inside(this.root, 'game.json'))).custom
         ? 'This project has custom gameplay scripts. Its original five movement settings follow the active preset. Your scripts control support for doors and moving lifts.'
         : undefined,
