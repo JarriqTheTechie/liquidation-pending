@@ -55,11 +55,11 @@ class Depot:
             raise ValueError("The player placement needs a sprite or an articulated rig")
         self.player = sprite
         self._locomotion = "idle"
-        physical = scene.add_collider(actor, engine.Box2D(PLAYER_SIZE.x, PLAYER_SIZE.y), layer=1, mask=2)
+        physical = scene.character_collider(actor, engine.Box2D(PLAYER_SIZE.x, PLAYER_SIZE.y), layer=1, mask=2)
         assert scene.collision2d is not None
         settings = self.project.movement
         assert isinstance(settings, engine.TopDownSettings2D)
-        self.controller = engine.TopDownController2D(scene.collision2d, physical, settings=settings,
+        self.controller = scene.character_motion(actor, engine.TopDownController2D, physical, settings=settings,
                                                      mobility=self.project.mobility)
         self.controller.teleport(arrival if arrival is not None else self.room.spawn)
         self.colliders = {}

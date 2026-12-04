@@ -9,7 +9,7 @@ from types import MappingProxyType
 from typing import Literal
 
 from .character2d import PlatformerController2D
-from .collision2d import Box2D, Circle2D, CollisionWorld2D
+from .collision2d import Box2D, Circle2D, CollisionWorld2D, collider_bounds
 from .combat_timeline import COMBAT_HZ, CombatTimeline, TimelineBox, TimelineSegment
 from .world2d import Vec2
 
@@ -406,20 +406,8 @@ class Fighter:
     @property
     def hurtbox(self) -> CombatBox:
         collider = self.controller.collider
-        shape = collider.shape
-        transform = collider.transform
-        position = self.position
-        if isinstance(shape, Box2D):
-            x = transform.transform_point(Vec2(shape.width / 2, 0.)) - position
-            y = transform.transform_point(Vec2(0., shape.height / 2)) - position
-            half_x, half_y = abs(x.x) + abs(y.x), abs(x.y) + abs(y.y)
-        elif isinstance(shape, Circle2D):
-            x = transform.transform_point(Vec2(shape.radius, 0.)) - position
-            y = transform.transform_point(Vec2(0., shape.radius)) - position
-            half_x, half_y = (x.x ** 2 + y.x ** 2) ** .5, (x.y ** 2 + y.y ** 2) ** .5
-        else:
-            raise TypeError("Combat fighters need box or circle colliders")
-        return CombatBox(position.x - half_x, position.y - half_y, 2 * half_x, 2 * half_y)
+        low,high=collider_bounds(collider)
+        return CombatBox(low.x,low.y,high.x-low.x,high.y-low.y)
 
     def _melee_box(self, move: MoveSpec) -> CombatBox:
         center = self.position

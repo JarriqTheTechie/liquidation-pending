@@ -1,4 +1,5 @@
 import { drawRegion } from "./atlas";
+import {drawPolygon} from "./polygonArt";
 import type { Pose, Rig, RigKey, XY } from "./data";
 
 const zero = { x: 0, y: 0 },
@@ -22,7 +23,7 @@ export function poseAt(rest: Pose, keys: RigKey[], time: number): Required<Pose>
     rotation_degrees: a.rotation_degrees + delta * t,
   };
 }
-export function posedParts(rig: Rig, clip: string, seconds: number) {
+function boneTransforms(rig: Rig, clip: string, seconds: number) {
   const tracks = rig.clips[clip]?.tracks ?? {};
   const matrices = new Map<string, DOMMatrix>();
   const bones = new Map(rig.bones.map((b) => [b.id, b]));
@@ -40,7 +41,27 @@ export function posedParts(rig: Rig, clip: string, seconds: number) {
     matrices.set(id, m);
     return m;
   };
-  return [...rig.parts].sort((a, b) => a.layer - b.layer).map((part) => ({ part, m: matrix(part.bone) }));
+  return matrix;
+}
+export function posedParts(rig: Rig, clip: string, seconds: number) {
+  const posed=boneTransforms(rig,clip,seconds),rest=boneTransforms(rig,"",0);
+  return [...rig.parts].sort((a,b)=>a.layer-b.layer).map(part=>{
+    const m=posed(part.bone);
+    if(!part.polygon||!clip||!part.polygon.vertices.some(v=>v.weights))return {part,m,positions:part.polygon?.vertices};
+    const ownerRest=rest(part.bone),ownerInv=m.inverse(),changes=new Map<string,DOMMatrix>();
+    const positions=part.polygon.vertices.map(v=>{
+      if(!v.weights)return v;
+      const local={x:(v.x-part.pivot.x)*part.size.x,y:(v.y-part.pivot.y)*part.size.y};
+      let x=0,y=0;
+      for(const [bone,weight] of Object.entries(v.weights)){
+        let change=changes.get(bone);
+        if(!change){change=ownerInv.multiply(posed(bone)).multiply(rest(bone).inverse()).multiply(ownerRest);changes.set(bone,change);}
+        const p=change.transformPoint(local);x+=p.x*weight;y+=p.y*weight;
+      }
+      return {x:x/part.size.x+part.pivot.x,y:y/part.size.y+part.pivot.y};
+    });
+    return {part,m,positions};
+  });
 }
 export function drawRig(
   ctx: CanvasRenderingContext2D,
@@ -49,13 +70,15 @@ export function drawRig(
   seconds: number,
   images: Map<string, HTMLImageElement>,
 ) {
-  for (const { part: p, m } of posedParts(rig, clip, seconds)) {
+  for (const { part: p, m,positions } of posedParts(rig, clip, seconds)) {
     const im = images.get(p.texture);
     if (!im) continue;
     ctx.save();
     ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
     const r = p.region;
-    drawRegion(ctx, im, r, -p.pivot.x * p.size.x, -p.pivot.y * p.size.y, p.size.x, p.size.y);
+    ctx.translate(-p.pivot.x*p.size.x,-p.pivot.y*p.size.y);
+    if(p.polygon)drawPolygon(ctx,im,r,p.polygon,p.size.x,p.size.y,positions);
+    else drawRegion(ctx, im, r, 0, 0, p.size.x, p.size.y);
     ctx.restore();
   }
 }

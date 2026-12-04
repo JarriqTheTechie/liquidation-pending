@@ -16,6 +16,62 @@ WHITE = TextureData(width=1, height=1, rgba=b"\xff"*4)
 
 
 class TileTests(TestCase):
+    def test_tile_polygon_has_its_own_outline_and_refreshes(self):
+        shape=(engine.Vec2(0,0),engine.Vec2(8,8),engine.Vec2(0,8))
+        tiles=[engine.Tile(REGION,"solid",collision_polygon=shape)]
+        layer=engine.TileLayer(engine.TileSet(WHITE,8,8,tiles),[[0,1]])
+        world=engine.Scene([layer]).collision2d
+        self.assertTrue(world.point(engine.Vec2(9,6)))
+        self.assertFalse(world.point(engine.Vec2(14,1)))
+        layer.set_cell(1,0,0)
+        self.assertFalse(world.point(engine.Vec2(9,6)))
+
+    def test_sparse_tile_ids_reorder_and_stamp_roundtrip(self) -> None:
+        with TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/"atlas.png").write_bytes(png(120))
+            tiles=[engine.Tile(REGION,"solid",id=42),engine.Tile(REGION,id=3)]
+            definition=engine.TileSet("atlas.png",8,8,tiles,atlas_margin=(1,2),atlas_spacing=(2,1),stamps={"gate":[[42,0,3]]})
+            layer=engine.TileLayer(definition,[[3,42]])
+            scene=engine.Scene([layer])
+            self.assertFalse(scene.collision2d.point(engine.Vec2(3,3)))
+            self.assertTrue(scene.collision2d.point(engine.Vec2(11,3)))
+            level=root/"level.json"
+            engine.save_scene(level,engine.SceneFile(scene=scene,assets=engine.AssetDirectory(root)))
+            loaded=engine.load_scene(level).scene.objects[0].tileset
+            self.assertEqual([t.id for t in loaded.tiles],[42,3])
+            self.assertEqual(loaded.stamps,{"gate":[[42,0,3]]})
+            self.assertEqual(tuple(loaded.atlas_spacing),(2,1))
+            with self.assertRaisesRegex(ValueError,"unique"):
+                engine.TileSet("atlas.png",8,8,[tiles[0],tiles[0]])
+
+    def test_shared_tileset_controls_collision_and_export_dependencies(self) -> None:
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "atlas.png").write_bytes(png(130))
+            assets = engine.AssetDirectory(root)
+            tile = engine.Tile(REGION, "empty")
+            file = "tilesets/roofs.json"
+            scene = engine.Scene([engine.TileLayer(engine.TileSet("atlas.png", 8, 8, [tile], source=file), [[1]])])
+            level = root / "room.json"
+            engine.save_scene(level, engine.SceneFile(scene=scene, assets=assets))
+            definition = json.loads(level.read_text())["world2d"]["entities"][0]["tileset"]
+            definition.update(version=1)
+            definition["tiles"][0].update(collision="solid", terrain="roof", connections=10)
+            (root / "tilesets").mkdir()
+            (root / file).write_text(json.dumps(definition))
+            loaded = engine.load_scene(level)
+            assert loaded.scene.collision2d is not None
+            self.assertEqual(len(loaded.scene.collision2d.point(engine.Vec2(4, 4))), 1)
+            again = root / "again.json"
+            engine.save_scene(again, loaded)
+            layer = json.loads(again.read_text())["world2d"]["entities"][0]
+            self.assertEqual(layer["tileset_source"], file)
+            self.assertEqual(layer["tileset"]["tiles"][0]["connections"], 10)
+            manifest = discover([level], project=root)
+            exported = {entry.path for entry in manifest.files}
+            self.assertTrue({root / file, root / "atlas.png", level} <= exported)
+
     def test_chunk_seam_edits_and_scene_lifetime(self) -> None:
         tiles = engine.TileSet(WHITE, 8, 8, [engine.Tile(REGION, "solid"), engine.Tile(REGION, "top")])
         layer = engine.TileLayer(tiles, [[1]*32, [1]*32])

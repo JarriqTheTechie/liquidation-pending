@@ -73,7 +73,7 @@ interface Props {
   openIssues: () => void;
   setPlaying: (value:boolean)=>void;
   setLocation: Dispatch<SetStateAction<RuleLocation>>;
-  levelDraft?: { document: Project["document"]; config: Project["config"];rigChanges:ReturnType<typeof import("./data").rigChanges>;
+  levelDraft?: { document: Project["document"]; config: Project["config"];tileSetChanges?:ReturnType<typeof import("./data").resourceChanges<import("./data").TileSet>>;rigChanges:ReturnType<typeof import("./data").rigChanges>;
     controllerChanges:ReturnType<typeof import("./animation").controllerChanges> };
   room: string;
   visible: boolean;
@@ -732,6 +732,7 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
     },
     ctx: Context = {
       docs,rigs:p.project.rigs,profile:p.project.config.artProfile,
+      inputActions:Object.keys(p.levelDraft?.config?.mechanicBindings??p.project.config.mechanicBindings??{}).filter(id=>id.startsWith("project.")),
       actor: p.project.definition?.player ?? (p.project.config.starter === "bellhop" ? "courier" : "player"),
       assets: [...p.project.assets, ...(workspace?.sounds ?? [])],
       urls: p.project.assetURLs,
@@ -878,8 +879,8 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
       aria-label="Rules workspace"
     >
       <div className="document-bar">
-        {!issuesOpen && section!=="Scenarios" && section!=="Debugger" ? <PurposeTabs label="Rules purposes"
-          items={["Event sheet","State","Event catalog","Templates","Mechanics"] as const} value={section} onChange={setSection}/>
+        {!issuesOpen && section!=="Scenarios" && section!=="Debugger" && section!=="Mechanics" ? <PurposeTabs label="Rules purposes"
+          items={["Event sheet","State","Event catalog","Templates"] as const} value={section} onChange={setSection}/>
           : <b>{issuesOpen?"Rules":section}</b>}
         <span className="grow" />
         <span className={"save-state " + (dirty ? "dirty" : "")}>{dirty ? "Unsaved changes" : "Saved"}</span>

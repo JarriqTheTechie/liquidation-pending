@@ -2,12 +2,16 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const {parseArgs} = require("node:util");
 const { spawnSync } = require("node:child_process");
 const { _electron } = require("playwright-core");
 const { tab } = require("./verify_navigation.cjs");
 
-const executablePath = process.argv[2] ? path.resolve(process.argv[2]) :
+const {values, positionals} = parseArgs({options:{"editor-only":{type:"boolean"}}, allowPositionals:true});
+if (positionals.length > 1) throw new Error("Expected at most one Studio executable path.");
+const executablePath = positionals[0] ? path.resolve(positionals[0]) :
   path.join(__dirname, "../dist/Liquidation-Studio-Windows-x64/Liquidation Studio.exe");
+const checkExports = !values["editor-only"];
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const invoke = (page, command, payload) =>
   page.evaluate(([cmd, data]) => window.studio.invoke(cmd, data), [command, payload]);
@@ -63,6 +67,7 @@ async function main() {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(folder, "export-" + ++exportIndex) });
     }, work);
     const page = await app.firstWindow();
+    const studioPid = await app.evaluate(() => process.pid);
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -77,7 +82,7 @@ async function main() {
         const blank = mode === "blank";
         const continuous = genre.format === "continuous";
         await tab(page, "New").click();
-        await button(page, blank ? `Blank ${genre.category.toLowerCase()} project` : genre.createLabel).click();
+        await button(page, genre.createLabel).click();
         const name = `${genre.id} ${grounded ? "grounded " : ""}${mode}`;
         if (variant) {
           const rules = page.getByLabel("Fighter rules", {exact: true});
@@ -86,11 +91,25 @@ async function main() {
         }
         await page.getByLabel("Project name", { exact: true }).fill(name);
         const startWith = page.getByLabel("Start with", { exact: true });
+        await startWith.selectOption(mode);
         assert.equal(await startWith.inputValue(), mode);
         assert.equal(await startWith.locator("option:checked").textContent(), blank ? "Blank project" :
           "Playable example · " + (variant?.exampleName ?? genre.exampleName));
         await button(page, "Choose folder").click();
         await page.getByLabel(continuous ? "Adventure world map" : "Room canvas").waitFor();
+        const surface=await page.locator('canvas[data-studio-viewport="2d"]').elementHandle();
+        assert(surface);
+        const workspaces=page.getByRole("navigation",{name:"Studio workspaces"});
+        assert.deepEqual(await workspaces.getByRole("button").allTextContents(),["Scene","Assets","Animation","Gameplay","Playtest"]);
+        assert(await page.getByRole("region",{name:"Project assets",exact:true}).isVisible());
+        for (const task of ["Animation","Gameplay","Playtest"]) {
+          await button(workspaces,task).click();
+          assert(await page.getByLabel(continuous ? "Adventure world map" : "Room canvas",{exact:true}).isVisible());
+          assert(await surface.evaluate(canvas=>canvas.isConnected && canvas===document.querySelector('canvas[data-studio-viewport="2d"]')));
+          assert(await page.getByRole("separator",{name:"Resize task panel"}).isVisible());
+        }
+        await button(workspaces,"Scene").click();
+        assert(!await page.getByRole("separator",{name:"Resize task panel"}).isVisible());
         const root = path.join(work, name);
         const config = read(path.join(root, "game.json"));
         assert.equal(config.starter, genre.id);
@@ -121,18 +140,31 @@ async function main() {
         const play = button(page, "Play");
         const firstPlay = variant ? "Play first match" : !blank ? "Play example" :
           continuous ? "Play new game" : "Play starting room";
-        assert.equal(await play.textContent(), firstPlay);
+        assert((await play.getAttribute("title")).startsWith(firstPlay),name+" first play target");
         await play.click();
         await page.getByTitle("Stop playtest", { exact: true }).waitFor();
         await new Promise(resolve => setTimeout(resolve, 750));
         assert(await page.getByTitle("Stop playtest", { exact: true }).isVisible(), `${name} playtest exited`);
+        if (variant) {
+          const matches = read(path.join(root, "story.json")).combat.matches;
+          const [expected] = Object.entries(matches).find(([, match]) => match.mode === "solo");
+          const native = spawnSync("powershell.exe", ["-NoProfile", "-Command",
+            `(Get-CimInstance Win32_Process -Filter "ParentProcessId = ${studioPid} AND Name = 'python.exe'").CommandLine`],
+            {encoding:"utf8",windowsHide:true,timeout:20000});
+          assert.equal(native.status, 0, native.stderr || native.error?.message);
+          const args = native.stdout.split(/\s+/);
+          assert(args.includes("--match"), name+" native process has a match target");
+          assert.equal(args[args.indexOf("--match")+1],expected,name+" native match preset");
+        }
         await button(page, "Stop").click();
         await play.waitFor();
-        assert.equal(await play.textContent(), "Play " + playTarget);
-        const destination = path.dirname(await invoke(page, "exportProject"));
-        verifyGame(destination, blank ? roomBlank[genre.id]?.runner : undefined,
-          { ...env, STUDIO_RULE_SAVE_DIR: path.join(work, "saves-" + name) }, grounded ? "training" : undefined);
-        console.log(`Passed ${name} creation, validation, native playtest and Windows export.`);
+        assert((await play.getAttribute("title")).startsWith("Play " + playTarget),name+" play target after the first run");
+        if (checkExports) {
+          const destination = path.dirname(await invoke(page, "exportProject"));
+          verifyGame(destination, blank ? roomBlank[genre.id]?.runner : undefined,
+            { ...env, STUDIO_RULE_SAVE_DIR: path.join(work, "saves-" + name) }, grounded ? "training" : undefined);
+        }
+        console.log(`Passed ${name} workspace, validation and native playtest${checkExports ? " with Windows export" : ""}.`);
         await page.getByTitle("Project browser", { exact: true }).click();
       }
     }

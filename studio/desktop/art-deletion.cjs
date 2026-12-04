@@ -17,11 +17,11 @@ function assetUses(snapshot, state, file, declared) {
   for (const room of Object.values(snapshot.documents ?? {})) {
     const base = room.asset_root === undefined ? '..' : room.asset_root;
     for (const [index, entity] of (room.world2d?.entities ?? []).entries()) {
-      const texture = entity.texture ?? entity.tileset?.texture;
-      if (typeof texture !== 'string') continue;
+      const textures = [entity.texture,entity.tileset?.texture,...Object.values(entity.clips??{})
+        .flatMap(clip=>(clip.frames??[]).map(frame=>frame.texture))].filter(name=>typeof name==='string');
       const parent = snapshot.config.levels.find(level => level.id === room.id)?.path ?? 'levels/room.json';
-      const resolved = path.posix.join(path.posix.dirname(parent), base.replaceAll('\\', '/'), texture.replaceAll('\\', '/'));
-      if (samePath(resolved, file) || samePath(texture, file)) uses.push({
+      if (textures.some(texture=>samePath(path.posix.join(path.posix.dirname(parent),base.replaceAll('\\','/'),texture.replaceAll('\\','/')),file)
+          || samePath(texture,file))) uses.push({
         kind: 'room', room: room.id, entity: index,
         label: `${room.name ?? room.id} · ${entity.name ?? entity.kind}`,
       });
@@ -37,6 +37,8 @@ function assetUses(snapshot, state, file, declared) {
     for (const part of data.parts ?? [])
       if (samePath(part.texture, file)) uses.push({kind:'rig', file:rig, label:`${rig} · ${part.id}`});
   }
+  for (const [resource,set] of Object.entries(snapshot.tileSets??{}))
+    if(samePath(set.texture,file))uses.push({kind:'tileset',file:resource,label:resource});
   for (const [name, value] of Object.entries(snapshot.config.art ?? {}))
     if (samePath(value, file)) uses.push({kind:'project', label:`Project artwork · ${name}`});
   for (const [collection, rows] of Object.entries(snapshot.adventure?.data ?? {})) {

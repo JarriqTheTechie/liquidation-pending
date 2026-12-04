@@ -17,6 +17,7 @@ ROOT = STUDIO.parent
 sys.path.insert(0, str(ROOT))
 from engine.project import project_manifest
 from engine.windows_export import _DIGEST, _RUNTIME, _URL, _install_engine, _install_runtime
+from shader_tools import install as install_shader_tools
 
 
 def _install_template(resources: Path, template: str, identity: str) -> None:
@@ -72,6 +73,10 @@ def editor_package(destination: Path, runtime_zip: Path | None) -> None:
         for directory in ("desktop", "dist"):
             shutil.copytree(STUDIO / directory, app / directory)
         shutil.copyfile(STUDIO / "service.py", resources / "service.py")
+        shutil.copyfile(STUDIO / "material_compiler.py", resources / "material_compiler.py")
+        shutil.copyfile(STUDIO / "material_preview.py", resources / "material_preview.py")
+        shutil.copyfile(STUDIO / "shader_source.py", resources / "shader_source.py")
+        install_shader_tools(resources / "shader-tools")
         _install_runtime(resources / "runtime", runtime_zip)
         _install_engine(resources / "runtime" / "engine")
         shutil.copyfile(runtime_zip, resources / "python-runtime.zip")

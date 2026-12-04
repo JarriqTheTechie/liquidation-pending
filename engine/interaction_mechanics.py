@@ -8,7 +8,7 @@ from math import hypot, inf, isfinite
 
 from .assets import TextureData
 from .character2d import CharacterController2D, PlatformerController2D
-from .collision2d import Box2D, Collider2D
+from .collision2d import Box2D, Collider2D, shape_half_extents
 from .geometry import Color
 from .input import GamepadButton, Key
 from .scene import Scene
@@ -142,7 +142,7 @@ class RoomProps:
             return inf
         offset = crate.art.transform.position - self.player.position
         shape = self.player.collider.shape
-        half = Vec2(shape.width * .5, shape.height * .5) if isinstance(shape, Box2D) else Vec2(shape.radius, shape.radius)
+        half = shape_half_extents(shape)
         reach = crate.spec.size * .5 + half
         if self.platformer and (abs(offset.y) >= reach.y or abs(offset.x) < half.x):
             return inf

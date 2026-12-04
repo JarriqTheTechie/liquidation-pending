@@ -19,6 +19,7 @@ from . import gpu, sdl
 from . import _handles as h
 from ._interpolation import _RenderPoses
 from .audio import Audio
+from .actor_motion2d import step_actors
 from .assets import AssetDirectory
 from .input import Controls, Keyboard, Viewport, _InputDevices
 
@@ -129,6 +130,9 @@ class _Loop:
         self.quit = quit_requested
         self.on_frame = on_frame
         self.active: Scene | None = None
+        import os
+        self.contact_actor=os.environ.get("STUDIO_PHYSICS_DEBUG_ACTOR","")
+        self.contact_overlay=None
         self.selection: Scene | SceneFile | None = None
         self.clock = _FixedClock(fixed, self.tick, controls, quit_requested) if fixed else None
 
@@ -148,7 +152,7 @@ class _Loop:
             if self.active.on_enter:
                 self.active.on_enter()
         if (self.active is not None and self.clock is None
-                and (self.active.physics is not None or self.active.collision2d is not None or self.active._animated)):
+                and (self.active.physics is not None or self.active.collision2d is not None or self.active._animated or self.active.actor_motion)):
             self.clock = _FixedClock(FixedStep(), self.tick, self.controls, self.quit)
 
     def close(self) -> None:
@@ -166,11 +170,18 @@ class _Loop:
     def tick(self, seconds: float) -> None:
         self.settle()
         previous, selection = self.active, self.selection
+        if self.contact_actor and previous is not None and previous.collision2d is not None:
+            from .physics_debug2d import ContactInspector
+            if self.contact_overlay is None or self.contact_overlay.scene is not previous:
+                self.contact_overlay=ContactInspector(previous,self.contact_actor)
+            previous.collision2d.debug_contacts={}
         if self.render_poses is not None:
             self.render_poses.capture()
         if previous is not None:
             if isinstance(self.controls, Controls):
                 previous.viewport = self.controls.viewport
+            if previous.actor_motion:
+                step_actors(previous, seconds, self.controls if isinstance(self.controls, Controls) else None)
             previous._advance_animations(seconds)
             if previous.physics is not None:
                 previous.physics.step(seconds)
@@ -186,7 +197,10 @@ class _Loop:
             previous.on_update(seconds)
         if (not self.quit.is_set() and previous is not None and self.manager is not None
                 and selection is self.manager._selection and previous.collision2d is not None):
+            previous.collision2d.step_dynamics(seconds)
             previous.collision2d.step_sensors()
+            if self.contact_overlay is not None and self.contact_overlay.scene is previous:
+                self.contact_overlay.draw()
         self.settle()
         if self.clock and (self.selection is not selection or self.simulation._epoch != self.epoch):
             self.clock.remaining = 0

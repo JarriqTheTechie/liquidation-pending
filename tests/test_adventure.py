@@ -138,6 +138,27 @@ def district_fixture() -> dict[str, Any]:
 
 
 class TestAdventureCampaign(TestCase):
+    def test_campaign_actors_use_room_controllers_and_save_live_positions(self) -> None:
+        data=district_fixture()
+        data["settings"].update(startX=160,startY=70,saveAnywhere=True)
+        data["presentation"]={"motion":{"mode":"top-down","speed":80},
+                              "physics":{"shape":{"kind":"circle","radius":4},"layer":1,"mask":2}}
+        data["instances"][:0]=[
+            {"id":"wall","prefab":"bank","x":192,"y":70,"overrides":{"physics":{"shape":{"kind":"box","width":8,"height":64},"layer":2,"mask":1}}},
+            {"id":"scout","prefab":"bank","x":30,"y":70,"overrides":{"motion":{"mode":"top-down","input":"follow","target":"player","speed":60},
+                "physics":{"shape":{"kind":"circle","radius":3},"layer":1,"mask":2}}},
+        ]
+        with TemporaryDirectory() as folder:
+            game=AdventureGame(AdventureCampaign(data),folder)
+            for _ in range(120):game.step(1/60,1)
+            self.assertAlmostEqual(game.state["x"],184,delta=1)
+            pos=game.state["actorPositions"]["scout"]
+            self.assertGreater(pos["x"],140)
+            self.assertEqual(next(r for r in game.world_instances() if r["id"]=="scout")["x"],pos["x"])
+            self.assertTrue(game.save())
+            restored=AdventureGame(game.campaign,folder)
+            self.assertTrue(restored.load())
+            self.assertEqual(restored.spatial.poses["scout"].position.x,pos["x"])
     def test_day_three_crossing_payout_during_pursuit_and_restore_once(self) -> None:
         with TemporaryDirectory() as tmp:
             game = AdventureGame(AdventureCampaign(district_fixture()), tmp)

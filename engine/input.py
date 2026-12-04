@@ -448,7 +448,12 @@ class GamepadState(Keyboard):
 
     def _reset_sticks(self) -> None:
         self.left_stick = self.right_stick = Stick()
+        self._previous_sticks=(Stick(),Stick())
         self._motion_sticks = [Stick(), Stick()]
+
+    def _finish_frame(self) -> None:
+        super()._finish_frame()
+        self._previous_sticks=(self.left_stick,self.right_stick)
 
     def _require_neutral(self) -> None:
         self._left_neutral = self._right_neutral = False
@@ -500,6 +505,7 @@ class Controls(Keyboard):
         self.left_stick = Stick()
         self.right_stick = Stick()
         self._device_sticks = (Stick(), Stick())
+        self._previous_sticks=(Stick(),Stick())
         self._gamepads: dict[int, GamepadState] = {}
         self._shared_gamepad: int | None = None
         self.separate_players = False
@@ -508,13 +514,37 @@ class Controls(Keyboard):
     def action_buttons(self, action: str) -> tuple[Button, ...]:
         return self.mechanic_bindings.buttons(action)
 
-    def _action_state(self, state: str, action: str, pad: GamepadState | _SharedPad | None) -> bool:
+    def _digital_action(self, state: str, action: str, pad: GamepadState | _SharedPad | None) -> bool:
         buttons = self.action_buttons(action)
         if pad is _SharedPad.DEFAULT:
             return bool(getattr(self, state)(*buttons))
         local = tuple(button for button in buttons if not isinstance(button, GamepadButton))
         mapped = tuple(button for button in buttons if isinstance(button, GamepadButton))
         return bool(getattr(self, state)(*local) or (pad is not None and getattr(pad, state)(*mapped)))
+
+    def _axis_strength(self,action:str,pad:GamepadState | _SharedPad | None,previous:bool=False)->float:
+        binding=self.mechanic_bindings.axes.get(action)
+        if not binding or pad is None or not self.focused:return 0.
+        source,direction,deadzone=binding
+        device=self if pad is _SharedPad.DEFAULT else pad
+        sticks=device._previous_sticks if previous else (device.left_stick,device.right_stick)
+        stick=sticks[0 if source.startswith("left") else 1]
+        value=(stick.x if source.endswith("X") else stick.y)*direction
+        return min(1.,max(0.,(value-deadzone)/(1-deadzone)))
+
+    def action_strength(self,action:str,*,pad:GamepadState | _SharedPad | None=_SharedPad.DEFAULT)->float:
+        """Return the mapped action's current analog strength from zero to one."""
+        return 1. if self._digital_action("held",action,pad) else self._axis_strength(action,pad)
+
+    def _action_state(self,state:str,action:str,pad:GamepadState | _SharedPad | None)->bool:
+        digital=self._digital_action(state,action,pad)
+        if action not in self.mechanic_bindings.axes:return digital
+        axis=self._axis_strength(action,pad)>0
+        old_axis=self._axis_strength(action,pad,True)>0
+        if state=="held":return digital or axis
+        held=self._digital_action("held",action,pad)
+        if state=="pressed":return (digital and not old_axis) or (axis and not old_axis and not held)
+        return (digital and not axis) or (old_axis and not axis and not held)
 
     def action_held(self, action: str, *, pad: GamepadState | _SharedPad | None = _SharedPad.DEFAULT) -> bool:
         return self._action_state("held", action, pad)
@@ -534,6 +564,11 @@ class Controls(Keyboard):
                 return gamepad_button_label(button, self.prompt_gamepad)
             if device is not InputDevice.GAMEPAD and isinstance(button, Key):
                 return button_label(button)
+        axis = self.mechanic_bindings.axes.get(action)
+        if device is InputDevice.GAMEPAD and axis:
+            source, direction, _ = axis
+            stick = "Left" if source.startswith("left") else "Right"
+            return f"{stick} stick {source[-1]}{'+' if direction > 0 else '-'}"
         if device is not InputDevice.GAMEPAD:
             mouse = next((b for b in self.action_buttons(action) if isinstance(b, MouseButton)), None)
             if mouse is not None:
@@ -621,6 +656,7 @@ class Controls(Keyboard):
     def _finish_frame(self) -> None:
         super()._finish_frame()
         self.pointer_press = None
+        self._previous_sticks=(self.left_stick,self.right_stick)
         if self._routed is not None:
             self._routed._finish_frame()
         for pad in self._gamepads.values():

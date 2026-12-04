@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Icon } from "./Icon";
 import "./mechanic-bindings.css";
 
-export type MechanicBindingOverride = {keys?:string[];gamepad?:string[]};
-type Device = keyof MechanicBindingOverride;
+type AxisBinding={source:"leftX"|"leftY"|"rightX"|"rightY";direction:1|-1;deadzone:number};
+export type MechanicBindingOverride = {keys?:string[];gamepad?:string[];mouse?:string[];axis?:AxisBinding};
+type Device = "keys"|"gamepad"|"mouse";
 type Choice = {id:string;label:string};
 type Action = Choice & Record<Device,string[]>;
 
@@ -11,6 +12,7 @@ export type MechanicBindingCatalog = {
   actions:Action[];
   keys:Choice[];
   gamepad:Choice[];
+  mouse:Choice[];
   byMechanic?:Record<string,string[]>;
 };
 
@@ -22,6 +24,7 @@ export type MechanicBindingsAccess = {
 
 const devices = [
   {id:"keys",label:"Keyboard"},
+  {id:"mouse",label:"Mouse"},
   {id:"gamepad",label:"Gamepad"},
 ] as const;
 
@@ -30,7 +33,7 @@ function effective(action:Action,device:Device,current:MechanicBindingsAccess["c
 }
 
 function isCustom(value:MechanicBindingOverride|undefined) {
-  return value?.keys!==undefined||value?.gamepad!==undefined;
+  return value?.keys!==undefined||value?.gamepad!==undefined||value?.mouse!==undefined||value?.axis!==undefined;
 }
 
 export function hasCustomMechanicBindings(current:MechanicBindingsAccess["current"], ids:string[]) {
@@ -40,20 +43,32 @@ export function hasCustomMechanicBindings(current:MechanicBindingsAccess["curren
 export function MechanicBindings({bindings,actionIds}: {bindings:MechanicBindingsAccess;actionIds?:string[]}) {
   const {catalog,current,change}=bindings;
   const [query,setQuery]=useState("");
+  const [name,setName]=useState("");
   if(!catalog) return null;
-  const byId=new Map(catalog.actions.map(action=>[action.id,action]));
+  const custom=Object.keys(current).filter(id=>/^project\.[a-z][a-z0-9-]{0,63}$/.test(id))
+    .map(id=>({id,label:id,keys:[],gamepad:[],mouse:[]}));
+  const actions=[...custom,...catalog.actions];
+  const byId=new Map(actions.map(action=>[action.id,action]));
   const visible=actionIds? actionIds.flatMap(id=>byId.get(id)??[]):
-    catalog.actions.filter(action=>action.label.toLowerCase().includes(query.trim().toLowerCase()));
+    actions.filter(action=>action.label.toLowerCase().includes(query.trim().toLowerCase()));
+  const customId="project."+name.trim();
+  const valid=/^project\.[a-z][a-z0-9-]{0,63}$/.test(customId) && !byId.has(customId);
 
   function update(action:Action,device:Device,assignments:string[]) {
     const overrides={...current[action.id]};
     if(assignments.length===action[device].length&&assignments.every((choice,index)=>choice===action[device][index]))
       delete overrides[device];
     else overrides[device]=assignments;
-    change(action.id,isCustom(overrides)?overrides:undefined);
+    change(action.id,action.id.startsWith("project.")||isCustom(overrides)?overrides:undefined);
   }
 
   return <div className="mechanic-bindings" aria-label="Gameplay controls">
+    {!actionIds && <form onSubmit={event=>{event.preventDefault();if(valid){change(customId,{});setQuery(customId);setName("");}}}>
+      <label>Project action name<input aria-label="Project action name" placeholder="parry" value={name}
+        onChange={event=>setName(event.target.value)} maxLength={64}/></label>
+      {name&&!valid&&<span>{byId.has(customId)?"This action already exists.":"Start with a lowercase letter. Use letters, digits, or hyphens."}</span>}
+      <button type="submit" disabled={!valid}>Add action</button>
+    </form>}
     {!actionIds&&<label className="mechanic-binding-search">
       <Icon name="search" size={14}/>
       <input type="search" aria-label="Find a control" placeholder="Find a control" value={query}
@@ -63,13 +78,29 @@ export function MechanicBindings({bindings,actionIds}: {bindings:MechanicBinding
     {visible.map(action=><section className="mechanic-binding-action" key={action.id} aria-label={action.label}>
       <div className="mechanic-binding-head">
         <b>{action.label}</b>
-        {isCustom(current[action.id])&&<button type="button" className="mechanic-binding-reset"
+        {action.id.startsWith("project.")?<button type="button" className="mechanic-binding-reset"
+          onClick={()=>change(action.id,undefined)}>Remove action</button>:isCustom(current[action.id])&&<button type="button" className="mechanic-binding-reset"
           aria-label={"Reset "+action.label+" controls"} title="Restore default controls"
           onClick={()=>change(action.id,undefined)}><Icon name="rotate" size={13}/>Use defaults</button>}
       </div>
+      {action.id.startsWith("project.") && <div className="mechanic-binding-row"><span>Stick axis</span><div className="mechanic-binding-picks">
+        <select aria-label={action.label+" stick axis"} value={current[action.id]?.axis?.source??""} onChange={event=>{
+          const source=event.target.value as AxisBinding["source"]|"",overrides={...current[action.id]};
+          if(source)overrides.axis={direction:1,deadzone:.2,...overrides.axis,source};else delete overrides.axis;
+          change(action.id,overrides);
+        }}><option value="">Unbound</option>{[["leftX","Left stick X"],["leftY","Left stick Y"],["rightX","Right stick X"],["rightY","Right stick Y"]].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select>
+        {current[action.id]?.axis&&<>
+          <select aria-label={action.label+" axis direction"} value={current[action.id].axis!.direction}
+            onChange={e=>change(action.id,{...current[action.id],axis:{...current[action.id].axis!,direction:Number(e.target.value) as 1|-1}})}>
+            <option value={1}>Positive</option><option value={-1}>Negative</option></select>
+          <label>Deadzone <input type="number" min={0} max={.99} step={.01} aria-label={action.label+" deadzone"}
+            value={current[action.id].axis!.deadzone} onChange={e=>{const v=e.currentTarget.valueAsNumber;
+              if(v>=0&&v<1)change(action.id,{...current[action.id],axis:{...current[action.id].axis!,deadzone:v}});
+            }}/></label></>}
+      </div></div>}
       {devices.map(({id:device,label})=>{
         const assigned=effective(action,device,current);
-        const other=catalog.actions.filter(candidate=>candidate.id!==action.id&&
+        const other=actions.filter(candidate=>candidate.id!==action.id&&
           (current[action.id]?.[device]!==undefined||current[candidate.id]?.[device]!==undefined)&&
           effective(candidate,device,current).some(input=>assigned.includes(input)));
         const placeholder=assigned.length===0?[""]:assigned;

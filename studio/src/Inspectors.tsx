@@ -8,7 +8,10 @@ import { Icon } from "./Icon";
 import {TaskDisclosure} from "./TaskDisclosure";
 import { Num } from "./Num";
 import { MovementPanel, RoomCameraSettings, supportsRoomMotion } from "./MovementPanel";
-import { SpriteClipPreview } from "./SpriteClipPreview";
+import { SpriteClipPreview,registeredBounds } from "./SpriteClipPreview";
+import {terrainNeighbors} from "./terrain";
+import {tilePalette} from "./data";
+import {StampTools,TileCollisionPolygon} from "./TileTools";
 export { Num } from "./Num";
 import {
   type Config,
@@ -22,6 +25,7 @@ import {
   uid,
   loadImage,
   newLayer,
+  layerFromTileSet,
 } from "./data";
 
 export function Swatch({ src, r, px = 40 }: { src?: string; r?: Region; px?: number }) {
@@ -49,6 +53,7 @@ export function TilePanel({
   project,
   addLayer,
   rename,
+  share,updateTile,terrainBrush,setTerrainBrush,stamp,chooseStamp,saveStamps,reorder,
 }: {
   doc: Level;
   layer: number;
@@ -58,10 +63,15 @@ export function TilePanel({
   project: Project;
   addLayer: () => void;
   rename:(name:string)=>void;
+  share:(name:string)=>void;updateTile:(change:Partial<Tile>)=>void;
+  terrainBrush:boolean;setTerrainBrush:(on:boolean)=>void;
+  stamp:string;chooseStamp:(name:string)=>void;saveStamps:(stamps:Record<string,number[][]>)=>void;
+  reorder:(delta:number)=>void;
 }) {
+  const [resourceName,setResourceName]=useState("");
   const n = doc.world2d.entities[layer],
     ts = n?.tileset,
-    record = ts?.tiles[tile - 1];
+    palette=tilePalette(ts?.tiles??[]),record = palette.get(tile);
   if (!ts) return <div className="empty"><p>Add a tile layer to paint this room.</p><button onClick={addLayer}>Add tile layer</button></div>;
   return (
     <>
@@ -69,13 +79,13 @@ export function TilePanel({
         Tile palette <span>{ts.tiles.length}</span>
       </div>
       <div className="tile-grid">
-        {ts.tiles.map((t, i) => (
+        {[...palette].map(([id,t]) => (
           <button
-            className={i + 1 === tile ? "selected" : ""}
-            key={i}
-            title={"Tile " + (i + 1) + " · " + t.collision}
-            aria-label={"Tile " + (i + 1)}
-            onClick={() => setTile(i + 1)}
+            className={id === tile&&!stamp ? "selected" : ""}
+            key={id}
+            title={"Tile " + id + " · " + t.collision}
+            aria-label={"Tile " + id}
+            onClick={() => {setTile(id);chooseStamp("");}}
           >
             <Swatch src={project.assetURLs[ts.texture]} r={t.region} px={32} />
           </button>
@@ -97,20 +107,38 @@ export function TilePanel({
             Collision
             <select
               value={record.collision}
-              onChange={(e) =>
-                edit((d) => {
-                  d.world2d.entities[layer].tileset!.tiles[tile - 1].collision = e.target
-                    .value as Tile["collision"];
-                })
-              }
+              onChange={e=>updateTile({collision:e.target.value as Tile["collision"],collision_polygon:undefined})}
             >
               <option value="empty">None</option>
               <option value="solid">Solid</option>
               <option value="top">One-way top</option>
             </select>
           </label>
+          {record.collision==="solid"&&<TileCollisionPolygon key={tile} tile={record} set={ts} url={project.assetURLs[ts.texture]}
+            change={points=>updateTile({collision_polygon:points})}/>}
         </TaskDisclosure>
       )}
+      {record&&<TaskDisclosure scope="classic.build.tiles" name="Terrain connections" summary={record.terrain}>
+        <label className="field">Terrain name<input key={layer+"/"+tile+"/"+(record.terrain??"")} defaultValue={record.terrain??""}
+          data-commit-on-save onBlur={e=>{const value=e.currentTarget.value.trim();if(value!==(record.terrain??""))updateTile({terrain:value||undefined,connections:value?record.connections??0:undefined});}}
+          onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();}}/></label>
+        {record.terrain&&<fieldset><legend>Connected neighbors for this tile</legend>
+          {terrainNeighbors.map(({label,bit})=><label key={bit}><input type="checkbox" checked={Boolean((record.connections??0)&bit)}
+            onChange={e=>updateTile({connections:e.target.checked?(record.connections??0)|bit:(record.connections??0)&~bit})}/>{label}</label>)}
+        </fieldset>}
+        <label><input type="checkbox" checked={terrainBrush} onChange={e=>setTerrainBrush(e.target.checked)}/>Connect terrain while painting</label>
+      </TaskDisclosure>}
+      {n.rows&&<StampTools set={ts} rows={n.rows} stamp={stamp} choose={chooseStamp} save={saveStamps}/>}
+      <TaskDisclosure scope="classic.build.tiles" name="Reusable TileSet" summary={n.tileset_source?.split("/").pop()??"Local to layer"}>
+        {record&&ts.tiles.length>1&&<div className="actions">
+          <button disabled={record===ts.tiles[0]} onClick={()=>reorder(-1)}>Move tile earlier</button>
+          <button disabled={record===ts.tiles.at(-1)} onClick={()=>reorder(1)}>Move tile later</button>
+        </div>}
+        {n.tileset_source?<p className="quiet">Editing {n.tileset_source} updates every linked layer.</p>:<>
+          <label className="field">TileSet name<input value={resourceName} onChange={e=>setResourceName(e.target.value)} placeholder={n.name??"terrain"}/></label>
+          <button type="button" onClick={()=>share(resourceName||n.name||"terrain")}>Save as shared TileSet</button>
+        </>}
+      </TaskDisclosure>
       <TaskDisclosure scope="classic.build.tiles" name="Layer settings" summary={n.name}>
       <label className="field">
         Name
@@ -392,7 +420,9 @@ export function AddLayer({
   cancel: () => void;
   notify: (s: string) => void;
 }) {
-  const [texture, setTexture] = useState(asset || project.assets[0] || ""),
+  const [resource,setResource]=useState(project.tileSets?.[asset??""]?asset??"":"");
+  const [marginX,setMarginX]=useState(0),[marginY,setMarginY]=useState(0),[gapX,setGapX]=useState(0),[gapY,setGapY]=useState(0);
+  const [texture, setTexture] = useState(project.assets.includes(asset??"")?asset!:project.assets[0]||""),
     [name, setName] = useState(
       uid(
         "layer",
@@ -407,9 +437,13 @@ export function AddLayer({
     try {
       if (!name.trim() || doc.world2d.entities.some((n) => n.name === name))
         throw Error("Choose a unique layer name.");
-      const im = await loadImage(project.assetURLs[texture]),
-        copy = structuredClone(doc);
-      const layer = newLayer(copy, name, texture, w, h, im.width, im.height, sw, sh);
+      const copy=structuredClone(doc),shared=project.tileSets?.[resource];
+      let layer:Node2D;
+      if(shared)layer=layerFromTileSet(copy,name,shared,resource);
+      else{
+        const im=await loadImage(project.assetURLs[texture]);
+        layer=newLayer(copy,name,texture,w,h,im.width,im.height,sw,sh,[marginX,marginY],[gapX,gapY]);
+      }
       copy.world2d.entities.push(layer);
       submit(layer, copy);
     } catch (e) {
@@ -424,7 +458,10 @@ export function AddLayer({
           Layer name
           <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="field">
+        {!!Object.keys(project.tileSets??{}).length&&<label className="field">TileSet source<select value={resource} onChange={e=>setResource(e.target.value)}>
+          <option value="">New from image</option>{Object.keys(project.tileSets??{}).map(file=><option key={file}>{file}</option>)}
+        </select></label>}
+        {!resource&&<><label className="field">
           Tileset image
           <select value={texture} onChange={(e) => setTexture(e.target.value)}>
             {project.assets.map((a) => (
@@ -450,8 +487,13 @@ export function AddLayer({
             />
             <Num label="Tile width" value={w} min={1} change={(v) => setWidth(Math.round(v))} />
             <Num label="Tile height" value={h} min={1} change={(v) => setHeight(Math.round(v))} />
+            <Num label="Left margin (px)" value={marginX} min={0} change={v=>setMarginX(Math.round(v))}/>
+            <Num label="Top margin (px)" value={marginY} min={0} change={v=>setMarginY(Math.round(v))}/>
+            <Num label="Column gap (px)" value={gapX} min={0} change={v=>setGapX(Math.round(v))}/>
+            <Num label="Row gap (px)" value={gapY} min={0} change={v=>setGapY(Math.round(v))}/>
           </div>
         </TaskDisclosure>
+        </>}
         <footer>
           <button onClick={cancel}>Cancel</button>
           <button className="primary" onClick={add}>
@@ -501,7 +543,7 @@ export function ClipsPanel({
     node = doc.world2d.entities[index],
     clips = node?.clips ?? {};
   const [selected, setSelectedClip] = useState(initialClip??""),
-    [frame, setFrame] = useState(initialFrame ?? 0),
+    [requestedFrame, setFrame] = useState(initialFrame ?? 0),
     [playing, setPlaying] = useState(false),
     [name, setName] = useState(""),
     [w, setWidth] = useState(32),
@@ -513,10 +555,9 @@ export function ClipsPanel({
   const lockAspect = placementAspect?.locked ?? animationAspect;
   const id = clips[selected] ? selected : (Object.keys(clips)[0] ?? ""),
     clip = clips[id],
-    f = clip?.frames[Math.min(frame, clip.frames.length - 1)];
-  const previewBounds = useMemo(() => previewHost && clip ? clip.frames.reduce((bounds, {region}) => ({
-    width: Math.max(bounds.width,region.width), height: Math.max(bounds.height,region.height),
-  }), {width: 0,height: 0}) : undefined, [clip,previewHost]);
+    frame = Math.max(0, Math.min(requestedFrame, (clip?.frames.length ?? 1) - 1)),
+    f = clip?.frames[frame];
+  const previewBounds = useMemo(() => previewHost && clip ? registeredBounds(clip.frames,node?.pivot) : undefined, [clip,node?.pivot,previewHost]);
   function setSelected(value:string){setSelectedClip(value);onClip?.(value,index);}
   useEffect(()=>{if(initialClip)setSelectedClip(initialClip);},[initialClip]);
   useEffect(() => {
@@ -560,40 +601,65 @@ export function ClipsPanel({
   const target = (d: Level) => d.world2d.entities[index];
   const wx = node?.size?.x ?? node?.region?.width ?? f?.region.width ?? imageSize.width,
     wy = node?.size?.y ?? node?.region?.height ?? f?.region.height ?? imageSize.height;
-  async function importSequence() {
+  async function importFrames(fromSheet = false) {
     try {
-      const result = await invoke<{
-        project: Project;
-        target: string;
-        regions: Region[];
-        original: Region;
-      } | null>("importFrameSequence", { base: node.texture, level: doc.id });
-      if (!result) return;
       const bound=Object.values(project.story?.combat?.fighters??{}).some(fighter=>
         (fighter.entity??"player")===node.name&&Object.values(fighter.moves).some(move=>move.clip===id&&move.timeline));
+      const result = await invoke<{
+        project: Project;
+        target?: string;
+        sources?: string[];
+        regions: Region[];
+        original?: Region;
+        relocations?: Record<string,Region>;
+      } | null>("importFrameSequence", {
+        base: node.texture, level: doc.id, loose:!fromSheet, sheetCell:fromSheet ? {width:w,height:h} : undefined,
+        selection: {region:node.region, initialClip:node.initial_clip, clip:id, keepClipOnCountChange:bound,
+          clips:Object.fromEntries(Object.entries(clips).map(([key,value])=>[key,value.frames.filter(frame=>!frame.texture).map(frame=>frame.region)]))},
+      });
+      if (!result) return;
       const matchesFrameCount=clip?.frames.length===result.regions.length;
       const key=bound&&!matchesFrameCount?uid(id+"-revision",Object.keys(clips)):id||"sequence";
       snapshot(result.project);
       edit((d) => {
         const n = target(d);
         if (n.texture !== node.texture) throw Error("The selected sprite changed during import.");
-        n.texture = result.target;
+        if (result.relocations) {
+          if (JSON.stringify(n.clips??{})!==JSON.stringify(clips) || JSON.stringify(n.region)!==JSON.stringify(node.region))
+            throw Error("The sprite frames changed during import. Try again with the current clips.");
+          const relocations = result.relocations;
+          for (const [name, existing] of Object.entries(n.clips??{})) {
+            if (name===key) continue;
+            for (const frame of existing.frames) {
+              if (frame.texture) continue;
+              const {x,y,width,height} = frame.region;
+              const region = relocations[[x,y,width,height].join(",")];
+              if (!region) throw Error("A frame in another clip could not be preserved.");
+              frame.region = region;
+            }
+          }
+          n.region = result.original;
+        }
+        if (result.target) n.texture = result.target;
         n.size ??= { x: wx, y: wy };
         n.region ??= result.original;
         n.clips ??= {};
         n.clips[key] = {
           loop: clip?.loop ?? true,
-          frames: result.regions.map((region,position) => matchesFrameCount&&clip
-            ? {...clip.frames[position],region}
-            : {region,seconds:f?.seconds??.12}),
+          frames: result.regions.map((region,position) => ({
+            ...(matchesFrameCount && clip ? clip.frames[position] : {seconds:f?.seconds??.12}),
+            region, texture:result.sources?.[position],
+          })),
         };
         n.initial_clip ??= key;
       });
       setSelected(key);
       setFrame(0);
       setSheet([]);
+      notify("Imported "+result.regions.length+" PNG "+(result.regions.length===1?"frame":"frames")+" into "+key+".");
     } catch (e) {
-      notify(String(e));
+      const detail=(e instanceof Error?e.message:String(e)).replace(/^Error invoking remote method 'studio': Error: /,"");
+      notify("Could not import "+(fromSheet?"sprite sheet":"PNG frames")+" into "+(node.name??"the sprite")+" / "+(id||"new clip")+". "+detail);
     }
   }
   async function slice() {
@@ -610,16 +676,33 @@ export function ClipsPanel({
       notify(String(e));
     }
   }
+  async function replaceDrawing(){
+    try {
+      const file=await invoke<{project:Project;sources:string[];regions:Region[]}|null>("importFrameSequence",{
+        level:doc.id,base:node.texture,loose:true,single:true});
+      if(!file)return;
+      snapshot(file.project);
+      edit(d=>{
+        const item=target(d).clips?.[id]?.frames[frame];
+        if(!item || JSON.stringify(item)!==JSON.stringify(f)) throw Error("The frame changed during import.");
+        item.texture=file.sources[0];item.region=file.regions[0];
+      });
+      notify("Replaced drawing for frame "+(frame+1)+".");
+    } catch(error) {notify(error instanceof Error?error.message:String(error));}
+  }
   if (index < 0)
     return <p className="empty">{placementOnly && sprites.length ? "Select a sprite on the canvas or in Room artwork." :
       placementOnly ? "Place a sprite from Assets." : "Place an image as a sprite from the asset browser to animate it."}</p>;
-  const artwork = project.assetURLs[node.texture ?? ""];
+  const artwork = project.assetURLs[f?.texture ?? node.texture ?? ""];
+  const clipSeconds = clip?.frames.reduce((total, item) => total + item.seconds, 0) ?? 0;
   const isSmooth = smooth(project.config.artProfile, node.sampling);
-  const priorRegion = onion && clip && clip.frames.length > 1 && (frame > 0 || clip.loop)
-    ? clip.frames[(frame + clip.frames.length - 1) % clip.frames.length].region : undefined;
+  const prior = onion && clip && clip.frames.length > 1 && (frame > 0 || clip.loop)
+    ? clip.frames[(frame + clip.frames.length - 1) % clip.frames.length] : undefined;
+  const priorRegion = prior?.region, priorSrc = project.assetURLs[prior?.texture ?? node.texture ?? ""];
   return (
     <>
       {previewHost && !placementOnly && createPortal(<SpriteClipPreview key={JSON.stringify([doc.id, index])} src={artwork} region={f?.region ?? node.region}
+        pivot={f?.pivot??node.pivot} previousSrc={priorSrc} previousPivot={prior?.pivot??node.pivot}
         previous={priorRegion} bounds={previewBounds} smooth={isSmooth} flipX={node.flip_x} flipY={node.flip_y}/>, previewHost)}
       <label className="field">
         Sprite
@@ -631,6 +714,246 @@ export function ClipsPanel({
           ))}
         </select>
       </label>
+      {!placementOnly && <>
+      <div className="clip-list" role="group" aria-label="Animation clips">
+        {Object.keys(clips).map((k) => (
+          <button className={k === id ? "on" : ""} onClick={() => setSelected(k)} key={k}>
+            <Icon name="film" size={13} />
+            {k}
+          </button>
+        ))}
+      </div>
+      <section className="animation-frames" aria-label="Frames">
+      <div className="section-head">Frames{clip ? " · "+id : ""}</div>
+      {clip && f && (
+        <>
+          {previewHost === undefined && <div
+            className="clip-preview checker"
+            style={
+              {
+                "--art-sampling": isSmooth ? "auto" : "pixelated",
+              } as React.CSSProperties
+            }
+          >
+            {priorRegion && (
+              <span className="onion-pose">
+                <Swatch
+                  src={priorSrc}
+                  r={priorRegion}
+                  px={104}
+                />
+              </span>
+            )}
+            <Swatch src={artwork} r={f.region} px={104} />
+          </div>}
+          <div className="clip-filmstrip" role="group" aria-label="Clip frames">
+            {clip.frames.map((item,index)=><button type="button" key={index}
+              aria-label={"Frame "+(index+1)} aria-pressed={frame===index}
+              title={"Frame "+(index+1)+" · "+item.seconds+" s"}
+              onClick={()=>{setPlaying(false);setFrame(index);}}>
+              <Swatch src={project.assetURLs[item.texture??node.texture??""]} r={item.region} px={42}/><span>{index+1}</span>
+            </button>)}
+          </div>
+          <div className="clip-playback">
+            <label className="check">
+              <input type="checkbox" checked={onion} onChange={(e) => setOnion(e.target.checked)} />
+              Onion skin
+            </label>
+            <button aria-label={playing?"Pause clip":"Play clip"} onClick={() => setPlaying(!playing)}>
+              <Icon name={playing ? "stop" : "play"} />
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={clip.frames.length - 1}
+              value={frame}
+              aria-label="Scrub clip"
+              onChange={(e) => {
+                setPlaying(false);
+                setFrame(+e.target.value);
+              }}
+            />
+            <small>
+              {frame + 1}/{clip.frames.length}
+            </small>
+          {clipSeconds > 0 && <Num label="Clip FPS" step={0.1} min={0.1} max={1000}
+            value={Number((clip.frames.length / clipSeconds).toFixed(2))}
+            change={fps=>edit(d=>{
+              const ratio = clip.frames.length / (fps * clipSeconds);
+              for (const item of target(d).clips![id].frames) item.seconds *= ratio;
+            })}/>}
+          </div>
+          <Num
+            label="Frame duration (seconds)"
+            min={0.001}
+            step={0.01}
+            value={f.seconds}
+            change={(v) =>
+              edit((d) => {
+                target(d).clips![id].frames[frame].seconds = v;
+              })
+            }
+          />
+          <TaskDisclosure scope="animation.sprite" name="Frame registration">
+            {f.texture && <p className="quiet">{f.texture}</p>}
+            <button onClick={()=>void replaceDrawing()}>Replace frame drawing</button>
+            <label className="field">Frame marker<input value={f.marker??""} onChange={event=>edit(d=>{
+              const item=target(d).clips![id].frames[frame];if(event.target.value)item.marker=event.target.value;else delete item.marker;
+            })}/></label>
+            <div className="two-col">{(["x","y"] as const).map(axis=><Num key={axis}
+              label={"Anchor "+axis.toUpperCase()} value={f.pivot?.[axis]??node.pivot?.[axis]??.5} step={.01} min={0} max={1}
+              change={value=>edit(d=>{const item=target(d).clips![id].frames[frame];
+                item.pivot={x:item.pivot?.x??node.pivot?.x??.5,y:item.pivot?.y??node.pivot?.y??.5,[axis]:value};
+              })}/>)}</div>
+            <button onClick={()=>edit(d=>{target(d).clips![id].frames[frame].pivot={x:.5,y:1};})}>Anchor at feet</button>
+            {f.pivot && <button onClick={()=>edit(d=>{delete target(d).clips![id].frames[frame].pivot;})}>Use sprite anchor</button>}
+          </TaskDisclosure>
+          <div className="inline">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={clip.loop}
+                onChange={(e) =>
+                  edit((d) => {
+                    target(d).clips![id].loop = e.target.checked;
+                  })
+                }
+              />
+              Loop
+            </label>
+            <button
+              disabled={node.initial_clip === id}
+              onClick={() =>
+                edit((d) => {
+                  target(d).initial_clip = id;
+                })
+              }
+            >
+              {node.initial_clip === id ? "Initial clip" : "Use on start"}
+            </button>
+            {node.initial_clip === id && <button onClick={()=>edit(d=>{delete target(d).initial_clip;})}>Clear start clip</button>}
+            <AnimationDeleteControl label="Delete clip" name={id} uses={clipUses(project,doc,node,id)}
+              remove={()=>{edit(d=>{delete target(d).clips![id];});setSelected("");}} openUse={openAnimationUse}/>
+          </div>
+          <TaskDisclosure scope="animation.sprite" name="Frame order">
+          <div className="inline">
+            {[-1, 1].map((delta) => (
+              <button
+                key={delta}
+                disabled={frame + delta < 0 || frame + delta >= clip.frames.length}
+                onClick={() => {
+                  edit((d) => {
+                    const frames = target(d).clips![id].frames;
+                    [frames[frame], frames[frame + delta]] = [frames[frame + delta], frames[frame]];
+                  });
+                  setPlaying(false);
+                  setFrame(frame + delta);
+                }}
+              >
+                {delta < 0 ? "Move earlier" : "Move later"}
+              </button>
+            ))}
+          </div>
+          <button
+            className="wide"
+            disabled={clip.frames.length === 1}
+            onClick={() => {
+              edit((d) => {
+                target(d).clips![id].frames.splice(frame, 1);
+              });
+              setFrame(Math.max(0, frame - 1));
+            }}
+          >
+            Remove frame
+          </button>
+          </TaskDisclosure>
+        </>
+      )}
+      <div className="inline">
+        <input
+          aria-label="New clip name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Clip name"
+        />
+        <button
+          title="Create clip"
+          onClick={() => {
+            const k = name.trim();
+            if (!k || clips[k]) return;
+            edit((d) => {
+              const n = target(d);
+              n.clips ??= {};
+              n.clips[k] = {
+                loop: true,
+                frames: [
+                  { region: n.region ?? f?.region ?? { x: 0, y: 0, width: 1, height: 1 }, seconds: 0.12 },
+                ],
+              };
+              n.initial_clip ??= k;
+            });
+            setSelected(k);
+            setName("");
+          }}
+        >
+          <Icon name="plus" />
+        </button>
+      </div>
+      <TaskDisclosure scope="animation.sprite" name="Import drawn frames">
+      <p className="quiet">
+        Choose numbered PNG drawings. Each frame keeps its own file and anchor. A different frame count creates a new clip when the selected clip drives a combat timeline.
+      </p>
+      <button disabled={!node.texture} onClick={()=>void importFrames()}>
+        Import PNG frames
+      </button>
+      </TaskDisclosure><TaskDisclosure scope="animation.sprite" name="Slice sprite sheet">
+      <div className="two-col">
+        <Num label="Frame width" min={1} value={w} change={(v) => setWidth(Math.round(v))} />
+        <Num label="Frame height" min={1} value={h} change={(v) => setHeight(Math.round(v))} />
+      </div>
+      <button className="wide" disabled={!node.texture} onClick={()=>void importFrames(true)}>Import sprite sheet</button>
+      <button className="wide" onClick={slice}>
+        Slice grid
+      </button>
+      {sheet.length > 0 && (
+        <>
+          <p className="quiet">Choose cells to append to {id || "a clip"}.</p>
+          <div className="tile-grid">
+            {sheet.map((r, i) => (
+              <button
+                key={i}
+                disabled={!clip}
+                title={"Append frame " + (i + 1)}
+                onClick={() =>
+                  edit((d) => {
+                    target(d).clips![id].frames.push({ region: r, seconds: f?.seconds ?? 0.12 });
+                  })
+                }
+              >
+                <Swatch src={project.assetURLs[node.texture!]} r={r} px={30} />
+              </button>
+            ))}
+          </div>
+          <button
+            disabled={!clip}
+            className="wide"
+            onClick={() => {
+              edit((d) => {
+                target(d).clips![id].frames = sheet.map((region) => ({
+                  region,
+                  seconds: f?.seconds ?? 0.12,
+                }));
+              });
+              setFrame(0);
+            }}
+          >
+            Use full sequence
+          </button>
+        </>
+      )}
+      </TaskDisclosure>
+      </section>
+      </>}
       <label className="field">
         Image
         <select
@@ -738,215 +1061,6 @@ export function ClipsPanel({
           ))}
         </div>
       </details>
-      {!placementOnly && <>
-      <div className="section-head">Animation clips</div>
-      <div className="clip-list">
-        {Object.keys(clips).map((k) => (
-          <button className={k === id ? "on" : ""} onClick={() => setSelected(k)} key={k}>
-            <Icon name="film" size={13} />
-            {k}
-          </button>
-        ))}
-      </div>
-      <div className="inline">
-        <input
-          aria-label="New clip name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Clip name"
-        />
-        <button
-          title="Create clip"
-          onClick={() => {
-            const k = name.trim();
-            if (!k || clips[k]) return;
-            edit((d) => {
-              const n = target(d);
-              n.clips ??= {};
-              n.clips[k] = {
-                loop: true,
-                frames: [
-                  { region: n.region ?? f?.region ?? { x: 0, y: 0, width: 1, height: 1 }, seconds: 0.12 },
-                ],
-              };
-              n.initial_clip ??= k;
-            });
-            setSelected(k);
-            setName("");
-          }}
-        >
-          <Icon name="plus" />
-        </button>
-      </div>
-      {clip && f && (
-        <>
-          {previewHost === undefined && <div
-            className="clip-preview checker"
-            style={
-              {
-                "--art-sampling": isSmooth ? "auto" : "pixelated",
-              } as React.CSSProperties
-            }
-          >
-            {priorRegion && (
-              <span className="onion-pose">
-                <Swatch
-                  src={artwork}
-                  r={priorRegion}
-                  px={104}
-                />
-              </span>
-            )}
-            <Swatch src={artwork} r={f.region} px={104} />
-          </div>}
-          <div className="inline">
-            <label className="check">
-              <input type="checkbox" checked={onion} onChange={(e) => setOnion(e.target.checked)} />
-              Onion skin
-            </label>
-            <button aria-label="Play clip" onClick={() => setPlaying(!playing)}>
-              <Icon name={playing ? "stop" : "play"} />
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={clip.frames.length - 1}
-              value={frame}
-              aria-label="Scrub clip"
-              onChange={(e) => {
-                setPlaying(false);
-                setFrame(+e.target.value);
-              }}
-            />
-            <small>
-              {frame + 1}/{clip.frames.length}
-            </small>
-          </div>
-          <Num
-            label="Frame duration (seconds)"
-            min={0.001}
-            step={0.01}
-            value={f.seconds}
-            change={(v) =>
-              edit((d) => {
-                target(d).clips![id].frames[frame].seconds = v;
-              })
-            }
-          />
-          <div className="inline">
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={clip.loop}
-                onChange={(e) =>
-                  edit((d) => {
-                    target(d).clips![id].loop = e.target.checked;
-                  })
-                }
-              />
-              Loop
-            </label>
-            <button
-              disabled={node.initial_clip === id}
-              onClick={() =>
-                edit((d) => {
-                  target(d).initial_clip = id;
-                })
-              }
-            >
-              {node.initial_clip === id ? "Initial clip" : "Use on start"}
-            </button>
-            {node.initial_clip === id && <button onClick={()=>edit(d=>{delete target(d).initial_clip;})}>Clear start clip</button>}
-            <AnimationDeleteControl label="Delete clip" name={id} uses={clipUses(project,doc,node,id)}
-              remove={()=>{edit(d=>{delete target(d).clips![id];});setSelected("");}} openUse={openAnimationUse}/>
-          </div>
-          <TaskDisclosure scope="animation.sprite" name="Frame order">
-          <div className="inline">
-            {[-1, 1].map((delta) => (
-              <button
-                key={delta}
-                disabled={frame + delta < 0 || frame + delta >= clip.frames.length}
-                onClick={() => {
-                  edit((d) => {
-                    const frames = target(d).clips![id].frames;
-                    [frames[frame], frames[frame + delta]] = [frames[frame + delta], frames[frame]];
-                  });
-                  setPlaying(false);
-                  setFrame(frame + delta);
-                }}
-              >
-                {delta < 0 ? "Move earlier" : "Move later"}
-              </button>
-            ))}
-          </div>
-          <button
-            className="wide"
-            disabled={clip.frames.length === 1}
-            onClick={() => {
-              edit((d) => {
-                target(d).clips![id].frames.splice(frame, 1);
-              });
-              setFrame(Math.max(0, frame - 1));
-            }}
-          >
-            Remove frame
-          </button>
-          </TaskDisclosure>
-        </>
-      )}
-      <TaskDisclosure scope="animation.sprite" name="Import drawn frames">
-      <p className="quiet">
-        Use matching canvas sizes and numbered filenames. A different frame count creates a new clip when the selected clip drives a combat timeline.
-      </p>
-      <button disabled={!node.texture || /\.svg$/i.test(node.texture)} onClick={importSequence}>
-        Import PNG sequence
-      </button>
-      </TaskDisclosure><TaskDisclosure scope="animation.sprite" name="Slice sprite sheet">
-      <div className="two-col">
-        <Num label="Frame width" min={1} value={w} change={(v) => setWidth(Math.round(v))} />
-        <Num label="Frame height" min={1} value={h} change={(v) => setHeight(Math.round(v))} />
-      </div>
-      <button className="wide" onClick={slice}>
-        Slice grid
-      </button>
-      {sheet.length > 0 && (
-        <>
-          <p className="quiet">Choose cells to append to {id || "a clip"}.</p>
-          <div className="tile-grid">
-            {sheet.map((r, i) => (
-              <button
-                key={i}
-                disabled={!clip}
-                title={"Append frame " + (i + 1)}
-                onClick={() =>
-                  edit((d) => {
-                    target(d).clips![id].frames.push({ region: r, seconds: f?.seconds ?? 0.12 });
-                  })
-                }
-              >
-                <Swatch src={project.assetURLs[node.texture!]} r={r} px={30} />
-              </button>
-            ))}
-          </div>
-          <button
-            disabled={!clip}
-            className="wide"
-            onClick={() => {
-              edit((d) => {
-                target(d).clips![id].frames = sheet.map((region) => ({
-                  region,
-                  seconds: f?.seconds ?? 0.12,
-                }));
-              });
-              setFrame(0);
-            }}
-          >
-            Use full sequence
-          </button>
-        </>
-      )}
-      </TaskDisclosure>
-      </>}
     </>
   );
 }

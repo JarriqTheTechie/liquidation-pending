@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
-const {Project,listImages} = require('./project.cjs');
+const {Project,listImages,readSceneAssets} = require('./project.cjs');
 const {inside,read} = require('./files.cjs');
 const {artRequestsFile,contents,commit} = require('./edits.cjs');
 const {inspectVectors,isVector} = require('./vector.cjs');
@@ -11,6 +11,7 @@ const tables = ['stages','districts','prefabs','instances','routes','vehicles','
   'encounters','endings','screens','rules'];
 const objects=['settings','presentation'];
 const revision = text => createHash('sha256').update(text).digest('hex');
+const campaignRevision=(source,bindings)=>revision(bindings===undefined?source:JSON.stringify([source,bindings]));
 class AdventureProject extends Project {
   config() {
     const config = read(inside(this.root,'game.json'));
@@ -21,7 +22,8 @@ class AdventureProject extends Project {
   data() {
     const source = contents(inside(this.root,this.config().adventure));
     if (source === null) throw Error('Missing campaign.json');
-    return {data:JSON.parse(source),revision:revision(source)};
+    const bindings=this.config().mechanicBindings;
+    return {data:{...JSON.parse(source),...(bindings===undefined?{}:{projectInputs:bindings})},revision:campaignRevision(source,bindings)};
   }
   snapshot() {
     const config = this.config(), adventure = this.data(), assets = listImages(this.root).sort();
@@ -36,15 +38,22 @@ class AdventureProject extends Project {
         }
     }
     this.serial++;
-    return {path:this.root,name:config.title,config,adventure,assets,rigs,controllers,
+    return {path:this.root,name:config.title,config,adventure,assets,rigs,controllers,sceneAssets:readSceneAssets(this.root),
       assetURLs:Object.fromEntries(assets.map(f=>[f,this.url(f)])),
       artRequests:read(inside(this.root,artRequestsFile),[])};
   }
   async saveCampaign(request, service) {
     const name = this.config().adventure, original = contents(inside(this.root,name));
-    if (original === null || revision(original) !== request.revision)
+    const configSource=contents(inside(this.root,'game.json')), config=JSON.parse(configSource);
+    if (original === null || campaignRevision(original,config.mechanicBindings) !== request.revision)
       throw Error('The campaign changed on disk. Reopen it before saving this edit.');
     const changes=[],names=new Set();
+    const {projectInputs,...campaign}=request.data;
+    if(JSON.stringify(projectInputs)!==JSON.stringify(config.mechanicBindings)){
+      if(projectInputs===undefined) delete config.mechanicBindings;
+      else config.mechanicBindings=projectInputs;
+      changes.push({name:'game.json',before:configSource,after:JSON.stringify(config,null,2)+'\n'});
+    }
     for (const row of request.motion || []) {
       if (!/^(rigs|controllers)\/(?:[\w.-]+\/)*[\w.-]+\.json$/i.test(row.name) || names.has(row.name.toLowerCase()))
         throw Error('Choose a unique existing rig or controller asset.');
@@ -60,9 +69,9 @@ class AdventureProject extends Project {
     }
     await service('adventure-inspect',this.root,{data:request.data});
     if (request.motion?.length) await service('adventure-motion-inspect',this.root,{data:request.data,edits:request.motion});
-    const updated = JSON.stringify(request.data,null,2)+'\n';
+    const updated = JSON.stringify(campaign,null,2)+'\n';
     commit(this.root,[{name,before:original,after:updated},...changes]);
-    return {data:request.data,revision:revision(updated)};
+    return {data:request.data,revision:campaignRevision(updated,projectInputs)};
   }
   async exportEditable(destination) {
     const home = fs.realpathSync(path.dirname(destination));

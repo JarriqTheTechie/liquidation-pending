@@ -2,6 +2,8 @@ import type { RuleDocument, Scenario, ScenarioResult } from "./ruleData";
 import type { RoomMechanics } from "./mechanics";
 export type XY = { x: number; y: number };
 export type Region = XY & { width: number; height: number };
+export interface ArtVertex extends XY {u:number;v:number;weights?:Record<string,number>}
+export interface PolygonArt {vertices:ArtVertex[];triangles:[number,number,number][]}
 export type ArtProfile = "pixel-art" | "hand-painted" | "vector";
 export type Sampling = "inherit" | "nearest" | "linear";
 export type StudioAppearance = { mode: "system" | "light" | "dark"; resolved: "light" | "dark" };
@@ -18,6 +20,8 @@ export interface RigBone extends Pose {
   parent?: string;
 }
 export interface RigPart {
+  material?:string;normal_map?:string;
+  polygon?:PolygonArt;
   id: string;
   bone: string;
   texture: string;
@@ -40,14 +44,38 @@ export interface Rig {
   parts: RigPart[];
   clips: Record<string, RigClip>;
 }
-export function rigChanges(before: Record<string, Rig> = {}, after: Record<string, Rig> = {}) {
+export function resourceChanges<T>(before: Record<string, T> = {}, after: Record<string, T> = {}) {
   return [...new Set([...Object.keys(before), ...Object.keys(after)])]
     .filter((name) => JSON.stringify(before[name]) !== JSON.stringify(after[name]))
     .map((name) => ({ name, before: before[name] ?? null, after: after[name] ?? null }));
 }
-export type Tile = { region: Region; collision: "empty" | "solid" | "top" };
-export type Clip = { loop: boolean; frames: { region: Region; seconds: number; marker?: string }[] };
+export const rigChanges=resourceChanges<Rig>;
+export type Tile = { id?:number; region:Region; collision:"empty"|"solid"|"top"; collision_polygon?:[number,number][]; terrain?:string; connections?:number };
+export type TileSet = {version?:1;texture:string;tile_width:number;tile_height:number;tiles:Tile[];
+  atlas_margin?:[number,number];atlas_spacing?:[number,number];stamps?:Record<string,number[][]>};
+export function tilePalette(tiles:Tile[]) {return new Map(tiles.map((tile,index)=>[tile.id??index+1,tile]));}
+export function resolveRoomTileSets(documents:Record<string,Level>,sets?:Record<string,TileSet>){
+  if(!sets)return documents;
+  return Object.fromEntries(Object.entries(documents).map(([id,doc])=>{
+    let updated=false;
+    const entities=doc.world2d.entities.map(node=>{
+      const tileset=node.tileset_source&&sets[node.tileset_source];
+      if(!tileset||tileset===node.tileset)return node;
+      updated=true;return {...node,tileset};
+    });
+    return [id,updated?{...doc,world2d:{...doc.world2d,entities}}:doc];
+  }));
+}
+export type ClipFrame = {region:Region; seconds:number; marker?:string; texture?:string; pivot?:XY};
+export type Clip = { loop: boolean; frames: ClipFrame[] };
 export interface Node2D {
+  polygon?:PolygonArt;
+  canvas_layer?:string;
+  normal_map?:string;
+  motion?: {mode:"top-down"|"platformer";input:"player"|"follow"|"idle";speed:number;target:string;cell:number};
+  scene_asset?: string;
+  overrides?:Record<string,{visible?:boolean;layer?:number;opacity?:number;texture?:string;material?:string|null}>;
+  material?: string;
   animation_controller?: string;
   sampling?: Sampling;
   rig?: string;
@@ -64,7 +92,8 @@ export interface Node2D {
   opacity?: number;
   flip_x?: boolean;
   flip_y?: boolean;
-  tileset?: { texture: string; tile_width: number; tile_height: number; tiles: Tile[] };
+  tileset?: TileSet;
+  tileset_source?: string;
   rows?: number[][];
   collision_layer?: number;
   collision_mask?: number;
@@ -95,6 +124,18 @@ export type MovementField =
   | "jumpBuffer"
   | "coyoteTime";
 export type MovementPreset = Record<MovementField, number>;
+export type RoomCollider = {
+  entity: number;
+  transform: number;
+  shape: {kind:"box";width:number;height:number} | {kind:"circle";radius:number} |
+    {kind:"capsule";radius:number;height:number} | {kind:"convex"|"polygon";points:XY[]};
+  sensor?: boolean;
+  layer?: number;
+  mask?: number;
+  one_way?: boolean;
+  role?: "character";
+  body?: {mass?:number;gravity?:XY;velocity?:XY;restitution?:number;friction?:number};
+};
 export interface Level {
   version: number;
   id: string;
@@ -103,9 +144,13 @@ export interface Level {
   height: number;
   asset_root?: string;
   world2d: {
-    camera?: { position?: XY; zoom?: number };
+    navigation?:import("./NavigationRegions").NavigationData;
+    timeline?:import("./PropertyTimeline").PropertyTimelineData;
+    rendering?:import("./rendering2d").RenderEnvironment;
+    camera?: { position?: XY; zoom?: number } & import("./rendering2d").CameraEffectsDocument;
     transforms: { position?: XY; rotation_degrees?: number; scale?: XY; parent?: number }[];
     entities: Node2D[];
+    colliders?: RoomCollider[];
   };
   objects: Obj[];
   mechanics?: RoomMechanics;
@@ -126,6 +171,8 @@ export interface Config {
   art?: Record<string, string>;
 }
 export interface Project {
+  sceneAssets?:Record<string,import("./sceneBranches").SceneAsset>;
+  tileSets?: Record<string,TileSet>;
   story?: import("./storyData").Story;
   storyPresets?: import("./storyData").StoryPreset[];
   storySounds?: string[];
@@ -273,7 +320,6 @@ declare global {
   interface Window {
     studio: {
       onAppearance?: (cb: (state: StudioAppearance) => void) => () => void;
-      onWindowState?: (cb: (state: { canResize: boolean }) => void) => () => void;
       invoke: (command: string, payload?: unknown) => Promise<unknown>;
       onStatus?: (cb: (message: string) => void) => () => void;
       onArtProgress?: (cb: (progress: ArtProgress) => void) => () => void;
@@ -376,21 +422,28 @@ export function newLayer(
   atlasHeight: number,
   sourceWidth = w,
   sourceHeight = h,
+  margin:[number,number]=[0,0],
+  spacing:[number,number]=[0,0],
 ): Node2D {
   const tiles: Tile[] = [];
   if (![w, h, sourceWidth, sourceHeight].every((n) => Number.isInteger(n) && n >= 1))
     throw Error("Tile dimensions must be positive whole numbers.");
-  for (let y = 0; y + sourceHeight <= atlasHeight; y += sourceHeight)
-    for (let x = 0; x + sourceWidth <= atlasWidth; x += sourceWidth)
-      tiles.push({ region: { x, y, width: sourceWidth, height: sourceHeight }, collision: "empty" });
+  if(![...margin,...spacing].every(n=>Number.isInteger(n)&&n>=0))throw Error("Atlas margins and gaps must be whole pixels.");
+  for (let y = margin[1]; y + sourceHeight <= atlasHeight; y += sourceHeight+spacing[1])
+    for (let x = margin[0]; x + sourceWidth <= atlasWidth; x += sourceWidth+spacing[0])
+      tiles.push({ id:tiles.length+1,region: { x, y, width: sourceWidth, height: sourceHeight }, collision: "empty" });
   if (!tiles.length) throw Error("The tile dimensions exceed the image size.");
+  return layerFromTileSet(level,name,{texture,tile_width:w,tile_height:h,tiles,atlas_margin:margin,atlas_spacing:spacing});
+}
+export function layerFromTileSet(level:Level,name:string,set:TileSet,source?:string):Node2D {
+  const {tile_width:w,tile_height:h}=set;
   const transform = level.world2d.transforms.push({}) - 1;
   return {
     kind: "tile_layer",
     name,
     transform,
     layer: 0,
-    tileset: { texture, tile_width: w, tile_height: h, tiles },
+    tileset: structuredClone(set), ...(source?{tileset_source:source}:{}),
     collision_layer: 2,
     collision_mask: 1,
     rows: Array.from({ length: Math.ceil(level.height / h) }, () =>

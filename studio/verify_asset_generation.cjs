@@ -106,7 +106,7 @@ async function verify() {
     const viewport = page.getByRole("region", { name: "Scene viewport", exact: true });
     const canvas = field(viewport, "Room canvas");
     const cancel = button(viewport, "Cancel artwork placement");
-    const undo = button(page.getByRole("toolbar", { name: "Scene actions" }), "Undo");
+    const undo = button(page.getByRole("toolbar", { name: "Viewport tools" }), "Undo");
     const game = read(project, "game.json");
     const level = game.levels.find(row => row.id === game.startLevel).path;
     const previous = read(project, level).world2d;
@@ -137,33 +137,31 @@ async function verify() {
   }
   async function verifyWorldPlacement(page, project, file) {
     const map = page.getByRole("img", { name: "Adventure world map" });
-    const instance = map.locator('[data-map-section="instances"]').filter({
-      has: page.locator(`image[href*="${path.basename(file)}"]`),
-    });
+    const instance=page.locator('.adv-object-list').getByRole('button',{name:'World import',exact:true});
     const armed = page.getByText("Click the map to place World import.", { exact: true });
     const before = read(project, "campaign.json");
     await selectArtwork(page, file);
-    await button(gallery(page), "Place in world").click();
+    await button(gallery(page), "Place in scene").click();
     await armed.waitFor();
     await page.keyboard.press("Escape");
     await armed.waitFor({ state: "hidden" });
     assert.equal(await instance.count(), 0);
     assert.equal(await button(page, "Save project").getAttribute("aria-description"), null);
-    await button(page, "Artwork").click();
-    await selectArtwork(page, file);
-    await button(gallery(page), "Place in world").click();
+    const dock = page.getByRole("region", {name:"Project assets", exact:true});
+    await dock.getByRole("searchbox").fill(path.basename(file));
+    await button(dock,file).click();
+    await button(dock,"Place").click();
     await armed.waitFor();
-    const point = await map.evaluate(svg => {
-      const bounds = svg.getBoundingClientRect();
+    const point = await map.evaluate(canvas => {
+      const bounds = canvas.getBoundingClientRect();
       const x = Math.round(bounds.left + bounds.width * .45);
       const y = Math.round(bounds.top + bounds.height * .55);
-      const world = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse());
-      return { x, y, mapX: Math.round(world.x), mapY: Math.round(world.y) };
+      const z=Number(canvas.dataset.viewZoom);
+      return {x,y,mapX:Math.round((x-bounds.left-Number(canvas.dataset.viewX))/z),mapY:Math.round((y-bounds.top-Number(canvas.dataset.viewY))/z)};
     });
     await page.mouse.click(point.x, point.y);
-    await instance.locator('rect[stroke="#ffdd8f"]').waitFor();
-    await page.getByRole("complementary", { name: "Record inspector" }).waitFor();
-    assert.match(await instance.getAttribute("transform"), new RegExp(`^translate\\(${point.mapX} ${point.mapY}\\)`));
+    await instance.waitFor();
+    await page.getByRole("complementary", { name: "Scene inspector", exact:true }).waitFor();
     await savePlacement(page, "Campaign saved.");
     const placed = read(project, "campaign.json");
     const prefab = placed.prefabs.find(row => row.art === file);
@@ -176,6 +174,11 @@ async function verify() {
     const restored = read(project, "campaign.json");
     assert.deepEqual(restored.instances, before.instances);
     assert.deepEqual(restored.prefabs, before.prefabs);
+    const mapBox=await map.boundingBox();
+    await button(dock,file).dragTo(map,{targetPosition:{x:mapBox.width*.5,y:mapBox.height*.4}});
+    await instance.waitFor();
+    await projectAction(page, "Undo");
+    await instance.waitFor({state:"detached"});
   }
   try {
     let page = await launch();
@@ -248,6 +251,10 @@ async function verify() {
     await page.getByRole("status").getByText("Imported art/world-import.svg.", { exact: true }).waitFor();
     assertImported(adventure, adventureImport);
     assert(await page.locator(".adv-world-surface:not([inert])").isVisible());
+    await openQueue(page);
+    await gallery(page).getByRole("searchbox",{name:"Search project artwork"}).fill("world-import.svg");
+    await button(gallery(page),"Edit source").click();
+    assert.equal(await field(page,"Project artwork").inputValue(),"art/world-import.svg");
     await openQueue(page);
     await verifyWorldPlacement(page, adventure, "art/world-import.svg");
     await openQueue(page);

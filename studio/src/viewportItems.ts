@@ -1,11 +1,13 @@
 import { transform, type Level, type Obj, type XY } from "./data";
 import type { Frame, StoryRoom } from "./storyData";
+import {colliderLabel} from "./roomPhysics";
 
 const mechanicKinds = ["enemy","prop","physical-object","socket","surface","feature","power-up","stage"] as const;
 export type MechanicSelection = { kind: typeof mechanicKinds[number]; id: string };
 export type ViewportSelection =
   | { kind: "object"; id: string }
   | { kind: "entity"; index: number }
+  | { kind: "collider"; index: number }
   | { kind: "camera" }
   | { kind: "shot" | "light" | "interaction" | "crossing" | "target" | "pickup"; id: string }
   | MechanicSelection;
@@ -57,6 +59,7 @@ export function containsFrame(frame: Frame, point: XY, padding = 0) {
 }
 
 type OverlayShape =
+  | {kind:"polygon";points:XY[]}
   | { kind: "rect"; frame: Frame; edge?: boolean }
   | { kind: "circle"; center: XY; radius: number; marker?: boolean };
 
@@ -68,26 +71,21 @@ export type ViewportOverlay = {
   matrix?: DOMMatrix;
 };
 
-type Collider = {
-  entity: number;
-  transform: number;
-  sensor?: boolean;
-  shape: {kind: "circle"; radius: number} | {kind: "box"; width: number; height: number};
-};
-
 export function viewportOverlays(level: Level, story: StoryRoom | undefined, layers: ViewportLayers): ViewportOverlay[] {
   const result: ViewportOverlay[] = [];
   if (layers.collision) {
-    const colliders = (level.world2d as Level["world2d"] & {colliders?: Collider[]}).colliders ?? [];
-    for (const collider of colliders) {
-      const entity = level.world2d.entities[collider.entity];
-      if (!entity) continue;
+    const colliders = level.world2d.colliders ?? [];
+    for (const [index,collider] of colliders.entries()) {
       const { shape } = collider;
-      result.push({item: {kind: "entity", index: collider.entity}, label: entity.name ?? "Collider",
+      const outline=shape.kind==="capsule"?Array.from({length:34},(_,n)=>{
+        const top=n<17,angle=top?Math.PI+n*Math.PI/16:(n-17)*Math.PI/16;
+        return {x:Math.cos(angle)*shape.radius,y:(top?-1:1)*(shape.height/2-shape.radius)+Math.sin(angle)*shape.radius};
+      }):"points" in shape?shape.points:undefined;
+      result.push({item: {kind: "collider", index}, label: colliderLabel(level,index),
         color: collider.sensor ? "#87dbbf" : "#f6b480", matrix: transform(level, collider.transform),
-        shape: shape.kind === "box"
+        shape: outline?{kind:"polygon",points:outline}:shape.kind === "box"
           ? {kind: "rect", frame: {x: -shape.width / 2, y: -shape.height / 2, width: shape.width, height: shape.height}}
-          : {kind: "circle", center: {x: 0, y: 0}, radius: shape.radius}});
+          : {kind: "circle", center: {x: 0, y: 0}, radius: "radius" in shape?shape.radius:0}});
     }
   }
   if (!layers.logic) return result;
@@ -136,6 +134,14 @@ export function overlayHit(overlay: ViewportOverlay, world: XY, zoom: number) {
   const { shape, matrix } = overlay;
   const point = matrix ? matrix.inverse().transformPoint(world) : world;
   const padding = 6 / zoom;
+  if(shape.kind==="polygon"){
+    let inside=false;
+    for(let i=0,j=shape.points.length-1;i<shape.points.length;j=i++){
+      const a=shape.points[i],b=shape.points[j];
+      if((a.y>point.y)!==(b.y>point.y) && point.x < (b.x-a.x)*(point.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+    }
+    return inside;
+  }
   if (shape.kind === "circle") {
     const distance = Math.hypot(point.x - shape.center.x, point.y - shape.center.y);
     return shape.marker ? distance <= padding * 1.5 || Math.abs(distance - shape.radius) <= padding : distance <= shape.radius;
@@ -147,6 +153,7 @@ export function overlayHit(overlay: ViewportOverlay, world: XY, zoom: number) {
 
 export function overlayCorners(overlay: ViewportOverlay): XY[] {
   const { shape, matrix } = overlay;
+  if(shape.kind==="polygon")return matrix?shape.points.map(p=>matrix.transformPoint(p)):shape.points;
   const box = shape.kind === "rect" ? shape.frame : {
     x: shape.center.x - shape.radius, y: shape.center.y - shape.radius, width: 2 * shape.radius, height: 2 * shape.radius,
   };

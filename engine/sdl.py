@@ -228,6 +228,7 @@ class SDL(Protocol):
     SDL_UploadToGPUBuffer: Callable[[h.CopyPass, gpu.TransferBufferLocation, gpu.BufferRegion, bool], None]
     SDL_GenerateMipmapsForGPUTexture: Callable[[h.CommandBuffer, h.Texture], None]
     SDL_UploadToGPUTexture: Callable[[h.CopyPass, gpu.TextureTransferInfo, gpu.TextureRegion, bool], None]
+    SDL_CopyGPUTextureToTexture: Callable[[h.CopyPass, gpu.TextureLocation, gpu.TextureLocation, int, int, int, bool], None]
     SDL_BindGPUFragmentSamplers: Callable[[h.RenderPass, int, gpu.TextureSamplerBinding, int], None]
     SDL_BindGPUGraphicsPipeline: Callable[[h.RenderPass, h.Pipeline], None]
     SDL_SetGPUViewport: Callable[[h.RenderPass, GPUViewport], None]
@@ -365,6 +366,8 @@ def load() -> SDL:
     bind("SDL_SetGPUScissor", None, h.RenderPass, c.POINTER(GPURect))
     bind("SDL_GenerateMipmapsForGPUTexture", None, h.CommandBuffer, h.Texture)
     bind("SDL_UploadToGPUTexture", None, h.CopyPass, c.POINTER(gpu.TextureTransferInfo), c.POINTER(gpu.TextureRegion), c.c_bool)
+    bind("SDL_CopyGPUTextureToTexture", None, h.CopyPass, c.POINTER(gpu.TextureLocation), c.POINTER(gpu.TextureLocation),
+         c.c_uint32, c.c_uint32, c.c_uint32, c.c_bool)
     bind("SDL_BindGPUFragmentSamplers", None, h.RenderPass, c.c_uint32, c.POINTER(gpu.TextureSamplerBinding), c.c_uint32)
     bind("SDL_BindGPUVertexBuffers", None, h.RenderPass, c.c_uint32, c.POINTER(gpu.BufferBinding), c.c_uint32)
     bind("SDL_BindGPUIndexBuffer", None, h.RenderPass, c.POINTER(gpu.BufferBinding), c.c_int)

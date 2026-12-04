@@ -1,11 +1,12 @@
 import { PurposeTabs } from "./WorkflowShell";
 import { TaskDisclosure } from "./TaskDisclosure";
 import { RigPreview } from "./RigPreview";
-import { smooth } from "./data";
+import { invoke,smooth } from "./data";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Level, type Project, type Rig, type RigKey, type Pose, uid } from "./data";
 import { poseAt } from "./rig";
+import {PolygonEditor} from "./PolygonEditor";
 import { Num } from "./Num";
 import { SamplingField } from "./ArtProfile";
 import {AnimationDeleteControl,animationAssetUses,clipUses,type AnimationUse} from "./AnimationDeletion";
@@ -29,6 +30,9 @@ type Props = {
 };
 export function RigPanel({ project, doc, index, select, change, art, preview, assetOnly=false,previewHost,stagePreview,initialClip,onClip,openAnimationUse }: Props) {
   const [purpose,setPurpose]=useState<"Skeleton"|"Parts"|"Motion">("Motion");
+  const [materials,setMaterials]=useState<string[]>([]);
+  useEffect(()=>{let active=true;if(purpose==="Parts")invoke<{files:string[]}>("materialLibrary",{projectPath:project.path})
+    .then(r=>{if(active)setMaterials(r.files);}).catch(()=>{});return()=>{active=false;};},[purpose,project.path]);
   const files = project.rigs ?? {},
     entities = doc.world2d.entities;
   const instances = entities.map((n, i) => ({ n, i })).filter(({ n }) => n.kind === "rig");
@@ -287,7 +291,7 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
                 disabled={
                   rig.bones.length <= 1 ||
                   rig.bones.some((b) => b.parent === bone.id) ||
-                  rig.parts.some((p) => p.bone === bone.id)
+                  rig.parts.some((p) => p.bone === bone.id || p.polygon?.vertices.some(v=>(v.weights?.[bone.id]??0)>0))
                 }
                 onClick={() =>
                   edit((r) => {
@@ -408,6 +412,7 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
                         const p = r.parts.find((p) => p.id === part.id)!;
                         p.texture = e.target.value;
                         delete p.region;
+                        if(!p.texture.toLowerCase().endsWith(".png"))delete p.polygon;
                       })
                     }
                   >
@@ -416,6 +421,9 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
                     ))}
                   </select>
                 </label>
+                {part.texture.toLowerCase().endsWith(".png")&&<PolygonEditor key={part.id+part.texture} url={project.assetURLs[part.texture]}
+                  region={part.region} mesh={part.polygon} bones={rig.bones.map(b=>b.id)} attached={part.bone}
+                  change={value=>edit(r=>{const p=r.parts.find(p=>p.id===part.id)!;if(value)p.polygon=value;else delete p.polygon;})}/>}
                 <div className="two-col">
                   {(["pivot", "size"] as const).flatMap((field) =>
                     (["x", "y"] as const).map((k) => (
@@ -436,6 +444,12 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
                   change={(v) => edit((r) => (r.parts.find((p) => p.id === part.id)!.layer = Math.round(v)))}
                 />
                 <button onClick={() => art(part.texture)}>Revise part artwork</button>
+                <label>Part material<select value={part.material??""} onChange={e=>edit(r=>{const row=r.parts.find(p=>p.id===part.id)!;
+                  if(e.target.value)row.material=e.target.value;else delete row.material;})}><option value="">Default shader</option>
+                  {materials.map(file=><option key={file}>{file}</option>)}</select></label>
+                <label>Part normal map<select value={part.normal_map??""} onChange={e=>edit(r=>{const row=r.parts.find(p=>p.id===part.id)!;
+                  if(e.target.value)row.normal_map=e.target.value;else delete row.normal_map;})}><option value="">Flat surface</option>
+                  {project.assets.filter(f=>/\.(png|svg)$/i.test(f)).map(file=><option key={file}>{file}</option>)}</select></label>
                 <button
                   disabled={rig.parts.length <= 1}
                   onClick={() => edit((r) => (r.parts = r.parts.filter((p) => p.id !== part.id)))}

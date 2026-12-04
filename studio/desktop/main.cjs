@@ -96,7 +96,6 @@ const authoring = new Authoring({
   validate: (root) => validate({ root }),
   ruleService,
 });
-let handleWindow;
 let win,
   project,
   playing,
@@ -194,6 +193,7 @@ function stop() {
   if (playing && !playing.killed) playing.kill();
 }
 async function open(folder) {
+  require('./scene-catalog.cjs').refresh(folder);
   const next = await projectAt(folder);
   const contents = next.snapshot();
   stop();
@@ -248,7 +248,7 @@ function run(args, cwd, payload) {
 async function validate(p) {
   return JSON.parse(await run([service, 'validate', p.root], p.root));
 }
-async function play(p, id, { debug = false, breakpoints = [], storyPreset, battle, fighterMatch, fighterMode, fighterTraining } = {}) {
+async function play(p, id, { debug = false, breakpoints = [], storyPreset, battle, fighterMatch, fighterMode, fighterTraining,contactActor } = {}) {
   if (p instanceof AdventureProject) id = undefined;
   if (battle !== undefined && (typeof battle !== 'string' || id || storyPreset || p.definition?.matches ||
       !Object.hasOwn(storyFiles(p).story?.combat?.encounters ?? {}, battle))) {
@@ -292,13 +292,17 @@ async function play(p, id, { debug = false, breakpoints = [], storyPreset, battl
       '--train-fighter', fighterTraining.fighter, '--train-move', fighterTraining.move] : []),
   ];
   const saveDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-rule-play-'));
+  const catalog=require('./scene-catalog.cjs').snapshot(p.root);
+  const mixed=catalog.enabled && !battle && !fighterMatch && !fighterTraining && !storyPreset;
+  if(mixed) args.splice(0,args.length,'-B','-m','engine.scene_catalog','--scene',id?catalog.active:catalog.catalog.start);
   ruleDebugger.reset();
   const proc = spawn(python, args, {
-    cwd: p.root,
+    cwd: mixed?catalog.root:p.root,
     env: {
       ...environment(),
       STUDIO_RULE_SAVE_DIR: saveDir,
       STUDIO_FOCUS_PLAYTEST: '1',
+      STUDIO_PHYSICS_DEBUG_ACTOR: typeof contactActor==='string'?contactActor:'',
       STUDIO_CONTROLLER_SETTINGS: JSON.stringify(controllerSettings.settings()),
       STUDIO_RULE_DEBUG: debug ? '1' : '0',
       STUDIO_RULE_BREAKPOINTS: JSON.stringify(breakpoints),
@@ -343,8 +347,6 @@ async function invoke(command, payload) {
     nativeTheme.themeSource = payload.mode;
     return appearance();
   }
-  if (['windowMenu','windowState','windowResizeStart','windowResizeMove','windowResizeEnd'].includes(command))
-    return handleWindow(command,payload);
   if (command === 'home') {
     const catalog = await starters();
     return { ...projectPreviews(recent(), showcases()), project: project?.root, starters: catalog };
@@ -388,8 +390,10 @@ async function invoke(command, payload) {
   }
   if (command === 'openProject') {
     const requested = payload.path;
+    const known=project&&require('./scene-catalog.cjs').snapshot(project.root);
+    const catalogMember=known?.enabled && known.catalog.scenes.some(row=>path.resolve(known.root,row.project)===requested);
     const folder =
-      requested && [...recent(), ...showcases()].some((r) => r.path === requested)
+      requested && (catalogMember || [...recent(), ...showcases()].some((r) => r.path === requested))
         ? requested
         : await chooseFolder('Open 2D project');
     return folder ? open(folder) : null;
@@ -397,6 +401,41 @@ async function invoke(command, payload) {
   const p = project;
   if (!p) throw new Error('Open a project first.');
   switch (command) {
+    case 'sceneCatalog': {
+      if(payload.projectPath!==p.root) throw Error('Reopen the catalog for the current project.');
+      const template=payload.method==='add'?starterPath(await definition(payload.starter)):undefined;
+      return require('./scene-catalog.cjs').change(p.root,payload,template);
+    }
+    case 'saveSceneAsset':
+      if(p instanceof AdventureProject) throw Error('Choose a room project.');
+      {const result=await p.saveSceneAsset(payload,ruleService);require('./scene-catalog.cjs').refresh(p.root);return result;}
+    case 'draftShader':
+      if(payload.projectPath!==p.root || typeof payload.prompt!=='string'||!payload.prompt.trim()) throw Error('Describe the effect in the active shader editor.');
+      return generate('proposal',async()=>{
+        const {data}=await codex.propose({prompt:
+          'Revise this native HLSL 2D fragment body. Return a float4. Available inputs: color, local uv, time, params.xyzw, texel_size, source_bounds, sample_at(uv), sample_a(uv), sample_b(uv). Preserve transparent edges and referenced project includes. Use only the supplied uniforms. Put new declarations inside the function. '+
+          JSON.stringify({request:payload.prompt,source:payload.source,uniforms:payload.uniforms}),
+          schema:{type:'object',properties:{source:{type:'string'},summary:{type:'string'}},required:['source','summary'],additionalProperties:false}});
+        if(project!==p)throw Error('The project changed during shader drafting.');
+        let diagnostics='';
+        try {await ruleService('material-compile',p.root,{source:data.source,sourceFile:payload.sourceFile,uniforms:payload.uniforms??[]});}
+        catch(error){diagnostics=error.message;}
+        return {source:data.source,summary:data.summary,diagnostics};
+      });
+    case 'emitterLibrary':
+    case 'saveEmitter':
+      if(payload.projectPath!==p.root)throw Error('Reopen Rendering in the current project.');
+      return command==='emitterLibrary'?require('./emitter-library.cjs').library(p.root):
+        require('./emitter-library.cjs').save(p.root,payload,ruleService);
+    case 'materialLibrary':
+    case 'materialSourceRead':
+    case 'materialIncludeSave':
+    case 'materialSave':
+    case 'materialUndo':
+    case 'materialUnique':
+    case 'materialPreview':
+    case 'materialCamera':
+      return require('./materials.cjs').materialCommand(command, p, payload, ruleService, () => project === p);
     case 'mechanicBindingCatalog':
       return JSON.parse(await run([service, 'mechanic-binding-catalog', p.root, p.config().starter], p.root));
     case 'mechanicPreview':
@@ -512,7 +551,7 @@ async function invoke(command, payload) {
       const {diffProject}=require('./edits.cjs');
       const {controllerEdits}=require('./controllers.cjs');
       const changes=diffProject(p,payload.config,payload.documents,[],payload.ruleDraft);
-      changes.push(...p.rigEdits(payload.rigChanges),...controllerEdits(p.root,payload.controllerChanges),
+      changes.push(...p.rigEdits(payload.rigChanges),...p.tileSetEdits(payload.tileSetChanges),...controllerEdits(p.root,payload.controllerChanges),
         ...storyEdits(p,payload.storyChanges));
       await validateEdits(p,payload,ruleService);
       // checkedChanges validates a disposable copy, including the manifest that validation regenerates.
@@ -597,7 +636,7 @@ async function invoke(command, payload) {
       return d.filePath;
     }
     case 'readLevel':
-      return read(p.level(payload.level));
+      return p.readLevel(payload.level);
     case 'inspectRoomDeletion':
       if (!(p instanceof Project)) throw Error('Open a room-based project.');
       return inspectRoomDeletion(p, payload.room).review ?? null;
@@ -623,6 +662,7 @@ async function invoke(command, payload) {
       return validate(p);
     case 'exportProject': {
       if (exporting) throw new Error('A game export is already running.');
+      require('./scene-catalog.cjs').refresh(p.root);
       exporting = true;
       try {
         const d = await dialog.showSaveDialog(win, {
@@ -631,7 +671,8 @@ async function invoke(command, payload) {
           buttonLabel: 'Export game',
         });
         if (d.canceled) return null;
-        const relative = path.relative(p.root, d.filePath);
+        const exportRoot=require('./scene-catalog.cjs').catalogRoot(p.root);
+        const relative = path.relative(exportRoot, d.filePath);
         if (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative))
           throw new Error('Export to a folder outside the source project.');
         return JSON.parse(
@@ -639,11 +680,11 @@ async function invoke(command, payload) {
             [
               service,
               'export',
-              p.root,
+              exportRoot,
               d.filePath,
               ...(packed ? [path.join(resources, 'python-runtime.zip')] : []),
             ],
-            p.root,
+            exportRoot,
           ),
         );
       } finally {
@@ -661,10 +702,24 @@ async function invoke(command, payload) {
       } finally { exporting=false; }
     }
     case 'importFrameSequence': {
-      const chosen = await dialog.showOpenDialog(win,{title:'Choose PNG frames in numbered filename order',filters:[{name:'PNG frames',extensions:['png']}],properties:['openFile','multiSelections']});
+      const chosen = await dialog.showOpenDialog(win,{
+        title:payload.sheetCell?'Choose a PNG sprite sheet':payload.single?'Replace frame drawing':'Choose PNG frames in numbered filename order',
+        filters:[{name:'PNG artwork',extensions:['png']}],properties:payload.sheetCell||payload.single?['openFile']:['openFile','multiSelections'],
+      });
       if (chosen.canceled) return null;
+      if (payload.loose && !payload.sheetCell) {
+        if(p!==project) throw Error("Reopen the frame importer in the current project.");
+        const frames=require("./sequence.cjs").importDrawings(p,chosen.filePaths,nativeImage);
+        return {...frames,project:p.snapshot(payload.level)};
+      }
+      let basePng;
+      if (isVector(payload.base)) {
+        const bytes = fs.readFileSync(artwork(p.root,payload.base));
+        const [{preview}] = inspectVectors([{name:payload.base,bytes}]);
+        basePng = await require('./art-references.cjs').decodePreview(Buffer.from(preview),'image/svg+xml');
+      }
       if (p !== project) throw Error('Reopen the frame importer in the current project.');
-      const result = require('./sequence.cjs').assembleSequence(p,payload.base,chosen.filePaths,nativeImage);
+      const result = require('./sequence.cjs').assembleSequence(p,payload.base,chosen.filePaths,nativeImage,payload.selection,payload.sheetCell,basePng);
       return {...result,project:p.snapshot(payload.level)};
     }
     case 'importAsset': {
@@ -802,10 +857,6 @@ app.whenReady().then(() => {
     return invoke(cmd, payload);
   });
   win = new BrowserWindow({
-    frame: false,
-    thickFrame: false,
-    hasShadow: false,
-    roundedCorners: false,
     width: 1440,
     height: 930,
     minWidth: 980,
@@ -819,7 +870,6 @@ app.whenReady().then(() => {
       nodeIntegration: false,
     },
   });
-  handleWindow = require('./window.cjs').windowCommands(win);
   nativeTheme.on('updated', () => {
     if (!win.isDestroyed()) {
       win.setBackgroundColor(windowBackground());

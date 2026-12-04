@@ -7,7 +7,7 @@ from typing import Any
 
 from .assets import TextureData
 from .character2d import CharacterController2D, PlatformerController2D
-from .collision2d import Box2D, Collider2D
+from .collision2d import Box2D, Collider2D, shape_half_extents
 from .geometry import Color, WHITE
 from .input import Controls
 from .scene import Scene
@@ -225,7 +225,8 @@ class RoomPuzzles:
 
     def _device_blocked(self, spec: PuzzleSpec) -> bool:
         shape = self.body.collider.shape
-        padding = max(shape.width, shape.height)*.5 if isinstance(shape, Box2D) else shape.radius
+        half = shape_half_extents(shape)
+        padding = max(half.x,half.y)
         return self._contains(spec, self.body.position, padding)
 
     def _pose(self, piece: _Piece, elapsed: float) -> None:
@@ -358,7 +359,7 @@ class RoomPuzzles:
         """Activate spring pieces once per entry after resolving character contact."""
         shape = self.body.collider.shape
         platform = isinstance(self.body, PlatformerController2D)
-        feet = self.body.position + (Vec2(0, shape.height*.5 if isinstance(shape, Box2D) else shape.radius)
+        feet = self.body.position + (Vec2(0, shape_half_extents(shape).y)
                                      if platform else Vec2())
         springs = {key for key, piece in self.pieces.items() if piece.spec.kind == "puzzle-spring"
                    and self.enabled(key) and self._contains(piece.spec, feet, 2.)}

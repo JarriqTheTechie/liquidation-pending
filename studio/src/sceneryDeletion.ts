@@ -1,5 +1,6 @@
 import type { Level, Node2D } from "./data";
 import type { Story } from "./storyData";
+import {sceneSlot} from "./roomPhysics";
 
 export type SceneryUse = {
   label: string;
@@ -43,8 +44,11 @@ export function sceneryUses(room: Level, node: Node2D, story?: Story, player?: s
 
 export function removeSceneArtwork(room: Level, index: number) {
   const entities = room.world2d.entities;
-  const removed = entities[index];
-  const slot = removed.scene_index ?? index;
+  const slot = sceneSlot(room,index);
+  if (room.world2d.colliders) {
+    room.world2d.colliders=room.world2d.colliders.filter(collider=>collider.entity!==slot);
+    for(const collider of room.world2d.colliders) if(collider.entity>slot) collider.entity--;
+  }
   entities.splice(index, 1);
   for (const node of entities) {
     if (node.scene_index !== undefined && node.scene_index > slot) node.scene_index--;

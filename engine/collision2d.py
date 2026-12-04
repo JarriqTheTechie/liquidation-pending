@@ -7,6 +7,8 @@ from math import copysign, hypot, inf, isclose, isfinite, isnan, sqrt
 from typing import TYPE_CHECKING, NamedTuple
 
 from .world2d import Transform2D, Vec2
+from .dynamics2d import DynamicBody2D
+from .polygon2d import Capsule2D, ConvexPolygon2D, Polygon2D, RoundedOutline, cast_outlines
 
 if TYPE_CHECKING:
     from .scene import Entity
@@ -33,7 +35,17 @@ class Circle2D:
             raise ValueError("Circle2D radius must be positive and finite")
 
 
-type Shape2D = Box2D | Circle2D
+type Shape2D = Box2D | Circle2D | Capsule2D | ConvexPolygon2D | Polygon2D
+
+
+def shape_half_extents(shape: Shape2D) -> Vec2:
+    if isinstance(shape,Box2D):
+        return Vec2(shape.width/2,shape.height/2)
+    if isinstance(shape,Circle2D):
+        return Vec2(shape.radius,shape.radius)
+    if isinstance(shape,Capsule2D):
+        return Vec2(shape.radius,shape.height/2)
+    return Vec2(max(abs(p.x) for p in shape.points),max(abs(p.y) for p in shape.points))
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -45,12 +57,21 @@ class Collider2D:
     layer: int = 1
     mask: int = -1
     one_way: bool = False
+    character_root: Transform2D | None = None
 
     def __post_init__(self) -> None:
         if type(self.layer) is not int or self.layer < 0 or type(self.mask) is not int:
             raise ValueError("Expected a nonnegative layer bitset and an integer collision mask")
         if self.one_way and (self.sensor or not isinstance(self.shape, Box2D)):
             raise ValueError("A one-way platform requires a solid box")
+        if self.character_root is not None:
+            if self.sensor or self.one_way:
+                raise ValueError("A character body must be solid in every direction")
+            pose = self.transform
+            while pose is not self.character_root:
+                if pose.parent is None:
+                    raise ValueError("A character shape must use its actor transform or a child transform")
+                pose = pose.parent
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +108,7 @@ class _Box(NamedTuple):
         return abs(_dot(self.x, axis)) * self.half_x + abs(_dot(self.y, axis)) * self.half_y
 
 
-type _Shape = _Box | _Disk
+type _Shape = _Box | _Disk | RoundedOutline
 type _Contact = tuple[float, Vec2]
 _EPS = 1e-9
 
@@ -108,9 +129,17 @@ def _world_shape(collider: Collider2D) -> _Shape:
     if sx == 0 or sy == 0:
         raise ValueError("A 2D collider requires a nonsingular transform")
     ux, uy = x * (1 / sx), y * (1 / sy)
+    shape = collider.shape
+    if isinstance(shape,(ConvexPolygon2D,Polygon2D)):
+        pieces=shape.pieces if isinstance(shape,Polygon2D) else (shape.points,)
+        return RoundedOutline(center,tuple(tuple(x*p.x+y*p.y for p in piece) for piece in pieces))
     if abs(_dot(ux, uy)) > 1e-8:
         raise ValueError("Sheared 2D colliders are unsupported")
-    shape = collider.shape
+    if isinstance(shape,Capsule2D):
+        if not isclose(sx,sy,rel_tol=1e-8):
+            raise ValueError("A capsule collider requires uniform world scale")
+        tip=y*(shape.height/2-shape.radius)
+        return RoundedOutline(center,((tip*-1,tip),),shape.radius*sx)
     if isinstance(shape, Circle2D):
         if not isclose(sx, sy, rel_tol=1e-8):
             raise ValueError("A circle collider requires uniform world scale")
@@ -122,6 +151,17 @@ def _initial(normal: Vec2, direction: Vec2, blocking: bool) -> _Contact | None:
     if blocking and _dot(direction, normal) >= -_EPS:
         return None
     return 0.0, normal
+
+
+def collider_bounds(collider:Collider2D)->tuple[Vec2,Vec2]:
+    shape=_world_shape(collider)
+    if isinstance(shape,RoundedOutline):
+        points=[shape.center+p for piece in shape.pieces for p in piece]
+        return (Vec2(min(p.x for p in points)-shape.radius,min(p.y for p in points)-shape.radius),
+                Vec2(max(p.x for p in points)+shape.radius,max(p.y for p in points)+shape.radius))
+    half=(Vec2(shape.radius,shape.radius) if isinstance(shape,_Disk)
+          else Vec2(shape.radius_on(Vec2(1,0)),shape.radius_on(Vec2(0,1))))
+    return shape.center-half,shape.center+half
 
 
 def _disks(moving: _Disk, target: _Disk, d: Vec2, limit: float, blocking: bool) -> _Contact | None:
@@ -224,6 +264,13 @@ def _boxes(moving: _Box, target: _Box, d: Vec2, limit: float, blocking: bool) ->
 
 
 def _cast(moving: _Shape, target: _Shape, d: Vec2, limit: float, blocking: bool = False) -> _Contact | None:
+    if isinstance(moving,RoundedOutline) or isinstance(target,RoundedOutline):
+        def outline(s: _Shape) -> RoundedOutline:
+            if isinstance(s,RoundedOutline):return s
+            if isinstance(s,_Disk):return RoundedOutline(s.center,((Vec2(),),),s.radius)
+            x,y=s.x*s.half_x,s.y*s.half_y
+            return RoundedOutline(s.center,((x+y,x-y,(x+y)*-1,y-x),))
+        return cast_outlines(outline(moving),outline(target),d,limit,blocking)
     if isinstance(moving, _Disk):
         if isinstance(target, _Disk):
             return _disks(moving, target, d, limit, blocking)
@@ -240,13 +287,18 @@ def _top_contact(mover: _Shape, box: _Box, direction: Vec2, limit: float) -> _Co
     if downward <= _EPS:
         return None
     offset = mover.center - box.center
-    extent = mover.radius if isinstance(mover, _Disk) else mover.radius_on(box.y)
+    extent = (max(_dot(point,box.y) for piece in mover.pieces for point in piece)+mover.radius
+              if isinstance(mover,RoundedOutline) else mover.radius if isinstance(mover, _Disk) else mover.radius_on(box.y))
     gap = -box.half_y - _dot(offset, box.y) - extent
     distance = max(0., gap / downward)
     if gap < -_EPS or distance > limit:
         return None
     across = _dot(offset, box.x) + distance * _dot(direction, box.x)
     span = 0.
+    if isinstance(mover,RoundedOutline):
+        support=[_dot(point,box.x) for piece in mover.pieces for point in piece if abs(_dot(point,box.y)+mover.radius-extent)<=_EPS]
+        across+=(max(support)+min(support))*.5
+        span=(max(support)-min(support))*.5
     if isinstance(mover, _Box):
         # The supporting feature is an edge for aligned boxes and a corner for rotated boxes.
         for axis, half in ((mover.x, mover.half_x), (mover.y, mover.half_y)):
@@ -267,7 +319,10 @@ class CollisionWorld2D:
         self._colliders: dict[Collider2D, None] = {}
         self._scopes: dict[Entity, str] = {}
         self._disabled: set[Collider2D] = set()
+        self.dropping: set[Collider2D] = set()
         self._platforms: dict[Collider2D, Vec2] = {}
+        self.bodies:dict[Collider2D,DynamicBody2D]={}
+        self.debug_contacts:dict[Collider2D,list[tuple[Collider2D,Vec2]]] | None=None
         self._touching: dict[tuple[Collider2D, Collider2D], None] = {}
         self.events: tuple[SensorEvent2D, ...] = ()
 
@@ -314,8 +369,10 @@ class CollisionWorld2D:
         self._platforms.setdefault(collider, collider.transform.transform_point(Vec2()))
 
     def add(self, entity: Entity, transform: Transform2D, shape: Shape2D, *, sensor: bool = False,
-            layer: int = 1, mask: int = -1, one_way: bool = False) -> Collider2D:
-        collider = Collider2D(entity, transform, shape, sensor, layer, mask, one_way)
+            layer: int = 1, mask: int = -1, one_way: bool = False, character_root: Transform2D | None = None) -> Collider2D:
+        if character_root is not None and any(c.entity is entity and (c.character_root is not None or c in self.bodies) for c in self._colliders):
+            raise ValueError("An actor can have only one character body")
+        collider = Collider2D(entity, transform, shape, sensor, layer, mask, one_way, character_root)
         _world_shape(collider)
         self._colliders[collider] = None
         return collider
@@ -333,6 +390,7 @@ class CollisionWorld2D:
             del self._colliders[c]
             self._disabled.discard(c)
             self._platforms.pop(c, None)
+            self.bodies.pop(c,None)
         self._touching = {pair: None for pair in self._touching if not removed.intersection(pair)}
         self.events = tuple(e for e in self.events if e.sensor not in removed and e.other not in removed)
 
@@ -404,6 +462,8 @@ class CollisionWorld2D:
         for target in self._colliders:
             if target is exclude or target in self._disabled or not self._interacts(collider, target) or (target.sensor and not include_sensors):
                 continue
+            if target.one_way and collider in self.dropping:
+                continue
             shape = _world_shape(target)
             span, axis = distance, direction
             travel = moving.get(target) if moving else None
@@ -437,7 +497,7 @@ class CollisionWorld2D:
             raise ValueError("Moving collider does not belong to this world")
         if type(max_slides) is not int or max_slides < 1:
             raise ValueError("max_slides must be a positive integer")
-        pose = collider.transform
+        pose = collider.character_root or collider.transform
         start = pose.transform_point(Vec2(0, 0))
         remaining, total = displacement, Vec2(0, 0)
         time_left = 1.
@@ -453,11 +513,75 @@ class CollisionWorld2D:
                 break
             if contacts is not None:
                 contacts.append(hit)
+            if self.debug_contacts is not None:
+                self.debug_contacts.setdefault(collider,[]).append((hit.collider,hit.normal))
+                self.debug_contacts.setdefault(hit.collider,[]).append((collider,hit.normal*-1))
             time_left *= 1. - fraction
             remaining = remaining - advance
             relative = remaining - surface * (1. - fraction)
             remaining = remaining - hit.normal * min(0.0, _dot(relative, hit.normal))
         return total
+
+    def add_dynamic(self,collider:Collider2D,body:DynamicBody2D)->None:
+        if collider not in self._colliders or collider.sensor or collider.one_way or collider.character_root is not None:
+            raise ValueError("A dynamic body requires its own registered solid collider")
+        if any(other.entity is collider.entity and (other in self.bodies or other.character_root is not None) for other in self._colliders):
+            raise ValueError("An entity can have only one dynamic body")
+        pose=collider.transform
+        while pose is not body.transform:
+            if pose.parent is None:
+                raise ValueError("A dynamic body must use its owner's transform or a child shape")
+            pose=pose.parent
+        self.bodies[collider]=body
+
+    def step_dynamics(self,seconds:float)->None:
+        if not self.bodies:return
+        if not isfinite(seconds) or seconds<0:raise ValueError("Physics timestep must be finite and nonnegative")
+        active={c:b for c,b in self.bodies.items() if c not in self._disabled}
+        for body in active.values():
+            body.velocity=body.velocity+(body.gravity+body.force*(1/body.mass))*seconds
+            body.force=Vec2()
+        remaining=seconds
+        # Sweep relative motion so fast or equally moving bodies share a consistent time of impact.
+        for _ in range(max(8,4*len(active))):
+            if remaining<=_EPS:return
+            contact=None
+            fraction=1.
+            seen=set()
+            for collider,body in active.items():
+                seen.add(collider)
+                shape=_world_shape(collider)
+                for target in self._colliders:
+                    if target in seen or target in self._disabled or target.sensor or not self._interacts(collider,target):continue
+                    other=active.get(target)
+                    relative=body.velocity-(other.velocity if other else Vec2())
+                    distance=_length(relative)*remaining
+                    if distance<=_EPS:continue
+                    axis=relative*(remaining/distance)
+                    obstacle=_world_shape(target)
+                    hit=(_top_contact(shape,obstacle,axis,distance*fraction) if target.one_way and isinstance(obstacle,_Box)
+                         else _cast(shape,obstacle,axis,distance*fraction,True))
+                    if hit is not None and _dot(relative,hit[1])<-_EPS:
+                        fraction=hit[0]/distance
+                        contact=body,other,relative,hit[1],collider,target
+            for body in active.values():
+                if body.velocity!=Vec2():body.translate(body.velocity*(remaining*fraction))
+            if contact is None:return
+            body,other,relative,normal,collider,target=contact
+            if self.debug_contacts is not None:
+                self.debug_contacts.setdefault(collider,[]).append((target,normal))
+                self.debug_contacts.setdefault(target,[]).append((collider,normal*-1))
+            inverse_mass=1/body.mass+(1/other.mass if other else 0)
+            speed=_dot(relative,normal)
+            bounce=min(body.restitution,other.restitution) if other else body.restitution
+            normal_impulse=-(1+bounce)*speed/inverse_mass
+            tangent=Vec2(-normal.y,normal.x)
+            friction=min(body.friction,other.friction) if other else body.friction
+            amount=max(-friction*normal_impulse,min(friction*normal_impulse,-_dot(relative,tangent)/inverse_mass))
+            impulse=normal*normal_impulse+tangent*amount
+            body.apply_impulse(impulse)
+            if other:other.apply_impulse(impulse*-1)
+            remaining*=1-fraction
 
     def step_sensors(self) -> tuple[SensorEvent2D, ...]:
         """Publish enter/exit events for this tick, in registration order."""

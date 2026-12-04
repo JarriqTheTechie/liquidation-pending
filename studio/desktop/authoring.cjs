@@ -222,6 +222,7 @@ class Authoring {
       throw Error('The project was edited while checking the rules. Reload before saving.');
     const changes = diffProject(project, config, documents, [], adopt ? request : undefined);
     changes.push(...project.rigEdits(request.rigChanges),...controllerEdits(project.root,request.controllerChanges));
+    if(request.tileSetChanges?.length)changes.push(...project.tileSetEdits(request.tileSetChanges));
     for (const edit of adapterEdits(project,Object.values(documents)))
       if (!changes.some(row=>row.name===edit.name)) changes.push(edit);
     const inverse = commit(project.root, changes);

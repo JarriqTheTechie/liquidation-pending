@@ -1,0 +1,14 @@
+.viewport-select-tools { display:inline-flex; align-items:center; gap:2px; position:relative; }
+.viewport-select-tools button,.viewport-select-tools summary { padding:2px 5px; min-height:24px; }
+.viewport-select-tools summary { cursor:pointer; font-size:11px; }
+.viewport-snap-settings,.viewport-pick-list { display:grid; gap:5px; position:absolute; z-index:12; padding:7px; background:var(--panel); border:1px solid var(--outline); border-radius:4px; }
+.viewport-snap-settings { width:158px; position:fixed; inset:auto; margin:0; color:var(--ink); }
+.viewport-snap-settings:not(:popover-open) {display:none;}
+.viewport-snap-settings label { display:flex; gap:5px; align-items:center; }
+.viewport-snap-settings input[type=number] { width:62px; margin-left:auto; }
+.viewport-selection-overlay { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.viewport-selection-box,.viewport-marquee { position:absolute; border:1px solid #ffda85; }
+.viewport-marquee { background:#8ac3f530; border:1px dashed #a8d9ff; }
+.viewport-count { position:absolute; top:7px; left:7px; background:var(--panel); color:var(--ink); border-radius:3px; padding:3px 7px; }
+.viewport-pick-list { width:165px; max-height:190px; overflow:auto; pointer-events:auto; }
+.viewport-pick-list button { justify-content:flex-start; text-align:left; overflow-wrap:anywhere; }

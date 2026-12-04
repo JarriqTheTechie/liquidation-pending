@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .assets import AssetDirectory
+from .polygon_art import PolygonArt
 from .world2d import Sprite, SpriteSampling, Transform2D, Vec2, sprite_sampling
 
 if TYPE_CHECKING:
@@ -77,6 +78,7 @@ class CutoutRig:
         self.parts: dict[str, Sprite] = {}
         self.clips: dict[str, _Clip] = {}
         self._layers: dict[str, int] = {}
+        self._skin: dict[str,list[list[tuple[Transform2D,Vec2,float]]]] = {}
 
         def pose(row: Mapping[str, object], rest: _Pose) -> _Pose:
             scale = _vec2(row["scale"]) if "scale" in row else rest.scale
@@ -113,9 +115,28 @@ class CutoutRig:
                 assets._path(source_name)
                 self._layers[name] = _integer(part.get("layer", 0), "part layer")
                 self.parts[name] = Sprite(source_name, transform=self.bones[_string(part["bone"])],
+                    material=_string(part["material"]) if part.get("material") else None,
+                    normal_map=_string(part["normal_map"]) if part.get("normal_map") else None,
+                    polygon=PolygonArt.read(part["polygon"]) if "polygon" in part else None,
                     size=_vec2(part["size"]) if "size" in part else None,
                     pivot=_vec2(part["pivot"]) if "pivot" in part else Vec2(.5, .5),
                     region=_region(part["region"]) if "region" in part else None)
+                sprite=self.parts[name]
+                if sprite.polygon and any(v.weights for v in sprite.polygon.vertices):
+                    size=sprite.size
+                    if size is None:
+                        raise ValueError("Weighted rig parts require a world size")
+                    influences=[]
+                    for vertex in sprite.polygon.vertices:
+                        point=sprite.transform.transform_point(Vec2((vertex.x-sprite.pivot.x)*size.x,(vertex.y-sprite.pivot.y)*size.y))
+                        row=[]
+                        for joint,weight in vertex.weights or ((part["bone"],1.),):
+                            if joint not in self.bones:
+                                raise ValueError(f"Unknown weighted bone {joint!r}")
+                            bone=self.bones[joint]
+                            row.append((bone,bone.inverse_transform_point(point),weight))
+                        influences.append(row)
+                    self._skin[name]=influences
             if not self.parts:
                 raise ValueError("A rig needs at least one painted part")
             for name, value in _record(doc["clips"]).items():
@@ -222,6 +243,16 @@ class CutoutRig:
         self.time = min(max(0., seconds), clip.duration)
         for bone, track in clip.tracks.items():
             track.sample(self.time).apply(self.bones[bone])
+        for name,vertices in self._skin.items():
+            part=self.parts[name]
+            positions=[]
+            for influences in vertices:
+                total=Vec2()
+                for bone,rest,weight in influences:
+                    total+=bone.transform_point(rest)*weight
+                local=part.transform.inverse_transform_point(total)
+                positions.append((local.x/part.size.x+part.pivot.x,local.y/part.size.y+part.pivot.y))
+            part._mesh_pose=tuple(positions)
 
     def pause(self) -> None:
         if self.playing:

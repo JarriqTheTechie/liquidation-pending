@@ -1,0 +1,38 @@
+.room-studio-editor { display:flex; flex:1; min-height:0; }
+.room-studio-editor[hidden] { display:none; }
+.room-editor-task {
+  container-type: inline-size;
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  min-height:0;
+  min-width:0;
+  overflow:auto;
+}
+.room-editor-task .classic-purpose-bar { padding:2px 7px; }
+.room-editor-task .classic-purpose-bar:empty { display:none; }
+.room-editor-task .wf-purpose-tabs button { min-height:26px; padding:2px 7px; }
+.room-editor-task .classic-task-surface { padding:12px 16px; }
+.room-task-fields {
+  flex:1;
+  min-height:0;
+  min-width:0;
+  display:flex;
+  overflow:auto;
+}
+.room-task-fields > .inspector { flex:1; min-width:0; border:0; }
+.room-task-fields .pane-title { min-height:28px; }
+.room-task-fields .inspector-body { overflow:auto; }
+.room-task-fields.animation-clip-editor { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,1.15fr); }
+.room-task-fields .center { grid-area:auto; }
+.room-task-fields .animation-stage-host { min-height:100px; }
+.room-task-fields .animation-stage-toolbar { padding-inline:4px; }
+.room-tree-entity { display:flex; align-items:center; }
+.room-tree-entity .scene-tree-row { flex:1; min-width:0; }
+.room-tree-visibility { flex:none; height:22px; min-height:0; padding:1px 4px; border:0; background:transparent; color:var(--muted); }
+.room-tree-visibility:hover { color:var(--ink); }
+@container (max-width:490px) {
+  .room-task-fields.animation-clip-editor { display:flex; flex-direction:column; }
+  .room-task-fields.animation-clip-editor > .center { min-height:140px; flex:none; }
+  .room-task-fields.animation-clip-editor > .inspector { flex:none; }
+}

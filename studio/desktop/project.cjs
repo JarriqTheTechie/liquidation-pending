@@ -10,6 +10,7 @@ const { normalizeMovement, legacyScripts, saveMovement } = require('./movement.c
 const { readRuleFiles, revision } = require('./rule-files.cjs');
 const { hasStory, storyFiles, storyEdits } = require('./story.cjs');
 const { createBlank } = require('./blank-starter.cjs');
+const {readTileSets,resolveTileSets,tileSetEdits}=require('./tilesets.cjs');
 
 const stockScripts = {
   sideview: {'main.py': [
@@ -35,6 +36,7 @@ const stockScripts = {
     ],
   },
   depot: {'main.py': [
+    '2d5615f242301998e422a929181805a21b7e20de75191568c9a4304aa88bb214',
     '45fceae5af176a7001e42e6139960bb7a35ed2b5a1d5b788e41258cc3f8fb080',
     '314ee67e4ba898e331d3459d85e42e9d2ad6b58fd1966765ab7a8189159b6bd4',
     '8e6f3da75e523e05be00ad3824ea414957d349e677a517b5fd151c011f9ec925',
@@ -154,18 +156,33 @@ class Project {
       return {name,before:contents(inside(this.root,name)),after:after===null ? null : JSON.stringify(after,null,2)+'\n'};
     });
   }
-  ruleState(config = this.config()) {
-    const documents = Object.fromEntries(config.levels.map(l => [l.id, read(this.level(l.id, config))]));
+  ruleState(config = this.config(),sets=readTileSets(this.root)) {
+    const documents = Object.fromEntries(config.levels.map(l => [l.id, this.readLevel(l.id,config,sets)]));
     const {rules, scenarios} = readRuleFiles(this.root, config);
     return {documents, rules, scenarios, ruleRevision: revision(config, documents, rules, scenarios)};
+  }
+  readLevel(id, config=this.config(), sets=readTileSets(this.root)) {
+    return resolveTileSets(read(this.level(id,config)),sets);
+  }
+  tileSetEdits(request) {
+    return tileSetEdits(this.root,request);
+  }
+  async saveSceneAsset({file,definition,previous},inspect) {
+    if(!/^scenes\/[a-z0-9][a-z0-9-]*\.scene\.json$/.test(file))throw Error('Choose a reusable scene in the scenes folder.');
+    const before=contents(inside(this.root,file));
+    if(JSON.stringify(before===null?null:JSON.parse(before))!==JSON.stringify(previous))
+      throw Error('The reusable scene changed on disk. Reopen the project before updating it.');
+    await inspect('scene-asset-inspect',this.root,{file,definition});
+    commit(this.root,[{name:file,before,after:JSON.stringify(definition,null,2)+'\n'}]);
+    return definition;
   }
   snapshot(id) {
     const config = this.config(),
       activeLevel = config.levels.some((l) => l.id === id) ? id : config.startLevel;
     const assets = listImages(this.root).sort();
     inspectVectors(assets.filter(isVector).map(name => ({name,bytes:fs.readFileSync(artwork(this.root,name))})));
-    const ruleState = this.ruleState(config);
-    const rigs = {};
+    const rigs = {},tileSets=readTileSets(this.root);
+    const ruleState = this.ruleState(config,tileSets);
     const visit = (subdir) => {
       const dir = inside(this.root, subdir);
       if (!fs.existsSync(dir)) return;
@@ -176,12 +193,13 @@ class Project {
       }
     };
     visit('rigs');
+    const sceneAssets=readSceneAssets(this.root);
     this.serial++;
     return {
       path: this.root,
       name: config.title,
       definition: this.definition,
-      ...ruleState, rigs, controllers:controllerFiles(this.root),
+      ...ruleState, rigs, sceneAssets, tileSets, controllers:controllerFiles(this.root),
       ...storyFiles(this),
       ...(hasStory(config.starter) ? { storySounds: listSounds(this.root) } : {}),
       artRequests: read(inside(this.root, artRequestsFile), []),
@@ -191,15 +209,15 @@ class Project {
       config,
       levels: config.levels.map((l) => l.id),
       activeLevel,
-      document: read(this.level(activeLevel, config)),
+      document: ruleState.documents[activeLevel],
       assets,
       assetURLs: Object.fromEntries(assets.map((f) => [f, this.url(f)])),
     };
   }
-  save({ level, document, config, rigChanges = [], controllerChanges = [], storyChanges }) {
+  save({ level, document, config, rigChanges = [], controllerChanges = [], storyChanges, tileSetChanges }) {
     const next = config ? normalizeMovement(config, this.template) : this.config();
     this.check(next);
-    const changes = [...this.rigEdits(rigChanges), ...controllerEdits(this.root,controllerChanges),
+    const changes = [...this.rigEdits(rigChanges), ...this.tileSetEdits(tileSetChanges), ...controllerEdits(this.root,controllerChanges),
       ...adapterEdits(this,[document]), ...storyEdits(this, storyChanges)];
     const add = (name, data) => {
       const before = contents(inside(this.root,name));
@@ -209,6 +227,24 @@ class Project {
       if (document.id !== level || ![14,15,16].includes(document.version)) throw new Error('Invalid Studio level document.');
       this.level(level,next);
       add(next.levels.find(l=>l.id===level).path,document);
+    }
+    if (tileSetChanges?.length) {
+      const changed=new Map(tileSetChanges.map(entry=>[entry.name,entry.after]));
+      for (const room of next.levels) {
+        const active=document&&room.id===level;
+        const scene=active?document:read(this.level(room.id,next));
+        let affected=false;
+        for (const node of scene.world2d?.entities??[]) {
+          if (!changed.has(node.tileset_source)) continue;
+          const set=changed.get(node.tileset_source);
+          if (!set) throw Error('The TileSet is still used in '+room.id+'.');
+          node.tileset=set;affected=true;
+        }
+        if (affected) {
+          if (active) changes.find(entry=>entry.name===room.path).after=JSON.stringify(scene,null,2)+'\n';
+          else add(room.path,scene);
+        }
+      }
     }
     if (config) {
       const file = inside(this.root, 'game.json');
@@ -244,12 +280,25 @@ function projectTarget(parent, name) {
 }
 function create(template, parent, name, profile = 'pixel-art', mode = 'example') {
   if (!['pixel-art','hand-painted','vector'].includes(profile)) throw Error('Unknown art profile.');
-  if (!['example', 'blank'].includes(mode)) throw Error('Unknown project starting point.');
+  if (!['example', 'blank', 'empty'].includes(mode)) throw Error('Unknown project starting point.');
   const target = projectTarget(parent, name);
   const stage = fs.mkdtempSync(path.join(parent, '.studio-new-'));
   try {
     let config = read(path.join(template, 'game.json'));
-    if (mode === 'blank' && config.starter !== 'adventure') {
+    if (mode === 'empty') {
+      if(config.starter!=='depot') throw Error('Empty 2D projects use the general room template.');
+      config=createBlank(template,stage,config);
+      const file=inside(stage,config.levels[0].path), room=read(file);
+      const actor=room.world2d.entities.find(node=>node.name==='player');
+      const pose=room.world2d.transforms[actor.transform];
+      actor.transform=0;
+      actor.motion={mode:'top-down',input:'player',speed:140,cell:32,target:''};
+      room.world2d.entities=[actor];
+      room.world2d.transforms=[pose];
+      room.objects=room.objects.filter(item=>item.kind==='spawn');
+      config.workspace='2d';
+      json(file,room);
+    } else if (mode === 'blank' && config.starter !== 'adventure') {
       config = createBlank(template, stage, config);
     } else {
       fs.cpSync(template, stage, {
@@ -271,4 +320,8 @@ function create(template, parent, name, profile = 'pixel-art', mode = 'example')
   }
   return target;
 }
-module.exports = { Project, create, projectTarget, listImages, listSounds };
+function readSceneAssets(root){
+  const files=fs.existsSync(inside(root,'scenes'))?listFiles(root,/\.scene\.json$/i,'scenes'):[];
+  return Object.fromEntries(files.map(name=>[name,read(inside(root,name))]));
+}
+module.exports = { Project, create, projectTarget, listImages, listSounds,readSceneAssets };

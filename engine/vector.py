@@ -116,6 +116,15 @@ class VectorArtwork:
     source: bytes
     name: str
 
+    def rgba(self) -> bytes:
+        if self.width*self.height > 16_777_216:
+            raise ValueError(f"{self.name}: vector texture inputs support up to 16 megapixels")
+        from ctypes import create_string_buffer
+        data = create_string_buffer(self.width*self.height*4)
+        if not _library().lp_svg_raster(self.source,self.width,self.height,data):
+            raise ValueError(f"{self.name}: could not rasterize vector texture")
+        return data.raw
+
     def triangles(self, scale: float) -> bytes:
         """Return consecutive (x, y, red, green, blue, alpha) triangle vertices."""
         api = _library()
@@ -135,6 +144,8 @@ def _library() -> CDLL:
     dll.lp_svg_mesh.restype = c_int
     dll.lp_svg_free.argtypes = [c_void_p]
     dll.lp_svg_free.restype = None
+    dll.lp_svg_raster.argtypes = [c_char_p,c_int,c_int,c_void_p]
+    dll.lp_svg_raster.restype = c_int
     return dll
 
 

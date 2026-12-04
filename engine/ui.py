@@ -15,6 +15,7 @@ from . import sdl
 from .assets import TextureData
 from .geometry import Color, Matrix, MeshData, WHITE
 from .mesh_builder import AtlasRegion, MeshBuilder
+from .material2d import Material2D
 
 
 class Anchor(Enum):
@@ -67,6 +68,7 @@ class Image:
     """A PNG asset or RGBA bitmap, optionally displaying a top-left pixel region."""
 
     texture: str | Path | TextureData
+    material: str | Path | Material2D | None = field(default=None,kw_only=True)
     region: AtlasRegion | None = field(default=None, kw_only=True)
     layout: ScreenLayout = field(default_factory=ScreenLayout, kw_only=True)
 

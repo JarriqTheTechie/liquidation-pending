@@ -131,7 +131,7 @@ function applyOperation(base, config, docs, op) {
     const layer = entity(doc, op.layer, 'tile_layer');
     const { row, column, rows, columns, tile } = op;
     requireThat(
-      tile >= 0 && tile <= layer.tileset.tiles.length,
+      Number.isInteger(tile) && (tile===0 || layer.tileset.tiles.some((entry,index)=>(entry.id??index+1)===tile)),
       'Unknown tile ID ' + tile + ' in ' + layer.name + '.',
     );
     requireThat(
@@ -322,8 +322,8 @@ function atlasLayout(documents, target) {
     for (const entity of doc.world2d.entities) {
       if (entity.kind === 'tile_layer' && entity.tileset.texture === target) {
         const tiles = entity.tileset.tiles.map(
-          ({ region, collision }, i) =>
-            i + 1 + ' at ' + region.x + ',' + region.y + ' (' + (collision || 'empty') + ')',
+          ({ id,region, collision }, i) =>
+            (id??i+1) + ' at ' + region.x + ',' + region.y + ' (' + (collision || 'empty') + ')',
         );
         return (
           'Keep the ' +

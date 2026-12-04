@@ -63,6 +63,10 @@ def load_rule_rooms(root: Path, config: dict[str, Any], documents: dict[str, Any
             raise ValueError("Room path leaves the project")
         doc = documents[entry["id"]] if documents is not None else json.loads(scene.read_bytes())
         section = doc.get("world2d", {})
+        if any(entity.get("kind")=="scene_instance" for entity in section.get("entities",())):
+            from .assets import AssetDirectory
+            from .scene_branches import expand_scene_branches
+            section = expand_scene_branches(section,AssetDirectory((scene.parent / doc["asset_root"]).resolve()),len(doc.get("models",[])))
         entities = []
         for node in section.get("entities", []):
             if node.get("kind") == "rig":

@@ -49,6 +49,7 @@ def _install_engine(destination: Path) -> None:
     required = [shaders / f"{stage}.{suffix}" for stage in sorted(stages) for suffix in ("dxil", "spv")]
     required += [package / ".native" / "SDL3.dll", package / ".native" / "LICENSE.txt", COLLISION_LIBRARY, VECTOR_LIBRARY]
     required.append(package / "control_art" / "default.svg")
+    required.append(shaders/"edge_smoothing.material.json")
     required += [package / "native" / "vector_vendor" / library / "LICENSE.txt" for library in ("nanosvg", "libtess2")]
     for source in [*package.glob("*.py"), *(package / "native").glob("*.py"), *required]:
         target = destination / source.relative_to(package)
@@ -76,6 +77,7 @@ def export_windows(project: Path, destination: Path, *, runtime_zip: Path | None
             target = folder / "game" / item.path.relative_to(project)
             target.parent.mkdir(parents=True, exist_ok=True)
             copyfile(item.path, target)
-        (folder / "Launch.cmd").write_text(_LAUNCH, encoding="ascii", newline="\r\n")
+        launcher = _LAUNCH.replace("-B main.py", "-B -m engine.scene_catalog") if (project/"scene-catalog.json").is_file() else _LAUNCH
+        (folder / "Launch.cmd").write_text(launcher, encoding="ascii", newline="\r\n")
         folder.rename(destination)
     return destination / "Launch.cmd"

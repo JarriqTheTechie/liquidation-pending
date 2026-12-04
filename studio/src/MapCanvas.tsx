@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
+import {drawNavigation} from "./NavigationRegions";
 import {
   clone, smooth, uid,
   createObject,
@@ -13,15 +14,23 @@ import {
 } from "./data";
 import type {AnimationPreview} from "./RigPanel";
 import {drawRegion} from "./atlas";
+import {drawPolygon} from "./polygonArt";
+import {editableColliderPose,editableEntityPose} from "./roomPhysics";
+import {previewSceneBranches} from "./sceneBranches";
 import {drawRig, posedParts} from "./rig";
+import {connectTerrain} from "./terrain";
+import {tilePalette} from "./data";
 import { Icon } from "./Icon";
+import {useViewportSelection, type SelectionEntry} from "./ViewportSelectionTools";
+import {transformRoomSelection} from "./roomHierarchy";
+import {StudioViewport, ViewportTools, ViewportNavigation, beginViewportFrame, useViewportSize, viewportPoint, viewportZoom, type CanvasView} from "./StudioViewport";
 import { RotationDial, type RotationDialGeometry } from "./RotationDial";
 import { drawLadderPreview, mechanicPreviewCorners, mechanicPreviewHit, mechanicPreviews } from "./mechanicPreview";
 import type { Frame, StoryRoom } from "./storyData";
 import {playerLayer, type Placement} from "./scenePaths";
 import {
   containsFrame, isMechanicItem, mechanicTarget, objectFrame, objectLayer, overlayCorners, overlayHit, sameViewportItem, viewportOverlays,
-  VIEWPORT_ASSET_TYPE, type ViewportCamera, type ViewportLayers, type ViewportOverlay, type ViewportSelection,
+  type ViewportCamera, type ViewportLayers, type ViewportOverlay, type ViewportSelection,
   type ViewportTransform, type MechanicSelection,
 } from "./viewportItems";
 import { addStageStop, drawStageHandles, drawStageLinks, moveStageHandle, pickStageHandle, pickStageLink, stageGraph,
@@ -58,11 +67,21 @@ const resizeCorners = [
   { x: -1, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 },
 ];
 
+function spriteFrame(node: Node2D, preview?: AnimationPreview | null) {
+  return node.clips?.[preview?.clip ?? node.initial_clip ?? ""]?.frames[preview?.frame ?? 0];
+}
+
 function spriteBounds(node: Node2D, image?: HTMLImageElement, preview?: AnimationPreview | null) {
-  const region = node.clips?.[preview?.clip ?? node.initial_clip ?? ""]?.frames[preview?.frame ?? 0]?.region ?? node.region;
-  const width = node.size?.x ?? region?.width ?? image?.width ?? 0;
-  const height = node.size?.y ?? region?.height ?? image?.height ?? 0;
-  const pivot = { x: node.pivot?.x ?? 0.5, y: node.pivot?.y ?? 0.5 };
+  const frame=spriteFrame(node,preview);
+  const region = frame?.region ?? node.region;
+  let width = node.size?.x ?? region?.width ?? image?.width ?? 0;
+  let height = node.size?.y ?? region?.height ?? image?.height ?? 0;
+  if(node.size && frame?.texture){
+    const clip=node.clips![preview?.clip??node.initial_clip!];
+    const basis=clip.frames.reduce((s,f)=>({x:Math.max(s.x,f.region.width),y:Math.max(s.y,f.region.height)}),{x:1,y:1});
+    width*=frame.region.width/basis.x; height*=frame.region.height/basis.y;
+  }
+  const pivot = frame?.pivot ?? { x: node.pivot?.x ?? 0.5, y: node.pivot?.y ?? 0.5 };
   return { x: -width * pivot.x, y: -height * pivot.y, width, height, pivot, region };
 }
 
@@ -90,6 +109,10 @@ function drawOverlay(ctx: CanvasRenderingContext2D, overlay: ViewportOverlay, zo
   if (shape.kind === "rect") {
     const {x,y,width,height} = shape.frame;
     ctx.strokeRect(x,y,width,height);
+  } else if(shape.kind==="polygon") {
+    ctx.beginPath();
+    shape.points.forEach((point,i)=>i?ctx.lineTo(point.x,point.y):ctx.moveTo(point.x,point.y));
+    ctx.closePath();ctx.stroke();
   } else {
     ctx.beginPath(); ctx.arc(shape.center.x,shape.center.y,shape.radius,0,2*Math.PI); ctx.stroke();
     if (shape.marker) {
@@ -98,7 +121,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, overlay: ViewportOverlay, zo
   }
   ctx.restore();
   if (matrix && !selected && !linked) return;
-  const anchor = shape.kind === "rect" ? shape.frame : shape.center;
+  const anchor = shape.kind === "rect" ? shape.frame : shape.kind==="polygon"?shape.points[0]:shape.center;
   const {x,y} = matrix ? matrix.transformPoint(anchor) : anchor;
   ctx.save();
   ctx.font = `${11/zoom}px sans-serif`;
@@ -120,6 +143,8 @@ type SpriteDrag = {
 };
 
 type ViewportScene = {
+  toolbar?: React.ReactNode;
+  onAdd: () => void;
   layers: ViewportLayers;
   selection: ViewportSelection | null;
   onSelect: (selection: ViewportSelection | null) => void;
@@ -136,7 +161,6 @@ type ViewportScene = {
   highlights?: string[];
 };
 
-type CanvasView = XY & { z: number };
 
 type Props = {
   doc: Level;
@@ -147,6 +171,8 @@ type Props = {
   tools?: Tool[];
   build?: boolean;
   tile: number;
+  terrainBrush?: boolean;
+  stamp?:number[][];
   kind: string;
   selected: string;
   selectedSprite?: number;
@@ -180,12 +206,13 @@ type Drag = {
   zone?: Obj;
   placed?: ViewportSelection;
   mechanic?: MechanicSelection;
+  collider?: {index:number;origin:XY};
   stageHandle?: StageHandle;
 };
 export function MapCanvas(p: Props) {
-  const wrapper = useRef<HTMLDivElement>(null),
-    canvas = useRef<HTMLCanvasElement>(null),
+  const canvas = useRef<HTMLCanvasElement>(null),
     images = useRef(new Map<string, HTMLImageElement>()),
+    requestedImages = useRef(new Set<string>()),
     drag = useRef<Drag | null>(null);
   const [previewSeconds, setPreviewSeconds] = useState(0);
   const objectMenu = useRef<HTMLDivElement>(null);
@@ -207,8 +234,8 @@ export function MapCanvas(p: Props) {
     return () => cancelAnimationFrame(request);
   }, [p.previewLift,p.crossingPreview]);
   const [imageTick, tick] = useState(0),
-    [rev, refresh] = useState(0),
-    [dim, setDim] = useState({ w: 0, h: 0 });
+    [rev, refresh] = useState(0);
+  const dim=useViewportSize(canvas);
   const [localView, setLocalView] = useState<CanvasView>({ x: 12, y: 12, z: 1 }),
     [grid, setGrid] = useState(true),
     [guides, setGuides] = useState(true),
@@ -261,47 +288,59 @@ export function MapCanvas(p: Props) {
     });
   };
   useEffect(() => {
-    if (!wrapper.current) return;
-    const obs = new ResizeObserver(([entry]) =>
-      setDim({ w: entry.contentRect.width, h: entry.contentRect.height }),
-    );
-    obs.observe(wrapper.current);
-    return () => obs.disconnect();
-  }, []);
-  useEffect(() => {
     if (!dim.w || !dim.h || sceneActive) return;
     drag.current = null;
     frameView();
   }, [p.project.path, p.doc.id, dim.w, dim.h, sceneActive]);
   useEffect(() => {
-    let active = true;
-    const cache = new Map<string, HTMLImageElement>();
-    images.current = cache;
-    Promise.allSettled(
-      Object.entries(p.project.assetURLs).map(async ([path, url]) => {
-        cache.set(path, await loadImage(url));
-      }),
-    ).then(() => {
-      if (active) tick((x) => x + 1);
-    });
+    images.current = new Map();
+    requestedImages.current = new Set();
     return () => {
-      active = false;
+      images.current = new Map();
     };
   }, [p.project.assetURLs]);
-  function point(e: {clientX:number;clientY:number}) {
-    const r = canvas.current!.getBoundingClientRect();
-    return { x: (e.clientX - r.left - view.x) / view.z, y: (e.clientY - r.top - view.y) / view.z };
+  function texture(path?:string) {
+    if (!path) return;
+    const cache=images.current, pending=requestedImages.current, url=p.project.assetURLs[path];
+    if (!url || cache.has(path) || pending.has(path)) return cache.get(path);
+    pending.add(path);
+    loadImage(url).then(image=>{
+      if (images.current!==cache) return;
+      cache.set(path,image);
+      tick(value=>value+1);
+    }).catch(()=>{});
   }
-  function spriteGeometry(level: Level, index: number) {
+  function point(e: {clientX:number;clientY:number}) {
+    return viewportPoint(canvas.current!,view,e);
+  }
+  const baseBranches=useMemo(()=>previewSceneBranches(p.doc,p.project.sceneAssets),[p.doc,p.project.sceneAssets]);
+  function visualsFor(level:Level){return level===p.doc?baseBranches:previewSceneBranches(level,p.project.sceneAssets);}
+  function spriteGeometry(level: Level, index: number): {rect:Frame;matrix:DOMMatrix;inverse:DOMMatrix;corners:XY[]}|null {
     const node = level.world2d.entities[index];
     if (!artShown || !node || p.hidden.has(index) || node.visible === false || node.opacity === 0) return null;
+    if(node.kind==="scene_instance"){
+      const visual=visualsFor(level),matrix=transform(level,node.transform),inverse=matrix.inverse();
+      if(visual.level===level || visual.level.world2d.entities[index].kind==="scene_instance")return null;
+      const points=visual.owners.flatMap((owner,i)=>{
+        if(owner!==index)return [];
+        const child=visual.level.world2d.entities[i];
+        if(child.kind==="tile_layer" && child.tileset && child.rows){
+          const box={x:0,y:0,width:(child.rows[0]?.length??0)*child.tileset.tile_width,height:child.rows.length*child.tileset.tile_height};
+          return displayedCorners(box,transform(visual.level,child.transform));
+        }
+        return spriteGeometry(visual.level,i)?.corners??[];
+      });
+      if(!points.length)return null;
+      const rect=enclosingFrame(points.map(point=>inverse.transformPoint(point)));
+      return rect?{rect,matrix,inverse,corners:displayedCorners(rect,matrix)}:null;
+    }
     const preview = p.animationPreview?.index === index ? p.animationPreview : null;
     const rig = scene && node.kind === "rig" && node.rig ? p.project.rigs?.[node.rig] : undefined;
     const rect = node.kind === "sprite" && node.texture
-      ? spriteBounds(node, images.current.get(node.texture), preview)
+      ? spriteBounds(node, images.current.get(spriteFrame(node,preview)?.texture??node.texture), preview)
       : rig ? enclosingFrame(posedParts(rig,preview?.clip ?? node.initial_clip ?? "",preview?.time ?? 0)
-        .flatMap(({part,m})=>displayedCorners({x:-part.pivot.x*part.size.x,y:-part.pivot.y*part.size.y,
-          width:part.size.x,height:part.size.y},m))
+        .flatMap(({part,m,positions})=>positions?positions.map(v=>m.transformPoint({x:(v.x-part.pivot.x)*part.size.x,y:(v.y-part.pivot.y)*part.size.y})):
+          displayedCorners({x:-part.pivot.x*part.size.x,y:-part.pivot.y*part.size.y,width:part.size.x,height:part.size.y},m))
         .map(point=>({x:point.x*(node.flip_x?-1:1),y:point.y*(node.flip_y?-1:1)}))) : undefined;
     if (!rect || !(rect.width > 0 && rect.height > 0)) return null;
     const matrix = transform(level, node.transform);
@@ -411,8 +450,7 @@ export function MapCanvas(p: Props) {
     const index = hitSprite(level,at);
     return index < 0 ? null : {kind:"entity",index};
   }
-  function frameSelection() {
-    const selection = scene?.selection;
+  function frameSelection(selection = scene?.selection) {
     if (!selection) { frameView(true); return; }
     const object = selection.kind === "object" ? p.doc.objects.find(item=>item.id===selection.id) : undefined;
     const artwork = selection.kind === "entity" ? spriteGeometry(p.doc,selection.index) : null;
@@ -426,6 +464,48 @@ export function MapCanvas(p: Props) {
     const z = Math.max(.08,Math.min((dim.w-80)/Math.max(1,frame.width),(dim.h-80)/Math.max(1,frame.height),8));
     setView({x:dim.w/2-(frame.x+frame.width/2)*z,y:dim.h/2-(frame.y+frame.height/2)*z,z});
   }
+  function sceneEntries(at?:XY):SelectionEntry<ViewportSelection>[] {
+    const found=new Map<string,SelectionEntry<ViewportSelection>>();
+    function add(item:ViewportSelection,label:string,bounds:Frame|undefined,movable:boolean) {
+      if(!bounds)return;
+      const id=JSON.stringify(item);
+      if(!found.has(id))found.set(id,{item,label,bounds,movable});
+    }
+    for(const overlay of [...overlays].reverse()) if(!at||overlayHit(overlay,at,view.z))
+      add(overlay.item,overlay.label,enclosingFrame(overlayCorners(overlay)),isMechanicItem(overlay.item));
+    for(const obj of [...p.doc.objects].reverse()) {
+      const box=objectFrame(obj);
+      if(objectSelectable(p.doc,obj)&&(!at||containsFrame(box,at)))add({kind:"object",id:obj.id},obj.id,box,true);
+    }
+    if(artShown) {
+      for(const art of [...mechanicArt].reverse()) if(!at||mechanicPreviewHit(art,at))
+        add(art.item,"id" in art.item?art.item.id:art.item.kind,enclosingFrame(mechanicPreviewCorners(art)),isMechanicItem(art.item));
+      const artwork=p.doc.world2d.entities.map((node,index)=>({node,index})).sort((a,b)=>(b.node.layer??0)-(a.node.layer??0)||b.index-a.index);
+      for(const {node,index} of artwork) {
+        const g=spriteGeometry(p.doc,index);
+        if(g&&(!at||containsFrame(g.rect,g.inverse.transformPoint(at))))add({kind:"entity",index},node.name??node.kind,enclosingFrame(g.corners),true);
+      }
+    }
+    return [...found.values()];
+  }
+  const selectionTools=useViewportSelection<ViewportSelection>({
+    enabled:!!scene&&p.tool==="select"&&!p.storyPlacement&&!scene.assetPlacement, primary:scene?.selection??null,
+    keyOf:item=>item.kind==="entity"?JSON.stringify(["entity",p.doc.world2d.entities[item.index]?.name??item.index]):JSON.stringify(item),
+    select:item=>scene?.onSelect(item),entries:()=>sceneEntries(),hits:at=>{
+      const first=pickScene(p.doc,at);
+      const rest=sceneEntries(at).map(row=>row.item);
+      return first?[first,...rest.filter(item=>!sameViewportItem(first,item))]:rest;
+    },toWorld:point,view,transform:scene?.transform??"move",snapshot:p.doc,
+    canCapture:(at,e)=>!(stageLinks && (pickStageHandle(stageLinks,at,view.z)||e.shiftKey&&stageLinks.hint)) &&
+      !(selectedSprite!==undefined&&(hitCorner(p.doc,selectedSprite,at)||hitRotation(p.doc,selectedSprite,at))) &&
+      !hitObjectCorner(p.doc,at),
+    commit:(items,change)=>{
+      const next=clone(p.doc);
+      try {transformRoomSelection(next,items,change);}
+      catch(error){p.message(error instanceof Error?error.message:String(error));return;}
+      p.onCommit(next);
+    },
+  });
   useEffect(() => {
     if (scene?.frameRequest === undefined || scene.frameRequest === frameRequest.current) return;
     frameRequest.current = scene.frameRequest;
@@ -435,19 +515,15 @@ export function MapCanvas(p: Props) {
   function writeSpritePose(d: Drag, changed: boolean, update: Partial<Level["world2d"]["transforms"][number]>) {
     const index = d.sprite!.index;
     const oldNode = d.base.world2d.entities[index], node = d.draft.world2d.entities[index];
-    const original = d.base.world2d.transforms[oldNode.transform];
     d.changed = changed;
     if (!changed) {
       node.size = oldNode.size;
       node.transform = oldNode.transform;
       d.draft.world2d.transforms = structuredClone(d.base.world2d.transforms);
+      if (d.base.world2d.colliders) d.draft.world2d.colliders = structuredClone(d.base.world2d.colliders);
       return;
     }
-    if (node.transform === oldNode.transform && (
-      d.base.world2d.entities.some((entity, i) => i !== index && entity.transform === oldNode.transform) ||
-      d.base.world2d.transforms.some(pose => pose.parent === oldNode.transform)
-    )) node.transform = d.draft.world2d.transforms.push({ ...original }) - 1;
-    Object.assign(d.draft.world2d.transforms[node.transform],update);
+    Object.assign(editableEntityPose(d.draft,index),update);
   }
 
   function updateSprite(d: Drag, at: XY, lockAspect: boolean, snap: boolean) {
@@ -467,7 +543,7 @@ export function MapCanvas(p: Props) {
       rotation.previous = angle;
       const before = original.rotation_degrees ?? 0;
       const degrees = before + rotation.delta * 180 / Math.PI;
-      const next = snap ? Math.round(degrees / 15) * 15 : degrees;
+      const next = selectionTools.snapAngle(degrees,snap);
       writeSpritePose(d,Math.abs(next-before)>1e-6,{rotation_degrees:next});
       return;
     }
@@ -476,7 +552,7 @@ export function MapCanvas(p: Props) {
       const minimum = 0.1;
       let width = Math.max(minimum, rect.width + dx * corner.x);
       let height = Math.max(minimum, rect.height + dy * corner.y);
-      if (lockAspect || oldNode.kind === "rig") {
+      if (lockAspect || oldNode.kind === "rig" || oldNode.kind==="scene_instance") {
         const scale = (width * rect.width + height * rect.height) /
           (rect.width ** 2 + rect.height ** 2);
         width = rect.width * scale;
@@ -484,7 +560,7 @@ export function MapCanvas(p: Props) {
       }
       // Keep the opposite corner fixed even when this sprite has a custom pivot.
       const fixed = {x:rect.x + (corner.x < 0 ? rect.width : 0),y:rect.y + (corner.y < 0 ? rect.height : 0)};
-      if (oldNode.kind === "rig") {
+      if (oldNode.kind === "rig" || oldNode.kind==="scene_instance") {
         const factor = width / rect.width;
         nextScale = {x:(original.scale?.x ?? 1)*factor,y:(original.scale?.y ?? 1)*factor};
         dx = fixed.x*(1-factor);
@@ -495,53 +571,24 @@ export function MapCanvas(p: Props) {
         dy = (rect.height - height) * ((corner.y < 0 ? 1 : 0) - (rect.pivot?.y ?? .5));
       }
     }
-    const position = parentInverse.transformPoint(matrix.transformPoint({ x: dx, y: dy }));
+    const worldPosition=matrix.transformPoint({x:dx,y:dy});
+    const position = parentInverse.transformPoint(scene&&!corner?selectionTools.snapPoint(worldPosition):worldPosition);
     const sized = nextScale ? Math.abs(nextScale.x-(original.scale?.x??1)) > 1e-6 :
       !!corner && (Math.abs(node.size!.x - rect.width) > 1e-6 || Math.abs(node.size!.y - rect.height) > 1e-6);
     writeSpritePose(d,sized||Math.abs(position.x-previous.x)>1e-6||Math.abs(position.y-previous.y)>1e-6,
       {position:{x:position.x,y:position.y},...(nextScale ? {scale:nextScale} : {})});
   }
   function zoom(z: number, cx = dim.w / 2, cy = dim.h / 2) {
-    setView((v) => {
-      z = Math.max(0.08, Math.min(20, z));
-      return { x: cx - ((cx - v.x) * z) / v.z, y: cy - ((cy - v.y) * z) / v.z, z };
-    });
+    setView(v=>viewportZoom(v,Math.max(.08,Math.min(20,z)),{x:cx,y:cy}));
   }
   useEffect(() => {
-    const node = canvas.current;
-    if (!node) return;
-    const wheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const r = node.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey)
-        zoom(view.z * Math.exp(-e.deltaY * 0.009), e.clientX - r.left, e.clientY - r.top);
-      else
-        setView((v) => ({
-          ...v,
-          x: v.x - (e.shiftKey ? e.deltaY : e.deltaX),
-          y: v.y - (e.shiftKey ? 0 : e.deltaY),
-        }));
-    };
-    node.addEventListener("wheel", wheel, { passive: false });
-    return () => node.removeEventListener("wheel", wheel);
-  }, [view, dim]);
-  useEffect(() => {
-    const el = canvas.current;
+    const el=canvas.current;
     if (!el) return;
-    const context = el.getContext("2d");
+    const context=beginViewportFrame(el,dim,view);
     if (!context) return;
-    const ctx = context;
-    const dpr = window.devicePixelRatio || 1;
-    const width=Math.max(1,Math.round(dim.w*dpr)), height=Math.max(1,Math.round(dim.h*dpr));
-    if(el.width!==width)el.width=width;
-    if(el.height!==height)el.height=height;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = smooth(p.project.config.artProfile);
-    ctx.clearRect(0, 0, dim.w, dim.h);
-    ctx.translate(view.x, view.y);
-    ctx.scale(view.z, view.z);
-    const level = drag.current?.draft ?? p.doc,
-      texture = (path?: string) => (path ? images.current.get(path) : undefined);
+    const ctx=context;
+    ctx.imageSmoothingEnabled=smooth(p.project.config.artProfile);
+    const level = drag.current?.draft ?? p.doc;
     ctx.fillStyle = p.project.config.starter === "depot" ? "#30363d" : "#9dcfd8";
     ctx.fillRect(0, 0, level.width, level.height);
     ctx.save();
@@ -562,13 +609,14 @@ export function MapCanvas(p: Props) {
     const progress=Math.max(0,Math.min(1,phase<duration+hold?phase/duration:1-(phase-duration-hold)/duration));
     const feet=crossing&&{x:crossing.near.x+(crossing.far.x-crossing.near.x)*progress,y:crossing.near.y+(crossing.far.y-crossing.near.y)*progress};
     const previewLayer=progress<0.5?nearLayer:farLayer;
-    const sorted = level.world2d.entities.map((node,index)=>{
+    const visuals=visualsFor(level);
+    const sorted = visuals.level.world2d.entities.map((node,index)=>{
       const previewPlayer=!!feet&&node.name===(p.project.definition?.player??"player");
       return {node,index,previewPlayer,layer:previewPlayer?previewLayer:node.layer??0};
     }).sort((a,b)=>a.layer-b.layer);
     for (const { node: n, index, previewPlayer } of sorted) {
-      if (!artShown || p.hidden.has(index) || n.visible === false) continue;
-      const mat = transform(level, n.transform);
+      if (!artShown || p.hidden.has(visuals.owners[index]) || n.visible === false) continue;
+      const mat = transform(visuals.level, n.transform);
       ctx.save();
       if(feet&&previewPlayer){
         const height=n.size?.y??n.region?.height??n.clips?.[n.initial_clip??""]?.frames[0]?.region.height??texture(n.texture)?.height??0;
@@ -580,11 +628,11 @@ export function MapCanvas(p: Props) {
       const preview=p.animationPreview?.index===index ? p.animationPreview : null;
       if (n.kind === "tile_layer" && n.tileset && n.rows) {
         const ts = n.tileset,
-          img = texture(ts.texture);
+          img = texture(ts.texture),palette=tilePalette(ts.tiles);
         if (img)
           for (let y = 0; y < n.rows.length; y++)
             for (let x = 0; x < n.rows[y].length; x++) {
-              const r = ts.tiles[n.rows[y][x] - 1]?.region;
+              const r = palette.get(n.rows[y][x])?.region;
               if (r)
                 drawRegion(
                   ctx,img,r,
@@ -595,10 +643,11 @@ export function MapCanvas(p: Props) {
                 );
             }
       } else if (n.kind === "rig" && n.rig && p.project.rigs?.[n.rig]) {
+        for(const part of p.project.rigs[n.rig].parts) texture(part.texture);
         ctx.scale(n.flip_x ? -1 : 1,n.flip_y ? -1 : 1);
         drawRig(ctx,p.project.rigs[n.rig],preview?.clip??n.initial_clip??"",preview?.time??0,images.current);
       } else if (n.kind === "sprite") {
-        const img = texture(n.texture);
+        const img = texture(spriteFrame(n,preview)?.texture ?? n.texture);
         if (img) {
           const { x, y, width: w, height: h, region } = spriteBounds(n, img, preview);
           ctx.translate(x, y);
@@ -606,7 +655,8 @@ export function MapCanvas(p: Props) {
             ctx.translate(n.flip_x ? w : 0, n.flip_y ? h : 0);
             ctx.scale(n.flip_x ? -1 : 1, n.flip_y ? -1 : 1);
           }
-          drawRegion(
+          if(n.polygon)drawPolygon(ctx,img,region,n.polygon,w,h);
+          else drawRegion(
             ctx,img,region,
             0,
             0,
@@ -633,6 +683,7 @@ export function MapCanvas(p: Props) {
     if (scene?.layers.collision) for (const {node:n} of sorted) {
       if (n.kind !== "tile_layer" || !n.tileset || !n.rows) continue;
       const {tile_width:w,tile_height:h,tiles} = n.tileset;
+      const palette=tilePalette(tiles);
       const matrix = transform(level,n.transform);
       const inverse = matrix.inverse();
       const visible = enclosingFrame(displayedCorners({x:-view.x/view.z,y:-view.y/view.z,
@@ -646,8 +697,12 @@ export function MapCanvas(p: Props) {
       ctx.fillStyle = "#f6b48028";
       ctx.lineWidth = 1/view.z;
       for (let row=minY;row<maxY;row++) for (let column=minX;column<Math.min(n.rows[row].length,maxX);column++) {
-        const type = tiles[n.rows[row][column]-1]?.collision;
-        if (type === "solid") {
+        const tile = palette.get(n.rows[row][column]),type=tile?.collision;
+        if(type==="solid"&&tile?.collision_polygon?.length){
+          ctx.beginPath();
+          tile.collision_polygon.forEach(([x,y],i)=>{if(i)ctx.lineTo(column*w+x,row*h+y);else ctx.moveTo(column*w+x,row*h+y);});
+          ctx.closePath();ctx.fill();ctx.stroke();
+        } else if (type === "solid") {
           ctx.fillRect(column*w,row*h,w,h);
           ctx.strokeRect(column*w,row*h,w,h);
         } else if (type === "top") {
@@ -788,7 +843,7 @@ export function MapCanvas(p: Props) {
       if(!scene || scene.layers.logic) for(const row of depth?.crossings??[]) connection(row.near,row.far);
       if (!scene) for (const entry of viewportOverlays(level,story,{art:true,logic:true,collision:false}))
         if (entry.shape.kind === "rect") outline(entry.shape.frame,entry.label,entry.color);
-        else marker(entry.shape.center,entry.shape.radius,entry.label,entry.color);
+        else if(entry.shape.kind==="circle")marker(entry.shape.center,entry.shape.radius,entry.label,entry.color);
       if((!scene || scene.layers.logic)&&p.storyPlacement?.kind==="crossing"&&p.storyPlacement.near&&candidate){
         connection(p.storyPlacement.near,candidate);marker(p.storyPlacement.near,8/view.z,"Near","#ffe386");marker(candidate,8/view.z,"Place far end","#84e9ed");
       }
@@ -804,7 +859,10 @@ export function MapCanvas(p: Props) {
       const id = "id" in entry.item ? entry.item.id : entry.item.kind === "entity" ? level.world2d.entities[entry.item.index]?.name : undefined;
       drawOverlay(ctx,entry,view.z,sameViewportItem(scene.selection,entry.item),isLinked(id));
     }
-    if(graph) drawStageHandles(ctx,graph,view.z);
+      if (scene?.layers.logic && level.world2d.navigation) {
+        drawNavigation(ctx,level.world2d.navigation,view.z);
+      }
+      if(graph) drawStageHandles(ctx,graph,view.z);
     if (linked.size && artShown) level.world2d.entities.forEach((node,index)=>{
       if (!isLinked(node.name) || index===selectedSprite) return;
       const geometry=spriteGeometry(level,index);
@@ -899,17 +957,24 @@ export function MapCanvas(p: Props) {
     const { x, y, rows } = hit,
       from = cell(d.draft, d.type === "rectangle" ? d.start : d.last)!;
     const tile = d.type === "erase" ? 0 : p.tile;
+    const tiled:XY[]=[];
     const inside = (cx: number, cy: number) => cy >= 0 && cy < rows.length && cx >= 0 && cx < rows[cy].length;
-    const put = (cx: number, cy: number) => {
-      if (inside(cx, cy) && rows[cy][cx] !== tile) {
-        rows[cy][cx] = tile;
+    const put = (cx: number, cy: number,value=tile) => {
+      if (inside(cx, cy) && rows[cy][cx] !== value) {
+        rows[cy][cx] = value;
+        if(p.terrainBrush)tiled.push({x:cx,y:cy});
         d.changed = true;
       }
     };
-    if (d.type === "fill") {
+    if(d.type==="paint"&&p.stamp){
+      p.stamp.forEach((row,dy)=>row.forEach((id,dx)=>put(x+dx,y+dy,id)));
+      return;
+    } else if (d.type === "fill") {
       if (!inside(x, y)) return;
       const old = rows[y][x];
-      if (old === tile) return;
+      const palette=tilePalette(d.draft.world2d.entities[p.layer].tileset!.tiles);
+      const oldTerrain=p.terrainBrush?palette.get(old)?.terrain:undefined;
+      if (old === tile || oldTerrain && oldTerrain===palette.get(tile)?.terrain) return;
       const q = [[x, y]];
       put(x, y);
       for (let i = 0; i < q.length; i++) {
@@ -920,7 +985,7 @@ export function MapCanvas(p: Props) {
           [a, b - 1],
           [a, b + 1],
         ])
-          if (inside(nx, ny) && rows[ny][nx] === old) {
+          if (inside(nx, ny) && (oldTerrain?palette.get(rows[ny][nx])?.terrain===oldTerrain:rows[ny][nx]===old)) {
             put(nx, ny);
             q.push([nx, ny]);
           }
@@ -942,6 +1007,7 @@ export function MapCanvas(p: Props) {
       for (let i = 0; i <= steps; i++)
         put(Math.round(from.x + ((x - from.x) * i) / steps), Math.round(from.y + ((y - from.y) * i) / steps));
     }
+    if(tiled.length)connectTerrain(rows,d.draft.world2d.entities[p.layer].tileset!.tiles,tiled);
   }
   function start(e: React.PointerEvent<HTMLCanvasElement>) {
     if (e.button === 2) return;
@@ -1028,6 +1094,10 @@ export function MapCanvas(p: Props) {
             e.currentTarget.style.cursor = "crosshair";
           }
         }
+      } else if (picked?.kind === "collider" && (scene.transform ?? "move")==="move") {
+        const shape=p.doc.world2d.colliders![picked.index];
+        const matrix=transform(p.doc,shape.transform);
+        d.collider={index:picked.index,origin:{x:matrix.e,y:matrix.f}};
       } else if (picked?.kind === "object" && ((scene.transform ?? "move") === "move" || objectCorner)) {
         d.id = picked.id;
         d.objectCorner = objectCorner;
@@ -1103,6 +1173,15 @@ export function MapCanvas(p: Props) {
         zone.width = Math.max(1,Math.abs(x-d.zone.x));
         zone.height = Math.max(1,Math.abs(y-d.zone.y));
       }
+    } else if(d.collider){
+      const {index,origin}=d.collider;
+      const world=selectionTools.snapPoint({x:origin.x+at.x-d.start.x,y:origin.y+at.y-d.start.y});
+      d.changed=Math.abs(world.x-origin.x)>.0001 || Math.abs(world.y-origin.y)>.0001;
+      if(d.changed){
+        const pose=editableColliderPose(d.draft,index);
+        const local=transform(d.draft,pose.parent??-1).inverse().transformPoint(world);
+        pose.position={x:local.x,y:local.y};
+      }else d.draft=clone(d.base);
     } else if (d.stageHandle) {
       const point={x:d.stageHandle.point.x+at.x-d.start.x,y:d.stageHandle.point.y+at.y-d.start.y};
       d.changed=moveStageHandle(d.draft,d.stageHandle,point)||d.changed;
@@ -1119,11 +1198,13 @@ export function MapCanvas(p: Props) {
         o.x = b.x+(x < 0 ? b.width!-o.width : 0);
         o.y = b.y+(y < 0 ? b.height!-o.height : 0);
       } else {
-        o.x = Math.round(b.x+at.x-d.start.x);
-        o.y = Math.round(b.y+at.y-d.start.y);
+        const next=selectionTools.snapPoint({x:b.x+at.x-d.start.x,y:b.y+at.y-d.start.y});
+        o.x = Math.round(next.x);
+        o.y = Math.round(next.y);
       }
       d.changed = o.x !== b.x || o.y !== b.y || o.width !== b.width || o.height !== b.height;
     } else if (["paint", "erase", "rectangle"].includes(d.type)) {
+      if(d.type==="paint"&&p.stamp)return;
       if (d.type === "rectangle") d.draft = clone(d.base);
       stroke(d, at);
     }
@@ -1137,8 +1218,9 @@ export function MapCanvas(p: Props) {
     const maxX = d.base.width - ("width" in before ? Number(before.width??0) : 0);
     const maxY = d.base.height - ("height" in before ? Number(before.height??0) : 0);
     const travel=item.kind==="stage"?stageTravel(d.base,item.id):{x:0,y:0};
-    next.x = Math.max(Math.max(0,-travel.x), Math.min(maxX-Math.max(0,travel.x), Math.round(before.x + at.x - d.start.x)));
-    next.y = Math.max(Math.max(0,-travel.y), Math.min(maxY-Math.max(0,travel.y), Math.round(before.y + at.y - d.start.y)));
+    const snapped=selectionTools.snapPoint({x:before.x+at.x-d.start.x,y:before.y+at.y-d.start.y});
+    next.x = Math.max(Math.max(0,-travel.x), Math.min(maxX-Math.max(0,travel.x), Math.round(snapped.x)));
+    next.y = Math.max(Math.max(0,-travel.y), Math.min(maxY-Math.max(0,travel.y), Math.round(snapped.y)));
     d.changed = before.x !== next.x || before.y !== next.y;
   }
   function finish(cancel = false) {
@@ -1153,20 +1235,22 @@ export function MapCanvas(p: Props) {
   const dial = showDial && selectedSprite !== undefined ? sceneDial(drag.current?.draft ?? p.doc, selectedSprite) : null;
   return (
     <section className="map-pane">
-      <div className="workspace-bar">
+      <div className="workspace-bar" role={scene?"toolbar":undefined} aria-label={scene?"Viewport tools":undefined}>
+        {scene && <ViewportTools selected={p.tool==="select" && (scene.transform??"move")==="move"} panning={p.tool==="pan"}
+          select={()=>{p.onTool("select");scene.onTransform?.("move");}} pan={()=>p.onTool("pan")} add={scene.onAdd}/>}
         <div className="tool-strip">
           {p.build && !scene && <>{(["paint","place"] as const).map(t=><button key={t}
             className={"build-task-tool "+(p.tool===t?"on":"")} aria-pressed={p.tool===t}
             onClick={()=>p.onTool(t)}><Icon name={t}/>{t==="paint"?"Paint tiles":"Place object"}</button>)}</>}
           {scene?.onTransform && ([
-            ["move","Move","select"],["rotate","Rotate artwork","rotate"],["scale","Resize","rectangle"],
+            ["rotate","Rotate artwork","rotate"],["scale","Resize","rectangle"],
           ] as const).map(([id,label,icon])=><button key={id} type="button"
             aria-label={label} title={id==="rotate"?label+" · Hold Shift to snap by 15°":label}
             aria-pressed={p.tool==="select"&&(scene.transform??"move")===id}
-            className={"iconbtn "+(p.tool==="select"&&(scene.transform??"move")===id?"on":"")}
-            onClick={()=>{p.onTool("select"); scene.onTransform?.(id);}}><Icon name={icon}/></button>)}
+            className={"scene-transform-button "+(p.tool==="select"&&(scene.transform??"move")===id?"on":"")}
+            onClick={()=>{p.onTool("select"); scene.onTransform?.(id);}}><Icon name={icon}/>{id==="rotate"?"Rotate":label}</button>)}
           {(p.tools ?? ["select", "paint", "erase", "fill", "rectangle", "place", "pan"] as Tool[])
-            .filter(t=>scene ? t!=="select"||!scene.onTransform : !p.build||t!=="place"&&t!=="paint").map((t) => (
+            .filter(t=>scene ? t!=="select" && t!=="pan" : !p.build||t!=="place"&&t!=="paint").map((t) => (
             <button
               key={t}
               className={"iconbtn " + (p.tool === t ? "on" : "")}
@@ -1179,6 +1263,8 @@ export function MapCanvas(p: Props) {
             </button>
           ))}
         </div>
+        {scene && selectionTools.toolbar}
+        {scene?.toolbar}
         <span className="grow" />
         {scene?.onLayersChange && ([
           ["art","Art","art"],["logic","Logic","rules"],["collision","Collision","rectangle"],
@@ -1206,12 +1292,12 @@ export function MapCanvas(p: Props) {
         <button aria-label="Cancel artwork placement" onClick={scene.assetPlacement.cancel}>Cancel</button>
       </div> : (p.build || scene) && !["pan","select"].includes(p.tool) && <div className="canvas-instruction">
         <span>{p.tool==="place" ? scene && p.kind==="zone" ? "Draw a trigger zone in the room." : "Click the room to place a "+p.kind+"."
-          :p.tool==="erase"?"Drag to erase tiles.":p.tool==="fill"?"Click a tile to fill its connected area.":p.tool==="rectangle"?"Drag to paint a rectangle.":"Choose a tile, then drag to paint."}</span>
+          :p.tool==="erase"?"Drag to erase tiles.":p.tool==="fill"?"Click a tile to fill its connected area.":p.tool==="rectangle"?"Drag to paint a rectangle.":p.stamp?"Click the room to place the stamp.":"Choose a tile, then drag to paint."}</span>
         <button onClick={()=>{finish(true);p.onTool("pan");}}>Cancel</button>
       </div>}
-      <div className="canvas-holder" ref={wrapper}>
-        <canvas
-          ref={canvas}
+      <div className="canvas-holder">
+        <StudioViewport view={view} onView={setView} shouldPan={()=>p.tool==="pan" && !scene?.assetPlacement && !p.onStoryPlace}
+          {...selectionTools.canvasProps} ref={canvas}
           aria-label="Room canvas"
           tabIndex={0}
           className={"tool-" + (p.onStoryPlace || scene?.assetPlacement?"place":p.tool)}
@@ -1220,18 +1306,8 @@ export function MapCanvas(p: Props) {
           onPointerUp={() => finish()}
           onPointerCancel={() => finish(true)}
           onLostPointerCapture={() => { if (drag.current) finish(true); }}
-          onDragOver={scene?.onDropAsset ? event=>{
-            if (event.dataTransfer.types.includes(VIEWPORT_ASSET_TYPE)) {
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "copy";
-            }
-          } : undefined}
-          onDrop={scene?.onDropAsset ? event=>{
-            const asset = event.dataTransfer.getData(VIEWPORT_ASSET_TYPE);
-            if (!asset) return;
-            event.preventDefault();
-            const at = point(event);
-            if (containsFrame({x:0,y:0,width:p.doc.width,height:p.doc.height},at)) scene.onDropAsset?.(asset,at);
+          onAssetDrop={scene?.onDropAsset ? (asset,at)=>{
+            if(containsFrame({x:0,y:0,width:p.doc.width,height:p.doc.height},at))scene.onDropAsset?.(asset,at);
           } : undefined}
           onKeyDown={event => {
             if (scene && event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -1251,8 +1327,10 @@ export function MapCanvas(p: Props) {
             if (!menu) return;
             menu.hidePopover();
             const item = pickScene(p.doc, point(event));
-            if (!item || drag.current || !scene?.canDuplicate?.(item)) return;
+            if (!item || drag.current || !scene) return;
             contextItem.current = item;
+            const clone = menu.querySelector<HTMLButtonElement>("[data-clone-object]");
+            if (clone) clone.hidden = !scene.canDuplicate?.(item);
             event.currentTarget.focus();
             menu.style.left = event.clientX + "px";
             menu.style.top = event.clientY + "px";
@@ -1260,7 +1338,7 @@ export function MapCanvas(p: Props) {
             const bounds = menu.getBoundingClientRect();
             menu.style.left = Math.max(0, Math.min(event.clientX, window.innerWidth - bounds.width)) + "px";
             menu.style.top = Math.max(0, Math.min(event.clientY, window.innerHeight - bounds.height)) + "px";
-            menu.querySelector("button")?.focus();
+            (clone && !clone.hidden ? clone : menu.querySelector("button"))?.focus();
           }}
         />
         {scene?.onDuplicate && <div className="viewport-object-menu" ref={objectMenu} popover="auto"
@@ -1274,31 +1352,21 @@ export function MapCanvas(p: Props) {
           <button type="button" onClick={() => {
             const item = contextItem.current;
             objectMenu.current?.hidePopover();
+            if (item) { scene.onSelect(item); frameSelection(item); }
+            canvas.current?.focus();
+          }}><Icon name="fit" size={15}/> Frame selection</button>
+          <button type="button" data-clone-object onClick={() => {
+            const item = contextItem.current;
+            objectMenu.current?.hidePopover();
             if (item) scene.onDuplicate?.(item);
             canvas.current?.focus();
           }}><Icon name="copy" size={15}/> Clone object</button>
         </div>}
+        {selectionTools.overlay}
         {dial && <RotationDial dial={dial} viewport={dim} dragging={rotating}/>}
       </div>
-      <div className="canvas-status">
-        <span className="mono">
-          {Math.floor(cursor.x)}, {Math.floor(cursor.y)} px
-        </span>
-        <span className="grow" />
-        <button title="Zoom out" onClick={() => zoom(view.z / 1.25)}>
-          <Icon name="minus" size={13} />
-        </button>
-        <span className="mono">{Math.round(view.z * 100)}%</span>
-        <button title="Zoom in" onClick={() => zoom(view.z * 1.25)}>
-          <Icon name="plus" size={13} />
-        </button>
-        <button title="Fit room" onClick={() => frameView(true)}>
-          <Icon name="fit" size={13} />
-        </button>
-        {scene && <button title="Frame selection" aria-label="Frame selection" disabled={!scene.selection} onClick={frameSelection}>
-          <Icon name="select" size={13}/>
-        </button>}
-      </div>
+      <ViewportNavigation zoom={view.z} cursor={cursor} changeZoom={factor=>zoom(view.z*factor)} frameName="Fit room"
+        frame={()=>frameView(true)} selection={!!scene?.selection} frameSelection={scene?frameSelection:undefined}/>
     </section>
   );
 }

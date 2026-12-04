@@ -10,62 +10,47 @@ const {values} = parseArgs({options:{
   dev:{type:'boolean'}, exe:{type:'string'}, screenshots:{type:'string'}, 'header-only':{type:'boolean'},
 }});
 const root = path.resolve(__dirname, '..');
-const workflows = ['Build','Gameplay','Art','Animation','Playtest'];
+const workflows = ['Scene', 'Assets', 'Animation', 'Gameplay', 'Playtest'];
+
+async function resize(app, page, width, height) {
+  const client = await app.evaluate(({BrowserWindow}, size) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (win.isMaximized()) win.unmaximize();
+    win.setSize(...size);
+    return win.getContentSize();
+  }, [width, height]);
+  await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, client);
+}
 
 async function verifyHeader(app, page, temp) {
-  const button = (name, scope = page) => scope.getByRole('button', {name, exact: true});
-  await app.evaluate(({dialog, Menu}, folder) => {
-    dialog.showOpenDialog = async () => ({canceled: false, filePaths: [folder]});
-    globalThis.headerWindowMenus = [];
-    Menu.prototype.popup = function ({callback}) {
-      globalThis.headerWindowMenus.push(this.items.filter(item => item.type !== 'separator').map(item => item.label));
-      callback();
-    };
+  const button = (name, scope = page) => scope.getByRole('button', {name, exact:true});
+  await app.evaluate(({dialog}, folder) => {
+    dialog.showOpenDialog = async () => ({canceled:false, filePaths:[folder]});
   }, temp);
-  let expectedMenus = 0;
-  async function checkHeader(neighbor, width, height) {
-    await app.evaluate(({BrowserWindow}, size) => BrowserWindow.getAllWindows()[0].setSize(...size), [width, height]);
-    await page.waitForFunction(w => innerWidth === w, width);
-    const [action, menu] = await page.evaluate(names => names.map(name => {
-      const control = Array.from(document.querySelectorAll('button')).find(button =>
-        button.getAttribute('aria-label') === name && button.getClientRects().length);
-      const r = control.getBoundingClientRect();
-      const y = r.top + r.height / 2;
-      return {name, left: r.left, right: r.right, y, hit: [.15, .5, .85].every(fraction =>
-        control.contains(document.elementFromPoint(r.left + r.width * fraction, y)))};
-    }), [neighbor, 'Window menu']);
-    assert(action.right + 2 <= menu.left, `${neighbor} and Window menu should have a gap at ${width}px.`);
-    assert(Math.abs(action.y - menu.y) <= 1, `${neighbor} and Window menu should share the same centerline.`);
-    assert(action.hit && menu.hit, `Both header buttons should remain independently clickable at ${width}px.`);
-    const clicksBefore = expectedMenus++;
-    await button('Window menu').click();
-    const nativeMenus = await app.evaluate(async (_electron, previous) => {
-      const deadline = Date.now() + 2000;
-      while (globalThis.headerWindowMenus.length <= previous && Date.now() < deadline) {
-        await new Promise(resolve => setTimeout(resolve, 20));
-      }
-      return globalThis.headerWindowMenus;
-    }, clicksBefore);
-    assert.equal(nativeMenus.length, expectedMenus);
-    assert.deepEqual(nativeMenus.at(-1), ['Minimize', 'Maximize', 'Close']);
-  }
   const sizes = [[1460, 875], [980, 650]];
-  await button('Appearance').waitFor();
   for (const [width, height] of sizes) {
-    await checkHeader('Appearance', width, height);
+    await resize(app, page, width, height);
     await button('Appearance').click();
-    const appearance = page.getByRole('dialog', {name: 'Appearance', exact: true});
-    await button('Done', appearance).click();
-    await appearance.waitFor({state: 'hidden'});
+    await button('Done', page.getByRole('dialog', {name:'Appearance', exact:true})).click();
+    assert.equal(await page.locator('.window-menu,.window-edge').count(), 0);
   }
-  await page.getByRole('tab', {name: 'New', exact: true}).click();
+  await page.getByRole('tab', {name:'New', exact:true}).click();
   await button('Create side-view adventure').click();
-  await page.getByLabel('Project name', {exact: true}).fill('Header layout proof');
+  await page.getByLabel('Project name', {exact:true}).fill('Header layout proof');
   await button('Choose folder').click();
   await button('Play').waitFor();
-  for (const [width, height] of sizes) await checkHeader('Play', width, height);
+  const nav = page.getByRole('navigation', {name:'Studio workspaces'});
+  for (const [width, height] of sizes) {
+    await resize(app, page, width, height);
+    assert.deepEqual(await nav.getByRole('button').allTextContents(), workflows);
+    await checkLayout(page, 'Studio toolbar at ' + width);
+    await button('Assets',nav).focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await button('Assets',nav).getAttribute('aria-current'), 'page');
+    await button('Scene',nav).click();
+  }
   await button('Tools').click();
-  await page.getByRole('dialog', {name: 'Studio tools', exact: true}).waitFor();
+  await page.getByRole('dialog', {name:'Studio tools', exact:true}).waitFor();
 }
 
 async function checkLayout(page, label) {
@@ -114,23 +99,15 @@ async function verify() {
     if (values['header-only']) {
       await verifyHeader(app, page, temp);
       assert.deepEqual(errors, []);
-      console.log('Verified independent Appearance and Window menu clicks and aligned header actions at wide and minimum window sizes.');
+      console.log('Verified keyboard and pointer access to Studio header actions at wide and minimum window sizes.');
       return;
     }
     const button=name=>page.getByRole('button',{name,exact:true});
-    async function primary(name,control=button(name)) {
-      await control.waitFor();
-      assert(await control.evaluate(el=>{
-        const r=el.getBoundingClientRect();
-        return r.width>0 && r.height>0 && r.top>=0 && r.bottom<=innerHeight+1 &&
-          el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
-      }),name+' must be on screen and clickable before scrolling');
-    }
+    const nav=page.getByRole('navigation',{name:'Studio workspaces'});
     async function navigate(name) {
-      if(await button('Workflow').isVisible()) {
-        await button('Workflow').click();
-        await page.getByRole('menuitem',{name,exact:true}).click();
-      } else await page.getByRole('navigation',{name:'Studio workflows'}).getByRole('button',{name,exact:true}).click();
+      const entry=nav.getByRole('button',{name,exact:true});
+      await entry.click();
+      assert.equal(await entry.getAttribute('aria-current'),'page');
     }
     const samples=[['adventure','proj'],['classic','engine/example/depot']];
     for(const [format,source] of samples) {
@@ -141,27 +118,51 @@ async function verify() {
       },sample);
       await button('Open project').click();
       await page.locator('.workflow-shell').waitFor();
+      const surface=await page.locator('canvas[data-studio-viewport="2d"]').elementHandle();
+      assert(surface,'The starter must open the shared 2D surface.');
       for(const [width,height] of [[980,650],[1200,720],[1280,720],[1440,930]]) {
-        await app.evaluate(({BrowserWindow},size)=>{
-          const win=BrowserWindow.getAllWindows()[0];
-          if(win.isMaximized())win.unmaximize();
-          win.setSize(...size);
-        },[width,height]);
-        await page.waitForFunction(w=>innerWidth===w,width);
-        assert.equal(await button('Workflow').isVisible(),width<1200);
+        await resize(app,page,width,height);
+        assert.deepEqual(await nav.getByRole('button').allTextContents(),workflows);
         for(const name of workflows) {
           await navigate(name);
+          assert(await surface.evaluate(canvas=>canvas.isConnected && canvas===document.querySelector('canvas[data-studio-viewport="2d"]')),
+            'Switching to '+name+' replaced the scene viewport.');
           await checkLayout(page,format+' '+name+' '+width);
-          const action={Build:'Place object', Gameplay:format==='classic'?'New rule':'Add mission',
-            Art:'New artwork',Animation:'Play clip',Playtest:'Run checks'}[name];
-          await primary(action);
-          if(name==='Art')await primary('Generate or revise artwork',page.locator('.art-submit button.primary'));
-          if(name==='Animation') {
-            const player=page.locator('.animation-playback:visible').first();
-            const pose=await player.locator('canvas, .animation-sprite').first().boundingBox();
-            const transport=await player.locator('.animation-transport').boundingBox();
-            assert(pose && transport && pose.y+pose.height<=transport.y+2,
-              'Clip artwork must fit above the playback controls');
+          const viewport=page.locator('.editor-viewport');
+          const view=await viewport.boundingBox();
+          assert(view && view.width>180 && view.height>85, 'Scene viewport must stay visible in '+name);
+          if(name!=='Scene') {
+            const task=page.getByRole('region',{name:/ task$/i});
+            const box=await task.boundingBox();
+            assert(box && box.y>=view.y+view.height-1 && box.height>80, 'Task must open below the viewport: '+name);
+            const splitter=page.getByRole('separator',{name:'Resize task panel'});
+            await splitter.waitFor();
+            await page.getByRole('button',{name:'Collapse task panel'}).waitFor();
+            if(name==='Assets' && width===980) {
+              const original=await splitter.getAttribute('aria-valuenow');
+              await splitter.press('ArrowUp');
+              assert(Number(await splitter.getAttribute('aria-valuenow'))>Number(original));
+              assert((await viewport.boundingBox()).height<view.height);
+              await splitter.press('ArrowDown');
+              assert.equal(await splitter.getAttribute('aria-valuenow'),original);
+              await page.getByRole('button',{name:'Collapse task panel'}).click();
+              assert.equal(await nav.getByRole('button',{name:'Scene',exact:true}).getAttribute('aria-current'),'page');
+              const focused=await viewport.evaluate(el=>new Promise(resolve=>{
+                requestAnimationFrame(()=>resolve(el===document.activeElement));
+              }));
+              assert(focused,format+' must return focus to the scene viewport after collapsing '+name);
+              await navigate(name);
+            }
+          }
+          const purpose={Assets:'Create & Revise',Animation:'Preview',Gameplay:'Rules',Playtest:'Run'}[name];
+          if(purpose) await page.getByRole('tab',{name:purpose,exact:true}).first().waitFor();
+          if(width>=1200) {
+            const left=await page.locator('.editor-tree').boundingBox();
+            const right=await page.locator('.editor-right').boundingBox();
+            assert(left && right && left.x+left.width<=view.x+1 && right.x>=view.x+view.width-1);
+            await page.getByRole('region',{name:'Project assets',exact:true}).waitFor();
+          } else {
+            await page.getByRole('group',{name:'Editor docks'}).getByRole('button',{name:'Tree & Assets'}).waitFor();
           }
           if(values.screenshots && (width===980||width===1440)) {
             fs.mkdirSync(values.screenshots,{recursive:true});
@@ -183,15 +184,16 @@ async function verify() {
         await page.keyboard.press('Escape');
         assert(await button('Find command').evaluate(el=>el===document.activeElement));
         await page.keyboard.press('Control+k');
-        await input.fill('Art');
+        await input.fill('Assets');
         await page.keyboard.press('Enter');
-        await page.getByRole('tab',{name:'Create & Revise',exact:true}).waitFor();
+        await page.getByRole('tab',{name:'Create & Revise',exact:true}).click();
         const tabs=page.getByRole('tablist',{name:'Art purposes'});
         await tabs.getByRole('tab',{name:'Create & Revise'}).focus();
         await page.keyboard.press('End');
         assert.equal(await tabs.getByRole('tab',{name:'History'}).getAttribute('aria-selected'),'true');
         await page.keyboard.press('Home');
-        assert.equal(await tabs.getByRole('tab',{name:'Create & Revise'}).getAttribute('aria-selected'),'true');
+        assert.equal(await tabs.getByRole('tab').first().getAttribute('aria-selected'),'true');
+        await tabs.getByRole('tab',{name:'Create & Revise'}).click();
       }
       // The same real disclosure can be reached by sight or by keyboard search.
       const generate=page.getByRole('tabpanel',{name:'Create & Revise'});
@@ -200,7 +202,8 @@ async function verify() {
       await summary.click();
       await generate.getByLabel('Artwork format',{exact:true}).waitFor();
       await navigate('Gameplay');
-      await navigate('Art');
+      await navigate('Assets');
+      await page.getByRole('tab',{name:'Create & Revise',exact:true}).click();
       assert(await output.evaluate(el=>el.open),'Returning to Art should preserve expanded settings');
       await summary.click();
       await page.keyboard.press('Control+k');
@@ -214,14 +217,15 @@ async function verify() {
       assert.equal(headings[0],'Recent projects');
       await button('Open project').click();
       await page.locator('.workflow-shell').waitFor();
-      await navigate('Art');
+      await navigate('Assets');
+      await page.getByRole('tab',{name:'Create & Revise',exact:true}).click();
       await output.waitFor();
       assert(await output.evaluate(el=>el.open),'Advanced display preference should survive reopening the project');
       await button('Project browser').click();
       await button('Open project').waitFor();
     }
     assert.deepEqual(errors,[]);
-    console.log('Both project formats passed workflow navigation, command search, keyboard focus, and layout checks, including the 1200px toolbar breakpoint.');
+    console.log('Both project formats passed the shared workspace navigation, command search, keyboard focus, and layout checks.');
   } finally {
     if(app) await app.close();
     fs.rmSync(temp,{recursive:true,force:true,maxRetries:4});

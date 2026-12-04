@@ -7,6 +7,9 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 import tomllib
 from typing import Any
 
+# Embeddable Python isolates sys.path from the directory containing this script.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from engine.project import discover
 from engine.starters import STORY_STARTERS, starter_catalog, validate_project
 from engine.windows_export import export_windows
@@ -56,9 +59,40 @@ def rule_service(command: str, root: Path, config: dict[str, Any], body: dict[st
 
 def run(command: str, root: Path, args: list[str], body: dict[str, Any] | None = None) -> object:
     root = root.resolve()
+    if command == "material-compile":
+        from material_compiler import compile_material
+        return compile_material(root, body or {})
+    if command == "material-preview":
+        from material_preview import preview
+        return preview(root, body or {})
+    if command == "material-camera":
+        from material_preview import camera_preview
+        return camera_preview(root, body or {})
     if command == "mechanic-binding-catalog":
         from engine.mechanic_bindings import mechanic_binding_catalog
         return mechanic_binding_catalog(args[0])
+    if command == "scene-asset-inspect":
+        from engine.assets import AssetDirectory
+        from engine.scene import Scene, SceneFile
+        from engine.scene_branches import expand_scene_branches
+        from engine.scene_file import _load_world2d
+        definition = body["definition"]
+        world=definition["world2d"]
+        if definition.get("version")!=1 or world["entities"][0]["transform"]!=0 or world["transforms"][0]!={}:
+            raise ValueError("A reusable scene requires an identity root transform")
+        assets = AssetDirectory(root)
+        resolved=expand_scene_branches(world,assets,ancestors=(assets._path(body["file"]).as_posix(),))
+        _load_world2d(SceneFile(scene=Scene(),assets=assets),resolved,16)
+        return True
+    if command == "emitter-inspect":
+        from engine.rendering2d import ParticleEmitter2D, emitter_settings
+        from engine.assets import AssetDirectory
+        settings=emitter_settings(body["definition"])
+        emitter=ParticleEmitter2D(settings)
+        for reference in (emitter.texture,emitter.material):
+            if reference and not AssetDirectory(root)._path(reference).is_file():
+                raise ValueError(f"Missing emitter dependency: {reference}")
+        return True
     if command == "mechanic-preview":
         from engine.mechanic_artwork import preview_builtin
         from engine.world2d import art_profile
@@ -220,7 +254,7 @@ def run(command: str, root: Path, args: list[str], body: dict[str, Any] | None =
 
 if __name__ == "__main__":
     try:
-        body = json.load(sys.stdin) if sys.argv[1].startswith(("rule-", "animation-","adventure-")) or sys.argv[1] in ("vector-inspect", "mechanic-preview") else None
+        body = json.load(sys.stdin) if sys.argv[1].startswith(("rule-", "animation-","adventure-","material-")) or sys.argv[1] in ("vector-inspect", "mechanic-preview", "scene-asset-inspect","emitter-inspect") else None
         result = run(sys.argv[1], Path(sys.argv[2]).resolve(), sys.argv[3:], body)
         print(json.dumps(result))
     except (ValueError, RuntimeError, OSError, KeyError, TypeError, IndexError) as error:

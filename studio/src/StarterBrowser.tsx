@@ -17,7 +17,7 @@ const exampleCovers = {
 };
 const covers: Record<string, string> = exampleCovers;
 
-export type StarterMode = "blank" | "example";
+export type StarterMode = "blank" | "example" | "empty";
 
 export type BrowserProject = { name: string; path: string; coverURL?: string; example?: keyof typeof exampleCovers; profile?: string };
 
@@ -130,6 +130,8 @@ export function StarterBrowser({
 }) {
   return (
     <div className="starter-shelf">
+        <button className="browser-idea" aria-label="Create empty 2D project" onClick={()=>choose("depot","empty")}>
+          <Icon name="plus" size={16}/><strong>Empty 2D project</strong><Icon name="arrow" size={15}/></button>
       {starters.map(card => <button key={card.id} className="starter-tile" aria-label={card.createLabel}
         onClick={() => choose(card.id, card.modes.includes("example") ? "example" : "blank")}>
         <ProjectCover title={card.label} identity={card.id} example={card.coverKey ? covers[card.coverKey] : undefined} />

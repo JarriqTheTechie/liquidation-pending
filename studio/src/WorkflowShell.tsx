@@ -1,7 +1,6 @@
 import {useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode} from "react";
 import {createPortal, flushSync} from "react-dom";
 import {Icon, Mark} from "./Icon";
-import {WindowMenu} from "./WindowMenu";
 import {useAppearance} from "./Appearance";
 import {useControllerSettings} from "./ControllerSettings";
 import {taskCommands} from "./TaskDisclosure";
@@ -179,7 +178,7 @@ interface HeaderProps {
   playTarget?: string; playDescription?: string; firstPlayLabel?: string;
   locked?: boolean; navigationLocked?: boolean; saveDisabled?: boolean; playDisabled?: boolean; projectsDisabled?: boolean;
   projectActions: Action[]; commands: StudioCommand[];
-  sceneActive?: boolean; sceneTools?: Action[]; sceneLabel?: "Scene" | "World";
+  sceneTools?: Action[];
 }
 export function WorkflowShell(props: HeaderProps) {
   const appearance = useAppearance();
@@ -230,10 +229,10 @@ export function WorkflowShell(props: HeaderProps) {
       window.removeEventListener("studio-dismiss-overlay",dismiss);
     };
   },[open,props.locked,workflow]);
-  const sceneLabel = props.sceneLabel ?? "Scene";
-  const sceneActive = props.sceneActive ?? workflow === "Build";
-  const currentLabel = workflow === "Build" ? sceneLabel : workflow;
-  const workflowActions = workflows.map(w=>({id:"workflow-"+w,label:w==="Build"?sceneLabel:w,group:"Workflows",keywords:purposes[w],run:()=>onWorkflow(w),disabled:disabledNav}));
+  const workspaceName = (name:Workflow) => name==="Build" ? "Scene" : name==="Art" ? "Assets" : name;
+  const currentLabel = workspaceName(workflow);
+  const ordered = ["Build","Art","Animation","Gameplay","Playtest"] as const;
+  const workflowActions = ordered.map(w=>({id:"workflow-"+w,label:workspaceName(w),group:"Workflows",keywords:purposes[w],run:()=>onWorkflow(w),disabled:disabledNav}));
   const projects = {id:"shell-projects",label:"Project browser",run:props.onProjects,disabled:props.projectsDisabled??props.locked};
   const actions = [projects,...projectActions,
     {id:"studio-controllers",label:"Controllers",keywords:"settings gamepad detect test xbox playstation nintendo glyphs player assignment",run:controllers},
@@ -260,14 +259,17 @@ export function WorkflowShell(props: HeaderProps) {
       aria-controls={open==="project"?listId:undefined} title={projectName+" · Project actions"}
       onClick={e=>toggle("project",e.currentTarget)}><span>{projectName}</span><Icon name="chev" size={12}/></button>
     <span className="wf-separator" aria-hidden="true"/>
-    <button className="wf-icon wf-scene" aria-label={sceneLabel} title={sceneLabel} aria-current={sceneActive?"page":undefined}
-      disabled={disabledNav} onClick={()=>onWorkflow("Build")}><Icon name="map" size={16}/></button>
+    <nav className="wf-workspaces" aria-label="Studio workspaces">
+      {workflowActions.map((item,index)=><button type="button" key={item.id} disabled={item.disabled} title={item.keywords}
+        aria-current={ordered[index]===workflow?"page":undefined}
+        onFocus={event=>event.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"})}
+        onClick={item.run}>{item.label}</button>)}
+    </nav>
     <button className="wf-icon wf-tools" aria-label="Tools" title="Tools" aria-haspopup="dialog" aria-expanded={open==="workflow"}
       aria-controls={open==="workflow"?listId:undefined} disabled={disabledNav} onClick={e=>toggle("workflow",e.currentTarget)}>
       <Icon name="settings" size={16}/>
     </button>
-    {!sceneActive && <span className="wf-context">{currentLabel}</span>}
-    <span className="grow wf-drag"/>
+    <span className="grow wf-spacer"/>
     <button className="wf-icon wf-find" aria-label="Find command" title="Find a command (Ctrl+K)" aria-haspopup="dialog" disabled={props.locked}
       onClick={e=>toggle("finder",e.currentTarget)}><Icon name="search" size={16}/></button>
     <button className="wf-icon wf-save" aria-label="Save project" aria-description={dirty?"Unsaved changes":undefined}
@@ -276,8 +278,9 @@ export function WorkflowShell(props: HeaderProps) {
     <button className="wf-play" aria-label={playing?"Stop":"Play"} disabled={props.playDisabled??props.locked}
       aria-description={playing?"Stop the running playtest":props.playDescription}
       title={playing?"Stop playtest":[playLabel, props.playDescription].filter(Boolean).join(" · ")}
-      onClick={props.onPlay}><Icon name={playing?"stop":"play"} size={14}/>{playing?"Stop":"Play"}</button>
-    <WindowMenu/>
+      onClick={props.onPlay}><Icon name={playing?"stop":"play"} size={14}/>{playing?"Stop":"Play"}
+      {!playing && props.playTarget && <span className="wf-play-target" title={props.playDescription}>
+        {props.playDescription ?? props.playTarget}</span>}</button>
     {open==="project" && <ActionDrawer id={listId} title="Project actions" project={projectName} side="left"
       items={actions.map(item=>({...item,icon:projectIcons[item.id]}))} choose={choose} dismiss={()=>close()}/>}
     {open==="workflow" && <ActionDrawer id={listId} title="Studio tools" side="right"

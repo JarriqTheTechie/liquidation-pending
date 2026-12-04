@@ -1,0 +1,19 @@
+SPIRV-Cross from KhronosGroup/SPIRV-Cross
+https://github.com/KhronosGroup/SPIRV-Cross/tree/7affe74d77f93a622bb5002789d5332d32e512ee
+Unmodified upstream sources, vulkan-sdk-1.4.328.1, Windows x64 command-line build.
+Archive SHA-256 4d9d66da6738f3b30ef00fdca9daf4887c08cd88d4147f0eeaf6bb2bd3686e84
+Binary SHA-256 f58ccb6ed1a2d7eaf3a5d615cc83ff3b65438b14979e94097dab847842287fce
+Built with Zig 0.14.1 using:
+zig c++ -target x86_64-windows-gnu -O2 -s -std=c++17 main.cpp spirv_cfg.cpp spirv_cpp.cpp spirv_cross.cpp spirv_cross_parsed_ir.cpp spirv_cross_util.cpp spirv_glsl.cpp spirv_hlsl.cpp spirv_msl.cpp spirv_parser.cpp spirv_reflect.cpp -o spirv-cross.exe
+
+Copyright 2014-2016,2021 The Khronos Group, Inc.
+Copyright 2015-2021 Arm Limited
+Copyright 2016-2021 Arm Limited
+Copyright 2016-2021 Robert Konrad
+Copyright 2016-2021 The Brenwill Workshop Ltd.
+Copyright 2018-2021 Arm Limited
+Copyright 2018-2021 Bradley Austin Davis
+Copyright 2019-2021 Hans-Kristian Arntzen
+
+The SPIRV-Cross license, Khronos header license and bundled runtime
+licenses accompany this file.

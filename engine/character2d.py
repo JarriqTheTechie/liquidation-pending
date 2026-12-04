@@ -91,7 +91,7 @@ class CharacterController2D:
 
     @property
     def position(self) -> Vec2:
-        return self.collider.transform.transform_point(Vec2())
+        return (self.collider.character_root or self.collider.transform).transform_point(Vec2())
 
     @property
     def motion(self) -> CharacterMotion2D:
@@ -167,7 +167,7 @@ class CharacterController2D:
         return self._motion
 
     def _place(self, position: Vec2) -> None:
-        pose = self.collider.transform
+        pose = self.collider.character_root or self.collider.transform
         pose.position = pose.parent.inverse_transform_point(position) if pose.parent else position
 
     def _read_platforms(self) -> dict[Collider2D, Vec2]:

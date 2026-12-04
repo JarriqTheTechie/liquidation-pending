@@ -1,0 +1,68 @@
+.editor-layout {
+  position:relative; isolation:isolate; flex:1; width:100%; height:100%; min-height:0;
+  --left-dock:clamp(190px,17vw,258px);
+  --right-dock:clamp(250px,21vw,340px);
+  display:grid; grid-template-columns:var(--left-dock) minmax(0,1fr) var(--right-dock);
+  grid-template-rows:minmax(0,1fr); background:var(--deep);
+}
+.editor-layout[data-tree=false] {--left-dock:0px}
+.editor-layout[data-inspector=false] {--right-dock:0px}
+.editor-layout [hidden] {display:none!important}
+.editor-left, .editor-right {min-width:0; min-height:0; background:var(--side); overflow:hidden}
+.editor-left {grid-column:1; grid-row:1; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,3fr) minmax(0,2fr); border-right:1px solid var(--line)}
+.editor-right {grid-column:3; grid-row:1; border-left:1px solid var(--line); overflow:auto}
+.editor-tree {min-height:0; overflow:auto; position:relative}
+.editor-left:has(.editor-catalog-button) {grid-template-rows:minmax(0,3fr) auto minmax(0,2fr)}
+.editor-catalog-button {text-align:left; padding:5px 10px; border-block:1px solid var(--line)}
+.scene-catalog {padding:10px; max-width:640px}
+.scene-catalog details {margin:8px 0}
+.editor-layout .editor-tree > .scene-tree, .editor-layout .editor-right > .scene-inspector {
+  position:static; width:100%; height:100%; max-height:none; border:0; border-radius:0; box-shadow:none; background:var(--side);
+}
+.editor-dock-controls {display:none}
+.editor-center {grid-column:2; grid-row:1; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden}
+.editor-viewport {position:relative; flex:1; min-height:0; min-width:0; overflow:hidden}
+.editor-viewport:focus {outline:none}
+.editor-task {position:relative; display:flex; flex-direction:column; flex:0 0 var(--task-size); min-width:0; min-height:0; background:var(--panel)}
+.editor-task-heading, .editor-assets > header {
+  display:flex; align-items:center; justify-content:space-between; min-height:30px; padding:2px 7px 2px 10px;
+  background:var(--side); color:var(--ink); border-bottom:1px solid var(--line); flex:none;
+}
+.editor-task-heading strong, .editor-assets > header h2 {margin:0; font-size:12px; font-weight:650}
+.editor-task-heading button, .editor-assets > header button, .editor-dock-controls button, .editor-asset-actions button {
+  display:inline-flex; align-items:center; gap:4px; min-height:23px; padding:2px 6px; font-size:11px;
+}
+.editor-task-heading button {border:0; background:transparent}
+.editor-task-body {position:relative; min-width:0; min-height:0; flex:1; overflow:auto; display:flex; flex-direction:column}
+.editor-splitter {height:6px; flex:none; cursor:ns-resize; touch-action:none; background:var(--line)}
+.editor-splitter:hover, .editor-splitter:focus-visible {background:var(--selected-line); outline:none}
+.editor-assets {display:flex; flex-direction:column; min-height:0; border-top:1px solid var(--outline)}
+.editor-assets-search {display:flex; align-items:center; gap:6px; margin:6px 7px; padding:0 5px; background:var(--input); border:1px solid var(--line); border-radius:4px}
+.editor-assets-search input {flex:1; min-height:25px; width:0; border:0; background:transparent}
+.editor-asset-files {flex:1; min-height:0; overflow:auto; padding:0 4px 4px}
+.editor-asset-files button {
+  display:flex; width:100%; min-height:26px; padding:2px 6px; align-items:center; justify-content:flex-start; gap:6px;
+  border:0; border-radius:3px; background:transparent; color:var(--ink); cursor:grab; text-align:left;
+}
+.editor-asset-files button img {width:20px; height:20px; object-fit:contain; flex:none}
+.editor-asset-files button span {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.editor-asset-files button[aria-pressed=true] {color:var(--selected-ink); background:var(--selected)}
+.editor-asset-files .quiet {padding:3px 7px}
+.editor-asset-actions {display:flex; flex-wrap:wrap; gap:5px; padding:5px 7px; border-top:1px solid var(--line)}
+.clip-filmstrip {display:flex; gap:3px; overflow-x:auto; padding:4px 1px; max-width:100%}
+.clip-filmstrip button {display:grid; justify-items:center; gap:2px; flex:none; padding:3px; font-size:10px}
+.clip-filmstrip button[aria-pressed=true] {border-color:var(--teal); background:var(--selected); color:var(--selected-ink)}
+.clip-playback {display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:3px 0}
+.clip-playback input[type=range] {flex:1; min-width:45px; width:70px}
+.clip-playback > .field {display:flex; align-items:center; gap:4px; margin:0}
+.clip-playback > .field input {width:62px; min-height:25px}
+@media (max-width:1099px) {
+  .editor-layout {grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr)}
+  .editor-dock-controls {grid-row:1; display:flex; justify-content:space-between; padding:2px 6px; border-bottom:1px solid var(--line); background:var(--side)}
+  .editor-dock-controls button {border:0; background:transparent}
+  .editor-dock-controls button[aria-expanded=true] {background:var(--selected); color:var(--selected-ink)}
+  .editor-center {grid-column:1; grid-row:2}
+  .editor-left, .editor-right {position:absolute; grid-area:2 / 1; top:0; bottom:0; z-index:5; box-shadow:0 6px 18px var(--shadow)}
+  .editor-left {left:0; width:min(245px,38vw)}
+  .editor-right {right:0; width:min(300px,43vw)}
+}

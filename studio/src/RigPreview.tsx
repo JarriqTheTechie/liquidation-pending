@@ -77,10 +77,9 @@ export function RigPreview({ rig, urls, clip, time, smooth, flipX, flipY, part, 
       top = Infinity,
       bottom = -Infinity;
     for (const at of times)
-      for (const { part: p, m } of posedParts(rig, clip, at)) {
-        for (const u of [0, 1])
-          for (const v of [0, 1]) {
-            const q = m.transformPoint({ x: (u - p.pivot.x) * p.size.x, y: (v - p.pivot.y) * p.size.y });
+      for (const { part: p, m,positions } of posedParts(rig, clip, at)) {
+        for(const v of positions??[{x:0,y:0},{x:0,y:1},{x:1,y:0},{x:1,y:1}]) {
+            const q = m.transformPoint({ x: (v.x - p.pivot.x) * p.size.x, y: (v.y - p.pivot.y) * p.size.y });
             left = Math.min(left, q.x);
             right = Math.max(right, q.x);
             top = Math.min(top, q.y);

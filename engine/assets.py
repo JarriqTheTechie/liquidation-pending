@@ -20,6 +20,7 @@ from . import _handles as h, sdl
 from .animation import _ModelClip, _NodeTrack, _Path
 from .geometry import WHITE, Color, Matrix, MeshData, Position, Scale, SkinWeights, Transform, Vertex
 from .vector import VectorArtwork, load_svg
+from .material2d import Material2D
 
 
 class AssetError(ValueError):
@@ -34,6 +35,8 @@ class AssetDirectory:
         self._meshes: dict[Path, _ModelAsset] = {}
         self._textures: dict[Path, TextureData] = {}
         self._vectors: dict[Path, VectorArtwork] = {}
+        self._materials: dict[Path, tuple[int, int, Material2D]] = {}
+        self._rasterized: dict[VectorArtwork, TextureData] = {}
 
         self._part_owners: WeakValueDictionary[tuple[Path, int], _PartBoxes] = WeakValueDictionary()
         self._stage_draw: Callable[[SceneObject, ExitStack], None] | None = None
@@ -106,6 +109,27 @@ class AssetDirectory:
             raise AssetError(f"{name!s} must be relative to asset directory {self._root}")
         return path
 
+    def material(self, name: str | Path) -> Material2D:
+        path = (Path(__file__).parent/"shaders"/"edge_smoothing.material.json" if name=="@engine/edge-smoothing" else self._path(name))
+        stat = path.stat()
+        cached = self._materials.get(path)
+        if cached is None or cached[:2] != (stat.st_mtime_ns, stat.st_size):
+            material = Material2D.load(path)
+            cached = stat.st_mtime_ns, stat.st_size, self.material_inputs(material,material.textures)
+            self._materials[path] = cached
+        return cached[2]
+
+    def raster_art(self, art: "TextureData | VectorArtwork") -> "TextureData":
+        if isinstance(art,TextureData):
+            return art
+        if art not in self._rasterized:
+            self._rasterized[art] = TextureData(width=art.width,height=art.height,rgba=art.rgba())
+        return self._rasterized[art]
+
+    def material_inputs(self, material: Material2D, names: tuple[str | None,...]) -> Material2D:
+        return replace(material,textures=names,images=tuple(
+            self.raster_art(self.artwork(name)) if name else _MATERIAL_WHITE for name in names))
+
     def _model(self, name: str | Path) -> "_ModelAsset":
         path = self._path(name)
         if path not in self._meshes:
@@ -142,6 +166,9 @@ class TextureData:
     def __post_init__(self) -> None:
         if self.width < 1 or self.height < 1 or len(self.rgba) != self.width * self.height * 4:
             raise ValueError("expected four bytes per pixel and positive texture dimensions")
+
+
+_MATERIAL_WHITE = TextureData(width=1,height=1,rgba=b"\xff"*4)
 
 
 def load_png(path: str | Path) -> TextureData:

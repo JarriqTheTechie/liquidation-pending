@@ -12,8 +12,10 @@ from .vector import VectorArtwork
 from .geometry import Color, WHITE
 from .input import PointerPosition, Viewport
 from .mesh_builder import AtlasRegion
+from .material2d import Material2D
 
 if TYPE_CHECKING:
+    from .polygon_art import PolygonArt
     from .animation2d import AnimationController2D
     from .tiles import TileLayer
 
@@ -100,12 +102,56 @@ class Transform2D:
         return Vec2((d*dx - c*dy) / det, (a*dy - b*dx) / det)
 
 
+@dataclass(frozen=True, slots=True)
+class CameraStages2D:
+    effects: tuple[str, ...] = ()
+    after_hud_effects: tuple[str, ...] = ()
+
+    @classmethod
+    def read(cls, doc) -> "CameraStages2D":
+        if not isinstance(doc, dict):
+            raise ValueError("Expected a camera effect stack")
+        def names(key):
+            values = doc.get(key, [])
+            if not isinstance(values, list) or any(not isinstance(v, str) or not v for v in values):
+                raise ValueError("Camera effects must be an ordered array of material paths")
+            return tuple(values)
+        return cls(names("effects"), names("after_hud_effects"))
+
+    def document(self) -> dict:
+        return {key:list(values) for key, values in (("effects",self.effects),("after_hud_effects",self.after_hud_effects)) if values}
+
+
 @dataclass(slots=True, kw_only=True)
 class Camera2D:
     """Position is the top-left world point. Zoom 1 shows one world pixel per window pixel."""
 
     position: Vec2 = Vec2()
     zoom: float = 1.
+    effects: tuple[str, ...] = ()
+    after_hud_effects: tuple[str, ...] = ()
+    left_effects: CameraStages2D = CameraStages2D()
+    right_effects: CameraStages2D = CameraStages2D()
+
+    def effect_paths(self) -> tuple[str, ...]:
+        return (self.effects + self.after_hud_effects + self.left_effects.effects + self.left_effects.after_hud_effects
+                + self.right_effects.effects + self.right_effects.after_hud_effects)
+
+    def load_effects(self, doc) -> None:
+        main = CameraStages2D.read(doc)
+        views = doc.get("view_effects", {})
+        if not isinstance(views,dict) or set(views)-{"left","right"}:
+            raise ValueError("Choose left or right for a split camera effect")
+        self.effects, self.after_hud_effects = main.effects,main.after_hud_effects
+        self.left_effects = CameraStages2D.read(views.get("left",{}))
+        self.right_effects = CameraStages2D.read(views.get("right",{}))
+
+    def effect_document(self) -> dict:
+        main = CameraStages2D(self.effects,self.after_hud_effects).document()
+        views = {side:stage.document() for side,stage in (("left",self.left_effects),("right",self.right_effects)) if stage.document()}
+        if views:
+            main["view_effects"] = views
+        return main
 
     def __post_init__(self) -> None:
         self._check_zoom()
@@ -126,6 +172,7 @@ class Camera2D:
 
 
 MAX_LIGHTS_2D = 8
+MAX_OCCLUDER_EDGES = 32
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,12 +183,28 @@ class PointLight2D:
     radius: float
     color: Color = WHITE
     intensity: float = 1.
+    height: float = 64.
 
     def __post_init__(self) -> None:
         if not (isfinite(self.radius) and self.radius > 0):
             raise ValueError("2D light radius must be finite and positive")
+        if not isfinite(self.height) or self.height<=0:
+            raise ValueError("Point light height must be positive")
         if not (0 <= self.intensity <= 1 and all(0 <= channel <= 1 for channel in self.color)):
             raise ValueError("2D light color and intensity must be between zero and one")
+
+
+@dataclass(frozen=True, slots=True)
+class DirectionalLight2D:
+    """World-space XY direction toward a distant light, with elevation above the sprite plane."""
+    direction: Vec2 = Vec2(-1,-1)
+    color: Color = WHITE
+    intensity: float = 1.
+    elevation: float = .65
+
+    def __post_init__(self):
+        if not 0<=self.intensity<=1 or not .001<=self.elevation<=10 or not all(0<=v<=1 for v in self.color):
+            raise ValueError("Choose a directional light intensity, color and positive elevation")
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,12 +213,18 @@ class Lighting2D:
 
     ambient: Color = WHITE
     lights: tuple[PointLight2D, ...] = ()
+    occluders: tuple[tuple[Vec2, Vec2], ...] = ()
+    directional: tuple[DirectionalLight2D,...] = ()
 
     def __post_init__(self) -> None:
         if not all(0 <= channel <= 1 for channel in self.ambient):
             raise ValueError("2D ambient color must be between zero and one")
         if len(self.lights) > MAX_LIGHTS_2D:
             raise ValueError(f"A 2D scene can use up to {MAX_LIGHTS_2D} lights")
+        if len(self.occluders) > MAX_OCCLUDER_EDGES:
+            raise ValueError(f"A 2D scene can use up to {MAX_OCCLUDER_EDGES} occluder edges")
+        if len(self.directional)>4:
+            raise ValueError("A scene can use up to four directional lights")
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,10 +232,14 @@ class SpriteFrame:
     region: AtlasRegion
     seconds: float
     marker: str = ""
+    texture: str | None = None
+    pivot: Vec2 | None = None
 
     def __post_init__(self) -> None:
         if not isfinite(self.seconds) or self.seconds <= 0:
             raise ValueError("Sprite frame duration must be finite and positive")
+        if self.pivot is not None and not (0 <= self.pivot.x <= 1 and 0 <= self.pivot.y <= 1):
+            raise ValueError("Frame registration must be within its image")
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +247,7 @@ class SpriteClip:
     frames: Sequence[SpriteFrame]
     loop: bool = True
     duration: float = field(init=False)
+    drawing_extent: Vec2 = field(init=False)
 
     def __post_init__(self) -> None:
         frames = tuple(self.frames)
@@ -182,6 +256,7 @@ class SpriteClip:
             raise ValueError("Sprite clips require frames with a finite total duration")
         object.__setattr__(self, "frames", frames)
         object.__setattr__(self, "duration", duration)
+        object.__setattr__(self, "drawing_extent", Vec2(max(f.region.width for f in frames),max(f.region.height for f in frames)))
 
 
 @dataclass(slots=True, eq=False)
@@ -189,6 +264,11 @@ class Sprite:
     """A world-space texture placement. Pivot is a fraction of the displayed rectangle."""
 
     texture: str | Path | TextureData | VectorArtwork
+    material: str | Path | None = field(default=None, kw_only=True)
+    polygon: "PolygonArt | None" = field(default=None, kw_only=True)
+    _mesh_pose: tuple[tuple[float,float], ...] | None = field(init=False, default=None, repr=False)
+    canvas_layer: str = field(default="", kw_only=True)
+    normal_map: str | None = field(default=None,kw_only=True)
     transform: Transform2D = field(default_factory=Transform2D, kw_only=True)
     region: AtlasRegion | None = field(default=None, kw_only=True)
     size: Vec2 | None = field(default=None, kw_only=True)
@@ -200,6 +280,7 @@ class Sprite:
     visible: bool = field(default=True, kw_only=True)
     layer: int = field(default=0, kw_only=True)
     render_offset: Vec2 = field(default=Vec2(), kw_only=True)
+    animated_parameters: dict[int,float] = field(default_factory=dict, init=False, repr=False)
     sampling: SpriteSampling = field(default="inherit", kw_only=True)
     clips: Mapping[str, SpriteClip] = field(default_factory=dict, kw_only=True)
     initial_clip: str | None = field(default=None, kw_only=True)
@@ -219,6 +300,10 @@ class Sprite:
         self.clips = MappingProxyType(dict(self.clips))
         if self.initial_clip is not None:
             self.play(self.initial_clip)
+
+    @property
+    def current_frame(self) -> SpriteFrame | None:
+        return self.clips[self.clip_name].frames[self.frame_index] if self.clip_name is not None else None
 
     def play(self, name: str, *, restart: bool = False) -> None:
         """Start a named clip. Re-selecting it preserves its playback position."""
@@ -331,7 +416,14 @@ class Sprite:
 class _ResolvedSprite:
     sprite: "Sprite | TileLayer"
     pixels: TextureData | VectorArtwork
+    material: Material2D | None = None
+    frame_files: Mapping[str, Path] = field(default_factory=dict)
+    normal: TextureData | None = None
+    normal_source: str | None = field(init=False)
+    material_source: str | Path | None = field(init=False)
     source: str | Path | TextureData | VectorArtwork = field(init=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "source", self.sprite.texture)
+        object.__setattr__(self, "material_source", getattr(self.sprite, "material", None))
+        object.__setattr__(self, "normal_source",getattr(self.sprite,"normal_map",None))

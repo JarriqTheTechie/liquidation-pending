@@ -31,6 +31,9 @@ INTERACTIVE = frozenset(
 )
 _GRAPHICS = (".png", ".svg")
 _ASSET_TYPES = {
+    "scene_asset":(".json",),"hudscene":(".json",),"tileset_source":(".json",),
+    "normal_map": _GRAPHICS,
+    "material": (".json",),
     "art": _GRAPHICS,
     "texture": _GRAPHICS,
     "icon": _GRAPHICS,
@@ -206,6 +209,10 @@ class AdventureCampaign:
 
     def dependencies(self) -> set[str]:
         result: set[str] = set()
+        if "rendering" in self.data:
+            from .assets import AssetDirectory
+            from .rendering2d import Rendering2D
+            result.update(Rendering2D(self.data["rendering"],AssetDirectory(self.root) if self.root else None,dependency=result.add).dependencies())
 
         def visit(value: object) -> None:
             if isinstance(value, dict):
@@ -222,6 +229,36 @@ class AdventureCampaign:
                     visit(item)
 
         visit(self.data)
+        from .adventure_spatial import spatial_section
+        section=spatial_section(self)
+        if section and self.root:
+            from .scene_branches import expand_scene_branches
+            from .assets import AssetDirectory
+            expanded=expand_scene_branches(section,AssetDirectory(self.root),dependency=result.add)
+            visit(expanded)
+            for node in expanded["entities"]:
+                if node.get("tileset_source"):
+                    path=self.root/relative_file(self.root,node["tileset_source"])
+                    if path.is_file():visit(json.loads(path.read_bytes()))
+        from .world2d import Camera2D
+        camera = Camera2D()
+        camera.load_effects({"effects":self.data.get("cameraEffects",[]),"after_hud_effects":self.data.get("cameraAfterHudEffects",[]),
+                             "view_effects":self.data.get("cameraViewEffects",{})})
+        effects = camera.effect_paths()
+        if not all(effect.endswith(".material.json") for effect in effects):
+            raise ValueError("Camera effects must be a list of project material files")
+        result.update(effects)
+        if self.root:
+            from .assets import AssetDirectory
+            from .material2d import Material2D
+            assets = AssetDirectory(self.root)
+            for name in tuple(result):
+                if name.endswith(".material.json") and (path:=assets._path(name)).is_file():
+                    material=Material2D.load(path)
+                    result.update(t for t in material.textures if t)
+                    for shader,expected in material.source_hashes:
+                        material.check_source(shader,assets._path(shader),expected)
+                        result.add(shader)
         return result
 
     def _ref(self, row: Row, field: str, table: str, *, many: bool = False) -> None:

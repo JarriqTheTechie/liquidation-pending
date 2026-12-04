@@ -1,9 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { loadImage, type Level, type Project, type XY } from "./data";
+import {PolygonEditor} from "./PolygonEditor";
+import {meshFromOutline} from "./polygonArt";
+import { invoke, loadImage, transform, type Level, type Project, type RoomCollider, type XY } from "./data";
 import { Icon } from "./Icon";
 import type { Camera, Frame, StoryRoom } from "./storyData";
 import { TaskDisclosure } from "./TaskDisclosure";
 import type { ViewportSelection } from "./viewportItems";
+import {colliderOwner, editableColliderPose, editableEntityPose} from "./roomPhysics";
+import {previewSceneBranches} from "./sceneBranches";
 import "./scene-properties.css";
 
 type Props = {
@@ -105,12 +109,7 @@ function EntityProperties({doc,project,edit,openArtwork,openAnimation,index}: Pi
   },[node.kind,node.size,region,imageURL]);
   function editPose(change: (value: Level["world2d"]["transforms"][number])=>void) {
     edit(draft=>{
-      const {entities,transforms}=draft.world2d, entity=entities[index];
-      if (!entity || !transforms[entity.transform]) return;
-      const shared=entities.some((item,i)=>i!==index && item.transform===entity.transform) ||
-        transforms.some(item=>item.parent===entity.transform);
-      if (shared) entity.transform=transforms.push({...transforms[entity.transform]})-1;
-      change(transforms[entity.transform]);
+      change(editableEntityPose(draft,index));
     });
   }
   const size=node.size ?? (region ? {x:region.width,y:region.height} : image?.url===imageURL ? image?.size : undefined);
@@ -140,12 +139,176 @@ function EntityProperties({doc,project,edit,openArtwork,openAnimation,index}: Pi
         <Icon name={node.kind==="rig"?"rig":"asset"} size={13}/><span>{source.split("/").at(-1)}</span>
       </button>
     </Row>}
+    {node.kind==="sprite"&&source?.toLowerCase().endsWith(".png")&&imageURL&&
+      <PolygonEditor key={source} url={imageURL} region={node.region} mesh={node.polygon}
+        change={value=>edit(draft=>{const entity=draft.world2d.entities[index];if(value)entity.polygon=value;else delete entity.polygon;})}/>}
     {(node.kind==="sprite" || node.kind==="rig")&&openAnimation&&<Row label="Animation">
       <button type="button" className="scene-property-details" onClick={()=>openAnimation(index)}>
-        <Icon name="film" size={13}/>Open animation editor
+        <Icon name="film" size={13}/>Edit animation
       </button>
     </Row>}
+    {(node.kind==="sprite" || node.kind==="rig") && <TaskDisclosure scope="scene.motion" name="Movement controller">
+      <label className="field">Movement<select value={node.motion?.mode??""} onChange={event=>edit(d=>{
+        const actor=d.world2d.entities[index],mode=event.target.value;
+        if(mode==="top-down" || mode==="platformer")
+          actor.motion={input:"player",speed:140,cell:32,target:"",...actor.motion,mode};
+        else delete actor.motion;
+      })}><option value="">Use scene default</option><option value="top-down">Top-down</option><option value="platformer">Platformer</option></select></label>
+      {node.motion && <>
+        <label className="field">Driven by<select value={node.motion.input} onChange={event=>edit(d=>{
+          const motion=d.world2d.entities[index].motion!;
+          motion.input=event.target.value as typeof motion.input;
+          if(motion.input==="follow" && !motion.target)motion.target=doc.world2d.entities.find((item,i)=>i!==index&&item.name)?.name??"";
+        })}><option value="player">Player input</option><option value="idle">No input</option>
+          <option value="follow" disabled={!doc.world2d.entities.some((n,i)=>i!==index&&n.name)}>Follow actor</option></select></label>
+        <Scalar label="Speed (px/s)" value={node.motion.speed} min={.01} set={value=>edit(d=>{d.world2d.entities[index].motion!.speed=value;})}/>
+        {node.motion.input==="follow" && <>
+          <label className="field">Follow target<select value={node.motion.target} onChange={event=>edit(d=>{d.world2d.entities[index].motion!.target=event.target.value;})}>
+            {doc.world2d.entities.map((n,i)=>i!==index&&n.name?<option key={i}>{n.name}</option>:null)}</select></label>
+          {node.motion.mode==="top-down" && <Scalar label="Navigation grid (px)" min={1} value={node.motion.cell} set={v=>edit(d=>{d.world2d.entities[index].motion!.cell=v;})}/>}
+        </>}
+      </>}
+    </TaskDisclosure>}
   </>;
+}
+
+export function InstanceOverrides({doc,project,edit,index}:Pick<Props,"doc"|"project"|"edit"> & {index:number}){
+  const instance=doc.world2d.entities[index], asset=project.sceneAssets?.[instance.scene_asset??""];
+  const [chosen,setMember]=useState("$root");
+  const [materials,setMaterials]=useState<string[]>([]);
+  useEffect(()=>{
+    let active=true;
+    invoke<{files:string[]}>("materialLibrary",{projectPath:project.path}).then(r=>{if(active)setMaterials(r.files);}).catch(()=>{});
+    return ()=>{active=false;};
+  },[project.path]);
+  if(!asset)return null;
+  const resolved=previewSceneBranches({...doc,world2d:asset.world2d},project.sceneAssets).level.world2d.entities;
+  const targets=resolved.map((node,i)=>({node,key:i?node.name??String(i):"$root"}));
+  const target=targets.find(item=>item.key===chosen)??targets[0];
+  if(!target)return null;
+  const {node:base,key:member}=target;
+  const current=instance.overrides?.[member]??{};
+  const change=(patch:typeof current)=>edit(draft=>{
+    const owner=draft.world2d.entities[index];
+    (owner.overrides??={})[member]={...owner.overrides?.[member],...patch};
+  });
+  return <TaskDisclosure scope="scene.instance" name="Instance overrides" defaultOpen>
+    <Row label="Member"><select aria-label="Instance member" value={member} onChange={e=>setMember(e.target.value)}>
+      {targets.map(({key,node})=><option key={key} value={key}>{key==="$root"?"Root":node.name??key}</option>)}</select></Row>
+    <Row label="Visible"><input type="checkbox" aria-label="Instance member visible" checked={current.visible??base.visible??true}
+      onChange={e=>change({visible:e.target.checked})}/></Row>
+    <Scalar label="Instance draw order" integer value={current.layer??base.layer??0} set={layer=>change({layer})}/>
+    {base.kind==="sprite"&&<>
+      <Scalar label="Instance opacity" min={0} max={1} step={.05} value={current.opacity??base.opacity??1} set={opacity=>change({opacity})}/>
+      <Row label="Texture"><select aria-label="Instance texture" value={current.texture??base.texture??""}
+        onChange={e=>change({texture:e.target.value})}>{project.assets.map(file=><option key={file} value={file}>{file}</option>)}</select></Row>
+    </>}
+    {["sprite","tile_layer"].includes(base.kind)&&<Row label="Material"><select aria-label="Instance material"
+      value={"material" in current?current.material??"":"inherit"} onChange={e=>{
+        if(e.target.value==="inherit")edit(d=>{delete d.world2d.entities[index].overrides?.[member]?.material;});
+        else change({material:e.target.value||null});
+      }}><option value="inherit">Use source material</option><option value="">Default shader</option>
+      {Array.from(new Set([...materials,...(current.material?[current.material]:[])])).map(file=><option key={file}>{file}</option>)}</select></Row>}
+    {!!Object.keys(current).length&&<button type="button" onClick={()=>edit(d=>{
+      const node=d.world2d.entities[index];delete node.overrides![member];
+      if(!Object.keys(node.overrides!).length)delete node.overrides;
+    })}>Reset member overrides</button>}
+  </TaskDisclosure>;
+}
+
+export function PolygonVertices({points,convex,change}:{points:XY[];convex:boolean;change:(points:XY[])=>void}){
+  const show=(vertices:XY[])=>vertices.map(p=>p.x+", "+p.y).join("\n");
+  const [text,setText]=useState<string>();
+  const [issue,setIssue]=useState("");
+  return <><label>Vertices (x, y)<textarea rows={5} aria-label="Polygon vertices" value={text??show(points)}
+    onChange={event=>{setText(event.target.value);setIssue("");}}/></label>
+    <button type="button" disabled={text===undefined} onClick={()=>{
+      const rows=text!.trim().split(/\r?\n/).map(line=>line.split(",").map(s=>s.trim()));
+      if(rows.length<3||rows.length>128||rows.some(row=>row.length!==2||row.some(n=>!n||!Number.isFinite(Number(n))))){
+        setIssue("Enter 3 to 128 points, one x, y pair per line.");return;
+      }
+      const vertices=rows.map(([x,y])=>({x:Number(x),y:Number(y)}));
+      const turns=vertices.map((b,i)=>{
+        const a=vertices[(i+vertices.length-1)%vertices.length],c=vertices[(i+1)%vertices.length];
+        return (b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);
+      });
+      if(turns.some(turn=>Math.abs(turn)<=1e-9)){setIssue("Remove repeated or collinear vertices.");return;}
+      if(convex && turns.some(turn=>Math.sign(turn)!==Math.sign(turns[0]))){
+        setIssue("A convex polygon cannot have inward corners.");return;
+      }
+      try{meshFromOutline(vertices);}catch(error){setIssue(error instanceof Error?error.message:String(error));return;}
+      change(vertices);setText(undefined);setIssue("");
+    }}>Apply vertices</button>{issue&&<span role="status">{issue}</span>}</>;
+}
+
+function ColliderProperties({doc,index,edit,project}:Pick<Props,"doc"|"project"|"edit">&{index:number}) {
+  const world=doc.world2d, collider=world.colliders![index];
+  const owner=world.entities[colliderOwner(doc,collider)];
+  const character=owner && (owner.motion || owner.name===project.definition?.player ||
+    Object.values(project.story?.combat?.fighters??{}).some(f=>f.entity===owner.name));
+  const local=collider.transform===owner?.transform ? {} : world.transforms[collider.transform];
+  const matrix=transform(doc,collider.transform);
+  const sx=Math.hypot(matrix.a,matrix.b), sy=Math.hypot(matrix.c,matrix.d);
+  const uniform=Math.abs(sx-sy)<=Math.max(sx,sy)*1e-8;
+  const set=(change:(row:RoomCollider)=>void)=>edit(draft=>change(draft.world2d.colliders![index]));
+  return <TaskDisclosure scope="scene.collider" name="Shape" defaultOpen>
+    <Row label="Owner"><span>{owner?.name??owner?.kind??"Scene entity"}</span></Row>
+    <Row label="Shape"><select aria-label="Collision shape" value={collider.shape.kind} onChange={event=>{
+      const kind=event.target.value;
+      set(row=>{
+        const old=row.shape;
+        const w="width" in old?old.width:"radius" in old?2*old.radius:Math.max(...old.points.map(p=>p.x))-Math.min(...old.points.map(p=>p.x));
+        const h="height" in old?old.height:"radius" in old?2*old.radius:Math.max(...old.points.map(p=>p.y))-Math.min(...old.points.map(p=>p.y));
+        const radius=Math.min(w,h)/2;
+        if(kind==="box")row.shape={kind,width:w,height:h};
+        else if(kind==="circle")row.shape={kind,radius};
+        else if(kind==="capsule")row.shape={kind,radius:Math.min(radius,h/4),height:h};
+        else if(kind==="convex"||kind==="polygon")row.shape={kind,points:
+          [{x:-w/2,y:-h/2},{x:w/2,y:-h/2},{x:w/2,y:h/2},{x:-w/2,y:h/2}]};
+        if(kind!=="box")delete row.one_way;
+      });
+    }}><option value="box">Box</option><option value="circle" disabled={!uniform}>Circle</option>
+      <option value="capsule" disabled={!uniform}>Capsule</option><option value="convex">Convex polygon</option>
+      <option value="polygon">Polygon</option></select></Row>
+    {collider.shape.kind==="box"
+      ? <Size width={collider.shape.width} height={collider.shape.height} min={.001}
+          update={(key,value)=>set(row=>{if(row.shape.kind==="box") row.shape[key]=value;})}/>
+      : "radius" in collider.shape?<Scalar label="Radius" min={.001} max={collider.shape.kind==="capsule"?collider.shape.height/2:undefined} value={collider.shape.radius}
+          set={value=>set(row=>{if("radius" in row.shape) row.shape.radius=value;})}/>
+      : <PolygonVertices points={collider.shape.points} convex={collider.shape.kind==="convex"}
+          change={points=>set(row=>{if("points" in row.shape)row.shape.points=points;})}/>}
+    {collider.shape.kind==="capsule"&&<Scalar label="Height" min={2*collider.shape.radius} value={collider.shape.height}
+      set={height=>set(row=>{if(row.shape.kind==="capsule")row.shape.height=height;})}/>}
+    <Pair label={collider.transform===owner?.transform || local.parent===owner?.transform?"Offset":"Local position"}
+      names={["Collider X","Collider Y"]} value={local.position??{x:0,y:0}}
+      set={(axis,value)=>edit(draft=>{const pose=editableColliderPose(draft,index);pose.position={x:0,y:0,...pose.position,[axis]:value};})}/>
+    <Scalar label="Collision layer" min={0} integer value={collider.layer??1} set={value=>set(row=>{row.layer=value;})}/>
+    <Scalar label="Collision mask" min={-1} integer value={collider.mask??-1} set={value=>set(row=>{row.mask=value;})}/>
+    {collider.role!=="character" && !collider.sensor && !collider.one_way &&
+      <Row label="Dynamic body"><input aria-label="Dynamic body" type="checkbox" checked={!!collider.body}
+        disabled={!collider.body&&(!!character || world.colliders!.some(row=>row!==collider&&row.entity===collider.entity&&(!!row.body||row.role==="character")))}
+        onChange={event=>{const checked=event.target.checked;set(row=>{
+          if(checked){
+            row.body={};
+            // Studio's default solid is an obstacle for layer 1. A moving body must also collide with those obstacles.
+            if(row.layer===2 && row.mask===1){row.layer=3;row.mask=3;}
+          }else delete row.body;
+        });}}/></Row>}
+    {collider.body&&<>
+      <Scalar label="Mass" min={.001} value={collider.body.mass??1} set={mass=>set(row=>{row.body!.mass=mass;})}/>
+      <Pair label="Gravity" value={collider.body.gravity??{x:0,y:980}} set={(axis,v)=>set(row=>{row.body!.gravity={x:0,y:980,...row.body!.gravity,[axis]:v};})}/>
+      <Pair label="Initial velocity" value={collider.body.velocity??{x:0,y:0}} set={(axis,v)=>set(row=>{row.body!.velocity={x:0,y:0,...row.body!.velocity,[axis]:v};})}/>
+      <Scalar label="Restitution" min={0} max={1} step={.05} value={collider.body.restitution??0} set={v=>set(row=>{row.body!.restitution=v;})}/>
+      <Scalar label="Friction" min={0} max={1} step={.05} value={collider.body.friction??.4} set={v=>set(row=>{row.body!.friction=v;})}/>
+    </>}
+    {collider.role!=="character" && !collider.body && <>
+      <Row label="Trigger"><input aria-label="Trigger" type="checkbox" checked={!!collider.sensor}
+        onChange={event=>{const checked=event.target.checked;set(row=>{row.sensor=checked;if(checked) delete row.one_way;});}}/></Row>
+      {collider.shape.kind==="box" && !collider.sensor &&
+        <Row label="One-way platform"><input aria-label="One-way platform" type="checkbox" checked={!!collider.one_way}
+          onChange={event=>{const checked=event.target.checked;set(row=>{row.one_way=checked;});}}/></Row>}
+    </>}
+  </TaskDisclosure>;
 }
 
 function StoryProperties({doc,selection,room,edit}: {doc:Level;selection:ViewportSelection;room:StoryRoom;edit:Props["editStory"]}) {
@@ -165,7 +328,7 @@ function StoryProperties({doc,selection,room,edit}: {doc:Level;selection:Viewpor
       {camera.mode==="follow"&&<Scalar label="View height" min={.001} value={camera.viewHeight??360} set={viewHeight=>patch({viewHeight})}/>}
     </>;
   }
-  if(selection.kind==="entity"||selection.kind==="object") return null;
+  if(!("id" in selection)) return null;
   const {id}=selection;
   switch(selection.kind) {
     case "shot": {
@@ -232,8 +395,13 @@ export function SceneProperties(props:Props) {
   if (chosen.kind==="entity") {
     const entity=doc.world2d.entities[chosen.index];
     if (!entity) return null;
-    detailsLabel=entity.kind==="rig"?"":entity.kind==="tile_layer"?"Edit tiles":"Edit scenery";
-    fields=<EntityProperties {...props} index={chosen.index}/>;
+    detailsLabel=["rig","scene_instance","transform"].includes(entity.kind)?"":entity.kind==="tile_layer"?"Edit tileset":"Edit scenery";
+    fields=<><EntityProperties {...props} index={chosen.index}/>
+      {entity.kind==="scene_instance"&&<InstanceOverrides {...props} index={chosen.index}/>}</>;
+  } else if (chosen.kind==="collider") {
+    if(!doc.world2d.colliders?.[chosen.index]) return null;
+    detailsLabel="";
+    fields=<ColliderProperties doc={doc} edit={edit} project={props.project} index={chosen.index}/>;
   } else if (chosen.kind==="object") {
     const object=doc.objects.find(item=>item.id===chosen.id);
     if(!object)return null;

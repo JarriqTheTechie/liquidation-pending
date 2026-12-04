@@ -243,3 +243,42 @@ EXPORT int lp_svg_mesh(const char *source,float scale,void **output,int *count){
     *output=mesh.v;*count=mesh.len;return 1;
 }
 EXPORT void lp_svg_free(void *ptr){free(ptr);}
+
+/* Sampler textures use the same painted triangles and AA fringes as geometry rendering. */
+EXPORT int lp_svg_raster(const char *source,int width,int height,unsigned char *rgba) {
+    if (!rgba || width < 1 || height < 1 || (size_t)width * height > 16777216) return 0;
+    void *geometry = NULL;
+    int count = 0;
+    if (!lp_svg_mesh(source,1.f,&geometry,&count)) return 0;
+    memset(rgba,0,(size_t)width*height*4);
+    const Vertex *vertices = (const Vertex *)geometry;
+    for (int i=0;i<count;i+=3) {
+        Vertex a=vertices[i], b=vertices[i+1], d=vertices[i+2];
+        float area=(b.x-a.x)*(d.y-a.y)-(b.y-a.y)*(d.x-a.x);
+        if (fabsf(area)<1e-8f) continue;
+        if (area<0) { Vertex temp=b; b=d; d=temp; area=-area; }
+        int x0=(int)fmaxf(0,floorf(fminf(a.x,fminf(b.x,d.x))));
+        int y0=(int)fmaxf(0,floorf(fminf(a.y,fminf(b.y,d.y))));
+        int x1=(int)fminf((float)width,ceilf(fmaxf(a.x,fmaxf(b.x,d.x))));
+        int y1=(int)fminf((float)height,ceilf(fmaxf(a.y,fmaxf(b.y,d.y))));
+        for(int y=y0;y<y1;y++) for(int x=x0;x<x1;x++){
+            float px=x+.5f,py=y+.5f;
+            float u=((b.x-px)*(d.y-py)-(b.y-py)*(d.x-px))/area;
+            float v=((d.x-px)*(a.y-py)-(d.y-py)*(a.x-px))/area;
+            float w=1.f-u-v;
+            if (u<0||v<0||w<0) continue;
+            if ((u==0&&(b.y>d.y||(b.y==d.y&&b.x<d.x))) ||
+                (v==0&&(d.y>a.y||(d.y==a.y&&d.x<a.x))) ||
+                (w==0&&(a.y>b.y||(a.y==b.y&&a.x<b.x)))) continue;
+            unsigned char *out=rgba+4*((size_t)y*width+x);
+            float alpha=fminf(1,fmaxf(0,u*a.a+v*b.a+w*d.a));
+            float old=(out[3]/255.f)*(1-alpha), total=alpha+old;
+            if(total<=0) continue;
+            float color[3]={u*a.r+v*b.r+w*d.r,u*a.g+v*b.g+w*d.g,u*a.b+v*b.b+w*d.b};
+            for(int c=0;c<3;c++) out[c]=(unsigned char)roundf(fminf(255.f,fmaxf(0.f,(255.f*alpha*color[c]+out[c]*old)/total)));
+            out[3]=(unsigned char)roundf(255.f*total);
+        }
+    }
+    free(geometry);
+    return 1;
+}

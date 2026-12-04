@@ -40,15 +40,19 @@ from .scene_file import load_scene, save_scene, SceneFile
 from .shadows import ShadowSettings
 from .ui import Anchor, FilledRect, FontAtlas, Image, Label, ScreenLayout, ScreenMesh, Text, TextAlign
 from .collision2d import Box2D, Circle2D, Collider2D, CollisionWorld2D, Hit2D, SensorEvent2D
-from .world2d import Camera2D, Lighting2D, PointLight2D, Sprite, SpriteClip, SpriteFrame, Transform2D, Vec2
+from .polygon2d import Capsule2D, ConvexPolygon2D, Polygon2D
+from .dynamics2d import DynamicBody2D
+from .world2d import Camera2D, DirectionalLight2D, Lighting2D, PointLight2D, Sprite, SpriteClip, SpriteFrame, Transform2D, Vec2
+from .rendering2d import CanvasLayer2D, ParticleEmitter2D, Rendering2D
 from .cutout import CutoutRig
 from .tiles import Tile, TileLayer, TileSet
 
 __all__ = [
+    "CanvasLayer2D", "DirectionalLight2D", "ParticleEmitter2D", "Rendering2D",
     "AnimationController2D", "preview_animation_transition", "validate_animation_controller",
     "CharacterController2D", "CharacterMotion2D", "MobilitySettings2D", "PlatformerController2D", "PlatformerSettings2D", "PlatformMotion2D",
     "TopDownController2D", "TopDownSettings2D",
-    "Box2D", "Camera2D", "Circle2D", "Collider2D", "CollisionWorld2D", "Hit2D", "Lighting2D", "PointLight2D", "SensorEvent2D",
+    "Box2D", "Camera2D", "Circle2D", "Capsule2D", "ConvexPolygon2D", "Polygon2D", "DynamicBody2D", "Collider2D", "CollisionWorld2D", "Hit2D", "Lighting2D", "PointLight2D", "SensorEvent2D",
     "Sprite", "SpriteClip", "SpriteFrame", "CutoutRig", "Tile", "TileLayer", "TileSet", "Transform2D", "Vec2", "VectorArtwork", "parse_svg",
     "Anchor", "AnimationEvent", "AnimationPlayer", "AssetDirectory", "AtlasRegion", "Audio",
     "AudioBus", "AxisBinding", "Camera", "CharacterController", "ColliderRegistration",

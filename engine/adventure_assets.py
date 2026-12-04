@@ -24,7 +24,15 @@ def inspect_adventure(
     root = root.resolve()
     name = relative_file(root, config.get("adventure", "campaign.json"))
     data = draft if draft is not None else json.loads((root / name).read_bytes())
+    from .mechanic_bindings import MechanicBindings
+    MechanicBindings.read(data.get("projectInputs",config.get("mechanicBindings")), "adventure")
     campaign = AdventureCampaign(data, root)
+    from .adventure_spatial import AdventureSpatial,spatial_section
+    if "timeline" in data:
+        from .adventure_view import AdventureView
+        AdventureView(campaign,AssetDirectory(root),config,None,resume=False)
+    elif section:=spatial_section(campaign):
+        AdventureSpatial(campaign,section)
     validate_screens(data)
     RuleRuntime(adventure_sheet(data), starter="adventure")
     files = campaign.dependencies() | {name, "game.json", *loose_files}
@@ -34,13 +42,23 @@ def inspect_adventure(
 
     for path in sorted(files):
         relative_file(root, path)
+        if path.endswith(".material.json"):
+            assets.material(path)
+            continue
         suffix = Path(path).suffix.lower()
         if suffix == ".json" and path not in (name, "game.json"):
             source = json.loads((root / path).read_bytes())
             if isinstance(source, dict) and {"bones", "parts", "clips"} <= source.keys():
                 rig = CutoutRig(assets, path)
                 rigs[path] = set(rig.clips)
-                files.update(relative_file(root, part["texture"]) for part in source["parts"])
+                for part in source["parts"]:
+                    files.update(relative_file(root,part[key]) for key in ("texture","normal_map","material") if part.get(key))
+                    if part.get("material"):
+                        material=assets.material(part["material"])
+                        files.update(name for name in material.textures if name)
+                        for shader,expected in material.source_hashes:
+                            material.check_source(shader,assets._path(shader),expected)
+                            files.add(relative_file(root,shader))
             elif isinstance(source, dict) and {"states", "transitions", "initial"} <= source.keys():
                 controllers[path] = source
         elif suffix == ".wav":

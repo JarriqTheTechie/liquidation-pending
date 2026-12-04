@@ -34,6 +34,9 @@ class AdventureGame(AdventureInteractions):
         self.paused = False
         self.state: Row = {}
         self._start()
+        from .adventure_spatial import AdventureSpatial,spatial_section
+        section=spatial_section(campaign)
+        self.spatial=AdventureSpatial(campaign,section) if section else None
 
     def _start(self) -> None:
         x, y = self.campaign.start
@@ -314,6 +317,8 @@ class AdventureGame(AdventureInteractions):
         length = math.hypot(x, y)
         if length > 1:
             x, y, length = x / length, y / length, 1.0
+        if self.spatial:
+            self.spatial.step(s,dt,x,y,sprint,dodge)
         if not s["interior"]:
             car = self.current_vehicle()
             if car:
@@ -389,7 +394,12 @@ class AdventureGame(AdventureInteractions):
         if (mode == "water") != wet:
             return False
         candidates = self.campaign.collision_cells.get((math.floor(x / 96), math.floor(y / 96)), ())
-        return not any(contains(row, x, y, -min(2.0, row["width"] / 4, row["height"] / 4)) for row in candidates)
+        if self.spatial and self.spatial.scene.collision2d:
+            from .world2d import Vec2
+            if any(not hit.sensor and hit.entity.name!="player" for hit in self.spatial.scene.collision2d.point(Vec2(x,y),layers=2)):
+                return False
+        return not any(contains(row, x, y, -min(2.0, row["width"] / 4, row["height"] / 4)) for row in candidates
+                       if not (self.spatial and (row.get("physics") or row.get("scene_asset") or row.get("motion"))))
 
     def _move(self, dx: float, dy: float, mode: str) -> bool:
         s = self.state
@@ -415,6 +425,8 @@ class AdventureGame(AdventureInteractions):
         s["stamina"] = max(
             0.0, min(100.0, s["stamina"] + dt * (-10 + endurance * 0.6 if moving_fast else 7 + endurance * 0.4))
         )
+        if self.spatial and ("player" in self.spatial.controllers or "player" in self.spatial.dynamic):
+            return
         speed = self.settings.get("walkSpeed", 77) * (1.65 if moving_fast else 1.0)
         if s["dash"]:
             x, y = math.cos(s["facing"]), math.sin(s["facing"])
@@ -735,6 +747,7 @@ class AdventureGame(AdventureInteractions):
         )
         if self.state["encounter"] or (not safehouse and not self.settings.get("saveAnywhere")):
             raise ValueError("Reach an owned safehouse after the encounter to save.")
+        if self.spatial:self.spatial.capture(self.state)
         self.emit("safehouse.saved", safehouse["id"] if safehouse else "player")
         self.slots.save("safehouse", deepcopy(self.state))
         return True
@@ -782,7 +795,15 @@ class AdventureGame(AdventureInteractions):
             raise ValueError("Saved pending holding is unavailable")
         if value["activeMission"] and value["activeMission"] not in self.tables["missions"]:
             raise ValueError("Saved mission is unavailable")
+        positions=value.get("actorPositions",{})
+        if not isinstance(positions,dict):raise ValueError("Saved actor positions must be keyed by instance")
+        for key,row in positions.items():
+            if key not in self.campaign.instances or not isinstance(row,dict):raise ValueError("Saved actor is unavailable")
+            for axis in ("x","y"):number(row.get(axis),"actor "+axis)
+            if "velocity" in row:
+                for axis in ("x","y"):number(row["velocity"].get(axis),"actor velocity "+axis)
         self.state = value
+        if self.spatial:self.spatial.sync(value,restore=True)
         self.events.clear()
         self.paused = False
         self.emit("safehouse.loaded", self.state["interior"] or "safehouse")

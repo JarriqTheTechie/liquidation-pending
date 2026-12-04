@@ -128,7 +128,7 @@ class Sideview:
         self.rules.configure_paths(self.depth, self.active_path)
         if scene.collision2d is None:
             scene.collision2d = engine.CollisionWorld2D()
-        collider = scene.add_collider(actor, engine.Box2D(PLAYER_SIZE.x, PLAYER_SIZE.y), layer=1, mask=2)
+        collider = scene.character_collider(actor, engine.Box2D(PLAYER_SIZE.x, PLAYER_SIZE.y), layer=1, mask=2)
         world = scene.collision2d
         assert world is not None
         self.colliders, self.lifts = add_stage(scene, self.room)
@@ -143,7 +143,7 @@ class Sideview:
                     world.set_scope(entity, membership)
         world.set_scope(actor, self.active_path if self.depth else None)
         player.layer = self.path_layers[self.active_path]
-        self.controller = engine.PlatformerController2D(world, collider, settings=self.movement,
+        self.controller = scene.character_motion(actor, engine.PlatformerController2D, collider, settings=self.movement,
                                                        mobility=self.project.mobility)
         self.controller.teleport(self.room.spawn if arrival is None else arrival)
         authored_follow = self.project.camera_follow_enabled

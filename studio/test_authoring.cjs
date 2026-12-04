@@ -10,6 +10,28 @@ const { Authoring } = require('./desktop/authoring.cjs');
 const { json, read } = require('./desktop/files.cjs');
 const { commit, recover } = require('./desktop/edits.cjs');
 
+test('shared scene source updates reach other catalog scenes and preserve placement overrides',t=>{
+  const {synchronize}=require('./desktop/shared-scenes.cjs');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'studio-shared-scenes-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const other=path.join(root,'scene-projects','arena');
+  fs.mkdirSync(other,{recursive:true});fs.mkdirSync(path.join(root,'art'));
+  fs.writeFileSync(path.join(root,'art','Guard.png'),Buffer.from([1,2,3]));
+  const source='scenes/guard.scene.json',target='scenes/catalog-shared/main/guard.scene.json';
+  const node={kind:'sprite',name:'guard',texture:'art/Guard.png',opacity:1};
+  const asset={version:1,source:{room:'home',entity:'guard'},world2d:{entities:[node]}};
+  const catalog={scenes:[{id:'main',project:'.'},{id:'arena',project:'scene-projects/arena'}],shared:[{owner:'main',file:source}]};
+  const room={kind:'scene_instance',scene_asset:target,overrides:{$root:{opacity:.6}}};
+  json(path.join(other,'levels','room.json'),room);
+  json(path.join(root,source),asset);synchronize(root,catalog);
+  const copy=()=>read(path.join(other,target)),texture=copy().world2d.entities[0].texture;
+  assert.deepEqual(fs.readFileSync(path.join(other,texture)),Buffer.from([1,2,3]));
+  node.opacity=.25;json(path.join(root,source),asset);synchronize(root,catalog);
+  assert.equal(copy().world2d.entities[0].opacity,.25);
+  assert.deepEqual(copy().catalogSource,{owner:'main',file:source});
+  assert.deepEqual(read(path.join(other,'levels','room.json')),room);
+});
+
 const repo = path.resolve(__dirname, '..');
 const template = path.join(repo, 'engine/example/depot');
 const run = promisify(execFile);

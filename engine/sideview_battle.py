@@ -303,8 +303,8 @@ class Battle:
                 raise ValueError(f"{entity}: expected a fighter sprite or rig")
             if platform_fighter:
                 actor.visible = True
-            body = scene.add_collider(handle, engine.Box2D(body_size.x, body_size.y), layer=1, mask=2)
-            controller = engine.PlatformerController2D(world, body, settings=movement)
+            body = scene.character_collider(handle, engine.Box2D(body_size.x, body_size.y), layer=1, mask=2)
+            controller = scene.character_motion(handle, engine.PlatformerController2D, body, settings=movement)
             controller.teleport(position)
             other = spec.rival_position if name == "player" else spec.player_position
             facing = (1 if other.x >= position.x else -1) if platform_fighter or grounded else (1 if name == "player" else -1)

@@ -22,9 +22,12 @@ from .control_prompts import ControlPrompt, PromptRow
 from .cutout import CutoutRig
 from .geometry import Color, WHITE
 from .input import Controls, GamepadButton as Pad, Key, StickSource
+from .mechanic_bindings import MechanicBindings
 from .mesh_builder import AtlasRegion
 from .ui import _default_font
 from .world2d import Sprite, Transform2D, Vec2, art_profile
+from .rendering2d import Rendering2D
+from .property_animation2d import PropertyAnimation2D
 
 
 _PIXEL = TextureData(width=1, height=1, rgba=b"\xff" * 4)
@@ -50,16 +53,25 @@ class AdventureView:
     """Connect the common Adventure simulation and rules to native controls and 2D rendering."""
 
     def __init__(self, campaign: AdventureCampaign, assets: AssetDirectory, config: Row,
-                 storage: Path, *, resume: bool = True) -> None:
+                 storage: Path | None, *, resume: bool = True) -> None:
         self.game = AdventureGame(campaign, storage)
         self.controls = Controls()
+        self.controls.mechanic_bindings = MechanicBindings.read(config.get("mechanicBindings"), "adventure")
         self.title = str(config.get("title", "Top-down Adventure"))
-        self.scene = engine.Scene(art_profile=art_profile(config.get("artProfile", "vector")), on_update=self.tick)
+        self.scene = self.game.spatial.scene if self.game.spatial else engine.Scene()
+        if self.game.spatial:self.game.spatial.native_ticks=True
+        self.scene.art_profile=art_profile(config.get("artProfile","vector"))
+        self.scene.on_update=self.tick
+        self.scene.camera2d.load_effects({"effects":campaign.data.get("cameraEffects",[]),
+            "after_hud_effects":campaign.data.get("cameraAfterHudEffects",[]),"view_effects":campaign.data.get("cameraViewEffects",{})})
+        if "rendering" in campaign.data and not self.game.spatial:
+            self.scene.rendering2d = Rendering2D(campaign.data["rendering"],assets)
         self.canvas = ScreenCanvas(self.scene, _default_font())
         self.guide: PromptRow | None = None
         self.selected = 0
         self.menu_open = False
         self.profile = campaign.data.get("presentation", {})
+        self.timeline = PropertyAnimation2D(campaign.data["timeline"]) if "timeline" in campaign.data else None
         self.placements: dict[str, Sprite] = {}
         self.interior = self._sprite(layer=-800)
         self.marker = self._sprite(_DISC, tint=color(_ACCENT), layer=-700)
@@ -166,6 +178,11 @@ class AdventureView:
             self._load()
         else:
             x = c.left_stick.x + int(c.held(Key.D, Key.RIGHT, Pad.DPAD_RIGHT)) - int(c.held(Key.A, Key.LEFT, Pad.DPAD_LEFT))
+            for action in c.mechanic_bindings.project_actions:
+                if c.action_pressed(action):
+                    g.emit("input.pressed", action)
+                if c.action_released(action):
+                    g.emit("input.released", action)
             y = -c.left_stick.y + int(c.held(Key.S, Key.DOWN, Pad.DPAD_DOWN)) - int(c.held(Key.W, Key.UP, Pad.DPAD_UP))
             sprint = c.held(Key.LEFT_SHIFT, Key.RIGHT_SHIFT, Pad.LEFT_SHOULDER)
             dodge = c.pressed(Key.SPACE, Pad.EAST)
@@ -175,10 +192,32 @@ class AdventureView:
                 triggers.append("dodge")
             if attack:
                 triggers.append("strike")
+        self._advance_rules(triggers)
+        self.update_view()
+
+    def _advance_rules(self,triggers):
+        g=self.game
         self.rules.advance()
         if self.controller:
             inputs = {"speed": g.state["speed"]} if "speed" in self.controller.inputs else {}
             self.controller.step(inputs, (event for event in triggers if event in self.controller.events))
+
+    def advance_preview(self, seconds:float) -> None:
+        """Sample the game with neutral input in the same order as native fixed updates."""
+        from .actor_motion2d import step_actors
+        step=1/60
+        for _ in range(round(seconds/step)):
+            if self.scene.actor_motion:
+                step_actors(self.scene,step,None)
+            self.scene._advance_animations(step)
+            self.game.step(step)
+            self._advance_rules(())
+            # A track on a branched actor can affect collision or pathfinding on its next tick.
+            if self.timeline:
+                self._world(self.game.objective())
+            if self.scene.collision2d:
+                self.scene.collision2d.step_dynamics(step)
+                self.scene.collision2d.step_sensors()
         self.update_view()
 
     def _camera(self) -> tuple[float, float]:
@@ -214,8 +253,12 @@ class AdventureView:
                 rows.append({**actor, "id": "@traffic-" + actor["id"], "kind": "vehicle",
                              "width": vehicle.get("width", 28), "height": vehicle.get("height", 16)})
         active = set()
+        shown_branches=set()
         for row in rows:
             key, kind = row["id"], row["kind"]
+            order=max(0,round((row["y"]-self.bounds[1])*10)) if kind!="water" else -915
+            if g.spatial and g.spatial.show(key,row["x"],row["y"],not inside,order):
+                shown_branches.add(key);continue
             is_actor = kind in {"contact", "foe"}
             art = row.get("art")
             spr = self.placements.get(key)
@@ -223,19 +266,27 @@ class AdventureView:
                 self.placements[key] = spr = self._sprite()
             active.add(key)
             spr.texture = art or (_DISC if is_actor else _PIXEL)
+            spr.material = row.get("material")
+            spr.canvas_layer = row.get("canvas_layer", "")
+            spr.normal_map = row.get("normal_map")
             spr.region = AtlasRegion(*row["sourceRegion"]) if art and row.get("sourceRegion") else None
             fallback = {"contact": "#afded1", "foe": "#d68573", "water": "#345963"}.get(kind, "#667f72")
             spr.tint = WHITE if art else _color(row.get("color"), fallback)
             spr.transform.position = Vec2(row["x"], row["y"])
             spr.transform.rotation_degrees = degrees(row.get("angle", 0)) if kind == "vehicle" else row.get("angle", 0)
             spr.size = Vec2(row["width"], row["height"])
-            spr.layer = max(0, round((row["y"] - self.bounds[1]) * 10)) if kind != "water" else -915
+            spr.layer = order
             spr.visible = not inside
         for key in self.placements.keys() - active:
             self.scene.remove(self.placements.pop(key))
+        if g.spatial:
+            for key in g.spatial.branches.keys()-shown_branches-{"player"}:
+                for drawable,_,_ in g.spatial.branches[key]:drawable.visible=False
         self.avatar.transform.position = Vec2(s["x"], s["y"])
         self.avatar.layer = max(0, round((s["y"] - self.bounds[1]) * 10)) + 1
         self.avatar.visible = not (inside or s["vehicle"])
+        if g.spatial and g.spatial.show("player",s["x"],s["y"],self.avatar.visible,self.avatar.layer):
+            self.avatar.visible=False
         self.heading.visible = self.avatar.visible and isinstance(self.avatar, Sprite) and not self.profile.get("art")
         self.heading.layer = self.avatar.layer + 1
         self.heading.size = Vec2(8, 8)
@@ -246,6 +297,12 @@ class AdventureView:
             self.marker.transform.position = Vec2(objective["x"], objective["y"])
             size = 40 + 6 * sin(s["clock"] * 4)
             self.marker.size = Vec2(size, size)
+        if self.timeline:
+            branches=g.spatial.branches if g.spatial else {}
+            targets={key:self.placements.get(key) for key in g.campaign.instances if key not in branches}
+            if "player" not in branches:
+                targets["player"]=self.avatar
+            self.timeline.apply(self.scene,self.scene.elapsed_seconds,targets)
 
     def update_view(self) -> None:
         g, c = self.game, self.canvas

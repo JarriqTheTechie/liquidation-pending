@@ -1,7 +1,7 @@
 """Orthogonal atlas maps with 16 by 16 cell render and collision chunks."""
 
-from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from math import ceil, floor
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -24,10 +24,23 @@ CHUNK_SIZE = 16
 class Tile:
     region: AtlasRegion
     collision: TileCollision = "empty"
+    terrain: str = ""
+    connections: int = 0
+    id: int | None = None
+    collision_polygon: tuple[Vec2, ...] = ()
 
     def __post_init__(self) -> None:
         if self.collision not in ("empty", "solid", "top"):
             raise ValueError(f"Unknown tile collision {self.collision!r}")
+        if not isinstance(self.terrain, str) or type(self.connections) is not int or not 0 <= self.connections <= 15:
+            raise ValueError("Tile terrain needs a name and a four-neighbor connection mask (0–15)")
+        if self.id is not None and (type(self.id) is not int or self.id <= 0):
+            raise ValueError("Tile IDs must be positive integers")
+        if self.collision_polygon:
+            from .collision2d import ConvexPolygon2D
+            if self.collision != "solid":
+                raise ValueError("Tile collision polygons require solid collision")
+            ConvexPolygon2D(self.collision_polygon)
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +49,11 @@ class TileSet:
     tile_width: int
     tile_height: int
     tiles: Sequence[Tile]
+    source: str | None = None
+    atlas_margin: tuple[int,int] = (0,0)
+    atlas_spacing: tuple[int,int] = (0,0)
+    stamps: Mapping[str, Sequence[Sequence[int]]] = field(default_factory=dict)
+    _palette: dict[int,Tile] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if any(type(n) is not int or n <= 0 for n in (self.tile_width, self.tile_height)):
@@ -43,6 +61,21 @@ class TileSet:
         if not self.tiles:
             raise ValueError("A tileset requires at least one tile")
         object.__setattr__(self, "tiles", tuple(self.tiles))
+        palette = {tile.id if tile.id is not None else index: tile for index, tile in enumerate(self.tiles, 1)}
+        if len(palette) != len(self.tiles):
+            raise ValueError("Tile IDs must be unique")
+        object.__setattr__(self, "_palette", palette)
+        for pair in (self.atlas_margin,self.atlas_spacing):
+            if len(pair)!=2 or any(type(n) is not int or n<0 for n in pair):
+                raise ValueError("Atlas margins and spacing require two nonnegative integers")
+        for tile in self.tiles:
+            if any(not (0 <= p.x <= self.tile_width and 0 <= p.y <= self.tile_height) for p in tile.collision_polygon):
+                raise ValueError("Tile collision outline exceeds the cell")
+        for label,rows in self.stamps.items():
+            if not isinstance(label,str) or not label.strip() or not rows or not rows[0] or any(len(row)!=len(rows[0]) for row in rows):
+                raise ValueError("Tile stamps require a name and a rectangle of cells")
+            if any(type(n) is not int or n != 0 and n not in palette for row in rows for n in row):
+                raise ValueError("Tile stamp contains an unknown tile ID")
 
     def _check_texture(self, pixels: TextureData | VectorArtwork) -> None:
         for tile in self.tiles:
@@ -54,7 +87,7 @@ class TileLayer:
 
     def __init__(self, tileset: TileSet, rows: Sequence[Sequence[int]], *, transform: Transform2D | None = None,
                  layer: int = 0, collision_layer: int = 1, collision_mask: int = -1, visible: bool = True,
-                 sampling: SpriteSampling = "inherit") -> None:
+                 sampling: SpriteSampling = "inherit", material: str | None = None, normal_map: str | None = None) -> None:
         if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
             raise ValueError("Tile rows must form a nonempty rectangle")
         if type(layer) is not int or type(collision_layer) is not int or collision_layer < 0 or type(collision_mask) is not int:
@@ -63,6 +96,8 @@ class TileLayer:
         self._transform = transform if transform is not None else Transform2D()
         self._origin()
         self.layer, self.visible = layer, visible
+        self.canvas_layer = ""
+        self.material,self.normal_map=material,normal_map
         self.sampling = sprite_sampling(sampling)
         self._collision_layer, self._collision_mask = collision_layer, collision_mask
         self._rows = [list(row) for row in rows]
@@ -113,7 +148,7 @@ class TileLayer:
         return Vec2(x, y)
 
     def _check_id(self, tile: int) -> None:
-        if type(tile) is not int or not 0 <= tile <= len(self.tileset.tiles):
+        if type(tile) is not int or tile != 0 and tile not in self.tileset._palette:
             raise ValueError(f"Unknown tile ID {tile!r}")
 
     def cell(self, x: int, y: int) -> int:
@@ -145,11 +180,11 @@ class TileLayer:
             for x in range(cx*CHUNK_SIZE, min(self.width, (cx+1)*CHUNK_SIZE)):
                 tile = self._rows[y][x]
                 if tile:
-                    yield x, y, self.tileset.tiles[tile-1]
+                    yield x, y, self.tileset._palette[tile]
 
     def _rectangles(self, cx: int, cy: int) -> Iterator[tuple[int, int, int, int, TileCollision]]:
         # Join identical horizontal runs vertically. Top faces never merge vertically.
-        cells = {(x, y): t.collision for x, y, t in self._cells(cx, cy) if t.collision != "empty"}
+        cells = {(x, y): t.collision for x, y, t in self._cells(cx, cy) if t.collision != "empty" and not t.collision_polygon}
         for x, y in tuple(cells):
             kind = cells.get((x, y))
             if kind is None:
@@ -179,6 +214,12 @@ class TileLayer:
                 pose = Transform2D(parent=self.transform, position=Vec2((x + width/2)*tw, (y + height/2)*th))
                 replacement.append(world.add(entity, pose, Box2D(width*tw, height*th), one_way=kind == "top",
                                              layer=self.collision_layer, mask=self.collision_mask))
+            for x,y,tile in self._cells(cx,cy):
+                if tile.collision_polygon:
+                    from .collision2d import ConvexPolygon2D
+                    pose = Transform2D(parent=self.transform, position=Vec2(x*tw,y*th))
+                    replacement.append(world.add(entity,pose,ConvexPolygon2D(tile.collision_polygon),
+                                                 layer=self.collision_layer,mask=self.collision_mask))
             if replacement:
                 parts[cx, cy] = replacement
                 self._generated.update(replacement)

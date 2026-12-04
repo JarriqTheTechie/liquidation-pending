@@ -1,0 +1,26 @@
+.shader-materials { display:grid; gap:8px; min-width:0; }
+.shader-materials label { display:grid; gap:3px; min-width:0; }
+.shader-materials input,.shader-materials select,.shader-materials textarea { width:100%; min-width:0; box-sizing:border-box; }
+.shader-materials textarea { resize:vertical; font:12px/1.5 Consolas,monospace; }
+.shader-materials small { color:var(--muted); }
+.shader-materials fieldset { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; min-width:0; margin:0; border:1px solid var(--line); }
+.shader-materials .shader-actions { display:flex; gap:5px; flex-wrap:wrap; }
+.shader-materials output { white-space:pre-wrap; overflow-wrap:anywhere; }
+.shader-materials img { max-width:100%; object-fit:contain; }
+.render-settings { display:grid; gap:8px; min-width:0; }
+.render-settings label,.render-preview-controls label { display:grid; gap:3px; min-width:0; }
+.render-settings input,.render-settings select,.render-preview-controls input { min-width:0; width:100%; box-sizing:border-box; }
+.render-buttons,.render-preview-controls { display:flex; align-items:end; flex-wrap:wrap; gap:6px; }
+.render-buttons select,.render-buttons input { flex:1 1 120px; }
+.render-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(85px,1fr)); gap:6px; }
+.render-preview-controls { margin-top:10px; padding-top:8px; border-top:1px solid var(--line); }
+.render-preview-controls label { max-width:115px; }
+.editor-viewport { position:relative; }
+.native-camera-view { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; }
+.native-camera-view header,.native-camera-comparison { display:flex; align-items:center; flex-wrap:wrap; gap:5px 10px; justify-content:space-between; padding:6px 10px; background:var(--panel); }
+.native-camera-view header label { display:flex; align-items:center; gap:4px; }
+.native-camera-frame { position:relative; min-height:0; flex:1; }
+.native-camera-frame img { display:block; height:100%; width:100%; object-fit:contain; background:var(--panel); }
+.native-camera-view[data-compare="true"] img { clip-path:inset(0 0 0 var(--camera-divider)); }
+.native-camera-divider { position:absolute; top:0; bottom:0; left:var(--camera-divider); border-left:2px solid var(--accent); }
+.native-camera-comparison input { flex:1; min-width:40px; }

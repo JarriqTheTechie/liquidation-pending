@@ -8,7 +8,7 @@ from math import hypot, isfinite
 
 from .assets import TextureData
 from .character2d import CharacterController2D, MotionEnvironment2D, PlatformerController2D
-from .collision2d import Box2D, Collider2D
+from .collision2d import Box2D, Collider2D, shape_half_extents
 from .geometry import Color
 from .input import Controls, Key
 from .scene import Scene
@@ -354,7 +354,7 @@ class RoomObjects:
 
     def _body_half(self) -> Vec2:
         shape = self.body.collider.shape
-        return Vec2(shape.width * .5, shape.height * .5) if isinstance(shape, Box2D) else Vec2(shape.radius, shape.radius)
+        return shape_half_extents(shape)
 
     def _terrain(self, position: Vec2, half: Vec2) -> list[SurfaceSpec]:
         feet = position + Vec2(0., half.y) if self.platform is not None else position

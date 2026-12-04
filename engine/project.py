@@ -86,11 +86,26 @@ def discover(scenes: Iterable[Path], *, files: Iterable[Path] = (), project: Pat
         source = assets._path(name)
         _check_project_path(assets.root / name, project)
         references.setdefault(source, set()).add(origin)
+        if source.is_file() and source.name.endswith(".material.json"):
+            from .material2d import Material2D
+            compiled=Material2D.load(source)
+            for shader,expected in compiled.source_hashes:
+                dep=add_asset(assets,Path(shader),f"{origin} -> shader source")
+                compiled.check_source(shader,dep,expected)
+            for value in compiled.textures:
+                if value:
+                    add_asset(assets, Path(value), f"{origin} -> material texture")
         return source
 
     levels = tuple(dict.fromkeys(_check_project_path(p, project) for p in scenes))
     for path in files:
-        references.setdefault(_check_project_path(path, project), set()).add("project file")
+        path = _check_project_path(path, project)
+        if project and path.name.endswith(".material.json"):
+            owner = next((folder for folder in path.parents if folder.is_relative_to(project) and
+                          (folder / "project.toml").is_file()),project)
+            add_asset(AssetDirectory(owner),path.relative_to(owner),"project file")
+        else:
+            references.setdefault(path, set()).add("project file")
     for source in levels:
         label = source.relative_to(project).as_posix() if project else str(source)
         references.setdefault(source, set()).add("scene")
@@ -102,6 +117,10 @@ def discover(scenes: Iterable[Path], *, files: Iterable[Path] = (), project: Pat
             if root.anchor:
                 raise ValueError("asset_root must be relative to the scene")
             assets = AssetDirectory(_check_project_path(source.parent / root, project))
+            if "world2d" in scene:
+                from .scene_branches import expand_scene_branches
+                scene["world2d"] = expand_scene_branches(_record(scene["world2d"]),assets,len(scene.get("models",[])),
+                    dependency=lambda name: add_asset(assets,Path(name),label))
             mechanics = _record(scene.get("mechanics", {}))
             graphics = _record(mechanics.get("graphics", {}))
             if graphics:
@@ -113,6 +132,16 @@ def discover(scenes: Iterable[Path], *, files: Iterable[Path] = (), project: Pat
             if "world2d" in scene:
                 with _field("world2d"):
                     section = _record(scene["world2d"])
+                    if "rendering" in section:
+                        from .rendering2d import Rendering2D
+                        emitter_file=lambda name:add_asset(assets,Path(name),f"{label} -> particle emitter")
+                        for name in Rendering2D(section["rendering"],assets,dependency=emitter_file).dependencies():
+                            emitter_file(name)
+                    from .world2d import Camera2D
+                    camera = Camera2D()
+                    camera.load_effects(_record(section.get("camera", {})))
+                    for effect in camera.effect_paths():
+                        add_asset(assets, Path(_string(effect)), f"{label} -> camera effect")
                     for index, node in enumerate(_records(section.get("entities", []), "entities")):
                         if "animation_controller" in node:
                             name = node.get("name", f"entities[{index}]")
@@ -123,8 +152,23 @@ def discover(scenes: Iterable[Path], *, files: Iterable[Path] = (), project: Pat
                             name = node.get("name", f"entities[{index}]")
                             origin = f"{label} -> {node['kind']} {name!r}"
                             with _field(origin):
-                                source_row = _record(node["tileset"]) if node["kind"] == "tile_layer" else node
+                                if node["kind"] == "tile_layer" and "tileset_source" in node:
+                                    library = add_asset(assets, Path(_string(node["tileset_source"])), origin + " -> TileSet")
+                                    if not library.is_file():
+                                        continue
+                                    source_row = _record(json.loads(library.read_text(encoding="utf-8")))
+                                else:
+                                    source_row = _record(node["tileset"]) if node["kind"] == "tile_layer" else node
                                 add_asset(assets, Path(_string(source_row["texture"])), origin)
+                                if node.get("normal_map"):
+                                    add_asset(assets,Path(_string(node["normal_map"])),f"{origin} -> normal map")
+                                if node.get("kind") == "sprite":
+                                    for clip_name, clip in _record(node.get("clips", {})).items():
+                                        for frame in _records(_record(clip)["frames"], "frames"):
+                                            if "texture" in frame:
+                                                add_asset(assets, Path(_string(frame["texture"])), f"{origin} -> clip {clip_name!r}")
+                                if "material" in node:
+                                    add_asset(assets, Path(_string(node["material"])), f"{origin} -> material")
                         elif node.get("kind") == "rig":
                             name = node.get("name", f"entities[{index}]")
                             origin = f"{label} -> rig {name!r}"
@@ -133,7 +177,8 @@ def discover(scenes: Iterable[Path], *, files: Iterable[Path] = (), project: Pat
                                 if definition.is_file():
                                     rig = _record(json.loads(definition.read_bytes()))
                                     for part in _records(rig["parts"], "parts"):
-                                        add_asset(assets, Path(_string(part["texture"])), f"{origin} -> part {part['id']!r}")
+                                        for key in ("texture","material","normal_map"):
+                                            if part.get(key):add_asset(assets, Path(_string(part[key])), f"{origin} -> part {part['id']!r} {key}")
             for index, entry in enumerate(_records(scene.get("models", []) if scene.get("version") in (13, 14, 15, 16) else scene["models"], "models")):
                 placement = str(entry.get("name", f"models[{index}]"))
                 origin = f"{label} -> placement {placement!r}"
@@ -206,4 +251,13 @@ def project_manifest(directory: Path) -> Manifest:
             loose = tuple(path.relative_to(root).as_posix() for path in files)
             _, dependencies = inspect_adventure(root,game,loose_files=loose)
             files.extend(root / name for name in dependencies)
+    catalog = root / "scene-catalog.json"
+    if catalog.exists():
+        from .scene_catalog import scene_catalog
+        files.append(catalog)
+        children={(root/row["project"]).resolve() for row in scene_catalog(root)["scenes"]}-{root}
+        for child in children:
+            if (child/"scene-catalog.json").exists():
+                raise ValueError(f"Nested game catalogs are not supported: {child}")
+            files.extend(item.path for item in project_manifest(child).files)
     return discover(paths("scenes"), files=[root / "main.py", *files], project=root)

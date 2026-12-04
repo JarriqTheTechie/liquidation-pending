@@ -6,7 +6,7 @@ export const gameplayGroups:Record<string,string[]>={
   Economy:["holdings","items","vehicles"],
   Encounters:["encounters"],
   Rules:["rules"],
-  Settings:["settings","presentation"],
+  Settings:["settings","presentation","projectInputs"],
 };
 export const animationSections = {
   "Clips & Poses":["Poses & clips"], Controller:["Transitions","States & inputs"], Preview:["Preview"],
@@ -15,8 +15,12 @@ export const playtestSections=["Run","Scenarios","Live Trace","Issues"];
 export function adventureWorkflow(tab:AdventureTab):Workflow{
   return tab==="World"||tab==="Screens"?"Build":tab==="Campaign"?"Gameplay":tab==="Playtests"?"Playtest":tab;
 }
+export function workspaceLabel(tab:AdventureTab){
+  const workflow=adventureWorkflow(tab);
+  return workflow==="Build"?"Scene":workflow==="Art"?"Assets":workflow;
+}
 export function gameplayCollections(data:RecordData):Record<string,string[]> {
-  const groups=Object.fromEntries(Object.entries(gameplayGroups).map(([purpose,keys])=>[purpose,keys.filter(k=>k in data)]));
+  const groups=Object.fromEntries(Object.entries(gameplayGroups).map(([purpose,keys])=>[purpose,keys.filter(k=>k in data || k==="projectInputs")]));
   const known=new Set(["prefabs","routes","instances","districts","screens",...Object.values(gameplayGroups).flat()]);
   const extra=Object.keys(data).filter(k=>!known.has(k)&&(object(data[k])||Array.isArray(data[k])&&data[k].every(object)));
   groups.Settings.push(...extra);
@@ -72,6 +76,6 @@ export function fieldPurpose(section:string,row:RecordData,key:string):string {
 }
 export function locationLabel(location:Location){
   const area=workflowPurpose(location.tab,location.section);
-  return [adventureWorkflow(location.tab),area,
+  return [workspaceLabel(location.tab),area,
     location.tab==="World"||location.tab==="Campaign"?sectionTitle(location.section):"",location.fieldGroup].filter(Boolean).join(" / ");
 }

@@ -12,6 +12,7 @@ const {projectAction, tab} = require('./verify_navigation.cjs');
 const {values} = parseArgs({options: {
   dev: {type: 'boolean'},
   exe: {type: 'string'},
+  'tree-layout-only': {type: 'boolean'},
   'rotation-only': {type: 'boolean'},
   'delete-only': {type: 'boolean'},
   'animation-link-only': {type: 'boolean'},
@@ -51,6 +52,68 @@ async function reveal(control) {
       await summary.click();
     } finally { await handle.dispose(); }
   }
+}
+
+async function verifyTreeGeometry(tree, longName, longAsset) {
+  const metrics = await tree.evaluate((nav, assetFile) => {
+    const bounds = nav.getBoundingClientRect();
+    const dock = nav.closest('.editor-left');
+    const dockRight = dock.getBoundingClientRect().left + dock.clientLeft + dock.clientWidth;
+    const heading = nav.querySelector('.scene-pane-heading');
+    const assets = dock.querySelector('.editor-assets');
+    const assetList = assets.querySelector('.editor-asset-files');
+    const assetLabel = Array.from(assetList.querySelectorAll('button')).find(row => row.title === assetFile)?.lastElementChild;
+    const rows = Array.from(nav.querySelectorAll('.scene-tree-row'), row => {
+      const icon = row.firstElementChild.getBoundingClientRect();
+      const label = row.lastElementChild;
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      const visibility = row.parentElement.querySelector(':scope > .room-tree-visibility');
+      const control = visibility?.getBoundingClientRect();
+      return {
+        group: row.closest('details')?.dataset.taskSection ?? 'Rooms',
+        name: label.textContent,
+        iconCenter: icon.left + icon.width / 2 - bounds.left,
+        textStart: text.getBoundingClientRect().left - bounds.left,
+        truncated: label.scrollWidth > label.clientWidth && getComputedStyle(label).textOverflow === 'ellipsis',
+        rightMargin: control && bounds.right - control.right,
+        controlGap: control && control.left - label.getBoundingClientRect().right,
+      };
+    });
+    const actions = heading.querySelectorAll('button');
+    return {rows, headingMargin: bounds.right - actions[actions.length - 1].getBoundingClientRect().right,
+      rightEdges: [nav, heading, assets, assets.querySelector('header')].map(pane => dockRight - pane.getBoundingClientRect().right),
+      assetOverflow: assetList.scrollWidth - assetList.clientWidth,
+      assetTruncated: !!assetLabel && assetLabel.scrollWidth > assetLabel.clientWidth && getComputedStyle(assetLabel).textOverflow === 'ellipsis',
+      overflow: nav.parentElement.scrollWidth - nav.parentElement.clientWidth};
+  }, longAsset);
+  assert(metrics.rightEdges.every(inset => inset >= -1 && inset <= 20),
+    'The tree, assets and their headers must fit the visible left dock, allowing room for a scrollbar. Right insets: ' + metrics.rightEdges);
+  assert(metrics.assetOverflow <= 1, 'The project asset list should fit the dock without horizontal scrolling.');
+  if (longAsset) assert(metrics.assetTruncated, 'The long project filename should ellipsize inside the asset dock.');
+  assert(metrics.overflow <= 1, 'The tree should fit the dock without horizontal scrolling.');
+  assert(metrics.headingMargin >= 0 && metrics.headingMargin <= 18, 'Header actions should sit at the right edge.');
+  const groups = ['Rooms', 'Artwork', 'Gameplay objects'].map(group => {
+    const rows = metrics.rows.filter(row => row.group === group);
+    assert(rows.length >= 2, 'Expected multiple visible rows in ' + group);
+    const first = rows[0];
+    for (const row of rows) {
+      assert(Math.abs(row.iconCenter - first.iconCenter) <= 2, `${group} icon moves with label length: ${row.name}`);
+      assert(Math.abs(row.textStart - first.textStart) <= 2, `${group} label is out of alignment: ${row.name}`);
+      if (group === 'Artwork') {
+        assert(row.rightMargin != null && row.rightMargin >= 0 && row.rightMargin <= 16,
+          `Visibility button should sit inside the right margin: ${row.name}`);
+        assert(row.controlGap >= -1, `Artwork label overlaps its visibility button: ${row.name}`);
+      }
+    }
+    return first;
+  });
+  const [room, art, gameplay] = groups;
+  assert(room.iconCenter >= 8 && room.iconCenter <= 24, 'Room icons should start near the left edge.');
+  assert(art.iconCenter - room.iconCenter >= 5 && art.iconCenter - room.iconCenter <= 18, 'Child rows should have a single shallow indent.');
+  assert(Math.abs(art.iconCenter - gameplay.iconCenter) <= 2 && Math.abs(art.textStart - gameplay.textStart) <= 2,
+    'Artwork and gameplay should share their icon and label columns.');
+  if (longName) assert(metrics.rows.find(row => row.name === longName)?.truncated, 'The long artwork name should ellipsize.');
 }
 
 function verifyNative(project, env, door, zone) {
@@ -120,8 +183,11 @@ async function verify() {
     const tree = page.getByRole('navigation', {name: 'Scene tree'}).or(page.getByLabel('Scene tree', {exact: true}));
     const canvas = field(viewport, 'Room canvas');
     await canvas.waitFor();
-    assert.equal(await inspector.isVisible(), false, 'Inspector starts closed.');
-    assert.equal(await tree.isVisible(), false, 'Scene tree starts closed.');
+    assert.equal(await inspector.isVisible(), true, 'Inspector is docked by default.');
+    assert.equal(await tree.isVisible(), true, 'Scene tree is docked by default.');
+    const workspaces=page.getByRole('navigation',{name:'Studio workspaces'});
+    assert.deepEqual(await workspaces.getByRole('button').allTextContents(),['Scene','Assets','Animation','Gameplay','Playtest']);
+    assert.deepEqual((await viewport.getByRole('toolbar',{name:'Viewport tools'}).getByRole('button').allTextContents()).slice(0,3),['Select','Pan','Add']);
     const openTree = async () => {
       if (!await tree.isVisible()) await button(page, 'Show scene tree').click();
       await tree.waitFor();
@@ -129,9 +195,44 @@ async function verify() {
     const assertTreeSelection = async name => {
       await openTree();
       assert.equal(await button(tree, name).getAttribute('aria-current'), 'true');
-      await button(page, 'Inspector').click();
+      if (!await inspector.isVisible()) await button(page, 'Inspector').click();
       await inspector.waitFor();
     };
+    if (values['tree-layout-only']) {
+      const longName = 'Ferry terminal passenger information sign with an exceptionally long artwork name';
+      const fixture = read(project, levelFile);
+      const graphic = fixture.world2d.entities.find(node => node.name === 'pier');
+      assert(graphic, 'The example must contain a decorative sprite.');
+      graphic.name = longName;
+      const longAsset = 'art/FerryTerminalPassengerInformationSignArtworkReferenceForAllDeparturesAndArrivals' + path.extname(graphic.texture);
+      await button(page, 'Project browser').click();
+      fs.writeFileSync(path.join(project, levelFile), JSON.stringify(fixture, null, 2));
+      fs.copyFileSync(path.join(project, graphic.texture), path.join(project, longAsset));
+      await app.evaluate(({dialog}, folder) => {
+        dialog.showOpenDialog = async () => ({canceled:false, filePaths:[folder]});
+      }, project);
+      await button(page, 'Open project').click();
+      const label = button(tree, longName);
+      const visibility = button(tree, 'Show ' + longName + ' in viewport');
+      for (const width of [1460, 1000]) {
+        await app.evaluate(({BrowserWindow}, size) => BrowserWindow.getAllWindows()[0].setContentSize(size, 760), width);
+        await page.waitForFunction(compact => matchMedia('(max-width:1099px)').matches === compact, width < 1100);
+        await openTree();
+        await label.waitFor();
+        await verifyTreeGeometry(tree, longName, longAsset);
+        await visibility.click();
+        assert.equal(await visibility.getAttribute('aria-pressed'), 'false');
+        await visibility.click();
+        await label.click();
+        await openTree();
+        assert.equal(await label.getAttribute('aria-current'), 'true', 'The truncated row should select the artwork.');
+      }
+      assert.deepEqual(errors, []);
+      passed = true;
+      console.log('Verified room, artwork and gameplay tree gutters, icon columns, long names and right-side controls at desktop and compact widths.');
+      return;
+    }
+    await verifyTreeGeometry(tree);
     if (values['delete-only']) {
       const objectId = 'step-up';
       const spriteName = 'pier';
@@ -182,7 +283,7 @@ async function verify() {
         assert.deepEqual(restored, original, `Undo changed ${name}.`);
       }
       assert(fs.existsSync(path.join(project, cases[1].find(fixture).texture)), 'Removing a sprite must leave its art asset in the project.');
-      await select('player');
+      await select('Player');
       await canvas.press('Delete');
       await page.locator('footer.statusbar').getByText(/artwork is in use/i).waitFor();
       await inspector.getByText('Used by', {exact: true}).waitFor();
@@ -222,35 +323,47 @@ async function verify() {
       async function assertPreviewStage() {
         await preview.waitFor();
         const [stage, sidebar] = await Promise.all([preview.boundingBox(), animation.boundingBox()]);
-        assert(stage.height > 400, 'The animation preview should have room to show the artwork.');
-        assert(stage.width > sidebar.width, 'The preview should be wider than the animation inspector.');
-        assert(stage.x + stage.width <= sidebar.x + 2, 'The preview should sit beside the inspector in the center column.');
+        const scene = await viewport.boundingBox();
+        assert(stage.height >= 100 && stage.width >= 120, 'The docked animation preview has usable space.');
+        assert(stage.y >= scene.y + scene.height - 2, 'The task runs below the persistent scene viewport.');
+        assert(stage.x + stage.width <= sidebar.x + 2, 'Clip controls sit alongside the animation preview.');
         return stage;
       }
       async function openAnimationFor(name, assetTab) {
         await openTree();
         await button(tree, name).click();
-        await button(inspector, 'Open animation editor').click();
+        await button(inspector, 'Edit animation').click();
         await animation.waitFor();
         assert.equal(await tab(page, 'Clips & Poses', 'Animation purposes').getAttribute('aria-selected'), 'true');
         assert.equal(await tab(page, assetTab, 'Animation assets').getAttribute('aria-selected'), 'true');
       }
       async function returnToSelection(name) {
-        await button(page, 'Close tool').click();
+        await button(page, 'Collapse task panel').click();
         await canvas.waitFor();
         await assertTreeSelection(name);
       }
+      await openAnimationFor('Player', 'Sprite clips');
+      await button(animation,'walk').click();
+      const frames=page.getByRole('group',{name:'Clip frames'});
+      await button(frames,'Frame 2').click();
+      assert.equal(await button(frames,'Frame 2').getAttribute('aria-pressed'),'true');
+      if (process.env.STUDIO_PLAYER_TASK_SCREENSHOT)
+        await page.screenshot({path:process.env.STUDIO_PLAYER_TASK_SCREENSHOT});
+      await returnToSelection('Player');
       await openAnimationFor('wind-tree', 'Sprite clips');
       assert.equal(await selectedName(field(animation, 'Sprite')), 'wind-tree');
       await field(animation, 'New clip name').waitFor();
       await assertPreviewStage();
       const spritePreview = field(preview, 'Sprite clip preview');
       const spriteArt = await artworkPixels(spritePreview.locator('canvas'));
+      if (process.env.STUDIO_SPRITE_TASK_SCREENSHOT)
+        await page.screenshot({path:process.env.STUDIO_SPRITE_TASK_SCREENSHOT});
       assert(spriteArt.drawnHeight > spriteArt.height * .2, 'The sprite preview should show the placed artwork.');
       assert(Math.abs(spriteArt.centerX - spriteArt.width / 2) < spriteArt.width * .1 &&
         Math.abs(spriteArt.centerY - spriteArt.height / 2) < spriteArt.height * .1, 'The sprite should be centered.');
       await tab(preview, 'In scene', 'Preview view').click();
-      await field(preview, 'Room canvas').waitFor();
+      await canvas.waitFor();
+      assert.equal(await page.getByLabel('Room canvas', {exact: true}).count(), 1);
       await tab(preview, 'Artwork', 'Preview view').click();
       await spritePreview.waitFor();
       await returnToSelection('wind-tree');
@@ -292,7 +405,7 @@ async function verify() {
         const art = await size.jsonValue();
         await size.dispose();
         const stage = await assertPreviewStage();
-        assert(art.width >= stage.width * .8 && art.height >= stage.height * .8, 'The rig canvas should fill the main preview.');
+        assert(art.width >= stage.width * .8 && art.height >= stage.height - 72, 'The rig canvas should fill the artwork area beneath its controls.');
         assert(Math.abs(art.offset) <= 2, `The rig canvas should be horizontally centered. Offset was ${art.offset}px.`);
         return art;
       }
@@ -333,7 +446,8 @@ async function verify() {
       const resizedRig = await assertRigPreview(initialRig.width);
       assert(resizedRig.width < initialRig.width && resizedRig.height < initialRig.height, 'The rig preview should reflow on resize.');
       await tab(preview, 'In scene', 'Preview view').click();
-      await field(preview, 'Room canvas').waitFor();
+      await canvas.waitFor();
+      assert.equal(await page.getByLabel('Room canvas', {exact: true}).count(), 1);
       assert.equal(await rigPreview.isVisible(), false);
       await tab(preview, 'Artwork', 'Preview view').click();
       await assertRigPreview();
@@ -341,7 +455,7 @@ async function verify() {
       const playback = page.getByRole('region', {name: 'Animation playback', exact: true});
       const playbackRig = field(playback, 'Cutout rig preview');
       await playbackRig.waitFor();
-      assert((await playbackRig.boundingBox()).height > 400, 'The playback rig should also use a full-size preview.');
+      assert((await playbackRig.boundingBox()).height >= 100, 'The playback rig has usable space in the task panel.');
       assert.equal(await field(page, 'Animation actor').inputValue(), crown.name);
       const playbackTools = zoomTools(playback);
       await button(playbackTools, 'Zoom in').click();
@@ -353,13 +467,14 @@ async function verify() {
       return;
     }
     const initialCanvas = await canvas.boundingBox();
-    await openTree();
-    assert.deepEqual(await canvas.boundingBox(), initialCanvas, 'Scene tree should overlay the canvas.');
     await button(page, 'Close scene tree').click();
-    await button(page, 'Assets').click();
-    await page.getByRole('region',{name:'Asset drawer'}).waitFor();
-    assert.deepEqual(await canvas.boundingBox(), initialCanvas, 'Assets should overlay the canvas.');
-    await button(page, 'Close asset library').click();
+    await page.waitForFunction(width=>document.querySelector('.scene-viewport canvas').getBoundingClientRect().width>width,initialCanvas.width);
+    await button(page, 'Scene assets').click();
+    const projectAssets=page.getByRole('region',{name:'Project assets',exact:false});
+    await projectAssets.waitFor();
+    assert(await tree.isVisible(), 'The scene tree and project files share the left dock.');
+    assert.deepEqual(await canvas.boundingBox(), initialCanvas, 'Opening project assets restores the left dock.');
+    await button(page, 'Close scene tree').click();
     const dimensions = read(project, levelFile);
     const doorId = 'door-1';
     const zoneId = 'zone-1';
@@ -524,7 +639,8 @@ async function verify() {
     await resize(1460, 875);
     await button(inspector, 'Edit scenery').click();
     await page.getByText('Scenery inspector', {exact: true}).waitFor();
-    await button(page, 'Close tool').click();
+    assert(await canvas.isVisible() && await inspector.isVisible(), 'Task details preserve the viewport and Inspector.');
+    await button(page, 'Collapse task panel').click();
     await canvas.waitFor();
     assert.equal(await zoom.textContent(), zoomed);
     await assertTreeSelection(copyName);
@@ -553,7 +669,7 @@ async function verify() {
       backgrounds.push(compact.fieldBg);
     }
     assert.notEqual(...backgrounds);
-    await button(viewport, 'Move').click();
+    await button(viewport, 'Select').click();
 
     if (await logic.getAttribute('aria-pressed') === 'false') await logic.click();
     await place('Door');
@@ -591,7 +707,7 @@ async function verify() {
     await place('Trigger zone');
     await dragWorld(145, 190, 207, 223);
     await assertTreeSelection(zoneId);
-    await button(viewport, 'Move').click();
+    await button(viewport, 'Select').click();
     await fit();
     await logic.click();
     assert.equal(await logic.getAttribute('aria-pressed'), 'false');

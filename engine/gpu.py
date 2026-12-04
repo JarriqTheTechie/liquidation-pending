@@ -51,6 +51,9 @@ def draw_frame(sdl: SDL, device: h.Device, window: h.Window, scene: Scene | None
                 store_op=STORE_OP_STORE,
             )
             depth = scene.depth_target(width.value, height.value) if scene else None
+            prepare = getattr(scene, "prepare_camera", None)
+            if prepare:
+                prepare(command, width.value, height.value, depth, (.08, .32, .36, 1.))
             render_pass = sdl.SDL_BeginGPURenderPass(command, target, 1, depth)
             try:
                 if scene:

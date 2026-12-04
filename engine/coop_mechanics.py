@@ -6,7 +6,7 @@ from math import hypot
 
 from .assets import TextureData
 from .character2d import CharacterController2D, PlatformerController2D, TopDownController2D
-from .collision2d import Box2D
+from .collision2d import Box2D, shape_half_extents
 from .control_prompts import gamepad_button_label
 from .geometry import Color
 from .input import Controls, GamepadButton, GamepadState, InputDevice
@@ -66,7 +66,7 @@ class RoomCoop:
         custom = (graphics or {}).get("@player-two")
         if custom:
             shape = primary.collider.shape
-            footprint = Vec2(shape.width, shape.height) if isinstance(shape, Box2D) else Vec2(2 * shape.radius, 2 * shape.radius)
+            footprint = shape_half_extents(shape)*2
             size = player_art.size if isinstance(player_art, Sprite) and player_art.size else footprint
             self.art = Sprite(custom, size=size, layer=layer + 1, visible=False)
         else:

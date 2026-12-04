@@ -39,6 +39,7 @@ type ArtworkDeletionReview = {label:string; revision:string; uses:ArtworkUse[]};
 type ArtworkDeletionResult = {review:ArtworkDeletionReview; project?:Project; undoId?:string};
 export function artFieldCommands(openCreate:()=>void) {
   const fields=[
+    ["Generate artwork","AI create revise image PNG SVG",".art-form textarea"],
     ["Add reference images","Reference photos inspiration request","[data-art-action='add-reference']"],
     ["Artwork format","Output file PNG SVG vector size","[aria-label='Artwork format']"],
     ["Generation settings","AI image provider model reasoning effort quality","[data-task-section='Generation settings'] summary"],
@@ -522,6 +523,7 @@ export function Art({
           importing={importing} onImport={importArtwork}
           asset={target} onAsset={pickTarget} recentImports={recentImports}
           onPlaceAsset={onPlaceAsset} placementLabel={placementLabel}
+          onEditAsset={file=>{changePurpose("generate");pickTarget(file);}}
           onRequests={onQueueRequests} onDraft={onDraftReady}
           review={(file, id) => {
             changePurpose("history");

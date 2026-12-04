@@ -8,7 +8,7 @@ from typing import Any
 
 from .assets import TextureData
 from .character2d import CharacterController2D
-from .collision2d import Box2D, Collider2D
+from .collision2d import Box2D, Collider2D, shape_half_extents
 from .input import Controls
 from .scene import Scene
 from .ui import Anchor, Label, ScreenLayout
@@ -187,7 +187,8 @@ class RoomFeatures:
     def _near_build(self, feature: Feature) -> bool:
         position = self.body.position
         shape = self.body.collider.shape
-        x, y = (shape.width * .5, shape.height * .5) if isinstance(shape, Box2D) else (shape.radius, shape.radius)
+        half = shape_half_extents(shape)
+        x, y = half.x, half.y
         return (feature.position.x - x <= position.x <= feature.position.x + feature.size.x + x
                 and feature.position.y - y <= position.y <= feature.position.y + feature.size.y + y)
 

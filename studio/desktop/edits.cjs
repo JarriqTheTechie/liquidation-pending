@@ -24,8 +24,12 @@ function editFile(root, name, encoding) {
     name !== artRequestsFile &&
     name !== ruleFile && name !== scenarioFile &&
     !migrationFiles.has(name) &&
+    !/^scenes\/[a-z0-9][a-z0-9-]*\.scene\.json$/.test(name) &&
     !/^controllers\/(?:[\w.-]+\/)*[\w.-]+\.json$/i.test(name) &&
     !/^rigs\/(?:[\w.-]+\/)*[\w.-]+\.json$/i.test(name) &&
+    !/^tilesets\/[a-z0-9][a-z0-9_-]{0,59}\.json$/.test(name) &&
+    !/^materials\/[a-z0-9][a-z0-9_-]{0,59}\.material\.json$/.test(name) &&
+    !/^(?:[\w -]+\/)*[\w .-]+\.hlsli?$/i.test(name) &&
     !/^levels\/[^/\\:]+\.json$/i.test(name)
   )
     throw new Error('A content proposal can only edit project and room data.');

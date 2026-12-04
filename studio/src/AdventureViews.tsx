@@ -3,7 +3,9 @@ import {Icon} from "./Icon";
 import {AdventureHUD} from "./AdventureHUD";
 import {DraftChecks,type CheckRow} from "./DraftChecks";
 import {TaskDisclosure} from "./TaskDisclosure";
-import {errorText,invoke,type ArtState} from "./data";
+import {errorText,invoke,loadImage,type ArtState,type Project} from "./data";
+import {drawCampaignBranch} from "./adventureBranches";
+import {Num} from "./Num";
 import {byId,eventTitle,fieldLabel,label,num,object,options,recordName,records,sectionTitle,str,titleOf,type Edit,type RecordData,type Value} from "./adventureData";
 
 const money=(v:number)=>"$"+v.toLocaleString("en-US");
@@ -55,7 +57,19 @@ const snapshots:Record<string,Record<string,string>>={
     health:"68",stamina:"41",investigation:"Suspicion",bounty:"3",stage:"The Hunt",vehicle:"Sedan",mission:"Reach the pier",encounter:"Pursuit",escapeNet:"$0",inventory:"1 item",properties:"1"},
   "After payout":{district:"Residential",day:"3",clock:"12:07",cash:"$9,000",pending:"$0",countdown:"—",remaining:"$4,482,000",fund:"$25,000",
     health:"89",stamina:"73",investigation:"Suspicion",bounty:"2",stage:"Discovery",vehicle:"On foot",mission:"Prepare departure",encounter:"Clear",escapeNet:"$25,000",inventory:"2 items",properties:"1"}};
-export function AdventureScreens({data,id,select,edit,sample,setSample}:{data:RecordData;id:string;select:(id:string)=>void;edit:Edit;sample:string;setSample:(v:string)=>void}){
+export function AdventureScreens({data,project,id,select,edit,sample,setSample}:{data:RecordData;project:Project;id:string;select:(id:string)=>void;edit:Edit;sample:string;setSample:(v:string)=>void}){
+  const presentation=object(data.presentation)?data.presentation:{},hudScene=str(presentation.hudScene);
+  const hud=useRef<HTMLCanvasElement>(null),position=object(presentation.hudPosition)?presentation.hudPosition:{};
+  const x=num(position.x),y=num(position.y);
+  useEffect(()=>{
+    if(!hudScene||!hud.current)return;
+    let live=true;const loaded=new Map<string,HTMLImageElement>();
+    Promise.allSettled(Object.entries(project.assetURLs).map(async([file,url])=>loaded.set(file,await loadImage(url)))).then(()=>{
+      const ctx=hud.current?.getContext("2d");if(!live||!ctx)return;
+      ctx.resetTransform();ctx.clearRect(0,0,1280,720);ctx.translate(x,y);drawCampaignBranch(ctx,{scene_asset:hudScene},project,loaded);
+    });return()=>{live=false;};
+  },[hudScene,x,y,project]);
+  function hudEdit(key:string,value:Value){edit(doc=>{doc.presentation={...(object(doc.presentation)?doc.presentation:{}),[key]:value};});}
   const [delta,setDelta]=useState<[number,number]>([0,0]);
   const board=useRef<HTMLDivElement>(null),drag=useRef<{id:string;x:number;y:number;resize:boolean}|null>(null);
   const selected=byId(data,"screens",id),visible=records(data,"screens").filter(r=>r.kind==="hud"&&r.visible!==false||r.id===id);
@@ -71,6 +85,12 @@ export function AdventureScreens({data,id,select,edit,sample,setSample}:{data:Re
   return <div className="adv-screen-canvas"><div className="adv-sheet-head"><div><h2>{selected?titleOf(selected):"Screen layout"}</h2><p>1280 × 720 viewport</p></div>
     <label className="adv-sample">Preview state<select value={sample} aria-label="Screen preview state" onChange={e=>setSample(e.target.value)}>
       {Object.keys(snapshots).map(s=><option key={s}>{s}</option>)}</select></label></div>
+    {!!Object.keys(project.sceneAssets??{}).length&&<TaskDisclosure scope="campaign.screens" name="HUD scene" summary={hudScene}>
+      <label className="field">HUD scene<select aria-label="HUD scene" value={hudScene} onChange={e=>hudEdit("hudScene",e.target.value)}>
+        <option value="">No HUD scene</option>{Object.keys(project.sceneAssets??{}).map(file=><option key={file}>{file}</option>)}</select></label>
+      {hudScene&&<div className="two-col"><Num label="HUD X" value={x} change={v=>hudEdit("hudPosition",{x:v,y})}/>
+        <Num label="HUD Y" value={y} change={v=>hudEdit("hudPosition",{x,y:v})}/></div>}
+    </TaskDisclosure>}
     <div className="adv-gameframe" ref={board} onPointerMove={e=>{if(drag.current)setDelta(coords(e));}}
       onPointerCancel={()=>{drag.current=null;setDelta([0,0]);}} onPointerUp={e=>{const d=drag.current;if(!d)return;
         const [dx,dy]=coords(e);drag.current=null;setDelta([0,0]);
@@ -78,6 +98,7 @@ export function AdventureScreens({data,id,select,edit,sample,setSample}:{data:Re
           if(d.resize){r.width=Math.max(24,num(r.width)+dx);r.height=Math.max(16,num(r.height)+dy);}
           else{r.x=Math.max(0,Math.min(1280-num(r.width),num(r.x)+dx));r.y=Math.max(0,Math.min(720-num(r.height),num(r.y)+dy));}
         });}}>
+      {hudScene&&<canvas ref={hud} width={1280} height={720} aria-label="HUD scene artwork" style={{position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none"}}/>}
       {visible.map(r=>{const current=r.id===id,d=drag.current,active=d?.id===r.id,dx=active?delta[0]:0,dy=active?delta[1]:0;
         const left=num(r.x)+(d?.resize?0:dx),top=num(r.y)+(d?.resize?0:dy),w=num(r.width,240)+(d?.resize?dx:0),h=num(r.height,120)+(d?.resize?dy:0);
         return <div key={str(r.id)} className={"adv-widget "+(current?"selected":"")} aria-label={"Screen "+titleOf(r)}

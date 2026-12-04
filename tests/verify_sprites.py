@@ -10,6 +10,7 @@ from engine.assets import TextureData
 from engine.geometry import Color
 from engine.scene import _GeometryScene
 from engine.world2d import Camera2D, Sprite, Transform2D, Vec2
+from engine.polygon_art import PolygonArt
 from tests.gpu_readback import pixels
 
 
@@ -186,8 +187,29 @@ def verify_vectors(driver: str) -> None:
     print(f"{driver} passed SVG fills, holes, gradient, curves, AA and mixed artwork order at 1.5x and 4x")
 
 
+def verify_polygon(driver: str) -> None:
+    mesh=PolygonArt.read({"vertices":[{"x":0,"y":0,"u":1,"v":0},{"x":1,"y":0,"u":0,"v":0},{"x":0,"y":1,"u":1,"v":1}],
+                          "triangles":[[0,1,2]]})
+    atlas=TextureData(width=2,height=1,rgba=bytes((16,16,16,255,160,160,160,255)))
+    sprite=Sprite(atlas,size=Vec2(64,64),pivot=Vec2(),polygon=mesh)
+    normal=Sprite(atlas,size=Vec2(12,12),pivot=Vec2(),transform=Transform2D(position=Vec2(80,8)))
+    api=sdl.load()
+    create,prepare=api.SDL_CreateGPUDevice,_GeometryScene.depth_target
+    def read(renderer,width,height):
+        depth=prepare(renderer,width,height)
+        data,stride=pixels(renderer,width,height,depth)
+        def green(x,y):return data[(y*stride+x)*4+1]
+        assert (green(8,8),green(48,8),green(48,48),green(81,10))==(160,16,255,16)
+        engine.request_quit()
+        return depth
+    with patch.object(api,"SDL_CreateGPUDevice",lambda formats,debug,_:create(formats,debug,driver.encode())),patch.object(_GeometryScene,"depth_target",read):
+        engine.run("Textured polygon readback",scene=engine.Scene([sprite,normal]),window_size=(112,96))
+    print(f"{driver} passed textured polygon clipping, independent UVs and adjacent quad rendering")
+
+
 if __name__ == "__main__":
     for backend in ("direct3d12", "vulkan"):
         verify(backend)
         verify_profiles(backend)
         verify_vectors(backend)
+        verify_polygon(backend)

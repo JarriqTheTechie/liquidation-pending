@@ -5,6 +5,7 @@ import {byId,eventTitle,fieldLabel,initialField,label,nextId,object,optional,opt
 import type {Project} from "./data";
 import {propertyGroups} from "./adventureWorkflows";
 import {PurposeTabs} from "./WorkflowShell";
+import {AdventureSpatial} from "./AdventureSpatial";
 import {TaskDisclosure,revealAfterNavigation} from "./TaskDisclosure";
 
 export function findInspectorControl(label:string) {
@@ -93,6 +94,7 @@ function Field(p:FieldProps) {
       done={k=>{if(!Object.hasOwn(value,k)&&k!=="__proto__")change({...value,[k]:initialField(k)});}}/>}
   </details>;
   let values=options[section+"."+key]||[];
+  if(section==="rules" && key==="source" && object(data.projectInputs)) values=Object.keys(data.projectInputs);
   if(key==="binding")values=screenBindings;
   if(section==="screens"&&key==="kind")values=["hud","menu"];
   if(["art","interiorArt","pursuer","texture","icon"].includes(key))values=project.assets.filter(f=>/\.(png|svg)$/i.test(f));
@@ -108,10 +110,10 @@ function Field(p:FieldProps) {
   return <Input name={name} value={value??""} long={["description","text","dialogue","summary","epilogue"].includes(key)||typeof value==="string"&&value.length>110} change={change}/>;
 }
 
-export function AdventureFields({data,project,location,row,edit,navigate,remove,duplicate,selectGroup,selectEntry}:{data:RecordData;project:Project;
+export function AdventureFields({data,project,location,row,edit,navigate,remove,duplicate,selectGroup,selectEntry,openSource}:{data:RecordData;project:Project;openSource:(file:string)=>void;
   location:Location;row:RecordData;edit:Edit;navigate:(section:string,id:string)=>void;remove:()=>void;duplicate:()=>void;selectGroup:(group:string)=>void;selectEntry:EntrySelection["selectEntry"]}) {
   const {section,id}=location;
-  function update(fn:(r:RecordData)=>void){edit(doc=>{const r=object(doc[section])?doc[section] as RecordData:byId(doc,section,id);if(r)fn(r);});}
+  function update(fn:(r:RecordData)=>void){edit(doc=>{if(section==="presentation")doc.presentation??={};const r=object(doc[section])?doc[section] as RecordData:byId(doc,section,id);if(r)fn(r);});}
   const inherited=section==="instances"?byId(data,"prefabs",str(row.prefab)):undefined;
   const overrides=object(row.overrides)?row.overrides:{};
   const groups=propertyGroups(section,row);
@@ -119,7 +121,8 @@ export function AdventureFields({data,project,location,row,edit,navigate,remove,
   const selected=location.fieldGroup&&groups[location.fieldGroup]?location.fieldGroup:purposes[0];
   const fields=groups[selected]||[];
   const extras=fields.filter(k=>(optional[section]||[]).includes(k)&&!(k in row)&&k!=="overrides");
-  const sorted=fields.filter(k=>k in row&&(!inherited||k!=="overrides"));
+  const spatialFields=["motion","physics","scene_asset","scene_size","branch_overrides","hudScene"];
+  const sorted=fields.filter(k=>k in row&&!spatialFields.includes(k)&&(!inherited||k!=="overrides"));
   const spatial=["districts","instances","prefabs","screens"].includes(section);
   const precision=spatial?sorted.filter(k=>["x","y","width","height","angle"].includes(k)):[];
   const renderField=(k:string)=><Field key={k} entries={location.entries} selectEntry={selectEntry} data={data}
@@ -145,6 +148,11 @@ export function AdventureFields({data,project,location,row,edit,navigate,remove,
         return purpose+" ("+count+")";
       }}/>}
     <div role={purposes.length>1?"tabpanel":undefined} aria-label={selected} id="adventure-field-panel">
+    {["instances","prefabs","presentation"].includes(section)&&<AdventureSpatial data={data} row={{...inherited,...row,...overrides}} project={project} player={section==="presentation"} openSource={openSource}
+      update={(key,value)=>update(r=>{
+        if(inherited){r.overrides={...(object(r.overrides)?r.overrides:{}),[key]:value};}
+        else if(value===null)delete r[key];else r[key]=value;
+      })}/>}
     {sorted.filter(k=>!precision.includes(k)&&!(section==="prefabs"&&k==="layer")).map(renderField)}
     {precision.length>0&&<TaskDisclosure scope={"adventure.build."+section} name="Precise placement">
       {precision.map(renderField)}</TaskDisclosure>}
@@ -162,8 +170,8 @@ export function AdventureFields({data,project,location,row,edit,navigate,remove,
       })}</div>
     </TaskDisclosure>}
     {inherited&&selected==="Overrides"&&<div className="adv-overrides"><h4 tabIndex={-1} aria-label="Overrides">Instance overrides</h4>
-      {Object.entries(overrides).map(([k,v])=><div key={k}><Field path={"overrides/"+k} entries={location.entries} selectEntry={selectEntry} data={data} section={section} project={project} field={k} value={v} name={"Override "+label(k)}
-        change={z=>update(r=>{r.overrides={...(object(r.overrides)?r.overrides:{}),[k]:z};})}/>
+      {Object.entries(overrides).map(([k,v])=><div key={k}>{!spatialFields.includes(k)&&<Field path={"overrides/"+k} entries={location.entries} selectEntry={selectEntry} data={data} section={section} project={project} field={k} value={v} name={"Override "+label(k)}
+        change={z=>update(r=>{r.overrides={...(object(r.overrides)?r.overrides:{}),[k]:z};})}/>}
         <button className="adv-minor" onClick={()=>update(r=>{if(object(r.overrides))delete r.overrides[k];})}>Revert {label(k)}</button></div>)}
       {overrideKeys.length>0&&<AddProperty choices={overrideKeys} done={k=>update(r=>{r.overrides={...(object(r.overrides)?r.overrides:{}),[k]:inherited[k]??initialField(k)};})}/>}
       <button className="adv-minor" onClick={()=>navigate("prefabs",str(row.prefab))}>Open source prefab</button>

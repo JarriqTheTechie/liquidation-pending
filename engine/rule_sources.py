@@ -78,14 +78,15 @@ class RuleSources:
             self._emit("input.context_changed", previous=old_ctx, value=context)
         for action, buttons in bindings.items():
             keys = tuple(buttons)
-            down = controls.held(*keys)
+            mapped=action in controls.mechanic_bindings.axes
+            down = controls.action_held(action) if mapped else controls.held(*keys)
             prior = self._sample("button", action, down)
             if prior is True and (not controls.focused or (old_ctx is not _MISSING and old_ctx != context)):
                 self._emit("input.canceled", action=action)
                 continue
-            if controls.pressed(*keys):
+            if (controls.action_pressed(action) if mapped else controls.pressed(*keys)):
                 self._emit("input.pressed", action=action)
-            if controls.released(*keys):
+            if (controls.action_released(action) if mapped else controls.released(*keys)):
                 self._emit("input.released", action=action)
         if not spatial_inputs:
             return

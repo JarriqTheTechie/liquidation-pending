@@ -14,6 +14,20 @@ from tests.test_asset_reload import png
 
 
 class CutoutTests(TestCase):
+    def test_weighted_part_uses_inverse_bind_and_blends_vertices(self):
+        part=self.doc["parts"][0]
+        part.update(bone="hinge",size={"x":10,"y":10},polygon={
+            "vertices":[{"x":0,"y":0,"u":0,"v":0},{"x":1,"y":0,"u":1,"v":0,"weights":{"leaf":1}},
+                        {"x":0,"y":1,"u":0,"v":1,"weights":{"hinge":.5,"leaf":.5}}],"triangles":[[0,1,2]]})
+        self.doc["clips"]["open"]["tracks"]={"leaf":[{"time":0,"position":{"x":5,"y":0}},{"time":1,"position":{"x":15,"y":0}}]}
+        self.asset.write_text(json.dumps(self.doc))
+        scene=engine.load_scene(self.room).scene
+        rig=scene.get(scene.entity("iris"))
+        rig.seek(1)
+        self.assertEqual(rig.parts["leaf"]._mesh_pose,((0.,0.),(2.,0.),(.5,1.)))
+        rig.seek(0)
+        self.assertEqual(rig.parts["leaf"]._mesh_pose,((0.,0.),(1.,0.),(0.,1.)))
+
     def setUp(self) -> None:
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

@@ -25,7 +25,7 @@ export const worlds=["districts","instances","routes","prefabs"];
 export const campaign=["settings","holdings","missions","contacts","items","vehicles","encounters","endings"];
 export const tabs:AdventureTab[]=["World","Campaign","Screens","Animation","Art","Playtests"];
 export const tabIcons:Record<AdventureTab,string>={World:"map",Campaign:"rules",Screens:"layers",Animation:"rig",Art:"art",Playtests:"play"};
-export const sectionNames:Record<string,string>={settings:"Game settings",holdings:"Portfolio",contacts:"Characters",
+export const sectionNames:Record<string,string>={settings:"Game settings",projectInputs:"Controls",holdings:"Portfolio",contacts:"Characters",
   items:"Items & services",instances:"Placements",prefabs:"Prefabs",districts:"Districts",routes:"Routes",
   screens:"Screen layouts",vehicles:"Vehicles",missions:"Missions",encounters:"Encounters",endings:"Endings"};
 export const sectionTitle=(section:string)=>sectionNames[section]||label(section);
@@ -82,7 +82,7 @@ export const options:Record<string,string[]>={"routes.kind":["road","water","wal
   "rules.event":["campaign.started","clock.period_changed","district.entered","holding.started","holding.settled","cash.spent","cash.earned","fund.deposited",
     "mission.started","mission.completed","relationship.changed","threat.changed","encounter.started","encounter.completed","vehicle.entered","vehicle.exited",
     "vehicle.purchased","vehicle.repaired","item.purchased","item.used","property.acquired","property.upgraded","npc.spoken","ending.reached","safehouse.saved",
-    "safehouse.rested","player.dodged","player.struck","player.damaged","safehouse.loaded"]};
+    "safehouse.rested","player.dodged","player.struck","player.damaged","safehouse.loaded","input.pressed","input.released"]};
 export function initialField(key:string):Value {
   if(["width","height","price","value","seconds","durability","speed","stage","power","minRelationship","angle","layer","x","y"].includes(key))return 0;
   if(["water","solid","loop","once","owned","boss"].includes(key))return false;

@@ -14,7 +14,7 @@ EVENTS = (
     "threat.changed", "encounter.started", "encounter.completed", "vehicle.entered", "vehicle.exited",
     "vehicle.purchased", "vehicle.repaired", "item.purchased", "item.used", "property.acquired", "property.upgraded",
     "npc.spoken", "ending.reached", "safehouse.saved", "safehouse.rested", "player.dodged", "player.struck",
-    "player.damaged", "safehouse.loaded",
+    "player.damaged", "safehouse.loaded", "input.pressed", "input.released",
 )
 
 

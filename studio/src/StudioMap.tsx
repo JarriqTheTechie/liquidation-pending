@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import {drawRegion} from "./atlas";
+import {drawPolygon} from "./polygonArt";
 import {drawRig} from "./rig";
-import { transform, smooth, type ArtProfile,type Rig,type Level } from "./data";
+import { transform, smooth, tilePalette,type ArtProfile,type Rig,type Level } from "./data";
 import { viewportOverlays } from "./viewportItems";
 
 const paint: Record<string, string> = {
@@ -39,7 +40,7 @@ export function MiniMap({
   const el = useRef<HTMLCanvasElement>(null);
   function markers(level: Level) {
     return viewportOverlays(level, undefined, {logic:true,art:false,collision:false}).flatMap(({item,shape,color}) =>
-      "id" in item ? [{id:item.id,color,...(shape.kind==="rect" ? shape.frame : {
+      "id" in item && shape.kind!=="polygon" ? [{id:item.id,color,...(shape.kind==="rect" ? shape.frame : {
         x:shape.center.x-shape.radius, y:shape.center.y-shape.radius, width:shape.radius*2, height:shape.radius*2,
       })}] : []);
   }
@@ -68,10 +69,10 @@ export function MiniMap({
         ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
         if (n.tileset && n.rows) {
           const ts = n.tileset,
-            im = assetImages.get(ts.texture);
+            im = assetImages.get(ts.texture),palette=tilePalette(ts.tiles);
           for (const [y, row] of n.rows.entries())
             for (const [x, id] of row.entries()) {
-              const tile = ts.tiles[id - 1];
+              const tile = palette.get(id);
               if (!tile) continue;
               const { region: r } = tile,
                 dx = x * ts.tile_width,
@@ -92,10 +93,11 @@ export function MiniMap({
           if (im) {
             const w = n.size?.x ?? r?.width ?? im.width,
               h = n.size?.y ?? r?.height ?? im.height;
-            drawRegion(
+            ctx.translate(-w*(n.pivot?.x??.5),-h*(n.pivot?.y??.5));
+            if(n.polygon)drawPolygon(ctx,im,r,n.polygon,w,h);
+            else drawRegion(
               ctx,im,r,
-              -w * (n.pivot?.x ?? 0.5),
-              -h * (n.pivot?.y ?? 0.5),
+              0,0,
               w,
               h,
             );

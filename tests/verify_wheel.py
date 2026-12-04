@@ -14,11 +14,12 @@ def verify(wheel: Path) -> None:
     with ZipFile(wheel) as archive:
         required = {"engine/py.typed", "engine/control_art/default.svg", "engine/.native/SDL3.dll", "engine/.native/lp_collision_v3.dll",
                     "engine/.native/LICENSE.txt", "engine/.native/lp_vector_v1.dll", "engine/shaders/vertex.dxil", "engine/shaders/fragment.dxil",
-                    "engine/shaders/vertex.spv", "engine/shaders/fragment.spv"}
+                    "engine/shaders/vertex.spv", "engine/shaders/fragment.spv", "engine/shaders/edge_smoothing.material.json"}
         assert required.issubset(archive.namelist()), required.difference(archive.namelist())
         assert not any(name.startswith(("engine/example/", "proj/")) for name in archive.namelist())
         patterns = ("engine/*.py", "engine/control_art/*.svg", "engine/native/*.py", "engine/native/*.c", "engine/native/*.h",
-                    "engine/native/vector_vendor/**/*", "engine/shaders/*.dxil", "engine/shaders/*.spv", "engine/shaders/*.metal")
+                    "engine/native/vector_vendor/**/*", "engine/shaders/*.dxil", "engine/shaders/*.spv", "engine/shaders/*.metal",
+                    "engine/shaders/edge_smoothing.material.json")
         expected = {p.relative_to(source).as_posix(): p for pattern in patterns for p in source.glob(pattern) if p.is_file()}
         native_files = {"engine/.native/SDL3.dll", "engine/.native/lp_collision_v3.dll", "engine/.native/lp_vector_v1.dll", "engine/.native/LICENSE.txt"}
         runtime = {name for name in archive.namelist() if name.startswith("engine/")}

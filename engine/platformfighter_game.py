@@ -11,6 +11,9 @@ from textwrap import wrap
 
 import engine
 from .combat_timeline import COMBAT_HZ
+from .rule_assets import load_rule_rooms
+from .rule_sources import RuleSources
+from .rules import RuleRuntime
 from .control_prompts import ControlPrompt, PromptRow, StickPrompt, prompt_line_height, prompt_lines
 from .geometry import Color
 from .input import Controls, GamepadButton as Pad, GamepadState, Key, StickSource
@@ -123,6 +126,10 @@ class FighterGame:
         self.controls = Controls()
         config = json.loads((self.project.root / "game.json").read_bytes())
         self.controls.mechanic_bindings = MechanicBindings.read(config.get("mechanicBindings"), self.project.starter)
+        self.input_rules = None
+        if self.controls.mechanic_bindings.project_actions and config.get("rules") == "rules.json":
+            sheet = json.loads((self.project.root / "rules.json").read_bytes())
+            self.input_rules = RuleRuntime(sheet, load_rule_rooms(self.project.root, config), starter=self.project.starter)
         self.audio = audio
         if preset is not None and preset not in self.combat.matches:
             raise ValueError(f"Unknown match {preset!r}. Choose from {', '.join(self.combat.matches)}")
@@ -360,6 +367,12 @@ class FighterGame:
         self.manager.switch_to(battle.level)
         battle.controls_hint.layout.visible = battle.announcement.layout.visible = False
         self.clock = _label(battle.scene, "", -146, 11, tint=_ACCENT)
+        if self.input_rules is not None:
+            self.input_sources = RuleSources(self.input_rules)
+            self.rule_message = _label(battle.scene, "", 98, 9)
+            self.rule_message_until = 0
+            self.input_rules.on_action = self._input_action
+            self.input_rules.enter_room(stage.room)
         if self.grounded and self.match.mode == "training":
             self.frame_detail = _label(battle.scene, "", -126, 8)
             self.contact_detail = _label(battle.scene, "", -114, 8)
@@ -380,6 +393,11 @@ class FighterGame:
         self._prompt()
         self._render_match()
         self._render_prompts()
+
+    def _input_action(self, action: dict) -> None:
+        if action["type"] == "message.show":
+            self.rule_message.text = action["value"]
+            self.rule_message_until = self.input_rules.tick + COMBAT_HZ * 3
 
     def _prompt(self, text: str = "", hint: str | tuple[ControlPrompt, ...] = "") -> None:
         self.overlay.layout.visible = self.status.layout.visible = bool(text)
@@ -615,6 +633,10 @@ class FighterGame:
         if mode == "training" and self.training_move and controls.pressed(Key.F4):
             first = replace(first, practice_move=self.training_move)
             advance = session.training_paused
+        if self.input_rules is not None and (not session.training_paused or advance):
+            self.input_rules.advance()
+            self.input_sources.input(controls, controls.mechanic_bindings.project_actions, spatial_inputs=False)
+            self.rule_message.layout.visible = self.input_rules.tick < self.rule_message_until
         session.step(seconds, first, second, frame_advance=advance)
         self._render_match()
         if session.result or session.intermission:

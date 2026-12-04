@@ -81,6 +81,7 @@ class AdventureInteractions:
         return str(contact.get("instance", ""))
 
     def _scheduled_place(self, place: Row) -> Row:
+        if position:=self.state.get("actorPositions",{}).get(place["id"]):return {**place,**position}
         if place["kind"] == "contact" and (person := self.tables["contacts"].get(place.get("contact", ""))):
             address = self.campaign.instances[self._contact_home(person) or place["id"]]
             return {**place, "x": address["x"], "y": address["y"]}
@@ -117,7 +118,7 @@ class AdventureInteractions:
                 if not self.open_at(contact):
                     continue
                 row = self._scheduled_place(row)
-            rows.append(row)
+            rows.append({**row,**self.state.get("actorPositions",{}).get(row["id"],{})})
         for key in self.state["vehicles"]:
             car = self._vehicle_row(key)
             if car:

@@ -10,6 +10,7 @@ from . import _gpu_types as t
 from . import gpu
 from . import _handles as h
 from .assets import TextureData
+from .material2d import Material2D
 from .sdl import SDL
 
 
@@ -22,7 +23,8 @@ BUFFER_INDEX = 2
 SHADERS = Path(__file__).with_name("shaders")
 
 
-def _shader(api: SDL, device: h.Device, driver: str, stage: Literal["vertex", "fragment"], *, program: str = "mesh") -> h.Shader:
+def _shader(api: SDL, device: h.Device, driver: str, stage: Literal["vertex", "fragment"], *, program: str = "mesh",
+            material: Material2D | None = None) -> h.Shader:
     formats = {
         "direct3d12": ("dxil", gpu.SHADER_FORMAT_DXIL),
         "vulkan": ("spv", gpu.SHADER_FORMAT_SPIRV),
@@ -32,9 +34,9 @@ def _shader(api: SDL, device: h.Device, driver: str, stage: Literal["vertex", "f
         raise RuntimeError(f"No mesh shaders for SDL GPU driver {driver}")
     suffix, shader_format = formats[driver]
     stem = stage if program == "mesh" else f"{program}_{stage}"
-    path = SHADERS / (f"{program.removeprefix('skinned_')}.metal" if driver == "metal" else f"{stem}.{suffix}")
+    path = SHADERS / (f"{program.removeprefix('skinned_')}.metal" if driver == "metal" and program not in ("sprite","vector") else f"{stem}.{suffix}")
     try:
-        data = path.read_bytes()
+        data = material.programs[program][suffix] if material else path.read_bytes()
         if driver == "metal" and program.startswith("skinned_"):
             data = b"#define SKINNED 1\n" + data
         program = program.removeprefix("skinned_")
@@ -44,8 +46,9 @@ def _shader(api: SDL, device: h.Device, driver: str, stage: Literal["vertex", "f
             code_size=len(data), code=c.addressof(code), entrypoint=f"{stage}_main".encode(),
             format=shader_format, stage=0 if vertex else 1,
             num_uniform_buffers=(2 if program in ("caster", "masked_depth") else 1) if vertex else
-            int(program in ("surface", "sprite", "vector")),
-            num_samplers=(2 if program in ("receiver", "surface") else 1) if not vertex and program != "vector" else 0,
+            (2 if material else int(program in ("surface", "sprite", "vector"))),
+            num_samplers=((2 if program in ("receiver","surface") or program=="sprite" and (not material or material.normal_slot) else 0 if program=="vector" else 1)
+                          + (len(material.textures) if material else 0)) if not vertex else 0,
         )
         return api.SDL_CreateGPUShader(device, info)
     except (OSError, RuntimeError) as error:
@@ -53,7 +56,8 @@ def _shader(api: SDL, device: h.Device, driver: str, stage: Literal["vertex", "f
 
 
 def create_pipeline(api: SDL, device: h.Device, window: h.Window, *, overlay: bool = False,
-                    program: str = "mesh", color_format: int | None = None, blend: bool = False) -> h.Pipeline:
+                    program: str = "mesh", color_format: int | None = None, blend: bool = False,
+                    material: Material2D | None = None) -> h.Pipeline:
     driver = api.SDL_GetGPUDeviceDriver(device).decode()
     if overlay:
         program = "overlay"
@@ -61,7 +65,7 @@ def create_pipeline(api: SDL, device: h.Device, window: h.Window, *, overlay: bo
         info = t.GraphicsPipelineCreateInfo()
         info.vertex_shader = _shader(api, device, driver, "vertex", program=program)
         shaders.callback(api.SDL_ReleaseGPUShader, device, info.vertex_shader)
-        info.fragment_shader = _shader(api, device, driver, "fragment", program=program)
+        info.fragment_shader = _shader(api, device, driver, "fragment", program=program, material=material)
         shaders.callback(api.SDL_ReleaseGPUShader, device, info.fragment_shader)
 
         skin = program.startswith("skinned_")

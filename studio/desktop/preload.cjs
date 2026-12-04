@@ -6,11 +6,6 @@ contextBridge.exposeInMainWorld('studio', {
     ipcRenderer.on('studio-appearance', listener);
     return () => ipcRenderer.removeListener('studio-appearance', listener);
   },
-  onWindowState: (callback) => {
-    const listener = (_, value) => callback(value);
-    ipcRenderer.on('studio-window-state', listener);
-    return () => ipcRenderer.removeListener('studio-window-state', listener);
-  },
   onArtProgress: (callback) => {
     const listener = (_, value) => callback(value);
     ipcRenderer.on('studio-art-progress', listener);

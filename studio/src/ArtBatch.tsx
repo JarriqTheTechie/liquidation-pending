@@ -35,6 +35,8 @@ type ArtworkLibraryProps = {
   onAsset: (file: string) => void;
   recentImports: string[];
   onPlaceAsset?: (file: string) => void;
+  onEditAsset?: (file: string) => void;
+  onDragAsset?: (event: React.DragEvent<HTMLButtonElement>, file:string) => void;
   placementLabel?: "Place in scene" | "Place in world";
 };
 type Props = ArtworkLibraryProps & {
@@ -91,7 +93,7 @@ function matchesBrief(version: GeneratedVersion, brief: ArtRequest) {
     !!request.transparent === brief.transparent && (request.grid || "") === (brief.grid || "");
 }
 
-function ProjectArtwork({project, asset, onAsset, recentImports, onPlaceAsset, placementLabel, busy}: ArtworkLibraryProps) {
+export function ProjectArtwork({project, asset, onAsset, recentImports, onPlaceAsset, onEditAsset, onDragAsset, placementLabel, busy}: ArtworkLibraryProps) {
   const [search, setSearch] = useState("");
   const [initialAsset] = useState(asset);
   const grid = useRef<HTMLDivElement>(null);
@@ -115,10 +117,13 @@ function ProjectArtwork({project, asset, onAsset, recentImports, onPlaceAsset, p
         onClick={() => onPlaceAsset(selected)}>
         <Icon name="plus" size={14} /> {placementLabel}
       </button>}
+      {onEditAsset && <button type="button" disabled={!selected || busy}
+        onClick={()=>onEditAsset(selected)}>Edit source</button>}
     </header>
     {visible.length ? <div className="project-artwork-grid" ref={grid} role="group" aria-label="Artwork files">
       {visible.map(file => <button key={file} type="button" title={file} aria-label={file}
-        aria-pressed={file === selected} onClick={() => onAsset(file)}>
+        aria-pressed={file === selected} draggable={!!onDragAsset && !busy}
+        onDragStart={event=>onDragAsset?.(event,file)} onClick={() => onAsset(file)}>
         <img src={project.assetURLs[file]} alt="" loading="lazy" />
         <span>{file.split("/").pop()}</span>
       </button>)}

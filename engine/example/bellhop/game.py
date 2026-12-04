@@ -68,11 +68,11 @@ class Game:
         if not isinstance(player, (engine.Sprite, engine.CutoutRig)):
             raise ValueError("The courier placement needs a sprite or an articulated rig")
         self.player = player
-        self._actor = scene.add_collider(actor, engine.Box2D(18, 32), layer=_PLAYER, mask=_ROOF | _SENSOR)
+        self._actor = scene.character_collider(actor, engine.Box2D(18, 32), layer=_PLAYER, mask=_ROOF | _SENSOR)
         world = scene.collision2d
         assert world is not None
         self.world = world
-        self.controller = engine.PlatformerController2D(world, self._actor, settings=campaign.movement,
+        self.controller = scene.character_motion(actor, engine.PlatformerController2D, self._actor, settings=campaign.movement,
                                                        mobility=campaign.mobility)
 
         def place(name: str, position: Vec2, shape: engine.Box2D | engine.Circle2D,

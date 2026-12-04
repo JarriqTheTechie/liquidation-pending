@@ -8,7 +8,7 @@ from functools import lru_cache
 from math import atan2, cos, degrees, hypot, isfinite, sin
 from .assets import TextureData
 from .character2d import CharacterController2D, PlatformerController2D
-from .collision2d import Box2D, Collider2D
+from .collision2d import Box2D, Collider2D, shape_half_extents
 from .geometry import Color, WHITE
 from .input import Controls, Key
 from .scene import Scene
@@ -339,7 +339,7 @@ class RoomRoutes:
 
     def _half(self) -> Vec2:
         shape = self.body.collider.shape
-        return Vec2(shape.width * .5, shape.height * .5) if isinstance(shape, Box2D) else Vec2(shape.radius, shape.radius)
+        return shape_half_extents(shape)
 
     def _filter(self, velocity: Vec2, seconds: float) -> Vec2:
         if self._forced is not None:

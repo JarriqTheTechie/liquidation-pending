@@ -16,9 +16,16 @@ from .navmesh import NavigationMesh, NavigationProfile
 from .lighting import PointLight, SpotLight
 from .mesh_builder import AtlasRegion
 from .collision2d import Box2D, Circle2D, CollisionWorld2D, _world_shape
+from .polygon2d import Capsule2D, ConvexPolygon2D, Polygon2D
+from .dynamics2d import DynamicBody2D
 from .world2d import Camera2D, Sprite, SpriteClip, SpriteFrame, Transform2D, Vec2, art_profile, sprite_sampling
+from .actor_motion2d import ActorMotion2D
+from .property_animation2d import PropertyAnimation2D
+from .navigation2d import Navigation2D
+from .rendering2d import Rendering2D
 from .cutout import CutoutRig
 from .tiles import Tile, TileLayer, TileSet
+from .polygon_art import PolygonArt
 from .scene import Camera, Material, Model, ModelLOD, Orthographic, Perspective, PrefabInstance, Scene, SceneFile as SceneFile, _PartMesh
 
 
@@ -329,16 +336,31 @@ def _region(value: object) -> AtlasRegion:
     return AtlasRegion(*(_integer(row[k], k) for k in ("x", "y", "width", "height")))
 
 
-def _tile_layer(row: Mapping[str, object], pose: Transform2D) -> TileLayer:
-    source = _record(row["tileset"])
+def _tile_layer(row: Mapping[str, object], pose: Transform2D, assets: AssetDirectory) -> TileLayer:
+    name = _string(row["tileset_source"]) if "tileset_source" in row else None
+    if name is not None:
+        source = _record(json.loads(assets._path(name).read_text(encoding="utf-8")))
+        if source.get("version") != 1:
+            raise ValueError(f"Unsupported TileSet version in {name!r}")
+    else:
+        source = _record(row["tileset"])
     tiles = []
     for entry in _records(source["tiles"], "tiles"):
         kind = entry.get("collision", "empty")
         if kind != "empty" and kind != "solid" and kind != "top":
             raise ValueError(f"unknown tile collision {kind!r}")
-        tiles.append(Tile(_region(entry["region"]), kind))
+        terrain = _string(entry["terrain"]) if "terrain" in entry else ""
+        polygon = entry.get("collision_polygon", [])
+        if not isinstance(polygon,list) or any(not isinstance(p,list) or len(p)!=2 or
+                any(type(n) not in (float,int) or not isfinite(n) for n in p) for p in polygon):
+            raise ValueError("Expected tile collision outline points [x,y]")
+        tiles.append(Tile(_region(entry["region"]), kind, terrain, _integer(entry.get("connections", 0), "connections"),
+                          _integer(entry["id"],"tile ID") if "id" in entry else None,
+                          tuple(Vec2(*p) for p in polygon)))
     tileset = TileSet(_string(source["texture"]), _integer(source["tile_width"], "tile_width"),
-                      _integer(source["tile_height"], "tile_height"), tiles)
+                      _integer(source["tile_height"], "tile_height"), tiles, source=name,
+                      atlas_margin=source.get("atlas_margin",(0,0)),atlas_spacing=source.get("atlas_spacing",(0,0)),
+                      stamps=_record(source.get("stamps",{})))
     raw = row["rows"]
     if not isinstance(raw, list) or not all(isinstance(line, list) for line in raw):
         raise ValueError("Expected an array of tile rows")
@@ -354,7 +376,9 @@ def _sprite_clips(value: object) -> dict[str, SpriteClip]:
     for name, definition in _record(value).items():
         with _field(f"clip {name!r}"):
             row = _record(definition)
-            frames = [SpriteFrame(_region(frame["region"]), _number(frame, "seconds"), _string(frame["marker"]) if "marker" in frame else "")
+            frames = [SpriteFrame(_region(frame["region"]), _number(frame, "seconds"), _string(frame["marker"]) if "marker" in frame else "",
+                                  _string(frame["texture"]) if "texture" in frame else None,
+                                  _vec2(frame["pivot"]) if "pivot" in frame else None)
                       for frame in _records(row["frames"], "frames")]
             clips[name] = SpriteClip(frames, _boolean(row.get("loop", True)))
     return clips
@@ -390,6 +414,8 @@ def _save_world2d(level: SceneFile) -> dict[str, object] | None:
         if not isinstance(node, (Sprite, TileLayer, Transform2D, CutoutRig)):
             continue
         row: dict[str, object] = {"scene_index": i}
+        if entity in scene.actor_motion:
+            row["motion"] = scene.actor_motion[entity].document()
         if entity.name is not None:
             row["name"] = entity.name
         if isinstance(node, (Sprite, TileLayer, CutoutRig)) and node.sampling != "inherit":
@@ -412,6 +438,14 @@ def _save_world2d(level: SceneFile) -> dict[str, object] | None:
             nodes.append(row)
             continue
         if isinstance(node, (Sprite, TileLayer)):
+            if node.canvas_layer:
+                row["canvas_layer"] = node.canvas_layer
+            if node.material:
+                level.assets.material(node.material)
+                row["material"]=Path(node.material).as_posix()
+            if node.normal_map:
+                level.assets.artwork(node.normal_map)
+                row["normal_map"]=node.normal_map
             if not isinstance(node.texture, (Path, str)):
                 raise ValueError(f"Saving sprite {entity.name or i!r} requires a file-backed texture")
             with _field(f"sprite {entity.name or i!r}"):
@@ -422,12 +456,23 @@ def _save_world2d(level: SceneFile) -> dict[str, object] | None:
                 row.update(kind="tile_layer", transform=reference(node.transform), rows=node.rows, layer=node.layer,
                            collision_layer=node.collision_layer, collision_mask=node.collision_mask, visible=node.visible,
                            tileset={"texture": texture.as_posix(), "tile_width": ts.tile_width, "tile_height": ts.tile_height,
-                                    "tiles": [{"region": _region_record(t.region), "collision": t.collision} for t in ts.tiles]})
+                                    **({"atlas_margin": ts.atlas_margin} if any(ts.atlas_margin) else {}),
+                                    **({"atlas_spacing": ts.atlas_spacing} if any(ts.atlas_spacing) else {}),
+                                    **({"stamps": ts.stamps} if ts.stamps else {}),
+                                    "tiles": [{"region": _region_record(t.region), "collision": t.collision,
+                                               **({"id": t.id} if t.id is not None else {}),
+                                               **({"collision_polygon": [[p.x,p.y] for p in t.collision_polygon]} if t.collision_polygon else {}),
+                                               **({"terrain": t.terrain, "connections": t.connections} if t.terrain else {})}
+                                              for t in ts.tiles]})
+                if ts.source is not None:
+                    row["tileset_source"] = ts.source
                 nodes.append(row)
                 continue
             row.update(kind="sprite", texture=texture.as_posix(), transform=reference(node.transform),
                        pivot=_xy(node.pivot), flip_x=node.flip_x, flip_y=node.flip_y, tint=node.tint._asdict(),
                        opacity=node.opacity, visible=node.visible, layer=node.layer)
+            if node.polygon is not None:
+                row["polygon"]=node.polygon.record()
             if node.size is not None:
                 row["size"] = _xy(node.size)
             rest_region = node.region if node.clip_name is None else node._rest_region
@@ -435,7 +480,8 @@ def _save_world2d(level: SceneFile) -> dict[str, object] | None:
                 row["region"] = _region_record(rest_region)
             if node.clips:
                 row["clips"] = {name: {"loop": clip.loop, "frames": [
-                    {"region": _region_record(f.region), "seconds": f.seconds, **({"marker":f.marker} if f.marker else {})} for f in clip.frames]}
+                    {"region": _region_record(f.region), "seconds": f.seconds, **({"marker":f.marker} if f.marker else {}),
+                     **({"texture":f.texture} if f.texture else {}), **({"pivot":_xy(f.pivot)} if f.pivot else {})} for f in clip.frames]}
                     for name, clip in node.clips.items()}
                 if node.initial_clip is not None:
                     row["initial_clip"] = node.initial_clip
@@ -444,12 +490,22 @@ def _save_world2d(level: SceneFile) -> dict[str, object] | None:
         nodes.append(row)
     camera = scene.camera2d
     camera._check_zoom()
-    if not nodes and scene.collision2d is None and camera.position == Vec2() and camera.zoom == 1 and scene.art_profile == "pixel-art":
+    if not (nodes or camera.effect_paths() or scene.rendering2d) and scene.collision2d is None and camera.position == Vec2() and camera.zoom == 1 and scene.art_profile == "pixel-art":
         return None
-    section: dict[str, object] = {"camera": {"position": _xy(camera.position), "zoom": camera.zoom},
+    camera_data: dict[str, object] = {"position": _xy(camera.position), "zoom": camera.zoom}
+    for name in camera.effect_paths():
+        level.assets.material(name)
+    camera_data.update(camera.effect_document())
+    section: dict[str, object] = {"camera": camera_data,
                                   "transforms": transforms, "entities": nodes}
+    if scene.property_animation is not None:
+        section["timeline"]=scene.property_animation.document
+    if scene.navigation2d is not None:
+        section["navigation"]=scene.navigation2d.document
     if scene.art_profile != "pixel-art":
         section["art_profile"] = art_profile(scene.art_profile)
+    if scene.rendering2d is not None:
+        section["rendering"] = scene.rendering2d.document
     if scene.collision2d is not None:
         colliders: list[dict[str, object]] = []
         for i, member in enumerate(scene.collision2d.colliders):
@@ -461,21 +517,41 @@ def _save_world2d(level: SceneFile) -> dict[str, object] | None:
             with _field(f"world2d.colliders[{i}]"):
                 _world_shape(member)
             shape = member.shape
-            shape_data = ({"kind": "box", "width": shape.width, "height": shape.height}
-                          if isinstance(shape, Box2D) else {"kind": "circle", "radius": shape.radius})
+            if isinstance(shape,Box2D):
+                shape_data={"kind":"box","width":shape.width,"height":shape.height}
+            elif isinstance(shape,Circle2D):
+                shape_data={"kind":"circle","radius":shape.radius}
+            elif isinstance(shape,Capsule2D):
+                shape_data={"kind":"capsule","radius":shape.radius,"height":shape.height}
+            else:
+                shape_data={"kind":"convex" if isinstance(shape,ConvexPolygon2D) else "polygon",
+                            "points":[{"x":p.x,"y":p.y} for p in shape.points]}
             colliders.append({"entity": indices[member.entity], "transform": reference(member.transform),
                               "shape": shape_data, "sensor": member.sensor, "layer": member.layer, "mask": member.mask,
-                              **({"one_way": True} if member.one_way else {})})
+                              **({"one_way": True} if member.one_way else {}),
+                              **({"role": "character"} if member.character_root is not None else {})})
+            if body:=scene.collision2d.bodies.get(member):
+                colliders[-1]["body"]={"mass":body.mass,"restitution":body.restitution,"friction":body.friction,
+                    "gravity":{"x":body.gravity.x,"y":body.gravity.y},"velocity":{"x":body.velocity.x,"y":body.velocity.y}}
         section["colliders"] = colliders
     return section
 
 
 def _load_world2d(level: SceneFile, section: Mapping[str, object], version: int) -> None:
     scene = level.scene
+    from .scene_branches import expand_scene_branches
+    section = expand_scene_branches(dict(section),level.assets,len(scene.entities))
     scene.art_profile = art_profile(section.get("art_profile", "pixel-art"))
+    if "navigation" in section:
+        scene.navigation2d=Navigation2D(_record(section["navigation"]))
+    if "rendering" in section:
+        scene.rendering2d = Rendering2D(section["rendering"],level.assets)
     camera = _record(section.get("camera", {}))
     scene.camera2d = Camera2D(position=_vec2(camera["position"]) if "position" in camera else Vec2(),
                               zoom=_number(camera, "zoom") if "zoom" in camera else 1.)
+    scene.camera2d.load_effects(camera)
+    for effect in scene.camera2d.effect_paths():
+        level.assets.material(effect)
     records = _records(section.get("transforms", []), "transforms")
     poses: list[Transform2D] = []
     for i, row in enumerate(records):
@@ -520,7 +596,9 @@ def _load_world2d(level: SceneFile, section: Mapping[str, object], version: int)
             elif row["kind"] == "tile_layer":
                 if version < 14:
                     raise ValueError("Tile layers require scene format 14")
-                tile_layer = _tile_layer(row, pose)
+                tile_layer = _tile_layer(row, pose, level.assets)
+                tile_layer.material=_string(row["material"]) if row.get("material") else None
+                tile_layer.normal_map=_string(row["normal_map"]) if row.get("normal_map") else None
                 scene._sprite_pixels(tile_layer, level.assets)
                 slots[slot] = scene.add(tile_layer, name=name)
             elif row["kind"] == "sprite":
@@ -528,6 +606,9 @@ def _load_world2d(level: SceneFile, section: Mapping[str, object], version: int)
                 if version < 14 and ("clips" in row or "initial_clip" in row):
                     raise ValueError("Sprite clips require scene format 14")
                 sprite = Sprite(path, transform=pose, region=_region(row["region"]) if "region" in row else None,
+                                polygon=PolygonArt.read(row["polygon"]) if "polygon" in row else None,
+                                material=_string(row["material"]) if "material" in row else None,
+                                normal_map=_string(row["normal_map"]) if "normal_map" in row else None,
                                 clips=_sprite_clips(row.get("clips", {})),
                                 sampling=sprite_sampling(row.get("sampling", "inherit")),
                                 initial_clip=_string(row["initial_clip"]) if "initial_clip" in row else None,
@@ -538,37 +619,73 @@ def _load_world2d(level: SceneFile, section: Mapping[str, object], version: int)
                                 opacity=_number(row, "opacity") if "opacity" in row else 1.,
                                 visible=_boolean(row.get("visible", True)), layer=_integer(row.get("layer", 0), "layer"))
                 scene._sprite_pixels(sprite, level.assets)
+                if sprite.material:
+                    level.assets.material(sprite.material)
                 slots[slot] = scene.add(sprite, name=name)
             else:
                 raise ValueError(f"unknown 2D entity kind {row['kind']!r}")
+            if "motion" in row:
+                if row["kind"] not in ("sprite", "rig"):
+                    raise ValueError("Movement controllers require a sprite or rig")
+                scene.actor_motion[slots[slot]] = ActorMotion2D(**_record(row["motion"]))
             if "animation_controller" in row:
                 actor = scene.get(slots[slot])
                 if not isinstance(actor, (Sprite, CutoutRig)):
                     raise ValueError("An animation controller requires a sprite or a rig")
                 AnimationController2D.load(level.assets, _string(row["animation_controller"]), actor)
+            if "canvas_layer" in row:
+                node = scene.get(slots[slot])
+                if not isinstance(node, (TileLayer, Sprite)) or scene.rendering2d is None:
+                    raise ValueError("Choose a defined canvas layer for this sprite or tile layer")
+                node.canvas_layer = scene.rendering2d.layer(_string(row["canvas_layer"])).name
     remaining = iter(models)
     ordered = tuple(slots[i] if i in slots else next(remaining) for i in range(total))
     scene._entities = {entity: scene.get(entity) for entity in ordered}
     scene._objects = None
+    if "timeline" in section:
+        scene.property_animation=PropertyAnimation2D(_record(section["timeline"]))
+        scene.property_animation.apply(scene,0)
 
     if "colliders" in section:
         world = scene.collision2d if scene.collision2d is not None else CollisionWorld2D()
         for i, row in enumerate(_records(section["colliders"], "colliders")):
             with _field(f"colliders[{i}]"):
                 data = _record(row["shape"])
-                shape: Box2D | Circle2D
                 if data["kind"] == "box":
                     shape = Box2D(_number(data, "width"), _number(data, "height"))
                 elif data["kind"] == "circle":
                     shape = Circle2D(_number(data, "radius"))
+                elif data["kind"] == "capsule":
+                    shape = Capsule2D(_number(data,"radius"),_number(data,"height"))
+                elif data["kind"] in ("convex","polygon"):
+                    ctor=ConvexPolygon2D if data["kind"]=="convex" else Polygon2D
+                    shape=ctor(tuple(_vec2(p) for p in _records(data["points"],"points")))
                 else:
                     raise ValueError(f"unknown 2D collider shape {data['kind']!r}")
                 owner = ordered[_reference(row["entity"], total, "collider entity")]
+                character_root = None
+                if "role" in row:
+                    actor = scene.get(owner)
+                    if row["role"] != "character" or not isinstance(actor, (Sprite, CutoutRig)):
+                        raise ValueError("The character body role requires a sprite or rig owner")
+                    character_root = actor.transform
                 if "one_way" in row and version < 14:
                     raise ValueError("One-way platforms require scene format 14")
-                world.add(owner, transform(row["transform"]), shape, sensor=_boolean(row.get("sensor", False)),
+                collider=world.add(owner, transform(row["transform"]), shape, sensor=_boolean(row.get("sensor", False)), character_root=character_root,
                           one_way=_boolean(row.get("one_way", False)),
                           layer=_integer(row.get("layer", 1), "layer"), mask=_integer(row.get("mask", -1), "mask"))
+                if "body" in row:
+                    definition=_record(row["body"])
+                    actor=scene.get(owner)
+                    if not isinstance(actor,(Transform2D,Sprite,CutoutRig)):
+                        raise ValueError("A dynamic body needs a 2D placement, sprite or rig")
+                    root=actor if isinstance(actor,Transform2D) else actor.transform
+                    world.add_dynamic(collider,DynamicBody2D(root,
+                        mass=_number(definition,"mass") if "mass" in definition else 1.,
+                        gravity=_vec2(definition["gravity"]) if "gravity" in definition else Vec2(0,980),
+                        velocity=_vec2(definition["velocity"]) if "velocity" in definition else Vec2(),
+                        restitution=_number(definition,"restitution") if "restitution" in definition else 0.,
+                        friction=_number(definition,"friction") if "friction" in definition else .4))
         scene.collision2d = world
 
 

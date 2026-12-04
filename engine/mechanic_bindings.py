@@ -1,4 +1,5 @@
 """Default and project-authored inputs for the Studio mechanics catalog."""
+import re
 
 from dataclasses import dataclass
 from functools import cache
@@ -140,8 +141,11 @@ def _defaults(action: str, starter: str) -> tuple[Button, ...]:
 
 
 class MechanicBindings:
-    def __init__(self, overrides: dict[str, tuple[Button, ...]], starter: str):
+    def __init__(self, overrides: dict[str, tuple[Button, ...]], starter: str, axes=None):
         self._buttons = {action: overrides.get(action, _defaults(action, starter)) for action in ACTIONS}
+        self.axes=dict(axes or {})
+        self.project_actions = {name: buttons for name, buttons in overrides.items() if name.startswith("project.")}
+        self._buttons.update(self.project_actions)
 
     def buttons(self, action: str) -> tuple[Button, ...]:
         return self._buttons[action]
@@ -153,14 +157,26 @@ class MechanicBindings:
         if not isinstance(value, dict):
             raise ValueError("Mechanic bindings must be an object")
         overrides: dict[str, tuple[Button, ...]] = {}
+        axes={}
         for action, devices in value.items():
-            if action not in ACTIONS:
+            custom = isinstance(action, str) and action.startswith("project.")
+            if custom and not re.fullmatch(r"project\.[a-z][a-z0-9-]{0,63}", action):
+                raise ValueError("Project action IDs use project. followed by a lowercase name, digits or hyphens")
+            if not custom and action not in ACTIONS:
                 continue  # Preserve projects authored by newer Studio versions.
             if not isinstance(devices, dict):
                 raise ValueError(f"Mechanic binding {action} must be an object")
-            defaults = _defaults(action, starter)
+            defaults = () if custom else _defaults(action, starter)
+            if "axis" in devices:
+                axis=devices["axis"]
+                if not isinstance(axis,dict) or axis.get("source") not in ("leftX","leftY","rightX","rightY"):
+                    raise ValueError(f"Choose a valid controller stick axis for {action}")
+                direction,deadzone=axis.get("direction",1),axis.get("deadzone",.2)
+                if type(direction) is not int or direction not in (-1,1) or type(deadzone) not in (int,float) or not 0<=deadzone<1:
+                    raise ValueError(f"Invalid axis direction or deadzone for {action}")
+                axes[action]=axis["source"],direction,deadzone
             buttons: list[Button] = []
-            for field, button_type in (("keys", Key), ("gamepad", Pad)):
+            for field, button_type in (("keys", Key), ("gamepad", Pad), ("mouse", MouseButton)):
                 if field not in devices:
                     buttons.extend(button for button in defaults if isinstance(button, button_type))
                     continue
@@ -168,9 +184,8 @@ class MechanicBindings:
                 if not isinstance(ids, list) or any(not isinstance(name, str) or name not in button_type.__members__ for name in ids):
                     raise ValueError(f"Mechanic binding {action} has invalid {field} buttons")
                 buttons.extend(button_type[name] for name in dict.fromkeys(ids))
-            buttons.extend(button for button in defaults if isinstance(button, MouseButton))
             overrides[action] = tuple(buttons)
-        return cls(overrides, starter)
+        return cls(overrides, starter, axes)
 
 
 @cache
@@ -214,9 +229,11 @@ def mechanic_binding_catalog(starter: str) -> dict[str, Any]:
         buttons = _defaults(identity, starter)
         actions.append({"id": identity, "label": action.label,
                         "keys": [button.name for button in buttons if isinstance(button, Key)],
+                        "mouse": [button.name for button in buttons if isinstance(button, MouseButton)],
                         "gamepad": [button.name for button in buttons if isinstance(button, Pad)]})
     available = {action["id"] for action in actions}
     by_mechanic = {mechanic: [action for action in ids if action in available] for mechanic, ids in _MECHANICS.items()}
     return {"actions": actions, "byMechanic": by_mechanic,
+            "mouse": [{"id": button.name, "label": button_label(button)} for button in MouseButton],
             "keys": [{"id": key.name, "label": button_label(key)} for key in Key],
             "gamepad": [{"id": button.name, "label": button_label(button)} for button in Pad]}

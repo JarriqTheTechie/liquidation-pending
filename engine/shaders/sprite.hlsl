@@ -8,6 +8,7 @@ cbuffer CameraData : register(b0, space1) {
 #define LOCATION(n)
 #endif
 struct Vertex {
+    LOCATION(0) float3 mesh_position : TEXCOORD0;
     LOCATION(2) float2 uv : TEXCOORD2;
     LOCATION(4) float4 row_x : TEXCOORD4;
     LOCATION(5) float4 row_y : TEXCOORD5;
@@ -23,7 +24,7 @@ struct Surface {
     float2 light_point : TEXCOORD4;
 };
 Surface vertex_main(Vertex input) {
-    float3 corner = float3(input.uv, 1);
+    float3 corner = float3(input.row_y.w != 0 ? input.mesh_position.xy : input.uv, 1);
     float2 world = float2(dot(input.row_x.xyz, corner), dot(input.row_y.xyz, corner));
     Surface output;
     output.position = float4((world - camera.xy) * camera.zw + float2(-1, 1), 0, 1);
@@ -41,12 +42,24 @@ Surface vertex_main(Vertex input) {
 #endif
 COMBINED Texture2D<float4> image : register(t0, space2);
 COMBINED SamplerState image_sampler : register(s0, space2);
+COMBINED Texture2D<float4> normal_image : register(t1, space2);
+COMBINED SamplerState normal_sampler : register(s1, space2);
 float4 premultiplied_sample(float2 center_uv) {
     float4 pixel = image.SampleLevel(image_sampler, center_uv, 0);
     return float4(pixel.rgb * pixel.a, pixel.a);
 }
 float4 fragment_main(Surface input) : SV_Target0 {
-    float4 lit_tint = float4(input.color.rgb * illumination(input.light_point), input.color.a);
+    float4 mapped = normal_image.SampleLevel(normal_sampler, input.uv, 0);
+    float3 normal = mapped.rgb * 2.0 - 1.0;
+    float2 du = ddx(input.uv), dv = ddy(input.uv), dx = ddx(input.light_point), dy = ddy(input.light_point);
+    float determinant = du.x*dv.y - du.y*dv.x;
+    if (abs(determinant) > 1e-12) {
+        float2 tangent = normalize((dx*dv.y - dy*du.y)/determinant);
+        float2 bitangent = normalize((dy*du.x - dx*dv.x)/determinant);
+        normal.xy = tangent*normal.x + bitangent*normal.y;
+    }
+    normal *= rsqrt(max(dot(normal,normal),1e-12));
+    float4 lit_tint = float4(input.color.rgb * illumination_normal(input.light_point, normal, mapped.a), input.color.a);
     if (input.linear_filter == 0)
         return image.SampleLevel(image_sampler, input.uv, 0) * lit_tint;
     uint w, h;

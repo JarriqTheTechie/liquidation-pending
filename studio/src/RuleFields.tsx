@@ -26,6 +26,7 @@ import {
 export interface Context {
   docs: Rooms;
   actor?: string;
+  inputActions?:string[];
   rigs?:Record<string,Rig>;profile?:ArtProfile;
   urls: Record<string, string>;
   assets: string[];
@@ -264,6 +265,7 @@ export function PayloadFields({
             <Typed
               name={k}
               type={fields[k] ?? typeof v}
+              options={k==="action"?ctx.inputActions:undefined}
               value={v}
               change={(value) => change({ ...values, [k]: value })}
             />

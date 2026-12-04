@@ -25,6 +25,10 @@ class TextureTransferInfo(c.Structure):
                 ("pixels_per_row", c.c_uint32), ("rows_per_layer", c.c_uint32)]
 
 
+class TextureLocation(c.Structure):
+    _fields_ = [("texture", h.Texture), *((name, c.c_uint32) for name in ("mip_level", "layer", "x", "y", "z"))]
+
+
 class TextureRegion(c.Structure):
     _fields_ = [("texture", h.Texture),
                 *((name, c.c_uint32) for name in ("mip_level", "layer", "x", "y", "z", "w", "h", "d"))]

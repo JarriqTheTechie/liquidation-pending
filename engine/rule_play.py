@@ -642,6 +642,8 @@ class StarterRulePlay:
             pointed = next((p.id for p in reversed(course.objects)
                             if self.in_scope(p.id) and self.contains(p, point, Vec2())), "")
         bindings = {}
+        if gameplay or input_context=="battle":
+            bindings.update(self.mechanic_bindings.project_actions)
         if gameplay:
             for name, fallback in self.bindings.items():
                 action = RULE_INPUT_ALIASES.get(name, name)

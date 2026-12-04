@@ -1,4 +1,4 @@
-// Verify the Windows frame, native popup, resize grips, and navigation on the actual Studio window.
+// Verify the operating system frame on an actual packaged or development Studio window.
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -20,9 +20,7 @@ async function poll(check, message) {
   throw Error(message);
 }
 
-// Verify hit testing and drag the real grips. DevTools-synthesized mouse moves do
-// not update screen.getCursorScreenPoint(), which Studio uses for multi-DPI resizing.
-function probeWindow(handle, points) {
+function probeWindow(handle, options) {
   const ps = `
 $ProgressPreference = 'SilentlyContinue'
 $ErrorActionPreference = 'Stop'
@@ -37,12 +35,16 @@ public static class WindowProbe {
   [DllImport("user32")] public static extern bool GetClientRect(IntPtr hwnd, out Rect r);
   [DllImport("user32")] public static extern bool ClientToScreen(IntPtr hwnd, ref Point p);
   [DllImport("user32")] static extern IntPtr WindowFromPoint(Point p);
+  [DllImport("user32")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
   [DllImport("user32")] static extern short GetAsyncKeyState(int key);
   [DllImport("user32")] static extern bool GetCursorPos(out Point p);
   [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
   [DllImport("user32", EntryPoint="GetWindowLongW")] public static extern int GetStyle(IntPtr hwnd, int index);
+  [DllImport("user32")] public static extern IntPtr GetSystemMenu(IntPtr hwnd, bool revert);
+  [DllImport("user32")] public static extern int GetMenuState(IntPtr menu, uint id, uint flags);
+  [DllImport("user32", EntryPoint="PostMessageW")] public static extern bool Post(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
   [DllImport("user32", EntryPoint="SendMessageTimeoutW")] static extern IntPtr SendTimeout(
     IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
   public static int Hit(IntPtr hwnd, int x, int y) {
@@ -61,9 +63,10 @@ public static class WindowProbe {
     try {
       if (!SetCursorPos(x,y)) throw new Exception("Cannot position the pointer.");
       System.Threading.Thread.Sleep(60);
-      if (GetAncestor(WindowFromPoint(start), 2) != hwnd) throw new Exception("Window lost the drag handle.");
+      if (GetAncestor(WindowFromPoint(start), 2) != hwnd) throw new Exception("Studio lost the drag handle.");
       mouse_event(2,0,0,0,UIntPtr.Zero); down = true;
       System.Threading.Thread.Sleep(120);
+      if (GetForegroundWindow() != hwnd) throw new Exception("Studio did not own the foreground after pressing its verified drag handle.");
       for (int step = 1; step <= 6; step++) {
         SetCursorPos(x + dx * step / 6, y + dy * step / 6);
         System.Threading.Thread.Sleep(35);
@@ -82,29 +85,51 @@ public static class WindowProbe {
 '@
 $null = [WindowProbe]::SetThreadDpiAwarenessContext([IntPtr](-4))
 $window = [IntPtr]([long]${handle})
+if (${options.command ?? 0}) {
+  if (-not [WindowProbe]::Post($window, 0x112, [IntPtr]${options.command ?? 0}, [IntPtr]::Zero)) { throw "Could not send the system command." }
+  'true'
+  exit 0
+}
 $outer = New-Object WindowProbe+Rect
 $client = New-Object WindowProbe+Rect
 $origin = New-Object WindowProbe+Point
 if (-not ([WindowProbe]::GetWindowRect($window,[ref]$outer) -and [WindowProbe]::GetClientRect($window,[ref]$client) -and [WindowProbe]::ClientToScreen($window,[ref]$origin))) { throw "Could not inspect Studio HWND." }
 $style = [WindowProbe]::GetStyle($window,-16)
-$scale = $client.right / ${points.width}
-function Hit([double]$x, [double]$y) {
-  [WindowProbe]::Hit($window, ($origin.x + [int]($x * $scale)), ($origin.y + [int]($y * $scale)))
+$scale = $client.right / ${options.width ?? 1}
+$center = [int](($outer.left + $outer.right) / 2)
+$titleY = [int](($outer.top + $origin.y) / 2)
+$menu = [WindowProbe]::GetSystemMenu($window, $false)
+$buttons = @()
+for ($x = $outer.right - 10; $x -gt [Math]::Max($center,$outer.right - 220 * $scale); $x -= 6) {
+  $buttons += [WindowProbe]::Hit($window,$x,$titleY)
 }
-$dragHit = Hit ${points.drag.x} ${points.drag.y}
-$buttonHit = Hit ${points.button.x} ${points.button.y}
-if ($dragHit -ne 2 -or $buttonHit -ne 1) { throw "Unexpected drag/control hit tests: $dragHit, $buttonHit" }
-$moved = [WindowProbe]::Drag($window, ($origin.x + [int](${points.drag.x} * $scale)), ($origin.y + [int](${points.drag.y} * $scale)), 16, 12)
-$shrank = [WindowProbe]::Drag($window, ($moved.right - 3), ($moved.bottom - 3), -40, -32)
-$clamped = [WindowProbe]::Drag($window, ($shrank.right - 3), ($shrank.bottom - 3), (-380 * $scale), (-280 * $scale))
-@{ caption = ($style -band 0xc00000); thick = ($style -band 0x40000)
-   titleInset = $origin.y - $outer.top
-   drag = $dragHit; button = $buttonHit; moveX = $moved.left - $outer.left; moveY = $moved.top - $outer.top
-   shrinkX = $moved.right - $shrank.right; shrinkY = $moved.bottom - $shrank.bottom } | ConvertTo-Json -Compress
+$result = @{ caption = ($style -band 0xc00000); thick = ($style -band 0x40000)
+  minMax = ($style -band 0x30000); titleInset = $origin.y - $outer.top
+  captionHit = [WindowProbe]::Hit($window, $center, $titleY)
+  contentHit = [WindowProbe]::Hit($window, $center, ($origin.y + 18))
+  cornerHit = [WindowProbe]::Hit($window, ($outer.right - 3), ($outer.bottom - 3))
+  captionButtons = $buttons | Select-Object -Unique
+  menuItems = @(0xf020, 0xf030, 0xf120, 0xf060 | ForEach-Object { [WindowProbe]::GetMenuState($menu, $_, 0) })
+}
+if (${options.drag ? '$true' : '$false'}) {
+  $moved = [WindowProbe]::Drag($window, $center, $titleY, 16, 12)
+  $shrank = [WindowProbe]::Drag($window, ($moved.right - 3), ($moved.bottom - 3), -40, -32)
+  $null = [WindowProbe]::Drag($window, ($shrank.right - 3), ($shrank.bottom - 3), (-380 * $scale), (-280 * $scale))
+  $result.moveX = $moved.left - $outer.left
+  $result.moveY = $moved.top - $outer.top
+  $result.shrinkX = $moved.right - $shrank.right
+  $result.shrinkY = $moved.bottom - $shrank.bottom
+}
+$result | ConvertTo-Json -Compress
 `;
   const encoded = Buffer.from(ps, 'utf16le').toString('base64');
-  return JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-    { encoding: 'utf8', windowsHide: true, timeout: 14000 }));
+  try {
+    const output = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-EncodedCommand', encoded],
+      { encoding: 'utf8', stdio:['ignore','pipe','pipe'], windowsHide: true, timeout: 18000 });
+    return JSON.parse(output);
+  } catch (error) {
+    throw Error(error.stderr?.trim() || 'The native Windows probe could not finish.');
+  }
 }
 
 async function verify() {
@@ -124,8 +149,8 @@ async function verify() {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.setDefaultTimeout(18000);
-    const btn = (name) => page.getByRole('button', { name, exact: true });
-    const initial = await app.evaluate(({ BrowserWindow, Menu, dialog, screen }, {folder, noPointer}) => {
+    await page.getByRole('button', {name:'Appearance', exact:true}).waitFor();
+    const initial = await app.evaluate(({ BrowserWindow, screen }, noPointer) => {
       const win = BrowserWindow.getAllWindows()[0];
       if (win.isMaximized()) win.unmaximize();
       const min = win.getMinimumSize();
@@ -135,104 +160,54 @@ async function verify() {
         height: Math.max(min[1] + 78, Math.min(760, area.height - 20)) });
       if (!noPointer) win.setAlwaysOnTop(true);
       win.focus();
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
-      const popup = Menu.prototype.popup;
-      global.windowVerification = { opened: 0 };
-      Menu.prototype.popup = function (...args) {
-        this.once('menu-will-show', () => {
-          global.windowVerification.menu = this;
-          ++global.windowVerification.opened;
-        });
-        return popup.apply(this, args);
-      };
       const bytes = win.getNativeWindowHandle();
       return { min, handle: bytes.length === 8 ? bytes.readBigUInt64LE().toString() : String(bytes.readUInt32LE()) };
-    }, {folder:root, noPointer:values['no-pointer']});
-    const menuButton = btn('Window menu');
-    await menuButton.waitFor();
-    const points = await page.evaluate(() => {
-      const header = document.querySelector('.appbar').getBoundingClientRect();
-      const control = document.querySelector('.window-menu').getBoundingClientRect();
-      const y = Math.floor(header.top + header.height / 2);
-      const center = Math.floor((header.left + header.right) / 2);
-      let x;
-      for (let distance = 0; distance < header.width / 2; distance += 4) {
-        const candidate = center + distance;
-        const node = document.elementFromPoint(candidate, y);
-        if (node?.closest('.appbar') && !node.closest('button,input,a,select')) { x = candidate; break; }
-      }
-      if (x === undefined) throw new Error('The app bar has no accessible drag handle.');
-      return { width: window.innerWidth, drag: { x, y },
-        button: { x: Math.floor(control.left + control.width / 2), y: Math.floor(control.top + control.height / 2) } };
+    }, values['no-pointer']);
+    const native = probeWindow(initial.handle, {
+      width: await page.evaluate(() => innerWidth), drag: !values['no-pointer'],
     });
+    assert.equal(native.caption, 0xc00000, 'The HWND needs a native Windows caption');
+    assert.equal(native.thick, 0x40000, 'The HWND needs a native resizing border');
+    assert.equal(native.minMax, 0x30000, 'Minimize and maximize must be available');
+    assert(native.titleInset > 8, 'Expected space for the native caption above the editor');
+    assert.equal(native.captionHit, 2, 'Title bar must hit-test as HTCAPTION');
+    assert.equal(native.contentHit, 1, 'The Studio toolbar must be ordinary client content');
+    assert.equal(native.cornerHit, 17, 'Bottom-right border must hit-test as HTBOTTOMRIGHT');
+    for (const [hit, name] of [[8,'Minimize'],[9,'Maximize / Snap layouts'],[20,'Close']]) {
+      assert(native.captionButtons.includes(hit), name + ' must be a native Windows hit target: ' + native.captionButtons);
+    }
+    assert(native.menuItems.every(state => state !== -1), 'System menu must include minimize, maximize, restore, and close');
     if (values['no-pointer']) {
       await app.evaluate(({BrowserWindow}, min) => BrowserWindow.getAllWindows()[0].setSize(...min), initial.min);
     } else {
-      const native = probeWindow(initial.handle, points);
-      assert.equal(native.caption, 0, 'Win32 caption style is present');
-      assert.equal(native.thick, 0, 'Win32 sizing frame is present');
-      assert(native.titleInset <= 1, 'Unexpected system title inset ' + native.titleInset);
-      assert.equal(native.drag, 2, 'The app-bar drag handle must return HTCAPTION');
-      assert.equal(native.button, 1, 'The window menu button must return HTCLIENT');
-      assert(native.moveX > 4 && native.moveY > 3, 'The app bar did not drag the window.');
-      assert(native.shrinkX > 12 && native.shrinkY > 10, 'Dragging the bottom-right grip did not resize the window.');
-      console.log('The HWND has no system caption or sizing border. The app bar and its menu hit-test correctly.');
+      assert(native.moveX > 4 && native.moveY > 3, 'Dragging the native caption must move Studio');
+      assert(native.shrinkX > 12 && native.shrinkY > 10, 'Dragging the native border must resize Studio');
     }
-
-    const bounds = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setAlwaysOnTop(false));
     await poll(async () => {
-      const now = await bounds();
-      return now.width === initial.min[0] && now.height === initial.min[1];
-    }, 'The resize control did not clamp both dimensions to their minimum.');
-    console.log(values['no-pointer'] ? 'The native window reached its declared minimum size.' :
-      'Pointer drags resize the native window and stop at its declared minimum size.');
-    assert.equal(await page.locator('.window-edge').count(), 8);
+      const bounds = await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds());
+      return bounds.width === initial.min[0] && bounds.height === initial.min[1];
+    }, 'The native window must reach its declared minimum size.');
+    assert.equal(await page.locator('.window-menu,.window-edge').count(), 0);
+    await page.getByRole('button', {name:'Appearance', exact:true}).click();
+    await page.getByRole('button', {name:'Done', exact:true}).click();
 
-    await page.getByRole('tab', {name:'New', exact:true}).click();
-    await btn('Create from Depot').click();
-    await page.getByLabel('Project name', { exact: true }).fill('Window proof');
-    await btn('Choose folder').click();
-    await page.getByLabel('Room canvas', { exact: true }).waitFor();
-    await btn('Workflow').click();
-    await page.getByRole('menuitem', {name:'Gameplay', exact:true}).click();
-    await page.getByRole('tab', {name:'Rules', exact:true}).click();
-    await page.getByRole('tab', {name:'Event catalog', exact:true}).click();
-    await page.getByLabel('Find events').fill('pickup');
-    await btn('Workflow').click();
-    await page.getByRole('menuitem', {name:'Build', exact:true}).click();
-    await page.getByLabel('Room canvas', { exact: true }).waitFor();
-    await btn('Project').click();
-    assert(await page.getByRole('menuitem', {name:'Export Windows game', exact:true}).isVisible());
-    await page.keyboard.press('Escape');
 
-    const menuAction = async (name, closing = false) => {
-      const count = await app.evaluate(() => global.windowVerification.opened);
-      await menuButton.click();
-      await poll(() => app.evaluate((_, n) => global.windowVerification.opened > n, count), 'Window menu did not open.');
-      const labels = await app.evaluate(() => global.windowVerification.menu.items.filter(i => i.visible && i.enabled).map(i => i.label));
-      assert(labels.includes(name), 'Missing native menu action ' + name + ' in ' + JSON.stringify(labels));
-      await app.evaluate(({ BrowserWindow }, label) => {
-        const win = BrowserWindow.getAllWindows()[0];
-        const menu = global.windowVerification.menu;
-        const item = menu.items.find(i => i.label === label);
-        menu.closePopup(win);
-        setImmediate(() => item.click({}, win, win.webContents));
-      }, name);
-      if (closing) await page.waitForEvent('close', { timeout: 8000 }).catch(error => { if (!page.isClosed()) throw error; });
-    };
-    await menuAction('Maximize');
-    await poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMaximized()), 'Maximize did not maximize.');
-    await page.locator('.window-edge').first().waitFor({state:'detached'});
-    await menuAction('Restore');
-    await poll(() => app.evaluate(({ BrowserWindow }) => !BrowserWindow.getAllWindows()[0].isMaximized()), 'Restore did not unmaximize.');
-    await page.locator(".window-edge[data-edge='se']").waitFor();
-    await menuAction('Minimize');
-    await poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMinimized()), 'Minimize did not minimize.');
-    await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.restore(); win.focus(); });
+    const systemCommand = command => probeWindow(initial.handle, {command});
+    systemCommand(0xf030);
+    await poll(() => app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isMaximized()), 'System Maximize failed');
+    systemCommand(0xf120);
+    await poll(() => app.evaluate(({BrowserWindow})=>!BrowserWindow.getAllWindows()[0].isMaximized()), 'System Restore failed');
+    systemCommand(0xf020);
+    await poll(() => app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isMinimized()), 'System Minimize failed');
+    systemCommand(0xf120);
+    await poll(() => app.evaluate(({BrowserWindow})=>!BrowserWindow.getAllWindows()[0].isMinimized()), 'System Restore after minimize failed');
     assert.deepEqual(errors, []);
-    await menuAction('Close', true);
-    console.log('The native window menu opened and its maximize, restore, minimize and close actions worked. Workspace and play controls remained interactive.');
+    const closed = page.waitForEvent('close', { timeout: 10000 });
+    systemCommand(0xf060);
+    await closed;
+    console.log('Verified the native Windows frame, caption and resize hit tests, system menu commands, minimum size, and toolbar input.');
+    if (!values['no-pointer']) console.log('Verified native title bar movement and corner resizing with the desktop pointer.');
   } finally {
     if (app) await app.close().catch(() => {});
     if (path.dirname(fs.realpathSync(root)) === fs.realpathSync(os.tmpdir()))

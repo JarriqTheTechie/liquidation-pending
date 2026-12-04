@@ -27,13 +27,34 @@
 }
 .wf-home .brandmark, .wf-home .brandmark svg {width:24px; height:24px; border-radius:5px;}
 .workflow-shell .wf-project-name {gap:7px; min-width:0; max-width:clamp(110px,24vw,260px); padding-inline:7px; color:var(--ink);}
-.wf-project-name span, .wf-context {overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.wf-project-name span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .wf-project-name span {font-weight:600;}
 .wf-project-name svg {flex:none; color:var(--muted);}
 .wf-separator {width:1px; height:16px; flex:none; margin-inline:3px; background:var(--line);}
-.workflow-shell > .wf-scene[aria-current="page"] {color:var(--selected-ink); background:var(--selected);}
-.wf-context {padding-inline:4px; color:var(--muted); font-size:11px;}
-.workflow-shell .wf-drag {min-width:20px; align-self:stretch;}
+.wf-workspaces {display:flex; gap:2px; min-width:0; overflow-x:auto; scrollbar-width:thin;}
+.wf-workspaces button {
+  flex:none; min-height:30px; padding:0 9px; border:1px solid transparent; background:transparent;
+  color:var(--muted); font-size:12px; white-space:nowrap;
+}
+.wf-workspaces button[aria-current="page"] {color:var(--selected-ink); background:var(--selected); border-color:var(--selected-line);}
+.workflow-shell .wf-spacer {min-width:0; align-self:stretch;}
+.wf-play-target {
+  border-inline-start:1px solid var(--selected-line); padding-inline-start:6px; font-size:11px; font-weight:500;
+  max-width:clamp(52px,12vw,155px); overflow:hidden; text-overflow:ellipsis;
+}
+.studio-status-text {min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.studio-status-details {
+  width:min(560px, calc(100vw - 40px)); padding:18px; border:1px solid var(--line);
+  border-radius:10px; background:var(--panel); color:var(--ink); pointer-events:auto;
+}
+.studio-status-details::backdrop { background:var(--backdrop); }
+.studio-status-details h2 {margin:0 0 12px; font-size:16px;}
+.studio-status-details pre {white-space:pre-wrap; overflow-wrap:anywhere; max-height:50vh; overflow:auto; user-select:text;}
+.studio-status-details footer {display:flex; justify-content:flex-end; gap:8px;}
+@media (max-width:900px) {
+  .workflow-shell .wf-project-name {max-width:110px;}
+  .wf-workspaces button {padding-inline:7px;}
+}
 .app .workflow-shell > .wf-find {background:transparent;}
 .app .workflow-shell > .wf-find:hover:not(:disabled) {background:var(--hover);}
 .workflow-shell .wf-save {position:relative;}

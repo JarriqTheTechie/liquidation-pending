@@ -4,7 +4,7 @@ import { type AnimationValue, type Controller, transitionText } from "./animatio
 import { Choice } from "./AnimationTransitions";
 import { Num } from "./Num";
 import { RigPreview } from "./RigPreview";
-import { SpriteClipPreview } from "./SpriteClipPreview";
+import { SpriteClipPreview,registeredBounds } from "./SpriteClipPreview";
 import { Icon } from "./Icon";
 import { TaskDisclosure } from "./TaskDisclosure";
 
@@ -18,10 +18,8 @@ export function ClipPose({art,clip,seconds}:{art:ActorArt;clip:string;seconds:nu
     smooth={sampling} flipX={art.node.flip_x} flipY={art.node.flip_y} stage/>;
   let end=0;
   const frame=sheet?.frames.find(f=>{end+=f.seconds; return end>time;})??sheet?.frames.at(-1);
-  const bounds=sheet?.frames.reduce((size,{region})=>({
-    width:Math.max(size.width,region.width),height:Math.max(size.height,region.height),
-  }),{width:0,height:0});
-  return <SpriteClipPreview src={art.project.assetURLs[art.node.texture??""]} region={frame?.region??art.node.region}
+  const bounds=sheet&&registeredBounds(sheet.frames,art.node.pivot);
+  return <SpriteClipPreview src={art.project.assetURLs[frame?.texture??art.node.texture??""]} region={frame?.region??art.node.region} pivot={frame?.pivot??art.node.pivot}
     bounds={bounds} smooth={sampling} flipX={art.node.flip_x} flipY={art.node.flip_y}/>;
 }
 export function AnimationPreview({graph,art,clips,editClip,initialClip,onClip}:{graph?:Controller;art:ActorArt;clips:string[];editClip?:(clip:string)=>void;initialClip?:string;onClip?:(clip:string)=>void}) {

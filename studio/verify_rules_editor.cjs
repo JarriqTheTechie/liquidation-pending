@@ -210,7 +210,7 @@ async function main() {
     await workflow(page, "Art");
     await tab(page, "Styles & References").click();
     await page.keyboard.press("Alt+ArrowLeft");
-    assert.equal(await tab(page,"Create & Revise").getAttribute("aria-selected"),"true");
+    assert.equal(await tab(page,"Asset generation").getAttribute("aria-selected"),"true");
     await page.evaluate(() => history.back());
     assert.equal(await ruleName.inputValue(), "Unsaved rule navigation");
     await button("Draft rule").click();
@@ -220,7 +220,8 @@ async function main() {
     await button("Draft rule").click();
     assert.equal(await field("Instructions").inputValue(), "Keep this draft through back navigation");
     await button("Back to Event sheet").click();
-    await workflow(page, "Build");
+    await page.getByRole("navigation",{name:"Studio workspaces"}).getByRole("button",{name:"Scene",exact:true}).click();
+    await sceneInspector.getByRole("button",{name:"Edit object",exact:true}).click();
     await page.keyboard.press("Control+k");
     await page.getByRole("combobox",{name:"Find a command"}).fill("Walk speed");
     await page.keyboard.press("Enter");
