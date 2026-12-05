@@ -1,0 +1,2 @@
+scenes = []
+files = ["game.json", "campaign.json", "scenes/keeper.scene.json", "art/backdrop.png", "art/backdrop-east.png", "art/hero.png", "art/props.png", "sound/reed-hush.wav"]

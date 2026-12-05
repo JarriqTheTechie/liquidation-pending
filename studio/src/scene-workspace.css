@@ -31,13 +31,12 @@
 .studio-redesign .modal-back { backdrop-filter:blur(3px); }
 .studio-redesign .modal { border-radius:var(--studio-overlay-radius,12px); }
 .scene-workspace { position:relative; height:100%; overflow:hidden; }
-.scene-viewport, .scene-viewport > .map-pane, .scene-viewport .canvas-holder { position:absolute; inset:0; min-height:0; }
+.scene-viewport, .scene-viewport > .map-pane { position:absolute; inset:0; min-height:0; }
 .scene-workspace[data-compact=false] { --tree-width:0px; --inspector-width:0px; }
 .scene-workspace[data-compact=false][data-tree=true] { --tree-width:clamp(185px,17vw,236px); }
 .scene-workspace[data-compact=false][data-inspector=true] { --inspector-width:clamp(260px,23vw,340px); }
 .scene-workspace[data-compact=false] > .scene-viewport { inset-inline:var(--tree-width) var(--inspector-width); }
-.scene-viewport > .map-pane { display:block; }
-.scene-viewport .canvas-holder { background-color:var(--deep); background-image:radial-gradient(var(--line) 1px,transparent 1px); }
+.scene-viewport .canvas-holder { position:relative; min-height:0; background-color:var(--deep); background-image:radial-gradient(var(--line) 1px,transparent 1px); }
 .viewport-object-menu { position:fixed; inset:auto; margin:0; padding:4px; border:1px solid var(--line); border-radius:6px; background:var(--deep); color:inherit; }
 .viewport-object-menu button { display:flex; align-items:center; gap:8px; padding:6px 10px; }
 .viewport-object-menu button[hidden] { display:none; }
@@ -76,17 +75,15 @@
 .scene-tool-group button.scene-room-button { width:auto; max-width:190px; padding-inline:6px; gap:5px; color:var(--ink); }
 .scene-room-button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .scene-viewport .workspace-bar {
-  position:absolute; z-index:3; inset:0 0 auto; padding:4px 6px; min-height:39px;
-  border-width:0 0 1px; border-radius:0; box-shadow:none; overflow-x:auto; scrollbar-width:thin;
+  position:relative; z-index:3; flex-wrap:wrap; align-content:center; gap:5px 7px; padding:5px 6px; min-height:42px;
+  border-width:0 0 1px; border-radius:0; box-shadow:none;
 }
-.scene-viewport .canvas-holder { inset-block-start:42px; }
-.scene-viewport .workspace-bar .scene-tool-group { box-shadow:none; border:0; padding:0; flex:none; min-height:0; }
-.scene-viewport .workspace-bar .tool-strip { flex:none; }
+.scene-viewport .workspace-bar .scene-tool-group { box-shadow:none; border:0; padding:0; min-height:0; }
+.scene-viewport .workspace-bar :is(.scene-tool-group,.tool-strip) { flex:none; gap:5px; }
 .scene-viewport .workspace-bar button { flex:none; }
 .scene-viewport .workspace-bar :is(.scene-transform-button,.scene-text-button) {
   width:auto; padding-inline:5px; gap:4px; white-space:nowrap;
 }
-.scene-viewport .workspace-bar .grow { width:1px; height:17px; margin:0 3px; background:var(--line); flex:none; }
 :is(.scene-viewport,.adv-mapboard) .canvas-status { position:absolute; z-index:3; right:12px; bottom:14px; inset-inline-start:auto; gap:3px; }
 :is(.scene-viewport,.adv-mapboard) .canvas-status > span:first-child, :is(.scene-viewport,.adv-mapboard) .canvas-status .grow { display:none; }
 :is(.scene-viewport,.adv-mapboard) .canvas-status .mono { min-width:29px; text-align:center; font-size:11px; }

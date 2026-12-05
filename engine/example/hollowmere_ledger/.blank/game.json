@@ -1,0 +1,9 @@
+{
+  "starter": "adventure",
+  "title": "The Hollowmere Ledger",
+  "artProfile": "hand-painted",
+  "adventure": "campaign.json",
+  "saveId": "hollowmere-ledger-kit",
+  "tutorialStarter": "hollowmere-ledger",
+  "blank": true
+}

@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "rooms": {
+    "cinder-shrine": {
+      "jump": false,
+      "camera": {
+        "mode": "follow",
+        "shots": [
+          {
+            "id": "shrine-reveal",
+            "x": 0,
+            "y": 0,
+            "width": 960,
+            "height": 540,
+            "camera": {
+              "mode": "fixed",
+              "x": 0,
+              "y": 225,
+              "width": 760,
+              "height": 300
+            }
+          }
+        ]
+      },
+      "interactions": [
+        {
+          "id": "bank-the-embers",
+          "label": "Bank the embers",
+          "x": 238,
+          "y": 444,
+          "radius": 43,
+          "sequence": "light-shrine",
+          "flag": "shrine-lit",
+          "value": false,
+          "target": "cinder-lantern"
+        }
+      ],
+      "lighting": {
+        "ambient": {
+          "intensity": 0.92
+        },
+        "lights": [
+          {
+            "id": "cinder-glow",
+            "x": 239,
+            "y": 428,
+            "radius": 143,
+            "color": [
+              0.85,
+              0.43,
+              0.27
+            ],
+            "intensity": 0.1
+          }
+        ]
+      }
+    },
+    "wardens-chapel": {
+      "jump": false,
+      "camera": {
+        "mode": "follow",
+        "shots": [
+          {
+            "id": "seal-reveal",
+            "x": 0,
+            "y": 0,
+            "width": 960,
+            "height": 540,
+            "camera": {
+              "mode": "fixed",
+              "x": 200,
+              "y": 225,
+              "width": 760,
+              "height": 300
+            }
+          }
+        ]
+      },
+      "interactions": [
+        {
+          "id": "break-the-seal",
+          "label": "Break the ash seal",
+          "x": 833,
+          "y": 444,
+          "radius": 43,
+          "sequence": "break-the-ash",
+          "flag": "warden-defeated",
+          "value": true,
+          "target": "ash-seal"
+        }
+      ],
+      "lighting": {
+        "ambient": {
+          "intensity": 0.92
+        },
+        "lights": [
+          {
+            "id": "seal-glow",
+            "x": 833,
+            "y": 429,
+            "radius": 143,
+            "color": [
+              0.68,
+              0.49,
+              0.43
+            ],
+            "intensity": 0.36
+          }
+        ]
+      }
+    }
+  },
+  "conversations": {
+    "shrine-warning": {
+      "start": "line",
+      "nodes": {
+        "line": {
+          "speaker": "Cinder Shrine",
+          "text": "Bank the embers and the chapel will open. Control your breathing. Strike after the warning falls silent."
+        }
+      }
+    },
+    "ash-seal": {
+      "start": "line",
+      "nodes": {
+        "line": {
+          "speaker": "Ash Seal",
+          "text": "The warden's mark crumbles. There is no voice behind the seal now, just the scrape of ash over stone."
+        }
+      }
+    }
+  },
+  "sequences": {
+    "light-shrine": [
+      {
+        "kind": "camera",
+        "target": "shrine-reveal",
+        "seconds": 0.35
+      },
+      {
+        "kind": "sound",
+        "target": "sound/shrine-bell.wav"
+      },
+      {
+        "kind": "light",
+        "target": "cinder-glow",
+        "value": 0.64,
+        "seconds": 0.42
+      },
+      {
+        "kind": "dialogue",
+        "target": "shrine-warning"
+      }
+    ],
+    "break-the-ash": [
+      {
+        "kind": "camera",
+        "target": "seal-reveal",
+        "seconds": 0.35
+      },
+      {
+        "kind": "sound",
+        "target": "sound/shrine-bell.wav"
+      },
+      {
+        "kind": "light",
+        "target": "seal-glow",
+        "value": 0.08,
+        "seconds": 0.42
+      },
+      {
+        "kind": "dialogue",
+        "target": "ash-seal"
+      }
+    ]
+  }
+}

@@ -1,0 +1,119 @@
+[
+  {
+    "id": "locked-in-the-silt",
+    "name": "The boathouse starts locked",
+    "room": "silt-landing",
+    "given": {},
+    "when": [],
+    "then": [
+      {
+        "op": "eq",
+        "left": {
+          "kind": "door",
+          "key": "silt-landing/to-boathouse"
+        },
+        "right": {
+          "kind": "literal",
+          "value": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "warned-at-the-landing",
+    "name": "The warning unlocks the boathouse",
+    "room": "silt-landing",
+    "given": {},
+    "when": [
+      {
+        "event": "cutscene.finished",
+        "room": "silt-landing",
+        "data": {
+          "id": "ferryman-warning"
+        }
+      }
+    ],
+    "then": [
+      {
+        "op": "eq",
+        "left": {
+          "kind": "door",
+          "key": "silt-landing/to-boathouse"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      },
+      {
+        "op": "eq",
+        "left": {
+          "kind": "variable",
+          "key": "heard-the-warning"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "rival-defeated",
+    "name": "Winning the encounter opens the rescue",
+    "room": "widows-boathouse",
+    "given": {},
+    "when": [
+      {
+        "event": "battle.won",
+        "room": "widows-boathouse",
+        "data": {
+          "id": "the-taker",
+          "result": "victory"
+        }
+      }
+    ],
+    "then": [
+      {
+        "op": "eq",
+        "left": {
+          "kind": "variable",
+          "key": "ferryman-freed"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "learned-the-name",
+    "name": "The dialogue can preserve the Taker's name",
+    "room": "silt-landing",
+    "given": {},
+    "when": [
+      {
+        "event": "choice.selected",
+        "room": "silt-landing",
+        "data": {
+          "id": "ask-its-name",
+          "node": "bank"
+        }
+      }
+    ],
+    "then": [
+      {
+        "op": "eq",
+        "left": {
+          "kind": "variable",
+          "key": "knows-the-name"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      }
+    ]
+  }
+]

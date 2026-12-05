@@ -1,0 +1,911 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "crossroads",
+  "name": "The Crossroads",
+  "width": 1060,
+  "height": 440,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 88,
+      "y": 302
+    },
+    {
+      "id": "from-rootwell",
+      "kind": "arrival",
+      "x": 365,
+      "y": 302
+    },
+    {
+      "id": "to-rootwell",
+      "kind": "door",
+      "x": 224,
+      "y": 262,
+      "width": 44,
+      "height": 64,
+      "targetLevel": "rootwell",
+      "targetArrival": "from-crossroads"
+    },
+    {
+      "id": "outer-bank",
+      "kind": "solid",
+      "x": 0,
+      "y": 326,
+      "width": 507,
+      "height": 114
+    },
+    {
+      "id": "inner-bank",
+      "kind": "solid",
+      "x": 716,
+      "y": 326,
+      "width": 344,
+      "height": 114
+    },
+    {
+      "id": "seal-approach",
+      "kind": "oneway",
+      "x": 796,
+      "y": 281,
+      "width": 136,
+      "height": 15
+    },
+    {
+      "id": "read-crossing",
+      "kind": "zone",
+      "x": 447,
+      "y": 255,
+      "width": 52,
+      "height": 71
+    },
+    {
+      "id": "wake-seal",
+      "kind": "zone",
+      "x": 993,
+      "y": 257,
+      "width": 50,
+      "height": 69
+    }
+  ],
+  "world2d": {
+    "art_profile": "hand-painted",
+    "transforms": [
+      {
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "position": {
+          "x": -30,
+          "y": 38
+        }
+      },
+      {
+        "position": {
+          "x": 0.0,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 0.0,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 101.4,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 101.4,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 202.8,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 202.8,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 304.20000000000005,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 304.20000000000005,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 405.6,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 405.6,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 716.0,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 716.0,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 802.0,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 802.0,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 888.0,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 888.0,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 974.0,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 974.0,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 796.0,
+          "y": 281
+        }
+      },
+      {
+        "position": {
+          "x": 864.0,
+          "y": 281
+        }
+      },
+      {
+        "position": {
+          "x": 247,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 478,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 1011,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 88,
+          "y": 302
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "distant-wash",
+        "texture": "art/backdrop.png",
+        "transform": 0,
+        "size": {
+          "x": 1060,
+          "y": 682.0
+        },
+        "layer": -18,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "canvas_layer": "distant-wash",
+        "opacity": 1.0
+      },
+      {
+        "kind": "sprite",
+        "name": "foreground-reeds",
+        "texture": "art/foreground.png",
+        "transform": 1,
+        "size": {
+          "x": 1166.0,
+          "y": 519.4
+        },
+        "layer": 12,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "canvas_layer": "foreground-reeds",
+        "opacity": 0.56
+      },
+      {
+        "kind": "sprite",
+        "name": "outer-bank-face-1",
+        "texture": "art/backdrop.png",
+        "transform": 2,
+        "size": {
+          "x": 101.5,
+          "y": 99
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 90,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "outer-bank-stone-1",
+        "texture": "art/props.png",
+        "transform": 3,
+        "size": {
+          "x": 101.5,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "outer-bank-face-2",
+        "texture": "art/backdrop.png",
+        "transform": 4,
+        "size": {
+          "x": 101.5,
+          "y": 99
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 310,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "outer-bank-stone-2",
+        "texture": "art/props.png",
+        "transform": 5,
+        "size": {
+          "x": 101.5,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "outer-bank-face-3",
+        "texture": "art/backdrop.png",
+        "transform": 6,
+        "size": {
+          "x": 101.5,
+          "y": 99
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 530,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "outer-bank-stone-3",
+        "texture": "art/props.png",
+        "transform": 7,
+        "size": {
+          "x": 101.5,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "outer-bank-face-4",
+        "texture": "art/backdrop.png",
+        "transform": 8,
+        "size": {
+          "x": 101.5,
+          "y": 99
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 90,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "outer-bank-stone-4",
+        "texture": "art/props.png",
+        "transform": 9,
+        "size": {
+          "x": 101.5,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "outer-bank-face-5",
+        "texture": "art/backdrop.png",
+        "transform": 10,
+        "size": {
+          "x": 101.5,
+          "y": 99
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 310,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "outer-bank-stone-5",
+        "texture": "art/props.png",
+        "transform": 11,
+        "size": {
+          "x": 101.5,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "inner-bank-face-1",
+        "texture": "art/backdrop.png",
+        "transform": 12,
+        "size": {
+          "x": 86.1,
+          "y": 99
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 90,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "inner-bank-stone-1",
+        "texture": "art/props.png",
+        "transform": 13,
+        "size": {
+          "x": 86.1,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "inner-bank-face-2",
+        "texture": "art/backdrop.png",
+        "transform": 14,
+        "size": {
+          "x": 86.1,
+          "y": 99
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 310,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "inner-bank-stone-2",
+        "texture": "art/props.png",
+        "transform": 15,
+        "size": {
+          "x": 86.1,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "inner-bank-face-3",
+        "texture": "art/backdrop.png",
+        "transform": 16,
+        "size": {
+          "x": 86.1,
+          "y": 99
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 530,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "inner-bank-stone-3",
+        "texture": "art/props.png",
+        "transform": 17,
+        "size": {
+          "x": 86.1,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "inner-bank-face-4",
+        "texture": "art/backdrop.png",
+        "transform": 18,
+        "size": {
+          "x": 86.1,
+          "y": 99
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 90,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "inner-bank-stone-4",
+        "texture": "art/props.png",
+        "transform": 19,
+        "size": {
+          "x": 86.1,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "seal-approach-stone-1",
+        "texture": "art/props.png",
+        "transform": 20,
+        "size": {
+          "x": 68.1,
+          "y": 18
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "seal-approach-stone-2",
+        "texture": "art/props.png",
+        "transform": 21,
+        "size": {
+          "x": 68.1,
+          "y": 18
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "rootwell-stone",
+        "texture": "art/props.png",
+        "transform": 22,
+        "size": {
+          "x": 70,
+          "y": 109
+        },
+        "layer": -1,
+        "pivot": {
+          "x": 0.5,
+          "y": 1
+        },
+        "region": {
+          "x": 654,
+          "y": 770,
+          "width": 570,
+          "height": 361
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "chasm-marker",
+        "texture": "art/props.png",
+        "transform": 23,
+        "size": {
+          "x": 42,
+          "y": 60
+        },
+        "layer": -1,
+        "pivot": {
+          "x": 0.5,
+          "y": 1
+        },
+        "region": {
+          "x": 200,
+          "y": 65,
+          "width": 229,
+          "height": 501
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "far-seal",
+        "texture": "art/props.png",
+        "transform": 24,
+        "size": {
+          "x": 83,
+          "y": 115
+        },
+        "layer": -1,
+        "pivot": {
+          "x": 0.5,
+          "y": 1
+        },
+        "region": {
+          "x": 654,
+          "y": 770,
+          "width": 570,
+          "height": 361
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "texture": "art/hero.png",
+        "transform": 25,
+        "size": {
+          "x": 54,
+          "y": 54
+        },
+        "layer": 3,
+        "pivot": {
+          "x": 0.5,
+          "y": 0.475
+        },
+        "clips": {
+          "idle": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.18
+              }
+            ],
+            "loop": true
+          },
+          "walk": {
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              }
+            ],
+            "loop": true
+          },
+          "jump": {
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.18
+              }
+            ],
+            "loop": true
+          }
+        },
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 627,
+          "height": 627
+        }
+      }
+    ],
+    "rendering": {
+      "layers": [
+        {
+          "name": "distant-wash",
+          "space": "world",
+          "order": -18,
+          "scroll": {
+            "x": 0.38,
+            "y": 0.72
+          }
+        },
+        {
+          "name": "foreground-reeds",
+          "space": "world",
+          "order": 12,
+          "scroll": {
+            "x": 1.08,
+            "y": 1.04
+          }
+        }
+      ]
+    }
+  }
+}

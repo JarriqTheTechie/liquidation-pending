@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "settings": {
+    "startX": 96, "startY": 205, "startCash": 0, "walkSpeed": 112, "interactionRadius": 25,
+    "saveAnywhere": true, "encounterInterval": 99999,
+    "investigationPerMinute": 0, "bountyPerMinute": 0,
+    "openingText": "Explore your first district. Open Build tutorial to add the witness and the missing ledger."
+  },
+  "presentation": {"cameraHeight": 340, "scene_asset": "scenes/keeper.scene.json"},
+  "districts": [
+    {"id": "witness-yard", "name": "Witness Yard", "x": 0, "y": 0, "width": 576, "height": 384, "art": "art/backdrop.png"}
+  ]
+}

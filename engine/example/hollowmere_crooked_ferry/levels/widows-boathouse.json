@@ -1,0 +1,378 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "widows-boathouse",
+  "name": "Widow's Boathouse",
+  "width": 960,
+  "height": 540,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 124,
+      "y": 444
+    },
+    {
+      "id": "floor",
+      "kind": "solid",
+      "x": 0,
+      "y": 468,
+      "width": 960,
+      "height": 72
+    },
+    {
+      "id": "near-door",
+      "kind": "arrival",
+      "x": 124,
+      "y": 444
+    },
+    {
+      "id": "taker-mark",
+      "kind": "arrival",
+      "x": 634,
+      "y": 444
+    },
+    {
+      "id": "rescuer-mark",
+      "kind": "arrival",
+      "x": 241,
+      "y": 444
+    }
+  ],
+  "world2d": {
+    "transforms": [
+      {
+        "position": {
+          "x": 480.0,
+          "y": 270.0
+        }
+      },
+      {
+        "position": {
+          "x": 124,
+          "y": 444
+        }
+      },
+      {
+        "position": {
+          "x": 757,
+          "y": 413
+        }
+      },
+      {
+        "position": {
+          "x": 757,
+          "y": 455
+        }
+      },
+      {
+        "position": {
+          "x": 633,
+          "y": 455
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "widows-boathouse-wash",
+        "texture": "art/arena.png",
+        "layer": -20,
+        "size": {
+          "x": 960,
+          "y": 540
+        },
+        "canvas_layer": "washed-distance",
+        "transform": 0
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "texture": "art/hero.png",
+        "layer": 3,
+        "size": {
+          "x": 68,
+          "y": 68
+        },
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 627,
+          "height": 627
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.55
+        },
+        "clips": {
+          "idle": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.13
+              }
+            ]
+          },
+          "walk": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              }
+            ]
+          },
+          "jump": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.13
+              }
+            ]
+          },
+          "attack": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.22
+              }
+            ]
+          },
+          "cast": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.12
+              }
+            ]
+          }
+        },
+        "initial_clip": "idle",
+        "transform": 1
+      },
+      {
+        "kind": "sprite",
+        "name": "tied-ferryman-lamp",
+        "texture": "art/props.png",
+        "layer": 1,
+        "region": {
+          "x": 191,
+          "y": 60,
+          "width": 248,
+          "height": 516
+        },
+        "size": {
+          "x": 31,
+          "y": 65
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "transform": 2
+      },
+      {
+        "kind": "sprite",
+        "name": "mooring-plank",
+        "texture": "art/props.png",
+        "layer": 1,
+        "region": {
+          "x": 20,
+          "y": 891,
+          "width": 588,
+          "height": 133
+        },
+        "size": {
+          "x": 105,
+          "y": 24
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "transform": 3
+      },
+      {
+        "kind": "sprite",
+        "name": "taker",
+        "texture": "art/enemy.png",
+        "layer": 3,
+        "size": {
+          "x": 87,
+          "y": 87
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.8
+        },
+        "flip_x": true,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 627,
+          "height": 627
+        },
+        "initial_clip": "idle",
+        "clips": {
+          "idle": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.13
+              }
+            ]
+          },
+          "walk": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.15
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.15
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.15
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.15
+              }
+            ]
+          },
+          "attack": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.25
+              }
+            ]
+          },
+          "cast": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.25
+              }
+            ]
+          }
+        },
+        "transform": 4
+      }
+    ],
+    "rendering": {
+      "layers": [
+        {
+          "name": "washed-distance",
+          "order": -1
+        }
+      ]
+    }
+  }
+}

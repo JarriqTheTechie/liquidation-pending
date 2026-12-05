@@ -10,6 +10,8 @@ import { AnimationWorkspace } from "./AnimationWorkspace";
 import { AdventureWorkspace } from "./AdventureWorkspace";
 import { controllerChanges, initialAnimationLocation, type Controllers } from "./animation";
 import { EditorLayout, ProjectAssetsDock } from "./EditorLayout";
+import { BuildTutorial } from "./BuildTutorial";
+import { getBuildGuide } from "./hollowmereTutorials";
 import { ShaderMaterials } from "./ShaderMaterials";
 import {SceneCatalog} from "./SceneCatalog";
 import {PropertyTimeline} from "./PropertyTimeline";
@@ -116,6 +118,8 @@ function App() {
   const openProjectPath=useRef(project?.path);
   openProjectPath.current=project?.path;
   const [starters, setStarters] = useState<Starter[]>([]);
+  const [tutorialProject, setTutorialProject] = useState<string>();
+  const buildGuide = getBuildGuide(project?.config.tutorialStarter);
   const [showcases, setShowcases] = useState<BrowserProject[]>([]);
   const [artTab, setArtTab] = useState<ArtPurpose>("queue");
   const [drawer,setDrawer]=useState<"Browser"|"Inspector">("Inspector");
@@ -147,6 +151,11 @@ function App() {
   function toggleSceneDock(panel:"tree"|"inspector") {
     if (sceneDocks.compact) setScenePanel(previous=>previous===panel?null:panel);
     else sceneDocks.toggle(panel==="tree"?"browse":"inspect");
+  }
+  function showBuildTutorial(path: string) {
+    setTutorialProject(path);
+    if (sceneDocks.compact) setScenePanel("tree");
+    else if (!sceneDocks.docks.browse) sceneDocks.toggle("browse");
   }
   function showProjectAssets() {
     if (!showSceneTree) toggleSceneDock("tree");
@@ -564,6 +573,8 @@ function App() {
         ...(preset === "platformfighter" ? {fighterRules} : {}) } : { path },
     );
     if (p) {
+      const launchTutorial = create && starterMode === "blank" && getBuildGuide(p.config.tutorialStarter);
+      setTutorialProject(launchTutorial ? p.path : undefined);
       if (p.adventure) {
         setProject(null);
         setState(null);
@@ -580,6 +591,7 @@ function App() {
           ? await invoke<Level>("readLevel", { level: last })
           : p.document;
       init(p, d);
+      if (launchTutorial) showBuildTutorial(p.path);
       setAdventureProject(null);
       if(target){
         const index=d.world2d.entities.findIndex(n=>n.name===target.entity);
@@ -1045,7 +1057,11 @@ function App() {
     if (next && name===defaults?.defaultName) setName(next.defaultName);
     if (next && artProfile===defaults?.defaultProfile) setArtProfile(next.defaultProfile);
     setPreset(id);
-    if (id !== preset) setFighterRules("platform");
+    if (id !== preset) {
+      setFighterRules("platform");
+      if (next?.tutorial) setStarterMode("blank");
+      else if (starterMode === "empty" && id !== "depot") setStarterMode("example");
+    }
   }
   const starterDefinition = starters.find(item => item.id === preset);
   const ruleOptions = starterDefinition?.fighterRules;
@@ -1675,12 +1691,13 @@ function App() {
     if (sceneEditor && viewportPick?.kind === "entity" && viewportPick.index === index) pickSceneItem(null, true);
     notify("Scene artwork removed. Use Undo to restore it.");
   }
-  function sceneryDeleteControl(index: number, label: string) {
+  function sceneryDeleteControl(index: number, label: string, {referencesFirst = false} = {}) {
     const node = doc?.world2d.entities[index];
     if (!doc || !node || !["sprite", "tile_layer", "rig","scene_instance"].includes(node.kind)) return null;
     const uses = sceneryUses(doc, node, state?.story, project?.definition?.player);
+    const removeButton = <button disabled={!!busy || playing || !!uses.length} onClick={() => removeScenery(index)}>{label}</button>;
     return <div className="scenery-delete">
-      <button disabled={!!busy || playing || !!uses.length} onClick={() => removeScenery(index)}>{label}</button>
+      {!referencesFirst && removeButton}
       {!!uses.length && <div className="scenery-uses">
         <strong>Used by</strong>
         <ul>{uses.map(({label, editor, section, record}, i) => <li key={i}>
@@ -1699,6 +1716,7 @@ function App() {
           }}>{label}</button>}
         </li>)}</ul>
       </div>}
+      {referencesFirst && removeButton}
     </div>;
   }
   const backgroundFields = project && doc && <section className="room-background-fields">
@@ -1934,6 +1952,7 @@ function App() {
     setWorkspace("art");
   }
   const projectActions=[
+    ...(buildGuide && project ? [{id:"build-tutorial",label:"Build tutorial",run:()=>showBuildTutorial(project.path)}] : []),
     {id:"import-artwork",label:"Import artwork",keywords:"PNG SVG assets images",disabled:!!busy||generating||textRunning,
       run:()=>void action("Importing artwork",importArtwork)},
     {id:"art-requests",label:"Codex asset generation",run:openAssetQueue},
@@ -2048,6 +2067,7 @@ function App() {
   ];
   if (adventureProject?.adventure) return <AdventureWorkspace key={adventureProject.path} project={adventureProject}
     onOpenScene={(path,target)=>open(path,false,target)}
+    tutorialOpen={tutorialProject===adventureProject.path} setTutorialOpen={value=>setTutorialProject(value ? adventureProject.path : undefined)}
     firstPlayLabel={firstPlay?.label} onFirstPlay={()=>setFirstPlay(undefined)}
     onHome={()=>{setAdventureProject(null);setWorkspace("home");refreshHome();}}/>;
   const toolSheetOpen=!home && !!game && !sceneEditor;
@@ -2175,6 +2195,12 @@ function App() {
                 })}}/>
           </section>
   );
+  const sceneRemoval=viewportPick?.kind==="collider" ? <button type="button" onClick={()=>{
+    edit(draft=>{draft.world2d.colliders!.splice(viewportPick.index,1);});pickSceneItem(null,true);
+  }}>Remove collision shape</button>
+    : selectedVisual ? sceneryDeleteControl(placedNode,selectedVisual.kind==="tile_layer"?"Delete tile layer":selectedVisual.kind==="rig"?"Delete rig placement":selectedVisual.kind==="scene_instance"?"Remove scene instance":"Delete sprite",{referencesFirst:true})
+    : selectedPlacement&&!["spawn","goal"].includes(selectedPlacement.kind) ? <button type="button" onClick={()=>remove(selectedPlacement.id)}>Delete object</button>
+    : null;
   const sceneInspector=project && doc && config && state && (
           <aside className="scene-inspector" aria-label="Scene inspector">
             <div className="scene-pane-heading"><b>Inspector</b>
@@ -2225,33 +2251,43 @@ function App() {
                 <div ref={showSceneInspector?setSceneEventsHost:undefined}/>
               </TaskDisclosure>}
               <TaskDisclosure scope={"scene.inspector."+(eventSource?.kind??"room")} name="Script hooks">
-                <button onClick={()=>{routeRule("State");setRuleLocation(old=>({...old,statePurpose:"Hooks"}));}}>Open registered hooks</button>
+                <div className="scene-inspector-actions">
+                  <button type="button" onClick={()=>{routeRule("State");setRuleLocation(old=>({...old,statePurpose:"Hooks"}));}}>Open registered hooks</button>
+                </div>
               </TaskDisclosure>
               {!viewportPick&&<NavigationRegions data={doc.world2d.navigation} bounds={{x:0,y:0,width:doc.width,height:doc.height}}
                 update={change=>edit(d=>change(d.world2d.navigation??={regions:[],links:[]}))}/>}
               {viewportPick && <TaskDisclosure scope={"scene.inspector."+(selectedVisual?.kind??selectedPlacement?.kind??viewportPick.kind)} name="Collision">
-                <label className="field">Show collision shapes<input type="checkbox" checked={viewportLayers.collision}
-                  onChange={event=>changeViewportLayers({...viewportLayers,collision:event.target.checked})}/></label>
-                {selectedVisual && ["sprite","rig"].includes(selectedVisual.kind) && <>
-                  {selectedVisual.name && <button type="button" disabled={!!busy||playing}
-                    onClick={()=>void action("Starting contact playtest",()=>play("current",undefined,undefined,selectedVisual.name))}>Play with contact overlay</button>}
-                  <button type="button" onClick={()=>addSceneCollider(placedNode,"solid")}>Add collider</button>
-                  <button type="button" onClick={()=>addSceneCollider(placedNode,"trigger")}>Add trigger</button>
-                  {(selectedVisual.name===project.definition?.player || Object.values(state.story?.combat?.fighters??{}).some(f=>f.entity===selectedVisual.name))
-                    && !doc.world2d.colliders?.some(c=>c.entity===sceneSlot(doc,placedNode) && (c.role==="character"||c.body)) &&
-                    <button type="button" onClick={()=>addSceneCollider(placedNode,"character")}>Edit character body</button>}
-                </>}
+                <div className="scene-inspector-section">
+                  <label className="scene-inspector-toggle">
+                    <input type="checkbox" checked={viewportLayers.collision}
+                      onChange={event=>changeViewportLayers({...viewportLayers,collision:event.target.checked})}/>
+                    Show collision shapes
+                  </label>
+                  {selectedVisual && ["sprite","rig"].includes(selectedVisual.kind) && <>
+                    <div className="scene-inspector-actions">
+                      <button type="button" onClick={()=>addSceneCollider(placedNode,"solid")}>Add collider</button>
+                      <button type="button" onClick={()=>addSceneCollider(placedNode,"trigger")}>Add trigger</button>
+                      {(selectedVisual.name===project.definition?.player || Object.values(state.story?.combat?.fighters??{}).some(f=>f.entity===selectedVisual.name))
+                        && !doc.world2d.colliders?.some(c=>c.entity===sceneSlot(doc,placedNode) && (c.role==="character"||c.body)) &&
+                        <button type="button" onClick={()=>addSceneCollider(placedNode,"character")}>Edit character body</button>}
+                    </div>
+                    {selectedVisual.name && <div className="scene-inspector-actions">
+                      <button type="button" disabled={!!busy||playing}
+                        onClick={()=>void action("Starting contact playtest",()=>play("current",undefined,undefined,selectedVisual.name))}>Play with contact overlay</button>
+                    </div>}
+                  </>}
+                </div>
               </TaskDisclosure>}
-              {viewportPick?.kind==="collider" && <button onClick={()=>{
-                edit(draft=>{draft.world2d.colliders!.splice(viewportPick.index,1);});pickSceneItem(null,true);
-              }}>Remove collision shape</button>}
-              {selectedVisual && sceneryDeleteControl(placedNode,selectedVisual.kind==="tile_layer"?"Delete tile layer":selectedVisual.kind==="rig"?"Delete rig placement":selectedVisual.kind==="scene_instance"?"Remove scene instance":"Delete sprite")}
-              {selectedVisual?.name && selectedVisual.kind!=="scene_instance" && <button type="button"
-                onClick={()=>void action("Saving reusable scene",()=>saveSceneBranch(placedNode))}>
-                {Object.values(project.sceneAssets??{}).some(asset=>asset.source?.room===doc.id&&asset.source.entity===selectedVisual.name)?"Update reusable scene":"Save branch as reusable scene"}
-              </button>}
-              {selectedVisual?.scene_asset&&<button type="button" onClick={()=>editProjectAsset(selectedVisual.scene_asset!)}>Edit reusable scene source</button>}
-              {selectedPlacement&&!["spawn","goal"].includes(selectedPlacement.kind)&&<button onClick={()=>remove(selectedPlacement.id)}>Delete object</button>}
+              {((selectedVisual?.name && selectedVisual.kind!=="scene_instance") || selectedVisual?.scene_asset) &&
+                <div className="scene-inspector-actions" role="group" aria-label="Reusable scene">
+                  {selectedVisual.name && selectedVisual.kind!=="scene_instance" && <button type="button"
+                    onClick={()=>void action("Saving reusable scene",()=>saveSceneBranch(placedNode))}>
+                    {Object.values(project.sceneAssets??{}).some(asset=>asset.source?.room===doc.id&&asset.source.entity===selectedVisual.name)?"Update reusable scene":"Save branch as reusable scene"}
+                  </button>}
+                  {selectedVisual.scene_asset && <button type="button" onClick={()=>editProjectAsset(selectedVisual.scene_asset!)}>Edit reusable scene source</button>}
+                </div>}
+              {sceneRemoval && <div className="scene-inspector-removal">{sceneRemoval}</div>}
             </div>
           </aside>
   );
@@ -2709,6 +2745,8 @@ function App() {
             if (sprite&&["sprite","tile_layer"].includes(sprite.kind)) { if(file) sprite.material=file; else delete sprite.material; }
           }) : undefined}/>}
         tree={sceneTree} viewport={sceneViewport} inspector={sceneInspector}
+        tutorial={buildGuide && tutorialProject === project.path ? <BuildTutorial key={project.path} guide={buildGuide}
+          tutorialId={project.config.tutorialStarter!} path={project.path} close={()=>setTutorialProject(undefined)} openWorkflow={openWorkflow}/> : undefined}
         assets={<ProjectAssetsDock files={[...project.assets,...Object.keys(state?.rigs??{}),...Object.keys(state?.tileSets??{}),...Object.keys(project.sceneAssets??{})]} urls={project.assetURLs}
           selected={asset} onSelect={setAsset} onImport={()=>void action("Importing artwork",importArtwork)}
           onPlace={beginSceneAssetPlacement} onEdit={editProjectAsset} disabled={!!busy||generating||textRunning}/>}
@@ -2870,12 +2908,13 @@ function App() {
                   <select aria-label="Start with" value={starterMode}
                     onChange={e => setStarterMode(e.currentTarget.value as StarterMode)}>
                     {preset==="depot" && <option value="empty">Empty 2D project</option>}
-                    <option value="example">{exampleName ? "Playable example · " + exampleName : "Playable example"}</option>
-                    <option value="blank">Blank project</option>
+                    <option value="example">{starterDefinition?.tutorial ? "Finished game" : exampleName ? "Playable example · " + exampleName : "Playable example"}</option>
+                    <option value="blank">{starterDefinition?.tutorial ? "Build kit" : "Blank project"}</option>
                   </select>
                 </label>
                 {starterMode==="empty" && <p className="quiet">One room, a spawn, and a player. Select an actor in Scene to set its movement controller.</p>}
-                {starterMode === "blank" && <p className="quiet">{starterDefinition?.format === "continuous"
+                {starterMode === "blank" && <p className="quiet">{starterDefinition?.tutorial
+                  ? "Start with painted assets, an editable scene, and the build tutorial." : starterDefinition?.format === "continuous"
                   ? "Start with one editable district." : ruleOptions?.length
                     ? "Start with one arena and basic match presets." : "Start with one editable room and the starter’s controls."}</p>}
                 {!!ruleOptions?.length && <label className="field">Fighter rules

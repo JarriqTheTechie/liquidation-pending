@@ -1,0 +1,124 @@
+{
+  "project": "Hollowmere",
+  "medium": "Original ink-and-wash artwork, generated with Codex ImageGen",
+  "artProfile": "hand-painted",
+  "palette": {
+    "soot": "#211B1C",
+    "oldPaper": "#C7B48E",
+    "lichen": "#4F5241",
+    "brine": "#444C50",
+    "iron": "#81493D"
+  },
+  "direction": [
+    "Use dense ink washes and dry brush on aged paper surfaces. Let depth fade into quieter values and use exposed paper to outline the playable route.",
+    "Keep the same anatomy, camera, costume, and footline across every character pose. Retain genuine transparency around the drawing.",
+    "Paint the side-view backdrop, close reeds, and objects separately. Keep the top-down ground plane separate from characters and the footprints of their props.",
+    "Use clearly readable silhouettes and motion as well as hue to signal interactive objects and attacks. Compose for the gameplay camera before judging paper details."
+  ],
+  "assets": [
+    {
+      "files": ["engine/example/hollowmere_underbriar/art/backdrop.png"],
+      "prompt": "Original Hollowmere side-view background plate. Underbriar Rootwell: a subterranean cavern with dark wet moss and roots, pale light through distant cracks, and quieter open space where playable ledges and the hero will appear. Use traditional brown-black ink wash on stained gray paper with restrained moss green."
+    },
+    {
+      "files": ["engine/example/hollowmere_ashwake/art/backdrop.png"],
+      "prompt": "Original Hollowmere side-view background plate. Hilltop graves and a distant roofless shrine through heavy cinder haze. Stained gray paper, soot, dry brush and muted iron-oxide accents. Leave a broad open middle and lower play area so characters read against the fog."
+    },
+    {
+      "files": ["engine/example/hollowmere_crooked_ferry/art/backdrop.png"],
+      "prompt": "Original Hollowmere side-view background plate. Drowned dock at midnight with distant shuttered boathouse, angular piles and ropes, dark reed banks and a quiet central band of pale river fog. Use iron gall ink wash, briny blue-gray shadows and worn paper."
+    },
+    {
+      "files": ["engine/example/hollowmere_lantern_post/art/hero.png"],
+      "prompt": "Create a transparent two-by-two Codex frame sheet for the Lantern Post courier, with a weathered gray hood, chalk-lined cloak, simple breeches and dull brass hand lantern. Show the same right-facing character at a common scale and footline in idle, alternating walking steps and a low spring pose. Render in hand-painted iron gall wash with clean edges and no ground shadow."
+    },
+    {
+      "files": ["engine/example/hollowmere_underbriar/art/hero.png"],
+      "prompt": "Create a transparent two-by-two Codex frame sheet for the Underbriar wayfarer in a moss-dark hood, faded scarf, patched charcoal coat and bone clasp. Show right-facing idle, alternating walking steps and a low evasive lunge on a common footline. Render in hand-painted iron gall wash with clear silhouettes and no ground shadow."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_lantern_post/art/backdrop.png"
+      ],
+      "prompt": "Production concept and background art for The Lantern Post. A side-view hillside in brown-black ink wash and dry brush, with ghostly peat moor layers, dirty fog, and a ruined bell tower. Keep the lower third clear for gameplay and foreground artwork."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_ledger/art/backdrop.png"
+      ],
+      "prompt": "Original Ledger ground plate from a high three-quarter top-down camera. Pale footpath linking the village garden to the marsh. Surround the traversable center with charcoal hedges, reeds, and shallow pools in iron gall ink wash."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_ashwake/art/hero.png"
+      ],
+      "prompt": "Production ORIGINAL Hollowmere Ashwake exorcist character animation, transparent RGBA precisely 1024×1024 2×2 unlabelled square sprite atlas. Each 512×512 quadrant contains the SAME adult human with same clothes, same height, orthographic side facing right, centered with footline y=448 within each quadrant and ample space between all cells. Top left standing idle, top right first step, bottom left opposite step, bottom right attack pose. Travel-worn gray cloak, black cloth armor, pale diagonal bandage over chest and hand-held worn short sword; final pose winds up visibly. Traditional dark ink and iron gall wash, hand-painted dried edges, restrained soot brown palette with chalk on silhouette. Stylized believable human proportions, readable separated limbs. Only four standalone figures, no scene, no shadow, no lettering, watermarks, grid, or weapons effects."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_crooked_ferry/art/hero.png"
+      ],
+      "prompt": "Production ORIGINAL Hollowmere Crooked Ferry rescuer character animation, transparent RGBA precisely 1024×1024 2×2 unlabelled square sprite atlas. Each 512×512 quadrant contains the SAME adult human with same clothes, same height, orthographic side facing right, centered with footline y=448 within each quadrant and ample space between all cells. Top left standing idle, top right first step, bottom left opposite step, bottom right attack pose. Briny blue-gray roughspun coat with off-white wrapped sash, dark cropped boots, and iron lantern hook. Final pose lunges low with hook out. Traditional dark ink and iron gall wash, hand-painted dried edges, restrained soot brown palette with chalk on silhouette. Stylized believable human proportions, readable separated limbs. Only four standalone figures, no scene, no shadow, no lettering, watermarks, grid, or weapons effects."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_ashwake/art/enemy.png"
+      ],
+      "prompt": "Production ORIGINAL Hollowmere Ashwake Warden character animation, transparent RGBA precisely 1024×1024 2×2 unlabelled square sprite atlas. Each 512×512 quadrant contains the SAME adult human with same clothes, same height, orthographic side facing right, centered with footline y=448 within each quadrant and ample space between all cells. Top left standing idle, top right first step, bottom left opposite step, bottom right attack pose. Ominous tall human-silhouette ash warden with ragged dark ceremonial smock, chalk pale goat-skull mask, long crooked hand-held pole carried vertically in idle and distinctly raised in attack pose, small rust thread scars. No gore. Traditional dark ink and iron gall wash, hand-painted dried edges, restrained soot brown palette with chalk on silhouette. Stylized believable human proportions, readable separated limbs. Only four standalone figures, no scene, no shadow, no lettering, watermarks, grid, or weapons effects."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_crooked_ferry/art/enemy.png"
+      ],
+      "prompt": "Production ORIGINAL Hollowmere Crooked Ferry revenant character animation, transparent RGBA precisely 1024×1024 2×2 unlabelled square sprite atlas. Each 512×512 quadrant contains the SAME adult human with same clothes, same height, orthographic side facing right, centered with footline y=448 within each quadrant and ample space between all cells. Top left standing idle, top right first step, bottom left opposite step, bottom right attack pose. Tall drowned ferryman silhouette, black wet sackcloth and rope shoulder wraps, face hidden with pale bone-like features, holds crooked hook and a dull rusty bell. Final pose raises hook as attack cue. No gore. Traditional dark ink and iron gall wash, hand-painted dried edges, restrained soot brown palette with chalk on silhouette. Stylized believable human proportions, readable separated limbs. Only four standalone figures, no scene, no shadow, no lettering, watermarks, grid, or weapons effects."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_ledger/art/hero.png"
+      ],
+      "prompt": "Production art for Hollowmere Ledger top-down animation: one square exact 1024×1024 transparent RGBA packed 2×2 sprite atlas, each 512×512 named by position only; no drawn lines, no words. Genuine high three-quarter overhead fixed camera for a 2D game. Top left: one adult folkloric scholar with dark cloak, cream sleeve, charcoal satchel, cloth boots, wary gaze, stands facing generally down and slightly right. Top right and bottom left: THE SAME scholar mid-step with alternating legs, scale and foot baseline matched. Bottom right: old cloaked village witness, stooped adult with warm mushroom gray hood and folded hands, standing. Full figures only, transparent with no shadows, wide clear cell margins. Handmade iron gall ink wash, rich foggy umber/ash values, sparse bone-white highlights, stylized and believable human anatomy. Ominous period folk horror. No special effects or gradients spilling outside figures."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_ledger/art/props.png"
+      ],
+      "prompt": "Hollowmere folk horror 2D top-down 1024×1024 transparent PNG prop sheet. Strict 2×2 equal quadrants, one object in each 512×512 cell, centered with generous empty alpha margins, high three-quarter overhead view matching a painted adventure game. TL old slatted timber marsh hut with collapsed corner and dull high window, entire hut and footprint. TR weathered wooden witness sign with a triangle of ritual knots and NO lettering. BL ONE open weather-stained medium ledger/book, pictographic pale marks but no real text. BR a peat-black witch cairn of stacked flat slates wrapped in pale knotted cloth, little reeds painted around the stones. Deep nearly monochrome sepia ink and dry brush with matte chalk accents, worn old-world texture and readable silhouette. No background surface, floor, shadows, labels, people or decoration outside assets."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_ledger/art/backdrop-east.png"
+      ],
+      "prompt": "Original hand-painted 2D game top-down ground plate for Hollowmere Ledger, matching a high three-quarter overhead map viewpoint from a folklore-horror game. 1536×1024 landscape, full bleed. An open east marsh with a pale wet path entering from the LEFT EDGE at half height, winding through black peat and reed patches toward the upper-right, with grime, shallow reflecting puddles toward outer margins, no bodies or structures. Playable negative space across central field. Fine iron gall brush wash, soot-black water stains, drowned brown earth and bone-gray path paint, frayed charcoal reed textures, oppressive unrelenting folk horror. Match limited black-brown umber and old gray-paper texture. No rings, objects, characters, horizon, lettering, frame or UI."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_lantern_post/art/props.png",
+        "engine/example/hollowmere_underbriar/art/props.png",
+        "engine/example/hollowmere_ashwake/art/props.png",
+        "engine/example/hollowmere_crooked_ferry/art/props.png"
+      ],
+      "prompt": "An original 1024×1024 square transparent RGBA ink-wash item and environment atlas, exactly four unlabelled equal quadrants of 512×512, one isolated object per tile. Traditional wet charcoal/iron gall washes and fine dry brushed highlights on the objects, nothing behind them. Upper-left one hanging soot-black iron lantern with a small dim ochre light. Upper-right old heavy bell on worn timber frame, clearly silhouetted. Lower-left horizontal fractured wood-and-stone landing slab, wide and low centered in its cell, visible pale walkable upper edge. Lower-right carved broad ritual stone arch fragment with bone-white angular ward stripe. Orthographic side-view, no figures, no UI, no words, no frame, no shadow beyond object silhouette. Keep all objects isolated and well short of cell edges; true transparent background."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_lantern_post/art/foreground.png",
+        "engine/example/hollowmere_underbriar/art/foreground.png",
+        "engine/example/hollowmere_ashwake/art/foreground.png",
+        "engine/example/hollowmere_crooked_ferry/art/foreground.png"
+      ],
+      "prompt": "Wide landscape 3:2 1536x1024 genuine transparent RGBA ink-wash foreground for original 2D folk horror game layering. Sparse hand-painted close-up silhouetted crooked roots, dead brush and frayed reeds framing the extreme bottom-left and bottom-right corners ONLY. 80 per cent empty in middle, entirely transparent above the bottom 200 px. No tarp, floor, backdrop, shadows or gradient outside the reeds. Confident dry iron gall black ink washes, charcoal soot brown, small scratched paper edge detail, diagonally leaning stems, oppressive marshland. Horizontal side-view game camera. No words, people, marks or border."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_ashwake/art/arena.png"
+      ],
+      "prompt": "Original hand-painted Hollowmere 2D SIDE-VIEW orthographic video-game background plate, 1536×1024 landscape, deep iron gall ink washes, visible aged paper, rough dry brush shapes, soot black and low saturation, oppressive folk horror. Keep playable lower third quiet and pale enough for dark sprites to read, leave room for separately placed floor and obstacles. No figures, typography, UI, borders, pixel art, photographic gradients or glossy rendering. Ashwake Warden's Chapel: vast abandoned roofless stone chapel interior in smoke, black pillars and ash traces, impenetrable upper shadows, ruin arches fading into pale cinder haze, hint of dried iron oxide on masonry. Stage facade composition, depth visible through slits. No visible playable floor, enormous creature must read in open central space."
+    },
+    {
+      "files": [
+        "engine/example/hollowmere_crooked_ferry/art/arena.png"
+      ],
+      "prompt": "Original hand-painted Hollowmere 2D SIDE-VIEW orthographic video-game background plate, 1536×1024 landscape, deep iron gall ink washes, visible aged paper, rough dry brush shapes, soot black and low saturation, oppressive folk horror. Keep playable lower third quiet and pale enough for dark sprites to read, leave room for separately placed floor and obstacles. No figures, typography, UI, borders, pixel art, photographic gradients or glossy rendering. Crooked Ferry Widow's Boathouse: long low front-facing corridor of weathered river timbers, broken roof beams, glimpses of a foggy cold river through high shutters, ropes and rotting boards high on walls, shadowed slate blue-gray and iron-rich brown puddle stains. Unsettling domestic scale. Empty lower central play band, no foreground floor strip."
+    }
+  ]
+}

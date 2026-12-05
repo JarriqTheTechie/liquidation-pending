@@ -1,0 +1,45 @@
+{
+  "starter": "bellhop",
+  "tutorialStarter": "hollowmere-lantern-post",
+  "artProfile": "hand-painted",
+  "rulesAdapter": 1,
+  "rules": "rules.json",
+  "title": "The Lantern Post",
+  "blank": true,
+  "startLevel": "bell-post",
+  "levels": [
+    {
+      "id": "bell-post",
+      "path": "levels/bell-post.json"
+    }
+  ],
+  "movementPreset": "Hollowmere",
+  "movementPresets": {
+    "Hollowmere": {
+      "speed": 173,
+      "jump": 366,
+      "gravity": 915,
+      "acceleration": 1180,
+      "airAcceleration": 710,
+      "braking": 1510,
+      "releaseSpeed": 142,
+      "maxFallSpeed": 510,
+      "jumpBuffer": 0.13,
+      "coyoteTime": 0.1
+    }
+  },
+  "settings": {
+    "cameraViewHeight": 336,
+    "cameraFollow": 8
+  },
+  "art": {
+    "platform": "art/props.png",
+    "chime": "art/props.png",
+    "vent": "art/props.png",
+    "beetle": "art/props.png",
+    "bell_tower": "art/props.png",
+    "logo": "art/props.png",
+    "sky": "art/backdrop.png",
+    "skyline": "art/backdrop.png"
+  }
+}

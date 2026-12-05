@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Ledger keeper",
+  "world2d": {
+    "transforms": [{}],
+    "entities": [{
+      "kind": "sprite",
+      "name": "keeper",
+      "transform": 0,
+      "texture": "art/hero.png",
+      "size": {"x": 27, "y": 40},
+      "pivot": {"x": 0.55, "y": 0.973},
+      "initial_clip": "idle",
+      "clips": {
+        "idle": {"loop": true, "frames": [
+          {"region": {"x": 80, "y": 0, "width": 424, "height": 627}, "seconds": 0.4}
+        ]},
+        "walk": {"loop": true, "frames": [
+          {"region": {"x": 707, "y": 0, "width": 424, "height": 627}, "seconds": 0.14},
+          {"region": {"x": 80, "y": 0, "width": 424, "height": 627}, "seconds": 0.07},
+          {"region": {"x": 80, "y": 627, "width": 424, "height": 627}, "seconds": 0.14},
+          {"region": {"x": 80, "y": 0, "width": 424, "height": 627}, "seconds": 0.07}
+        ]}
+      }
+    }]
+  }
+}

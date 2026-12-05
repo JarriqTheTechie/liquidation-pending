@@ -71,7 +71,7 @@ async function main() {
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    const {starters} = await invoke(page, "home");
+    const starters = (await invoke(page, "home")).starters.filter(genre => !genre.tutorial);
     assert.deepEqual(starters.map(genre => genre.id).sort(), [...Object.keys(roomBlank), "adventure"].sort());
     for (const genre of starters) {
       assert.deepEqual(genre.modes, ["blank", "example"]);

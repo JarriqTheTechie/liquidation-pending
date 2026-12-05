@@ -1,0 +1,2 @@
+scenes = ["levels/crossroads.json"]
+files = ["art/backdrop.png", "art/foreground.png", "art/hero.png", "art/props.png", "game.json", "rules.json", "sound/gloamstep.wav", "story.json"]

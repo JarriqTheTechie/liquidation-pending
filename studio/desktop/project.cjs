@@ -7,7 +7,7 @@ const {isVector, inspectVectors} = require('./vector.cjs');
 const {controllerFiles,controllerEdits,adapterEdits} = require('./controllers.cjs');
 const { ArtStore } = require('./art.cjs');
 const { normalizeMovement, legacyScripts, saveMovement } = require('./movement.cjs');
-const { readRuleFiles, revision } = require('./rule-files.cjs');
+const { readRuleFiles, revision, scenarioFile } = require('./rule-files.cjs');
 const { hasStory, storyFiles, storyEdits } = require('./story.cjs');
 const { createBlank } = require('./blank-starter.cjs');
 const {readTileSets,resolveTileSets,tileSetEdits}=require('./tilesets.cjs');
@@ -278,7 +278,21 @@ function projectTarget(parent, name) {
   if (fs.existsSync(target)) throw new Error('A project or folder already uses that name.');
   return target;
 }
-function create(template, parent, name, profile = 'pixel-art', mode = 'example') {
+function copyTutorialKit(template, stage, starter) {
+  const kit = inside(template, '.blank');
+  const config = read(inside(kit, 'game.json'));
+  if (config.starter !== starter || !fs.existsSync(inside(kit, 'project.toml')))
+    throw Error('The build kit needs a manifest and the same runtime as its finished game.');
+  const filter = (source) => !['__pycache__', '.studio'].includes(path.basename(source));
+  for (const entry of fs.readdirSync(template, { withFileTypes: true })) {
+    if ((entry.isFile() && entry.name.endsWith('.py')) ||
+        (entry.isDirectory() && ['art', 'sound', 'audio', 'scenes'].includes(entry.name)))
+      fs.cpSync(inside(template, entry.name), inside(stage, entry.name), { recursive: true, filter });
+  }
+  fs.cpSync(kit, stage, { recursive: true, filter });
+  return { ...config, blank: true };
+}
+function create(template, parent, name, profile = 'pixel-art', mode = 'example', tutorialStarter) {
   if (!['pixel-art','hand-painted','vector'].includes(profile)) throw Error('Unknown art profile.');
   if (!['example', 'blank', 'empty'].includes(mode)) throw Error('Unknown project starting point.');
   const target = projectTarget(parent, name);
@@ -298,6 +312,8 @@ function create(template, parent, name, profile = 'pixel-art', mode = 'example')
       room.objects=room.objects.filter(item=>item.kind==='spawn');
       config.workspace='2d';
       json(file,room);
+    } else if (mode === 'blank' && tutorialStarter) {
+      config = copyTutorialKit(template, stage, config.starter);
     } else if (mode === 'blank' && config.starter !== 'adventure') {
       config = createBlank(template, stage, config);
     } else {
@@ -312,6 +328,14 @@ function create(template, parent, name, profile = 'pixel-art', mode = 'example')
     }
     config.title = name;
     config.artProfile = profile;
+    if (tutorialStarter) {
+      config.tutorialStarter = tutorialStarter;
+      const scenarios = read(inside(stage, 'scenarios.json'), null);
+      if (scenarios !== null) {
+        if (!Array.isArray(scenarios)) throw Error('Tutorial scenarios must be a list.');
+        json(inside(stage, scenarioFile), scenarios);
+      }
+    }
     if (config.starter === 'adventure') config.saveId = 'adventure-' + randomUUID();
     json(path.join(stage, 'game.json'), config);
     fs.renameSync(stage, target);

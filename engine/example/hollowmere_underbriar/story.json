@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "rooms": {
+    "crossroads": {
+      "jump": true,
+      "camera": {
+        "mode": "follow"
+      },
+      "lighting": {
+        "ambient": {
+          "color": [
+            0.89,
+            1.0,
+            0.91
+          ],
+          "intensity": 0.78
+        }
+      }
+    },
+    "rootwell": {
+      "jump": true,
+      "camera": {
+        "mode": "follow"
+      },
+      "lighting": {
+        "ambient": {
+          "color": [
+            0.7,
+            0.85,
+            0.77
+          ],
+          "intensity": 0.76
+        }
+      },
+      "interactions": [
+        {
+          "id": "take-gloamstep",
+          "target": "gloamstep-ward",
+          "label": "Lift the old ward",
+          "x": 596,
+          "y": 194,
+          "radius": 51,
+          "flag": "can-gloamstep",
+          "value": false,
+          "sequence": "learn-gloamstep"
+        }
+      ]
+    }
+  },
+  "conversations": {
+    "root-voice": {
+      "start": "ward",
+      "nodes": {
+        "ward": {
+          "speaker": "The roots",
+          "text": "Take one step between heartbeats. Jump, then dodge while the earth is still below you."
+        }
+      }
+    }
+  },
+  "sequences": {
+    "learn-gloamstep": [
+      {
+        "kind": "dialogue",
+        "target": "root-voice"
+      },
+      {
+        "kind": "sound",
+        "target": "sound/gloamstep.wav"
+      }
+    ]
+  }
+}

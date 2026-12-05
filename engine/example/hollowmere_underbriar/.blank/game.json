@@ -1,0 +1,39 @@
+{
+  "starter": "sideview",
+  "tutorialStarter": "hollowmere-underbriar",
+  "artProfile": "hand-painted",
+  "rulesAdapter": 1,
+  "rules": "rules.json",
+  "title": "Underbriar",
+  "blank": true,
+  "startLevel": "crossroads",
+  "levels": [
+    {
+      "id": "crossroads",
+      "path": "levels/crossroads.json"
+    }
+  ],
+  "movementPreset": "Hollowmere",
+  "movementPresets": {
+    "Hollowmere": {
+      "speed": 160,
+      "jump": 350,
+      "gravity": 900,
+      "acceleration": 1120,
+      "airAcceleration": 700,
+      "braking": 1500,
+      "releaseSpeed": 138,
+      "maxFallSpeed": 520,
+      "jumpBuffer": 0.12,
+      "coyoteTime": 0.09
+    }
+  },
+  "settings": {
+    "cameraViewHeight": 338,
+    "cameraFollow": 8,
+    "dodgeSpeed": 555,
+    "dodgeDuration": 0.24,
+    "dodgeCooldown": 0.5
+  },
+  "art": {}
+}

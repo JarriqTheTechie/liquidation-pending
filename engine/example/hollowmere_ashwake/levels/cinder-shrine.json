@@ -1,0 +1,483 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "cinder-shrine",
+  "name": "Cinder Shrine",
+  "width": 960,
+  "height": 540,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 116,
+      "y": 444
+    },
+    {
+      "id": "floor",
+      "kind": "solid",
+      "x": 0,
+      "y": 468,
+      "width": 960,
+      "height": 72
+    },
+    {
+      "id": "to-chapel",
+      "kind": "door",
+      "x": 872,
+      "y": 402,
+      "width": 40,
+      "height": 66,
+      "targetLevel": "wardens-chapel",
+      "targetArrival": "chapel-threshold"
+    }
+  ],
+  "world2d": {
+    "transforms": [
+      {
+        "position": {
+          "x": 480.0,
+          "y": 270.0
+        }
+      },
+      {
+        "position": {
+          "x": 116,
+          "y": 444
+        }
+      },
+      {
+        "position": {
+          "x": 238,
+          "y": 423
+        }
+      },
+      {
+        "position": {
+          "x": 238,
+          "y": 458
+        }
+      },
+      {
+        "position": {
+          "x": 893,
+          "y": 421
+        }
+      },
+      {
+        "position": {
+          "x": 575,
+          "y": 455
+        }
+      },
+      {
+        "position": {
+          "x": 480.0,
+          "y": 305.0
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "cinder-shrine-wash",
+        "texture": "art/backdrop.png",
+        "layer": -20,
+        "size": {
+          "x": 960,
+          "y": 540
+        },
+        "canvas_layer": "washed-distance",
+        "transform": 0
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "texture": "art/hero.png",
+        "layer": 3,
+        "size": {
+          "x": 68,
+          "y": 68
+        },
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 627,
+          "height": 627
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.55
+        },
+        "clips": {
+          "idle": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.13
+              }
+            ]
+          },
+          "walk": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              }
+            ]
+          },
+          "jump": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.13
+              }
+            ]
+          },
+          "attack": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.22
+              }
+            ]
+          },
+          "cast": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.12
+              }
+            ]
+          }
+        },
+        "initial_clip": "idle",
+        "transform": 1
+      },
+      {
+        "kind": "sprite",
+        "name": "cinder-lantern",
+        "texture": "art/props.png",
+        "layer": 1,
+        "region": {
+          "x": 191,
+          "y": 60,
+          "width": 248,
+          "height": 516
+        },
+        "size": {
+          "x": 27,
+          "y": 56
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "transform": 2
+      },
+      {
+        "kind": "sprite",
+        "name": "cinder-altar",
+        "texture": "art/props.png",
+        "layer": 1,
+        "region": {
+          "x": 20,
+          "y": 891,
+          "width": 588,
+          "height": 133
+        },
+        "size": {
+          "x": 75,
+          "y": 17
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "transform": 3
+      },
+      {
+        "kind": "sprite",
+        "name": "chapel-arch",
+        "texture": "art/props.png",
+        "layer": 1,
+        "region": {
+          "x": 644,
+          "y": 760,
+          "width": 590,
+          "height": 380
+        },
+        "size": {
+          "x": 144,
+          "y": 93
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "transform": 4
+      },
+      {
+        "kind": "sprite",
+        "name": "cinder-echo",
+        "texture": "art/enemy.png",
+        "layer": 3,
+        "size": {
+          "x": 55,
+          "y": 55
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.8
+        },
+        "flip_x": true,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 627,
+          "height": 627
+        },
+        "initial_clip": "idle",
+        "clips": {
+          "idle": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.13
+              }
+            ]
+          },
+          "walk": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.15
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.15
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.15
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.15
+              }
+            ]
+          },
+          "attack": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.25
+              }
+            ]
+          },
+          "cast": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.25
+              }
+            ]
+          }
+        },
+        "transform": 5
+      },
+      {
+        "kind": "sprite",
+        "name": "foreground-reeds",
+        "texture": "art/foreground.png",
+        "size": {
+          "x": 960,
+          "y": 540
+        },
+        "canvas_layer": "foreground-reeds",
+        "transform": 6
+      }
+    ],
+    "rendering": {
+      "layers": [
+        {
+          "name": "washed-distance",
+          "order": -1
+        },
+        {
+          "name": "foreground-reeds",
+          "order": 1,
+          "scroll": {
+            "x": 1.08,
+            "y": 1.02
+          }
+        }
+      ]
+    }
+  },
+  "mechanics": {
+    "combat": {
+      "health": 60,
+      "meleeDamage": 13,
+      "cooldown": 0.43,
+      "knockback": 0.8,
+      "respawnDelay": 0.95
+    },
+    "enemies": [
+      {
+        "id": "cinder-echo",
+        "entity": "cinder-echo",
+        "behavior": "guard",
+        "x": 575,
+        "y": 455,
+        "health": 22,
+        "speed": 54,
+        "range": 135,
+        "damage": 7
+      }
+    ],
+    "player": {
+      "stamina": {
+        "capacity": 56,
+        "regeneration": 16,
+        "attackCost": 17,
+        "sprintDrain": 10
+      },
+      "healing": {
+        "amount": 16,
+        "cooldown": 7
+      }
+    },
+    "stages": [
+      {
+        "id": "iron-guard",
+        "kind": "guard",
+        "reduction": 0.81
+      },
+      {
+        "id": "catch-the-stroke",
+        "kind": "timed-parry",
+        "parryWindow": 0.19
+      },
+      {
+        "id": "broken-guard",
+        "kind": "guard-break",
+        "guardCapacity": 3,
+        "guardRecovery": 1,
+        "breakDuration": 0.85
+      },
+      {
+        "id": "slow-windup",
+        "kind": "attack-telegraph",
+        "windup": 0.66,
+        "active": 0.16,
+        "recovery": 0.87,
+        "reach": 29
+      }
+    ]
+  }
+}

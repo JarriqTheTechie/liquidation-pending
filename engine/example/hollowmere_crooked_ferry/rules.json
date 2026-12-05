@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "groups": [],
+  "variables": [
+    {
+      "id": "heard-the-warning",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "ferryman-freed",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "ferry-retreated",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "knows-the-name",
+      "type": "bool",
+      "default": false
+    }
+  ],
+  "rules": [
+    {
+      "id": "record-the-name",
+      "name": "Remember the Taker's name",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "choice.selected",
+        "filters": {
+          "id": "ask-its-name"
+        }
+      },
+      "then": [
+        {
+          "type": "flag.set",
+          "target": "knows-the-name"
+        }
+      ]
+    },
+    {
+      "id": "warning-heard",
+      "name": "Open the boathouse after the warning",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "cutscene.finished",
+        "filters": {
+          "id": "ferryman-warning"
+        }
+      },
+      "then": [
+        {
+          "type": "flag.set",
+          "target": "heard-the-warning"
+        },
+        {
+          "type": "door.unlock",
+          "target": "silt-landing/to-boathouse"
+        }
+      ]
+    },
+    {
+      "id": "taker-lost-the-rope",
+      "name": "Unlock the rescue when the Taker falls",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "battle.won",
+        "filters": {
+          "id": "the-taker"
+        }
+      },
+      "then": [
+        {
+          "type": "flag.set",
+          "target": "ferryman-freed"
+        },
+        {
+          "type": "object.hide",
+          "target": "widows-boathouse/taker"
+        },
+        {
+          "type": "message.show",
+          "value": "The ferryman is tied at the right-hand lamp."
+        }
+      ]
+    },
+    {
+      "id": "try-the-boathouse-again",
+      "name": "Allow the boathouse encounter to be retried",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "battle.lost",
+        "filters": {
+          "id": "the-taker"
+        }
+      },
+      "then": [
+        {
+          "type": "message.show",
+          "value": "The ferryman still waits. Call out the Taker to try again."
+        }
+      ]
+    },
+    {
+      "id": "ferry-complete",
+      "name": "Complete the rescue",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "cutscene.finished",
+        "filters": {
+          "id": "cut-the-mooring"
+        }
+      },
+      "then": [
+        {
+          "type": "run.win",
+          "value": "The ferryman is free."
+        }
+      ]
+    }
+  ],
+  "initial": {
+    "doors": {
+      "silt-landing/to-boathouse": false
+    },
+    "enabled": {}
+  },
+  "hooks": [],
+  "capabilities": [
+    "adventure",
+    "combat",
+    "weapons"
+  ],
+  "persistence": "checkpoint"
+}

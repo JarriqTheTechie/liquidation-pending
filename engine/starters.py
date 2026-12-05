@@ -69,6 +69,19 @@ _STUDIO_CATALOG = (
      "Create continuous adventure", "My District Adventure", "vector", "adventure", "Beacon Route"),
 )
 
+_HOLLOWMERE_CATALOG = (
+    ("hollowmere-lantern-post", "bellhop", "The Lantern Post", "Platformer",
+     "Carry a lantern past wind and moving lifts to ring the hilltop bell."),
+    ("hollowmere-underbriar", "sideview", "Underbriar", "Metroidvania",
+     "Find the Rootwell ward and use its dodge to cross the chasm."),
+    ("hollowmere-ashwake", "sideview-action", "Ashwake", "Soulslike",
+     "Attune a shrine and read the warden’s attack patterns."),
+    ("hollowmere-crooked-ferry", "sideview-action", "The Crooked Ferry", "2D action-adventure",
+     "Follow the ferryman’s warning and fight through a haunted boathouse."),
+    ("hollowmere-ledger", "adventure", "The Hollowmere Ledger", "2D adventure",
+     "Investigate missing records and decide where the ledger belongs."),
+)
+
 
 def starter_catalog() -> list[dict[str, object]]:
     catalog: list[dict[str, object]] = []
@@ -94,6 +107,14 @@ def starter_catalog() -> list[dict[str, object]]:
                      description="Health and rounds", exampleName="Kiln Duel"),
             ]
         catalog.append(entry)
+    base_starters = {entry["id"]: entry for entry in catalog}
+    for identity, runtime, title, category, description in _HOLLOWMERE_CATALOG:
+        catalog.append(dict(
+            base_starters[runtime], id=identity, label=title, category=category,
+            description=description, createLabel=f"Create {title}", defaultName=title,
+            exampleName=title, template=identity.replace("-", "_"), defaultProfile="hand-painted",
+            coverKey=identity, idea=False, tutorial=True, runtimeStarter=runtime,
+        ))
     return catalog
 
 

@@ -7,7 +7,7 @@ type EditorLayoutProps = {
   tree: ReactNode; assets: ReactNode; viewport: ReactNode; inspector: ReactNode;
   task?: ReactNode; taskTitle?: string; shaderMaterials?: ReactNode; onCloseTask: () => void;
   rendering?:ReactNode; previewKey?:string; cameraPreview?:(seconds:number,split:boolean)=>Promise<{image:string;driver:string}>;
-  catalog?:ReactNode;
+  catalog?:ReactNode; tutorial?:ReactNode;
   treeOpen?: boolean; inspectorOpen?: boolean; onToggleTree?: () => void; onToggleInspector?: () => void;
 };
 
@@ -16,7 +16,7 @@ const OpenShaderLibrary = createContext<(() => void) | undefined>(undefined);
 const OpenRendering = createContext<(() => void) | undefined>(undefined);
 const clampSize = (size: number) => Math.max(26, Math.min(68, size));
 
-export function EditorLayout({tree, assets, viewport, inspector, task, taskTitle: workflowTitle, shaderMaterials, rendering, cameraPreview, previewKey, catalog, onCloseTask,
+export function EditorLayout({tree, assets, viewport, inspector, task, taskTitle: workflowTitle, shaderMaterials, rendering, cameraPreview, previewKey, catalog, tutorial, onCloseTask,
   treeOpen = true, inspectorOpen = true, onToggleTree, onToggleInspector}: EditorLayoutProps) {
   const [panel,setPanel]=useState<"Shaders"|"Rendering"|"Game scenes"|null>(null);
   const [camera,setCamera]=useState<{image:string;driver:string}|null>(null), [previewTime,setPreviewTime]=useState(0);
@@ -61,7 +61,7 @@ export function EditorLayout({tree, assets, viewport, inspector, task, taskTitle
         <Icon name="settings" size={14}/> Inspector</button>
     </div>
     <div className="editor-left" id={id+"-left"} hidden={!treeOpen}>
-      <div className="editor-tree">{tree}</div>
+      <div className="editor-tree">{tutorial ?? tree}</div>
       {catalog && <button type="button" className="editor-catalog-button" onClick={()=>setPanel("Game scenes")}>Game scenes</button>}
       <OpenRendering.Provider value={rendering?()=>setPanel("Rendering"):undefined}>
         <OpenShaderLibrary.Provider value={shaderMaterials ? () => setPanel("Shaders") : undefined}>{assets}</OpenShaderLibrary.Provider>

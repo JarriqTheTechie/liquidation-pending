@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "groups": [],
+  "variables": [],
+  "rules": [],
+  "initial": {},
+  "hooks": [],
+  "capabilities": [],
+  "persistence": "checkpoint"
+}

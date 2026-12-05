@@ -1233,6 +1233,10 @@ export function MapCanvas(p: Props) {
     refresh((r) => r + 1);
   }
   const dial = showDial && selectedSprite !== undefined ? sceneDial(drag.current?.draft ?? p.doc, selectedSprite) : null;
+  const gridToggle = (
+    <button className={"iconbtn " + (grid ? "on" : "")} aria-pressed={grid} title="Toggle tile grid"
+      onClick={() => setGrid(!grid)}><Icon name="grid" /></button>
+  );
   return (
     <section className="map-pane">
       <div className="workspace-bar" role={scene?"toolbar":undefined} aria-label={scene?"Viewport tools":undefined}>
@@ -1265,27 +1269,19 @@ export function MapCanvas(p: Props) {
         </div>
         {scene && selectionTools.toolbar}
         {scene?.toolbar}
-        <span className="grow" />
-        {scene?.onLayersChange && ([
-          ["art","Art","art"],["logic","Logic","rules"],["collision","Collision","rectangle"],
-        ] as const).map(([id,label,icon])=><button key={id} type="button" className={"iconbtn "+(scene.layers[id]?"on":"")}
-          title={label+" layer"} aria-label={"Show "+id+" layer"} aria-pressed={scene.layers[id]}
-          onClick={()=>scene.onLayersChange?.({...scene.layers,[id]:!scene.layers[id]})}><Icon name={icon}/></button>)}
-        <button
-          className={"iconbtn " + (grid ? "on" : "")}
-          aria-pressed={grid}
-          title="Toggle tile grid"
-          onClick={() => setGrid(!grid)}
-        >
-          <Icon name="grid" />
-        </button>
-        {!scene && <button
-          className={"iconbtn " + (guides ? "on" : "")}
-          title="Toggle object bounds"
-          onClick={() => setGuides(!guides)}
-        >
-          <Icon name="visible" />
-        </button>}
+        {scene ? <div className="scene-tool-group" role="group" aria-label="Viewport layers">
+          {scene.onLayersChange && ([
+            ["art","Art","art"],["logic","Logic","rules"],["collision","Collision","rectangle"],
+          ] as const).map(([id,label,icon])=><button key={id} type="button" className={"iconbtn "+(scene.layers[id]?"on":"")}
+            title={label+" layer"} aria-label={"Show "+id+" layer"} aria-pressed={scene.layers[id]}
+            onClick={()=>scene.onLayersChange?.({...scene.layers,[id]:!scene.layers[id]})}><Icon name={icon}/></button>)}
+          {gridToggle}
+        </div> : <>
+          <span className="grow" />
+          {gridToggle}
+          <button className={"iconbtn " + (guides ? "on" : "")} title="Toggle object bounds"
+            onClick={() => setGuides(!guides)}><Icon name="visible" /></button>
+        </>}
       </div>
       {scene?.assetPlacement ? <div className="canvas-instruction">
         <span role="status">Click the scene to place {scene.assetPlacement.file.split("/").pop()}.</span>

@@ -128,19 +128,24 @@ export function StarterBrowser({
   choose: (id: Starter["id"], mode: StarterMode) => void;
   idea: () => void;
 }) {
+  const tile = (card: Starter) => <button key={card.id} className="starter-tile" aria-label={card.createLabel}
+    onClick={() => choose(card.id, card.tutorial || !card.modes.includes("example") ? "blank" : "example")}>
+    <ProjectCover title={card.label} identity={card.id} custom={card.coverURL}
+      example={card.coverKey ? covers[card.coverKey] : undefined} />
+    <span className="starter-caption">
+      <strong>{card.label}</strong>
+      <small>{card.tutorial ? card.category + " · " + card.description : card.description}</small>
+    </span>
+    <Icon name="arrow" size={15} />
+  </button>;
+  const tutorialStarters = starters.filter(card => card.tutorial);
   return (
     <div className="starter-shelf">
         <button className="browser-idea" aria-label="Create empty 2D project" onClick={()=>choose("depot","empty")}>
           <Icon name="plus" size={16}/><strong>Empty 2D project</strong><Icon name="arrow" size={15}/></button>
-      {starters.map(card => <button key={card.id} className="starter-tile" aria-label={card.createLabel}
-        onClick={() => choose(card.id, card.modes.includes("example") ? "example" : "blank")}>
-        <ProjectCover title={card.label} identity={card.id} example={card.coverKey ? covers[card.coverKey] : undefined} />
-        <span className="starter-caption">
-          <strong>{card.label}</strong>
-          <small>{card.description}</small>
-        </span>
-        <Icon name="arrow" size={15} />
-      </button>)}
+      {starters.filter(card => !card.tutorial).map(tile)}
+      {tutorialStarters.length > 0 && <h2 className="hollowmere-shelf-title">Hollowmere tutorials</h2>}
+      {tutorialStarters.map(tile)}
       {starters.some(starter=>starter.idea) && <button className="browser-idea" aria-label="Create from idea" onClick={idea}>
         <Icon name="sparks" size={16} /><strong>Create from idea</strong><Icon name="arrow" size={15} />
       </button>}

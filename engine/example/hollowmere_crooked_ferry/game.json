@@ -1,0 +1,44 @@
+{
+  "starter": "sideview-action",
+  "tutorialStarter": "hollowmere-crooked-ferry",
+  "artProfile": "hand-painted",
+  "rulesAdapter": 1,
+  "rules": "rules.json",
+  "title": "The Crooked Ferry",
+  "startLevel": "silt-landing",
+  "levels": [
+    {
+      "id": "silt-landing",
+      "path": "levels/silt-landing.json"
+    },
+    {
+      "id": "widows-boathouse",
+      "path": "levels/widows-boathouse.json"
+    }
+  ],
+  "movementPreset": "Ferry footing",
+  "movementPresets": {
+    "Ferry footing": {
+      "speed": 176,
+      "jump": 355,
+      "gravity": 960,
+      "acceleration": 1280,
+      "airAcceleration": 630,
+      "braking": 1590,
+      "releaseSpeed": 132,
+      "maxFallSpeed": 490,
+      "jumpBuffer": 0.12,
+      "coyoteTime": 0.1
+    }
+  },
+  "settings": {
+    "cameraViewHeight": 420,
+    "cameraFollow": 8,
+    "cameraFollowEnabled": 1,
+    "cameraBoundsEnabled": 1,
+    "dodgeSpeed": 360,
+    "dodgeDuration": 0.19,
+    "dodgeCooldown": 0.59
+  },
+  "art": {}
+}

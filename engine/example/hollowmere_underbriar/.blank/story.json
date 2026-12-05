@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "rooms": {
+    "crossroads": {
+      "jump": true,
+      "camera": {
+        "mode": "follow"
+      }
+    }
+  },
+  "conversations": {},
+  "sequences": {}
+}

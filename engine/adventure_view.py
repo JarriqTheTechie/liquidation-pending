@@ -351,7 +351,7 @@ class AdventureView:
         self.guide.show(self.controls, prompts)
 
 
-def launch(root: Path) -> None:
+def launch(root: Path, *, view: type[AdventureView] = AdventureView) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--level", help="Start at this district or placement for a playtest")
     parser.add_argument("--save-dir", type=Path)
@@ -369,7 +369,7 @@ def launch(root: Path) -> None:
     scratch = TemporaryDirectory() if isolated and not location and args.save_dir is None else nullcontext(None)
     with scratch as temporary:
         storage = args.save_dir or Path(temporary or location or base / "Liquidation Games" / "saves" / identity)
-        app = AdventureView(campaign, assets, config, storage, resume=not (isolated or args.new_game))
+        app = view(campaign, assets, config, storage, resume=not (isolated or args.new_game))
         if args.level:
             app.place(args.level)
         audio = None

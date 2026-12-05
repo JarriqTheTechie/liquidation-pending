@@ -126,7 +126,7 @@ async function main() {
     await button(page, 'Choose folder').click();
     await page.getByLabel('Room canvas').waitFor();
     const home = await invoke(page, 'home');
-    assert.deepEqual(home.starters.map((s) => s.id).sort(),
+    assert.deepEqual(home.starters.filter((s) => !s.tutorial).map((s) => s.id).sort(),
       ['adventure', 'bellhop', 'depot', 'platformfighter', 'sideview', 'sideview-action']);
     const depot = home.starters.find((s) => s.id === 'depot');
     assert(

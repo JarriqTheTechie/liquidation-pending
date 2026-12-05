@@ -12,6 +12,8 @@ const {projectAction, tab} = require('./verify_navigation.cjs');
 const {values} = parseArgs({options: {
   dev: {type: 'boolean'},
   exe: {type: 'string'},
+  'button-layout-only': {type: 'boolean'},
+  'button-layout-screenshots': {type: 'string'},
   'tree-layout-only': {type: 'boolean'},
   'rotation-only': {type: 'boolean'},
   'delete-only': {type: 'boolean'},
@@ -52,6 +54,77 @@ async function reveal(control) {
       await summary.click();
     } finally { await handle.dispose(); }
   }
+}
+
+async function verifyButtonGaps(controls, minimum, context) {
+  const bounds = await controls.evaluateAll(elements => elements.map(element => {
+    const box = element.getBoundingClientRect();
+    return {name: element.getAttribute('aria-label') || element.textContent.trim() || element.title,
+      left: box.left, right: box.right, top: box.top, bottom: box.bottom};
+  }));
+  assert(bounds.length > 1, context + ' should have multiple buttons.');
+  for (const [i, a] of bounds.entries()) {
+    for (const b of bounds.slice(i + 1)) {
+      const x = Math.max(a.left - b.right, b.left - a.right);
+      const y = Math.max(a.top - b.bottom, b.top - a.bottom);
+      assert(Math.max(x, y) >= minimum - 0.5, `${context}: ${a.name} and ${b.name} need at least ${minimum}px between buttons.`);
+    }
+  }
+}
+
+async function verifyButtonHover(control) {
+  await control.hover();
+  assert(await control.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return element.matches(':hover') && element.contains(hit);
+  }), 'The hovered button should own its pointer target.');
+}
+
+async function verifyToolbarSpacing(toolbar, canvas) {
+  const controls = toolbar.getByRole('button');
+  assert(await controls.count() >= 15, 'Expected the scene, snapping, history, and layer tools.');
+  await verifyButtonGaps(controls, 5, 'Viewport toolbar');
+  const viewport = await toolbar.evaluate(bar => ({
+    width: bar.clientWidth, innerWidth: bar.scrollWidth, bottom: bar.getBoundingClientRect().bottom,
+  }));
+  assert(viewport.innerWidth <= viewport.width + 1, 'The toolbar must fit without horizontal scrolling.');
+  assert((await canvas.boundingBox()).y >= viewport.bottom - 1, 'The toolbar must end before the scene canvas begins.');
+  const snap = button(toolbar, 'Snapping settings');
+  await verifyButtonHover(snap);
+  assert(await snap.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const label = range.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return label.left >= box.left + 3 && label.right <= box.right - 3 &&
+      label.top >= box.top && label.bottom <= box.bottom;
+  }), 'The hovered Snap text needs padding inside its own button.');
+  await verifyButtonHover(button(toolbar, 'Show scene tree'));
+  await verifyButtonHover(button(toolbar, 'Toggle tile grid'));
+  await verifyButtonGaps(controls, 5, 'Hovered viewport toolbar');
+}
+
+async function verifyInspectorSpacing(inspector) {
+  const names = ['Edit scenery', 'Open registered hooks', 'Add collider', 'Add trigger',
+    'Play with contact overlay', 'Save branch as reusable scene', 'Scenery motion for harbor', 'Delete sprite'];
+  for (const name of names) await button(inspector, name).waitFor();
+  const controls = names.map(name => button(inspector, name)).reduce((group, control) => group.or(control));
+  await verifyButtonGaps(controls, 6, 'Scene inspector');
+  const panel = await inspector.boundingBox();
+  const play = await button(inspector, 'Play with contact overlay').boundingBox();
+  const add = await button(inspector, 'Add trigger').boundingBox();
+  const reusable = await button(inspector, 'Save branch as reusable scene').boundingBox();
+  const deletion = await button(inspector, 'Delete sprite').boundingBox();
+  assert(play.y - add.y - add.height >= 5.5, 'The contact playtest needs its own row below collision editing.');
+  assert(reusable.y + reusable.height < deletion.y, 'Reusable scene actions should precede deletion.');
+  for (const control of await controls.all()) {
+    const box = await control.boundingBox();
+    assert(box.x >= panel.x + 4 && box.x + box.width <= panel.x + panel.width - 4,
+      'Inspector actions should stay inside the panel padding.');
+    if (await control.isEnabled()) await verifyButtonHover(control);
+  }
+  await verifyButtonGaps(controls, 6, 'Hovered scene inspector');
 }
 
 async function verifyTreeGeometry(tree, longName, longAsset) {
@@ -198,6 +271,38 @@ async function verify() {
       if (!await inspector.isVisible()) await button(page, 'Inspector').click();
       await inspector.waitFor();
     };
+    if (values['button-layout-only']) {
+      const toolbar = viewport.getByRole('toolbar', {name: 'Viewport tools'});
+      const screenshots = values['button-layout-screenshots'];
+      if (screenshots) fs.mkdirSync(screenshots, {recursive: true});
+      const resize = async width => {
+        await app.evaluate(({BrowserWindow}, size) => BrowserWindow.getAllWindows()[0].setContentSize(size, 930), width);
+        await page.waitForFunction(size => innerWidth === size, width);
+      };
+      const snapping = page.getByRole('dialog', {name: 'Snapping settings', exact: true});
+      await button(toolbar, 'Snapping settings').click();
+      await snapping.getByLabel('Enable snapping').check();
+      await button(snapping, 'Done').click();
+      for (const width of [1540, 1120, 1000]) {
+        await resize(width);
+        await verifyToolbarSpacing(toolbar, canvas);
+        if (screenshots) await toolbar.screenshot({path: path.join(screenshots, `toolbar-${width}.png`)});
+      }
+      for (const width of [1540, 1000]) {
+        await resize(width);
+        await openTree();
+        await button(tree, 'harbor').click();
+        await inspector.waitFor();
+        await reveal(inspector.getByText('Open registered hooks', {exact: true}));
+        await reveal(inspector.getByText('Add collider', {exact: true}));
+        await verifyInspectorSpacing(inspector);
+        if (screenshots) await inspector.screenshot({path: path.join(screenshots, `inspector-${width}.png`)});
+      }
+      assert.deepEqual(errors, []);
+      passed = true;
+      console.log('Verified scene toolbar wrapping, button padding, and hover targets in the viewport and inspector.');
+      return;
+    }
     if (values['tree-layout-only']) {
       const longName = 'Ferry terminal passenger information sign with an exceptionally long artwork name';
       const fixture = read(project, levelFile);
