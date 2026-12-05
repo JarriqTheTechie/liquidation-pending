@@ -1,0 +1,756 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "rootwell",
+  "name": "The Rootwell",
+  "width": 667,
+  "height": 430,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 101,
+      "y": 326
+    },
+    {
+      "id": "from-crossroads",
+      "kind": "arrival",
+      "x": 101,
+      "y": 326
+    },
+    {
+      "id": "to-crossroads",
+      "kind": "door",
+      "x": 31,
+      "y": 286,
+      "width": 44,
+      "height": 64,
+      "targetLevel": "crossroads",
+      "targetArrival": "from-rootwell"
+    },
+    {
+      "id": "well-floor",
+      "kind": "solid",
+      "x": 0,
+      "y": 350,
+      "width": 244,
+      "height": 80
+    },
+    {
+      "id": "root-step",
+      "kind": "oneway",
+      "x": 226,
+      "y": 310,
+      "width": 134,
+      "height": 17
+    },
+    {
+      "id": "briar-step",
+      "kind": "oneway",
+      "x": 354,
+      "y": 266,
+      "width": 130,
+      "height": 16
+    },
+    {
+      "id": "ward-dais",
+      "kind": "solid",
+      "x": 476,
+      "y": 218,
+      "width": 191,
+      "height": 212
+    },
+    {
+      "id": "ledge-light",
+      "kind": "oneway",
+      "x": 171,
+      "y": 263,
+      "width": 72,
+      "height": 16
+    }
+  ],
+  "world2d": {
+    "art_profile": "hand-painted",
+    "transforms": [
+      {
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "position": {
+          "x": -30,
+          "y": 123.18
+        }
+      },
+      {
+        "position": {
+          "x": 0.0,
+          "y": 365
+        }
+      },
+      {
+        "position": {
+          "x": 0.0,
+          "y": 350
+        }
+      },
+      {
+        "position": {
+          "x": 81.33333333333333,
+          "y": 365
+        }
+      },
+      {
+        "position": {
+          "x": 81.33333333333333,
+          "y": 350
+        }
+      },
+      {
+        "position": {
+          "x": 162.66666666666666,
+          "y": 365
+        }
+      },
+      {
+        "position": {
+          "x": 162.66666666666666,
+          "y": 350
+        }
+      },
+      {
+        "position": {
+          "x": 226.0,
+          "y": 310
+        }
+      },
+      {
+        "position": {
+          "x": 293.0,
+          "y": 310
+        }
+      },
+      {
+        "position": {
+          "x": 354.0,
+          "y": 266
+        }
+      },
+      {
+        "position": {
+          "x": 419.0,
+          "y": 266
+        }
+      },
+      {
+        "position": {
+          "x": 476.0,
+          "y": 233
+        }
+      },
+      {
+        "position": {
+          "x": 476.0,
+          "y": 218
+        }
+      },
+      {
+        "position": {
+          "x": 571.5,
+          "y": 233
+        }
+      },
+      {
+        "position": {
+          "x": 571.5,
+          "y": 218
+        }
+      },
+      {
+        "position": {
+          "x": 171.0,
+          "y": 263
+        }
+      },
+      {
+        "position": {
+          "x": 52,
+          "y": 350
+        }
+      },
+      {
+        "position": {
+          "x": 595,
+          "y": 218
+        }
+      },
+      {
+        "position": {
+          "x": 227,
+          "y": 350
+        }
+      },
+      {
+        "position": {
+          "x": 101,
+          "y": 326
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "distant-wash",
+        "texture": "art/backdrop.png",
+        "transform": 0,
+        "size": {
+          "x": 950,
+          "y": 666.5
+        },
+        "layer": -18,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "canvas_layer": "distant-wash",
+        "opacity": 0.76
+      },
+      {
+        "kind": "sprite",
+        "name": "foreground-reeds",
+        "texture": "art/foreground.png",
+        "transform": 1,
+        "size": {
+          "x": 733.7,
+          "y": 326.83
+        },
+        "layer": 12,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "canvas_layer": "foreground-reeds",
+        "opacity": 0.56
+      },
+      {
+        "kind": "sprite",
+        "name": "well-floor-face-1",
+        "texture": "art/backdrop.png",
+        "transform": 2,
+        "size": {
+          "x": 81.43333333333332,
+          "y": 65
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 90,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "well-floor-stone-1",
+        "texture": "art/props.png",
+        "transform": 3,
+        "size": {
+          "x": 81.43333333333332,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "well-floor-face-2",
+        "texture": "art/backdrop.png",
+        "transform": 4,
+        "size": {
+          "x": 81.43333333333332,
+          "y": 65
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 310,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "well-floor-stone-2",
+        "texture": "art/props.png",
+        "transform": 5,
+        "size": {
+          "x": 81.43333333333332,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "well-floor-face-3",
+        "texture": "art/backdrop.png",
+        "transform": 6,
+        "size": {
+          "x": 81.43333333333332,
+          "y": 65
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 530,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "well-floor-stone-3",
+        "texture": "art/props.png",
+        "transform": 7,
+        "size": {
+          "x": 81.43333333333332,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "root-step-stone-1",
+        "texture": "art/props.png",
+        "transform": 8,
+        "size": {
+          "x": 67.1,
+          "y": 18
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "root-step-stone-2",
+        "texture": "art/props.png",
+        "transform": 9,
+        "size": {
+          "x": 67.1,
+          "y": 18
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "briar-step-stone-1",
+        "texture": "art/props.png",
+        "transform": 10,
+        "size": {
+          "x": 65.1,
+          "y": 18
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "briar-step-stone-2",
+        "texture": "art/props.png",
+        "transform": 11,
+        "size": {
+          "x": 65.1,
+          "y": 18
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "ward-dais-face-1",
+        "texture": "art/backdrop.png",
+        "transform": 12,
+        "size": {
+          "x": 95.6,
+          "y": 197
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 90,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "ward-dais-stone-1",
+        "texture": "art/props.png",
+        "transform": 13,
+        "size": {
+          "x": 95.6,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "ward-dais-face-2",
+        "texture": "art/backdrop.png",
+        "transform": 14,
+        "size": {
+          "x": 95.6,
+          "y": 197
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 310,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "ward-dais-stone-2",
+        "texture": "art/props.png",
+        "transform": 15,
+        "size": {
+          "x": 95.6,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "ledge-light-stone-1",
+        "texture": "art/props.png",
+        "transform": 16,
+        "size": {
+          "x": 72.1,
+          "y": 18
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "return-shrine",
+        "texture": "art/props.png",
+        "transform": 17,
+        "size": {
+          "x": 64,
+          "y": 90
+        },
+        "layer": -1,
+        "pivot": {
+          "x": 0.5,
+          "y": 1
+        },
+        "region": {
+          "x": 676,
+          "y": 93,
+          "width": 530,
+          "height": 461
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "gloamstep-ward",
+        "texture": "art/props.png",
+        "transform": 18,
+        "size": {
+          "x": 74,
+          "y": 101
+        },
+        "layer": -1,
+        "pivot": {
+          "x": 0.5,
+          "y": 1
+        },
+        "region": {
+          "x": 654,
+          "y": 770,
+          "width": 570,
+          "height": 361
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "well-lantern",
+        "texture": "art/props.png",
+        "transform": 19,
+        "size": {
+          "x": 38,
+          "y": 48
+        },
+        "layer": -1,
+        "pivot": {
+          "x": 0.5,
+          "y": 1
+        },
+        "region": {
+          "x": 200,
+          "y": 65,
+          "width": 229,
+          "height": 501
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "texture": "art/hero.png",
+        "transform": 20,
+        "size": {
+          "x": 54,
+          "y": 54
+        },
+        "layer": 3,
+        "pivot": {
+          "x": 0.5,
+          "y": 0.475
+        },
+        "clips": {
+          "idle": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.18
+              }
+            ],
+            "loop": true
+          },
+          "walk": {
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              }
+            ],
+            "loop": true
+          },
+          "jump": {
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.18
+              }
+            ],
+            "loop": true
+          }
+        },
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 627,
+          "height": 627
+        }
+      }
+    ],
+    "rendering": {
+      "layers": [
+        {
+          "name": "distant-wash",
+          "space": "world",
+          "order": -18,
+          "scroll": {
+            "x": 0.38,
+            "y": 0.72
+          }
+        },
+        {
+          "name": "foreground-reeds",
+          "space": "world",
+          "order": 12,
+          "scroll": {
+            "x": 1.08,
+            "y": 1.04
+          }
+        }
+      ]
+    }
+  }
+}

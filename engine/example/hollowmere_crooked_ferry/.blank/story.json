@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "rooms": {
+    "silt-landing": {
+      "jump": true,
+      "camera": {
+        "mode": "follow",
+        "shots": []
+      },
+      "interactions": []
+    }
+  },
+  "conversations": {},
+  "sequences": {}
+}

@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "rooms": {
+    "silt-landing": {
+      "jump": true,
+      "camera": {
+        "mode": "follow",
+        "shots": [
+          {
+            "id": "mooring-reveal",
+            "x": 0,
+            "y": 0,
+            "width": 960,
+            "height": 540,
+            "camera": {
+              "mode": "fixed",
+              "x": 0,
+              "y": 225,
+              "width": 760,
+              "height": 300
+            }
+          }
+        ]
+      },
+      "interactions": [
+        {
+          "id": "ring-the-mooring",
+          "label": "Ring the mooring bell",
+          "x": 135,
+          "y": 444,
+          "radius": 43,
+          "sequence": "ring-bell",
+          "target": "mooring-bell"
+        },
+        {
+          "id": "hear-the-warning",
+          "label": "Listen at the landing",
+          "x": 254,
+          "y": 444,
+          "radius": 43,
+          "sequence": "ferryman-warning",
+          "flag": "heard-the-warning",
+          "value": false,
+          "target": "silt-lantern"
+        }
+      ],
+      "lighting": {
+        "ambient": {
+          "intensity": 0.92
+        },
+        "lights": [
+          {
+            "id": "mooring-lamp",
+            "x": 238,
+            "y": 430,
+            "radius": 143,
+            "color": [
+              0.56,
+              0.68,
+              0.72
+            ],
+            "intensity": 0.45
+          }
+        ]
+      },
+      "weather": {
+        "density": 0.36,
+        "wind": -0.4
+      }
+    },
+    "widows-boathouse": {
+      "jump": true,
+      "camera": {
+        "mode": "follow",
+        "shots": [
+          {
+            "id": "boathouse-reveal",
+            "x": 0,
+            "y": 0,
+            "width": 960,
+            "height": 540,
+            "camera": {
+              "mode": "fixed",
+              "x": 155,
+              "y": 225,
+              "width": 760,
+              "height": 300
+            }
+          }
+        ]
+      },
+      "interactions": [
+        {
+          "id": "confront-the-taker",
+          "label": "Call out the Taker",
+          "x": 328,
+          "y": 444,
+          "radius": 43,
+          "sequence": "call-the-taker",
+          "flag": "ferryman-freed",
+          "value": false
+        },
+        {
+          "id": "free-the-ferryman",
+          "label": "Free the ferryman",
+          "x": 757,
+          "y": 444,
+          "radius": 43,
+          "sequence": "cut-the-mooring",
+          "flag": "ferryman-freed",
+          "value": true,
+          "target": "tied-ferryman-lamp"
+        }
+      ],
+      "lighting": {
+        "ambient": {
+          "intensity": 0.92
+        },
+        "lights": [
+          {
+            "id": "reed-lamp",
+            "x": 739,
+            "y": 429,
+            "radius": 143,
+            "color": [
+              0.62,
+              0.67,
+              0.68
+            ],
+            "intensity": 0.52
+          }
+        ]
+      }
+    }
+  },
+  "conversations": {
+    "warning": {
+      "start": "bank",
+      "nodes": {
+        "bank": {
+          "speaker": "Ferryman",
+          "text": "The Taker has the ropes. Set me free before it calls the next crossing.",
+          "choices": [
+            {
+              "id": "ask-its-name",
+              "text": "Who is the Taker?",
+              "next": "name"
+            },
+            {
+              "id": "ask-its-reach",
+              "text": "How does it fight?",
+              "next": "reach"
+            }
+          ]
+        },
+        "name": {
+          "speaker": "Ferryman",
+          "text": "They called it Widow Reed before it took the river. Watch for the glint of its hook."
+        },
+        "reach": {
+          "speaker": "Ferryman",
+          "text": "Reeds fly from its hands. Keep your distance or close quickly after a shot."
+        }
+      }
+    },
+    "taker-answers": {
+      "start": "line",
+      "nodes": {
+        "line": {
+          "speaker": "The Taker",
+          "text": "I heard the bell. I always hear the bell."
+        }
+      }
+    },
+    "rescue": {
+      "start": "freed",
+      "nodes": {
+        "freed": {
+          "speaker": "Ferryman",
+          "text": "The knots are loose. Leave the bell here and do not look back across the water.",
+          "choices": [
+            {
+              "id": "answer-with-name",
+              "text": "Good night, Widow Reed.",
+              "flag": "knows-the-name",
+              "next": "name-answered"
+            },
+            {
+              "id": "leave-the-bell",
+              "text": "Push the boat away.",
+              "next": "away"
+            }
+          ]
+        },
+        "name-answered": {
+          "speaker": "The River",
+          "text": "In the quiet after the name, an empty boat turns toward the landing."
+        },
+        "away": {
+          "speaker": "Ferryman",
+          "text": "The ferry drifts free. A second set of oars keeps time in the dark."
+        }
+      }
+    }
+  },
+  "sequences": {
+    "ring-bell": [
+      {
+        "kind": "sound",
+        "target": "sound/mooring-bell.wav"
+      },
+      {
+        "kind": "camera",
+        "target": "mooring-reveal",
+        "seconds": 0.62
+      }
+    ],
+    "ferryman-warning": [
+      {
+        "kind": "camera",
+        "target": "mooring-reveal",
+        "seconds": 0.4
+      },
+      {
+        "kind": "dialogue",
+        "target": "warning"
+      }
+    ],
+    "call-the-taker": [
+      {
+        "kind": "camera",
+        "target": "boathouse-reveal",
+        "seconds": 0.46
+      },
+      {
+        "kind": "dialogue",
+        "target": "taker-answers"
+      },
+      {
+        "kind": "battle",
+        "target": "the-taker"
+      }
+    ],
+    "cut-the-mooring": [
+      {
+        "kind": "light",
+        "target": "reed-lamp",
+        "value": 0.11,
+        "seconds": 0.28
+      },
+      {
+        "kind": "dialogue",
+        "target": "rescue"
+      },
+      {
+        "kind": "sound",
+        "target": "sound/mooring-bell.wav"
+      }
+    ]
+  },
+  "combat": {
+    "fighters": {
+      "reed-courier": {
+        "name": "The Courier",
+        "entity": "player",
+        "health": 100,
+        "energy": 100,
+        "energyRegen": 15,
+        "guardScale": 0.26,
+        "evadeTime": 0.16,
+        "evadeCooldown": 0.48,
+        "moves": {
+          "hook": {
+            "name": "Iron Knuckle",
+            "kind": "melee",
+            "damage": 14,
+            "startup": 0.09,
+            "active": 0.11,
+            "recovery": 0.16,
+            "offset": 7,
+            "reach": 36,
+            "height": 29,
+            "knockback": 100,
+            "stun": 0.18,
+            "clip": "attack"
+          },
+          "reed-shot": {
+            "name": "Reed Shot",
+            "kind": "projectile",
+            "damage": 12,
+            "startup": 0.12,
+            "active": 0.11,
+            "recovery": 0.34,
+            "offset": 20,
+            "reach": 14,
+            "height": 9,
+            "speed": 430,
+            "lifetime": 1.15,
+            "knockback": 82,
+            "stun": 0.13,
+            "energy": 10,
+            "clip": "cast"
+          },
+          "air-swipe": {
+            "name": "Air Swipe",
+            "kind": "melee",
+            "damage": 10,
+            "startup": 0.13,
+            "active": 0.12,
+            "recovery": 0.18,
+            "reach": 37,
+            "height": 38,
+            "knockback": 78,
+            "clip": "attack"
+          }
+        },
+        "combo": [
+          "hook"
+        ],
+        "air": "air-swipe",
+        "projectile": "reed-shot"
+      },
+      "taker": {
+        "name": "The Taker",
+        "entity": "taker",
+        "health": 54,
+        "energy": 100,
+        "energyRegen": 15,
+        "guardScale": 0.26,
+        "evadeTime": 0.16,
+        "evadeCooldown": 0.48,
+        "moves": {
+          "hook": {
+            "name": "Boat Hook",
+            "kind": "melee",
+            "damage": 10,
+            "startup": 0.2,
+            "active": 0.11,
+            "recovery": 0.27,
+            "offset": 7,
+            "reach": 36,
+            "height": 29,
+            "knockback": 100,
+            "stun": 0.18,
+            "clip": "attack"
+          },
+          "reed-shot": {
+            "name": "Reed Shot",
+            "kind": "projectile",
+            "damage": 9,
+            "startup": 0.23,
+            "active": 0.11,
+            "recovery": 0.34,
+            "offset": 20,
+            "reach": 14,
+            "height": 9,
+            "speed": 305,
+            "lifetime": 1.15,
+            "knockback": 82,
+            "stun": 0.13,
+            "energy": 10,
+            "clip": "cast"
+          },
+          "air-swipe": {
+            "name": "Air Swipe",
+            "kind": "melee",
+            "damage": 10,
+            "startup": 0.13,
+            "active": 0.12,
+            "recovery": 0.18,
+            "reach": 37,
+            "height": 38,
+            "knockback": 78,
+            "clip": "attack"
+          }
+        },
+        "combo": [
+          "hook"
+        ],
+        "air": "air-swipe",
+        "projectile": "reed-shot"
+      }
+    },
+    "encounters": {
+      "the-taker": {
+        "name": "The Taker",
+        "room": "widows-boathouse",
+        "player": "reed-courier",
+        "rival": "taker",
+        "playerSpawn": "rescuer-mark",
+        "rivalSpawn": "taker-mark",
+        "winFlag": "ferryman-freed",
+        "lossFlag": "ferry-retreated"
+      }
+    }
+  }
+}

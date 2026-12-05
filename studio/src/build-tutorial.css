@@ -1,0 +1,43 @@
+.build-tutorial {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.build-tutorial > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 7px 4px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.build-tutorial h2, .build-tutorial h3 { margin: 0; font-size: 12px; }
+.build-tutorial-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.build-tutorial-body :is(p,ol) { margin: 0; }
+.build-tutorial-body ol { padding-left: 20px; }
+.build-tutorial-body li + li { margin-top: 5px; }
+.build-tutorial-body > button { justify-self: start; }
+.build-tutorial-progress { display: grid; gap: 3px; color: var(--muted); }
+.build-tutorial-progress progress { width: 100%; height: 8px; accent-color: var(--teal); }
+.build-tutorial-lesson {
+  display: grid;
+  gap: 3px;
+}
+.build-tutorial-lesson select { min-width: 0; width: 100%; }
+.build-tutorial-check {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--teal);
+}
+.build-tutorial-check p, .build-tutorial details p { margin: 4px 0 0; }
+.build-tutorial-done { display: flex; align-items: center; gap: 5px; }
+.build-tutorial nav { display: flex; flex-wrap: wrap; gap: 5px; }

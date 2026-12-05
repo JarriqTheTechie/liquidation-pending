@@ -55,7 +55,8 @@ async function starters() {
               'studio-asset://starter-' + def.id + '/' + file.split('/').map(encodeURIComponent).join('/'),
             ]),
           );
-          return { ...def, assets, assetURLs };
+          const coverURL = def.tutorial ? assetURLs['art/cover.png'] ?? assetURLs['art/backdrop.png'] : undefined;
+          return { ...def, assets, assetURLs, coverURL };
         }),
       )
       .catch((error) => {
@@ -78,11 +79,13 @@ async function projectAt(folder) {
   if (config.starter === 'adventure')
     return new AdventureProject(folder,path.join(app.getPath('userData'),'style-library'),codex);
   const def = await definition(config.starter ?? 'bellhop');
+  const tutorial = config.tutorialStarter && (await starters()).find(item => item.id === config.tutorialStarter &&
+    item.tutorial && item.runtimeStarter === def.id);
   return new Project(
     folder,
     path.join(app.getPath('userData'), 'style-library'),
     codex,
-    starterPath(def, config.fighterRules),
+    starterPath(tutorial || def, config.fighterRules),
     def,
   );
 }
@@ -386,7 +389,7 @@ async function invoke(command, payload) {
     const parent = await chooseFolder('Choose a parent folder for your project');
     if (!parent) return null;
     return open(create(template, parent, payload.name || defaults.defaultName,
-      payload.artProfile ?? defaults.defaultProfile, payload.mode));
+      payload.artProfile ?? defaults.defaultProfile, payload.mode, def.tutorial ? def.id : undefined));
   }
   if (command === 'openProject') {
     const requested = payload.path;

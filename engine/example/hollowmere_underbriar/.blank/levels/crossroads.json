@@ -1,0 +1,610 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "crossroads",
+  "name": "The Crossroads",
+  "width": 680,
+  "height": 406,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 84,
+      "y": 302
+    },
+    {
+      "id": "floor",
+      "kind": "solid",
+      "x": 0,
+      "y": 326,
+      "width": 680,
+      "height": 80
+    }
+  ],
+  "world2d": {
+    "art_profile": "hand-painted",
+    "transforms": [
+      {
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "position": {
+          "x": -30,
+          "y": 93.19999999999999
+        }
+      },
+      {
+        "position": {
+          "x": 0.0,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 0.0,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 97.14285714285714,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 97.14285714285714,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 194.28571428571428,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 194.28571428571428,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 291.42857142857144,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 291.42857142857144,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 388.57142857142856,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 388.57142857142856,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 485.71428571428567,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 485.71428571428567,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 582.8571428571429,
+          "y": 341
+        }
+      },
+      {
+        "position": {
+          "x": 582.8571428571429,
+          "y": 326
+        }
+      },
+      {
+        "position": {
+          "x": 84,
+          "y": 302
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "distant-wash",
+        "texture": "art/backdrop.png",
+        "transform": 0,
+        "size": {
+          "x": 950,
+          "y": 629.3000000000001
+        },
+        "layer": -18,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "canvas_layer": "distant-wash",
+        "opacity": 1.0
+      },
+      {
+        "kind": "sprite",
+        "name": "foreground-reeds",
+        "texture": "art/foreground.png",
+        "transform": 1,
+        "size": {
+          "x": 748.0000000000001,
+          "y": 333.2
+        },
+        "layer": 12,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "canvas_layer": "foreground-reeds",
+        "opacity": 0.56
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-face-1",
+        "texture": "art/backdrop.png",
+        "transform": 2,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 65
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 90,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-stone-1",
+        "texture": "art/props.png",
+        "transform": 3,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-face-2",
+        "texture": "art/backdrop.png",
+        "transform": 4,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 65
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 310,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-stone-2",
+        "texture": "art/props.png",
+        "transform": 5,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-face-3",
+        "texture": "art/backdrop.png",
+        "transform": 6,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 65
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 530,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-stone-3",
+        "texture": "art/props.png",
+        "transform": 7,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-face-4",
+        "texture": "art/backdrop.png",
+        "transform": 8,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 65
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 90,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-stone-4",
+        "texture": "art/props.png",
+        "transform": 9,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-face-5",
+        "texture": "art/backdrop.png",
+        "transform": 10,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 65
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 310,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-stone-5",
+        "texture": "art/props.png",
+        "transform": 11,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-face-6",
+        "texture": "art/backdrop.png",
+        "transform": 12,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 65
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 530,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-stone-6",
+        "texture": "art/props.png",
+        "transform": 13,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-face-7",
+        "texture": "art/backdrop.png",
+        "transform": 14,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 65
+        },
+        "layer": -3,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 90,
+          "y": 746,
+          "width": 320,
+          "height": 278
+        },
+        "tint": {
+          "red": 0.6,
+          "green": 0.64,
+          "blue": 0.54
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "floor-stone-7",
+        "texture": "art/props.png",
+        "transform": 15,
+        "size": {
+          "x": 97.24285714285713,
+          "y": 22
+        },
+        "layer": -2,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "region": {
+          "x": 28,
+          "y": 898,
+          "width": 574,
+          "height": 120
+        }
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "texture": "art/hero.png",
+        "transform": 16,
+        "size": {
+          "x": 54,
+          "y": 54
+        },
+        "layer": 3,
+        "pivot": {
+          "x": 0.5,
+          "y": 0.475
+        },
+        "clips": {
+          "idle": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.18
+              }
+            ],
+            "loop": true
+          },
+          "walk": {
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              }
+            ],
+            "loop": true
+          },
+          "jump": {
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.18
+              }
+            ],
+            "loop": true
+          }
+        },
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 627,
+          "height": 627
+        }
+      }
+    ],
+    "rendering": {
+      "layers": [
+        {
+          "name": "distant-wash",
+          "space": "world",
+          "order": -18,
+          "scroll": {
+            "x": 0.38,
+            "y": 0.72
+          }
+        },
+        {
+          "name": "foreground-reeds",
+          "space": "world",
+          "order": 12,
+          "scroll": {
+            "x": 1.08,
+            "y": 1.04
+          }
+        }
+      ]
+    }
+  }
+}

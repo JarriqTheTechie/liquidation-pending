@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "groups": [],
+  "variables": [],
+  "rules": [
+    {
+      "id": "wake-the-bell",
+      "name": "Let the shrine lantern wake the bell",
+      "when": {
+        "event": "pickup.collected",
+        "source": "bell-post/hill-lantern"
+      },
+      "then": [
+        {
+          "type": "object.enable",
+          "target": "bell-post/bell"
+        },
+        {
+          "type": "message.show",
+          "value": "The hill lantern stirs. Carry its light to the bell."
+        }
+      ]
+    }
+  ],
+  "initial": {
+    "enabled": {
+      "bell-post/bell": false
+    }
+  },
+  "hooks": [],
+  "capabilities": [],
+  "persistence": "checkpoint"
+}

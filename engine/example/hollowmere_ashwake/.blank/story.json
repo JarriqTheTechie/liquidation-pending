@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "rooms": {
+    "cinder-shrine": {
+      "jump": false,
+      "camera": {
+        "mode": "follow",
+        "shots": []
+      },
+      "interactions": []
+    }
+  },
+  "conversations": {},
+  "sequences": {}
+}

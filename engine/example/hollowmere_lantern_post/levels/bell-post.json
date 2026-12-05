@@ -1,0 +1,284 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "bell-post",
+  "name": "The Lantern Post",
+  "width": 1280,
+  "height": 512,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 72,
+      "y": 412
+    },
+    {
+      "id": "trailhead",
+      "kind": "solid",
+      "x": 0,
+      "y": 430,
+      "width": 255,
+      "height": 82
+    },
+    {
+      "id": "wind-step",
+      "kind": "oneway",
+      "x": 295,
+      "y": 391,
+      "width": 216,
+      "height": 18
+    },
+    {
+      "id": "reed-shrine",
+      "kind": "checkpoint",
+      "x": 385,
+      "y": 391
+    },
+    {
+      "id": "ridge",
+      "kind": "oneway",
+      "x": 556,
+      "y": 353,
+      "width": 111,
+      "height": 18
+    },
+    {
+      "id": "bell-lift",
+      "kind": "lift",
+      "x": 680,
+      "y": 376,
+      "width": 123,
+      "height": 16,
+      "travelX": 0,
+      "travelY": -104,
+      "speed": 54
+    },
+    {
+      "id": "chapel-ledge",
+      "kind": "oneway",
+      "x": 820,
+      "y": 292,
+      "width": 177,
+      "height": 18
+    },
+    {
+      "id": "bell-ground",
+      "kind": "solid",
+      "x": 1034,
+      "y": 270,
+      "width": 246,
+      "height": 242
+    },
+    {
+      "id": "floodwash",
+      "kind": "hazard",
+      "x": 255,
+      "y": 480,
+      "width": 779,
+      "height": 32
+    },
+    {
+      "id": "hill-lantern",
+      "kind": "chime",
+      "x": 399,
+      "y": 375
+    },
+    {
+      "id": "trail-lantern",
+      "kind": "chime",
+      "x": 170,
+      "y": 414
+    },
+    {
+      "id": "ridge-lantern",
+      "kind": "chime",
+      "x": 614,
+      "y": 337
+    },
+    {
+      "id": "chapel-lantern",
+      "kind": "chime",
+      "x": 910,
+      "y": 276
+    },
+    {
+      "id": "bell",
+      "kind": "goal",
+      "x": 1200,
+      "y": 270
+    }
+  ],
+  "world2d": {
+    "art_profile": "hand-painted",
+    "transforms": [
+      {
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "position": {
+          "x": -30,
+          "y": 38
+        }
+      },
+      {
+        "position": {
+          "x": 72,
+          "y": 412
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "distant-wash",
+        "texture": "art/backdrop.png",
+        "transform": 0,
+        "size": {
+          "x": 1280,
+          "y": 793.6
+        },
+        "layer": -18,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "canvas_layer": "distant-wash",
+        "opacity": 1.0
+      },
+      {
+        "kind": "sprite",
+        "name": "foreground-reeds",
+        "texture": "art/foreground.png",
+        "transform": 1,
+        "size": {
+          "x": 1408.0,
+          "y": 627.2
+        },
+        "layer": 12,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "canvas_layer": "foreground-reeds",
+        "opacity": 0.56
+      },
+      {
+        "kind": "sprite",
+        "name": "courier",
+        "texture": "art/hero.png",
+        "transform": 2,
+        "size": {
+          "x": 46,
+          "y": 46
+        },
+        "layer": 3,
+        "pivot": {
+          "x": 0.5,
+          "y": 0.57
+        },
+        "clips": {
+          "idle": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.18
+              }
+            ],
+            "loop": true
+          },
+          "walk": {
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              }
+            ],
+            "loop": true
+          },
+          "jump": {
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.18
+              }
+            ],
+            "loop": true
+          }
+        },
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 627,
+          "height": 627
+        }
+      }
+    ],
+    "rendering": {
+      "layers": [
+        {
+          "name": "distant-wash",
+          "space": "world",
+          "order": -18,
+          "scroll": {
+            "x": 0.38,
+            "y": 0.72
+          }
+        },
+        {
+          "name": "foreground-reeds",
+          "space": "world",
+          "order": 12,
+          "scroll": {
+            "x": 1.08,
+            "y": 1.04
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,90 @@
+[
+  {
+    "id": "before-the-ritual",
+    "name": "The chapel is locked before the ritual",
+    "room": "cinder-shrine",
+    "given": {},
+    "when": [],
+    "then": [
+      {
+        "op": "eq",
+        "left": {
+          "kind": "door",
+          "key": "cinder-shrine/to-chapel"
+        },
+        "right": {
+          "kind": "literal",
+          "value": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "after-the-ritual",
+    "name": "Banking the embers opens the chapel",
+    "room": "cinder-shrine",
+    "given": {},
+    "when": [
+      {
+        "event": "cutscene.finished",
+        "room": "cinder-shrine",
+        "data": {
+          "id": "light-shrine"
+        }
+      }
+    ],
+    "then": [
+      {
+        "op": "eq",
+        "left": {
+          "kind": "door",
+          "key": "cinder-shrine/to-chapel"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      },
+      {
+        "op": "eq",
+        "left": {
+          "kind": "variable",
+          "key": "shrine-lit"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "warden-down",
+    "name": "The defeated warden exposes the ash seal",
+    "room": "wardens-chapel",
+    "given": {},
+    "when": [
+      {
+        "event": "enemy.defeated",
+        "room": "wardens-chapel",
+        "source": "ash-warden",
+        "data": {
+          "actor": "wardens-chapel/player"
+        }
+      }
+    ],
+    "then": [
+      {
+        "op": "eq",
+        "left": {
+          "kind": "variable",
+          "key": "warden-defeated"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      }
+    ]
+  }
+]

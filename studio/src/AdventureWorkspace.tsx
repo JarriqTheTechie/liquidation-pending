@@ -11,6 +11,8 @@ import {campaignTimelineTargets} from "./adventureBranches";
 import {NavigationRegions,type NavigationData} from "./NavigationRegions";
 import {PropertyTimeline,type PropertyTimelineData} from "./PropertyTimeline";
 import {useEditorDocks} from "./useEditorDocks";
+import {BuildTutorial} from "./BuildTutorial";
+import {getBuildGuide} from "./hollowmereTutorials";
 import {StatusDetails} from "./StatusDetails";
 import {Icon} from "./Icon";
 import {PurposeTabs,WorkflowShell,type StudioCommand,type Workflow} from "./WorkflowShell";
@@ -32,11 +34,13 @@ import "./adventure.css";
 type PendingArtwork={file:string;name:string;width:number;height:number};
 const decorativePrefabFields=new Set(["id","name","kind","art","width","height","scene_asset","scene_size"]);
 
-export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirstPlay,onOpenScene}:{
+export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirstPlay,onOpenScene,tutorialOpen,setTutorialOpen}:{
   onOpenScene:(path:string,target?:{room:string;entity:string})=>Promise<void>;
   project:Project; onHome:()=>void; firstPlayLabel?:string; onFirstPlay:()=>void;
+  tutorialOpen:boolean; setTutorialOpen:(open:boolean)=>void;
 }) {
   const [project,setProject]=useState(initial);
+  const buildGuide=getBuildGuide(project.config.tutorialStarter);
   const [controlsCatalog,setControlsCatalog]=useState<MechanicBindingCatalog>();
   useEffect(()=>{let active=true;void invoke<MechanicBindingCatalog>("mechanicBindingCatalog",{}).then(
     catalog=>{if(active)setControlsCatalog({...catalog,actions:[]});},error=>{if(active)message(errorText(error),true);});
@@ -68,6 +72,11 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   const worldDocks=useEditorDocks();
   const routeVersion=useRef(0);
   const compact=worldDocks.compact;
+  useEffect(()=>{
+    if (!tutorialOpen) return;
+    if (compact) setLocation(current=>({...current,panel:"browse"}));
+    else if (!worldDocks.docks.browse) worldDocks.toggle("browse");
+  },[tutorialOpen,compact]);
   const [cropPicker,setCropPicker]=useState(false);
   const pendingFocus=useRef("");
   const [confirm,setConfirm]=useState<"remove"|"reload"|null>(null);
@@ -371,6 +380,11 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     });
   }
   const projectActions=[
+    ...(buildGuide?[{id:"build-tutorial",label:"Build tutorial",run:()=>{
+      setTutorialOpen(true);
+      if (compact) setLocation(current=>({...current,panel:"browse"}));
+      else if (!worldBrowse) worldDocks.toggle("browse");
+    }}]:[]),
     {id:"import-artwork",label:"Import artwork",keywords:"PNG SVG assets images",disabled:locked,run:importArtwork},
     {id:"art-requests",label:"Codex asset generation",run:()=>go(destination("Art","queue"))},
     {id:"undo",label:"Undo",disabled:locked||!(tab==="Animation"&&!sceneHistory?motion.canUndo:undo.current.length),run:()=>historyStep(true)},
@@ -512,6 +526,9 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       projectsDisabled={locked||ai||!!confirm||cropPicker} playDisabled={locked||ai||!!confirm||cropPicker} saveDisabled={locked||ai||!!confirm||cropPicker}
       projectActions={projectActions} commands={commands} sceneTools={tools}/>
     <EditorLayout tree={tree} inspector={inspector}
+      tutorial={buildGuide && tutorialOpen ? <BuildTutorial key={project.path} guide={buildGuide}
+        tutorialId={project.config.tutorialStarter!} path={project.path} close={()=>setTutorialOpen(false)}
+        openWorkflow={name=>{switchWorkflow(name);if(compact)setLocation(current=>({...current,panel:"browse"}));}}/> : undefined}
       catalog={<SceneCatalog project={project} open={async path=>{if(dirty)await save();await onOpenScene(path);}}/>}
       previewKey={project.path} cameraPreview={(seconds,split)=>invoke("materialCamera",{projectPath:project.path,campaign:data,seconds,split})}
       rendering={<RenderEnvironmentPanel project={project} value={data.rendering as RenderEnvironment|undefined} canvas={str(materialTarget?.canvas_layer)}

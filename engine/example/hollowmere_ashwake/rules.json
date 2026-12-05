@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "groups": [],
+  "variables": [
+    {
+      "id": "shrine-lit",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "warden-defeated",
+      "type": "bool",
+      "default": false
+    }
+  ],
+  "rules": [
+    {
+      "id": "light-cinders",
+      "name": "Unlock the chapel after the shrine ritual",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "cutscene.finished",
+        "filters": {
+          "id": "light-shrine"
+        }
+      },
+      "then": [
+        {
+          "type": "flag.set",
+          "target": "shrine-lit"
+        },
+        {
+          "type": "door.unlock",
+          "target": "cinder-shrine/to-chapel"
+        }
+      ]
+    },
+    {
+      "id": "warden-falls",
+      "name": "Expose the ash seal when the warden falls",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "enemy.defeated",
+        "sources": [
+          "wardens-chapel/ash-warden"
+        ]
+      },
+      "then": [
+        {
+          "type": "flag.set",
+          "target": "warden-defeated"
+        },
+        {
+          "type": "message.show",
+          "value": "The ash seal is exposed to the right."
+        }
+      ]
+    },
+    {
+      "id": "remember-the-threshold",
+      "name": "Show the shrine recovery cue",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "player.respawned"
+      },
+      "then": [
+        {
+          "type": "message.show",
+          "value": "The embers hold. Catch your breath and try again."
+        }
+      ]
+    },
+    {
+      "id": "ashwake-complete",
+      "name": "Finish after breaking the ash seal",
+      "enabled": true,
+      "policy": "every",
+      "when": {
+        "event": "cutscene.finished",
+        "filters": {
+          "id": "break-the-ash"
+        }
+      },
+      "then": [
+        {
+          "type": "run.win",
+          "value": "The ash seal is broken."
+        }
+      ]
+    }
+  ],
+  "initial": {
+    "doors": {
+      "cinder-shrine/to-chapel": false
+    },
+    "enabled": {}
+  },
+  "hooks": [],
+  "capabilities": [
+    "adventure",
+    "combat",
+    "weapons"
+  ],
+  "persistence": "checkpoint"
+}

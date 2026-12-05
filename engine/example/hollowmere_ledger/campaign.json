@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "settings": {
+    "startX": 95, "startY": 205, "startCash": 0, "walkSpeed": 112, "interactionRadius": 25,
+    "investigationPerMinute": 0, "bountyPerMinute": 0, "encounterInterval": 99999,
+    "saveAnywhere": true, "escapeFare": 0, "escapeRadius": 22,
+    "escapeMission": "report-ledger",
+    "openingText": "Find Mora. Names are vanishing from the ledger."
+  },
+  "presentation": {"cameraHeight": 340, "scene_asset": "scenes/keeper.scene.json", "music": "sound/reed-hush.wav"},
+  "districts": [
+    {"id": "witness-yard", "name": "Witness Yard", "x": 0, "y": 0, "width": 576, "height": 384, "art": "art/backdrop.png"},
+    {"id": "drowned-bank", "name": "Drowned Bank", "x": 576, "y": 0, "width": 576, "height": 384, "art": "art/backdrop-east.png"}
+  ],
+  "routes": [
+    {"id": "bone-path", "name": "Bone Path", "kind": "walk", "loop": false, "width": 2, "color": "#6c6051",
+     "points": [[35, 235], [115, 190], [246, 166], [390, 208], [576, 191], [735, 182], [860, 159], [1030, 130], [1100, 150]]}
+  ],
+  "prefabs": [
+    {"id": "witness", "name": "Witness", "kind": "contact", "width": 33, "height": 33, "art": "art/hero.png", "sourceRegion": [627, 627, 627, 627]},
+    {"id": "hut", "name": "Boarded refuge", "kind": "safehouse", "width": 90, "height": 90, "art": "art/props.png", "sourceRegion": [0, 0, 627, 627], "solid": true},
+    {"id": "post", "name": "Knotted post", "kind": "decoration", "width": 36, "height": 36, "art": "art/props.png", "sourceRegion": [627, 0, 627, 627]},
+    {"id": "book", "name": "Recovered ledger", "kind": "shop", "width": 26, "height": 26, "art": "art/props.png", "sourceRegion": [0, 627, 627, 627], "items": ["rubbing"]},
+    {"id": "cairn", "name": "Drowned cairn", "kind": "decoration", "width": 74, "height": 74, "art": "art/props.png", "sourceRegion": [627, 627, 627, 627], "solid": true},
+    {"id": "ferry-stone", "name": "Crossing stone", "kind": "escape", "width": 43, "height": 43, "art": "art/props.png", "sourceRegion": [627, 0, 627, 627]}
+  ],
+  "instances": [
+    {"id": "mora", "name": "Mora", "prefab": "witness", "x": 145, "y": 194, "overrides": {"contact": "mora"}},
+    {"id": "refuge", "prefab": "hut", "x": 195, "y": 110},
+    {"id": "witness-sign", "prefab": "post", "x": 355, "y": 176},
+    {"id": "bank-sign", "prefab": "post", "x": 718, "y": 145, "overrides": {"name": "Drowned Bank marker"}},
+    {"id": "wet-cairn", "prefab": "cairn", "x": 838, "y": 140},
+    {"id": "ledger", "prefab": "book", "x": 840, "y": 187},
+    {"id": "departure", "prefab": "ferry-stone", "x": 1018, "y": 132, "overrides": {"escapeTarget": "far-shore"}},
+    {"id": "far-shore", "prefab": "post", "x": 1100, "y": 154, "overrides": {"name": "Far shore"}}
+  ],
+  "contacts": [
+    {"id": "mora", "name": "Mora", "instance": "mora",
+     "dialogue": "The book lies by the drowned cairn. Take care what you say to it.",
+     "choices": [
+       {"id": "speak", "label": "Promise to speak the missing names", "flag": "speak-names", "relationship": 1,
+        "text": "Then say each name once. Do not answer what answers back."},
+       {"id": "seal", "label": "Promise to seal the ledger", "flag": "seal-names", "relationship": 1,
+        "text": "Bind it with dry cloth. Let the keeper on the far shore take it from you."}
+     ]}
+  ],
+  "items": [
+    {"id": "rubbing", "name": "Charcoal rubbing", "kind": "equipment", "power": 0, "price": 0,
+     "description": "Six names, and a seventh line left wet. An optional record from the cairn."}
+  ],
+  "missions": [
+    {"id": "find-ledger", "name": "Find the missing ledger", "kind": "story", "source": "mora", "target": "ledger",
+     "objective": "visit", "description": "Follow Bone Path east.",
+     "acceptText": "The book rests in front of the drowned cairn.",
+     "completeText": "The ledger is still wet. Return to Mora with what you found."},
+    {"id": "report-ledger", "name": "Bring the ledger to Mora", "kind": "story", "source": "ledger", "target": "mora",
+     "objective": "visit", "requires": ["find-ledger"], "description": "Return to Witness Yard.",
+     "acceptText": "Carry the book back along Bone Path.", "completeText": "Make your choice, then return to the crossing stone."}
+  ],
+  "endings": [
+    {"id": "spoken", "name": "Names Spoken", "trigger": "escape", "requiresChoice": "speak-names", "priority": 10,
+     "text": "Five voices answer from the black water. The sixth is yours."},
+    {"id": "sealed", "name": "Names Sealed", "trigger": "escape", "requiresChoice": "seal-names", "priority": 10,
+     "text": "The keeper wraps the book. The shore goes quiet. The cloth moves."},
+    {"id": "unwitnessed", "name": "The Unwitnessed Crossing", "trigger": "escape", "priority": 1,
+     "text": "You leave the book shut. By morning nobody remembers the path."}
+  ],
+  "screens": [
+    {"id": "field-notes", "kind": "hud", "name": "Field notes", "x": 942, "y": 20, "width": 318, "height": 111,
+     "background": "#211b1c", "accent": "#c7b48e",
+     "fields": [{"label": "Satchel", "binding": "inventory"}]}
+  ],
+  "rules": [
+    {"id": "bank-warning", "name": "Whispers on the bank", "event": "district.entered", "source": "drowned-bank", "once": true,
+     "message": "Someone is whispering from the reeds. Its voice comes from the wrong direction."}
+  ]
+}

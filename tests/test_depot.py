@@ -107,8 +107,19 @@ class TopDownTests(TestCase):
             self.assertEqual(game.score.text, "Parcels 2/6")
 
     def test_registered_starters_and_cross_room_reference_validation(self) -> None:
-        self.assertEqual({entry["id"] for entry in starter_catalog()},
+        catalog = starter_catalog()
+        self.assertEqual({entry["id"] for entry in catalog if not entry.get("tutorial")},
                          {"bellhop", "depot", "sideview", "platformfighter", "sideview-action", "adventure"})
+        tutorials = {entry["id"]: entry for entry in catalog if entry.get("tutorial")}
+        self.assertEqual({identity: entry["runtimeStarter"] for identity, entry in tutorials.items()}, {
+            "hollowmere-lantern-post": "bellhop",
+            "hollowmere-underbriar": "sideview",
+            "hollowmere-ashwake": "sideview-action",
+            "hollowmere-crooked-ferry": "sideview-action",
+            "hollowmere-ledger": "adventure",
+        })
+        self.assertTrue(all(entry["defaultProfile"] == "hand-painted" and entry["modes"] == ["blank", "example"]
+                            for entry in tutorials.values()))
         with TemporaryDirectory() as temporary:
             project = Path(temporary)
             copytree(ROOT, project, dirs_exist_ok=True)

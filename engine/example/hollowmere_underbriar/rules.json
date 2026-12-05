@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "groups": [],
+  "variables": [
+    {
+      "id": "can-gloamstep",
+      "type": "bool",
+      "default": false
+    }
+  ],
+  "rules": [
+    {
+      "id": "first-crossing",
+      "name": "Give the crossing hint",
+      "when": {
+        "event": "zone.entered",
+        "source": "crossroads/read-crossing"
+      },
+      "then": [
+        {
+          "type": "message.show",
+          "value": "You need a longer jump. Search the Rootwell."
+        }
+      ],
+      "if": {
+        "op": "eq",
+        "left": {
+          "kind": "variable",
+          "key": "can-gloamstep"
+        },
+        "right": {
+          "kind": "literal",
+          "value": false
+        }
+      }
+    },
+    {
+      "id": "give-gloamstep",
+      "name": "Learn Gloamstep and reopen the return",
+      "when": {
+        "event": "cutscene.finished",
+        "filters": {
+          "id": "learn-gloamstep"
+        }
+      },
+      "then": [
+        {
+          "type": "flag.set",
+          "target": "can-gloamstep"
+        },
+        {
+          "type": "ability.enable",
+          "target": "dodge"
+        },
+        {
+          "type": "door.unlock",
+          "target": "rootwell/to-crossroads"
+        },
+        {
+          "type": "message.show",
+          "value": "Gloamstep learned. Jump and dodge across the rift."
+        }
+      ]
+    },
+    {
+      "id": "unseal-underbriar",
+      "name": "Open the far seal",
+      "when": {
+        "event": "zone.entered",
+        "source": "crossroads/wake-seal"
+      },
+      "then": [
+        {
+          "type": "run.win",
+          "value": "The far seal opens. Underbriar has remembered your name."
+        }
+      ],
+      "if": {
+        "op": "eq",
+        "left": {
+          "kind": "variable",
+          "key": "can-gloamstep"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      }
+    }
+  ],
+  "initial": {
+    "abilities": {
+      "dodge": false
+    },
+    "doors": {
+      "rootwell/to-crossroads": false
+    }
+  },
+  "hooks": [],
+  "capabilities": [],
+  "persistence": "checkpoint"
+}

@@ -128,7 +128,7 @@ export function useViewportSelection<T>(options:Options<T>) {
       onClick={()=>{setChoices([]);setMode(mode==="marquee"?"normal":"marquee");}}><Icon name="rectangle" size={14}/></button>
     <button type="button" aria-label="Choose under cursor" title="Choose an overlapping item" aria-pressed={mode==="pick"}
       onClick={()=>{setChoices([]);setMode(mode==="pick"?"normal":"pick");}}><Icon name="layers" size={14}/></button>
-    <button type="button" aria-label="Snapping settings" title="Snapping settings" aria-haspopup="dialog" onClick={e=>{
+    <button type="button" className="scene-text-button" aria-label="Snapping settings" title="Snapping settings" aria-haspopup="dialog" onClick={e=>{
       const menu=snapMenu.current;if(!menu)return;
       if(menu.matches(":popover-open")){menu.hidePopover();return;}
       const b=e.currentTarget.getBoundingClientRect();menu.style.left=Math.max(2,Math.min(b.left,innerWidth-168))+"px";
@@ -139,7 +139,7 @@ export function useViewportSelection<T>(options:Options<T>) {
           onBlur={e=>{const v=e.currentTarget.valueAsNumber;if(v>=.125 && v<=4096)updateSnap({...snap,distance:v});else e.currentTarget.value=String(snap.distance);}}/></label>
         <label>Rotate (°)<input type="number" aria-label="Rotation snap in degrees" min={.1} max={180} step="any" defaultValue={snap.angle}
           onBlur={e=>{const v=e.currentTarget.valueAsNumber;if(v>=.1 && v<=180)updateSnap({...snap,angle:v});else e.currentTarget.value=String(snap.angle);}}/></label>
-        <button type="button" onClick={()=>snapMenu.current?.hidePopover()}>Done</button></div></span>;
+        <button type="button" className="scene-text-button" onClick={()=>snapMenu.current?.hidePopover()}>Done</button></div></span>;
   const overlay=options.enabled?<div className="viewport-selection-overlay">
     {selected.map(row=>{
       const b=row.bounds, change=drag?.change;

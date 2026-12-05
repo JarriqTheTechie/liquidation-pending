@@ -1,0 +1,2 @@
+scenes = ["levels/silt-landing.json"]
+files = ["game.json", "rules.json", "story.json", "art/backdrop.png", "art/enemy.png", "art/hero.png", "art/arena.png", "art/foreground.png", "art/props.png", "sound/mooring-bell.wav"]

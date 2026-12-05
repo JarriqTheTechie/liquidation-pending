@@ -1,0 +1,192 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "silt-landing",
+  "name": "Silt Landing",
+  "width": 960,
+  "height": 540,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 96,
+      "y": 444
+    },
+    {
+      "id": "floor",
+      "kind": "solid",
+      "x": 0,
+      "y": 468,
+      "width": 960,
+      "height": 72
+    }
+  ],
+  "world2d": {
+    "transforms": [
+      {
+        "position": {
+          "x": 480.0,
+          "y": 270.0
+        }
+      },
+      {
+        "position": {
+          "x": 96,
+          "y": 444
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "silt-landing-wash",
+        "texture": "art/backdrop.png",
+        "layer": -20,
+        "size": {
+          "x": 960,
+          "y": 540
+        },
+        "canvas_layer": "washed-distance",
+        "transform": 0
+      },
+      {
+        "kind": "sprite",
+        "name": "player",
+        "texture": "art/hero.png",
+        "layer": 3,
+        "size": {
+          "x": 68,
+          "y": 68
+        },
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 627,
+          "height": 627
+        },
+        "pivot": {
+          "x": 0.5,
+          "y": 0.55
+        },
+        "clips": {
+          "idle": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.13
+              }
+            ]
+          },
+          "walk": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.095
+              }
+            ]
+          },
+          "jump": {
+            "loop": true,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.13
+              }
+            ]
+          },
+          "attack": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.22
+              }
+            ]
+          },
+          "cast": {
+            "loop": false,
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.12
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.12
+              }
+            ]
+          }
+        },
+        "initial_clip": "idle",
+        "transform": 1
+      }
+    ],
+    "rendering": {
+      "layers": [
+        {
+          "name": "washed-distance",
+          "order": -1
+        }
+      ]
+    }
+  }
+}

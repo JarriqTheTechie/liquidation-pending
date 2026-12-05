@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "groups": [],
+  "variables": [],
+  "rules": [],
+  "initial": {
+    "abilities": {
+      "dodge": false
+    }
+  },
+  "hooks": [],
+  "capabilities": [],
+  "persistence": "checkpoint"
+}

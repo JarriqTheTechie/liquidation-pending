@@ -1,0 +1,203 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "bell-post",
+  "name": "The Lantern Post",
+  "width": 680,
+  "height": 380,
+  "objects": [
+    {
+      "id": "spawn",
+      "kind": "spawn",
+      "x": 72,
+      "y": 312
+    },
+    {
+      "id": "floor",
+      "kind": "solid",
+      "x": 0,
+      "y": 328,
+      "width": 680,
+      "height": 52
+    },
+    {
+      "id": "practice-bell",
+      "kind": "goal",
+      "x": 615,
+      "y": 328
+    }
+  ],
+  "world2d": {
+    "art_profile": "hand-painted",
+    "transforms": [
+      {
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "position": {
+          "x": -30,
+          "y": 67.19999999999999
+        }
+      },
+      {
+        "position": {
+          "x": 72,
+          "y": 312
+        }
+      }
+    ],
+    "entities": [
+      {
+        "kind": "sprite",
+        "name": "distant-wash",
+        "texture": "art/backdrop.png",
+        "transform": 0,
+        "size": {
+          "x": 950,
+          "y": 589.0
+        },
+        "layer": -18,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "canvas_layer": "distant-wash",
+        "opacity": 1.0
+      },
+      {
+        "kind": "sprite",
+        "name": "foreground-reeds",
+        "texture": "art/foreground.png",
+        "transform": 1,
+        "size": {
+          "x": 748.0000000000001,
+          "y": 333.2
+        },
+        "layer": 12,
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "canvas_layer": "foreground-reeds",
+        "opacity": 0.56
+      },
+      {
+        "kind": "sprite",
+        "name": "courier",
+        "texture": "art/hero.png",
+        "transform": 2,
+        "size": {
+          "x": 46,
+          "y": 46
+        },
+        "layer": 3,
+        "pivot": {
+          "x": 0.5,
+          "y": 0.57
+        },
+        "clips": {
+          "idle": {
+            "frames": [
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.18
+              }
+            ],
+            "loop": true
+          },
+          "walk": {
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              },
+              {
+                "region": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.105
+              }
+            ],
+            "loop": true
+          },
+          "jump": {
+            "frames": [
+              {
+                "region": {
+                  "x": 627,
+                  "y": 627,
+                  "width": 627,
+                  "height": 627
+                },
+                "seconds": 0.18
+              }
+            ],
+            "loop": true
+          }
+        },
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 627,
+          "height": 627
+        }
+      }
+    ],
+    "rendering": {
+      "layers": [
+        {
+          "name": "distant-wash",
+          "space": "world",
+          "order": -18,
+          "scroll": {
+            "x": 0.38,
+            "y": 0.72
+          }
+        },
+        {
+          "name": "foreground-reeds",
+          "space": "world",
+          "order": 12,
+          "scroll": {
+            "x": 1.08,
+            "y": 1.04
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,6 +1,76 @@
+.scene-inspector .scene-inspector-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 9px 12px;
+}
+.scene-inspector .scene-inspector-body > .task-disclosure {
+  margin: 0;
+}
+.scene-inspector .scene-inspector-body > button {
+  justify-self: start;
+  margin: 0;
+}
+.scene-inspector-section,
+.scene-inspector-removal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 7px;
+  min-width: 0;
+}
+.scene-inspector-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+.scene-inspector-toggle input {
+  margin: 0;
+}
+.scene-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+}
+.scene-inspector-actions > button,
+.scene-inspector-removal button {
+  max-width: 100%;
+  min-height: 28px;
+  padding: 5px 8px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.scene-inspector-removal {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.scene-inspector-removal .scenery-delete,
+.scene-inspector-removal .scenery-uses {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.scene-inspector-removal .scenery-uses ul {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding-inline-start: 16px;
+  overflow-wrap: anywhere;
+}
+
 .scene-properties {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 .scene-properties .task-disclosure {

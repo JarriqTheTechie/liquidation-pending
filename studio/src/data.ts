@@ -160,7 +160,8 @@ export interface Config {
   assetGeneration?: { model:string;effort:string;quality?:string };
   artProfile?: ArtProfile;
   rules?: string;
-  starter?: Starter["id"];
+  starter?: RuntimeStarter;
+  tutorialStarter?: HollowmereStarter;
   fighterRules?: FighterRules;
   title: string;
   startLevel: string;
@@ -196,8 +197,11 @@ export interface Project {
   artRequests?: ArtRequest[];
 }
 export type FighterRules = "platform" | "grounded";
+type RuntimeStarter = "bellhop" | "depot" | "sideview" | "platformfighter" | "sideview-action" | "adventure";
+export type HollowmereStarter = "hollowmere-lantern-post" | "hollowmere-underbriar" | "hollowmere-ashwake" |
+  "hollowmere-crooked-ferry" | "hollowmere-ledger";
 export interface Starter {
-  id: "bellhop" | "depot" | "sideview" | "platformfighter" | "sideview-action" | "adventure";
+  id: RuntimeStarter | HollowmereStarter;
   label: string;
   category: string;
   description: string;
@@ -206,6 +210,9 @@ export interface Starter {
   defaultName: string;
   defaultProfile: ArtProfile;
   coverKey?: string;
+  coverURL?: string;
+  tutorial?: boolean;
+  runtimeStarter?: RuntimeStarter;
   format: "rooms" | "continuous";
   modes: ("blank" | "example")[];
   idea: boolean;

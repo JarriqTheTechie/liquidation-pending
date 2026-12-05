@@ -158,6 +158,11 @@
 .starter-caption strong { font-size: 13px; font-weight: 600; }
 .starter-caption small { color: var(--muted); font-size: 11px; line-height: 1.4; }
 .starter-tile > svg { color: var(--faint); }
+.hollowmere-shelf-title {
+  grid-column: 1 / -1;
+  margin: 9px 0 0;
+  font-size: 14px;
+}
 .home .browser-idea {
   grid-column: 1 / -1;
   display: grid;
