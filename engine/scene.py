@@ -519,6 +519,7 @@ class Scene:
             objects.extend(self._resolve_sprite(s, assets) for emitter in self.rendering2d.emitters for s in emitter.sprites)
             objects.extend(replace(image,texture=assets.raster_art(assets.artwork(image.texture)),
                            material=assets.material(image.material) if image.material else None) for image in self.rendering2d.hud)
+            objects.extend(row.label for row in self.rendering2d.hud_labels)
         return objects, bindings
 
     def replace(self, objects: Sequence[Drawable]) -> None:

@@ -32,6 +32,53 @@ class NativeRulesTests(TestCase):
         game.update(1 / 64)
         game.controls._finish_frame()
 
+    def test_player_enters_and_exits_the_union_of_an_objects_attached_triggers(self) -> None:
+        root = self.project("depot")
+        path = root / "levels" / "dispatch.json"
+        room = json.loads(path.read_bytes())
+        world = room["world2d"]
+        actors = {row["name"]: index for index, row in enumerate(world["entities"])}
+        sign = actors["station-sign"]
+        player = actors["player"]
+        poses = world["transforms"]
+        world["colliders"] = []
+        poses[world["entities"][sign]["transform"]] = {"position": {"x": 52, "y": 150}}
+
+        def box(owner: int, x: int, y: int, width: int, height: int, **fields: object) -> None:
+            poses.append({"parent": world["entities"][owner]["transform"], "position": {"x": x, "y": y}})
+            world["colliders"].append({"entity": owner, "transform": len(poses)-1,
+                "shape": {"kind": "box", "width": width, "height": height}, **fields})
+
+        # The player's feet are fourteen pixels below the sprite center. Only the feet touch the strip.
+        box(player, 0, 14, 8, 4, layer=1, mask=2, role="character")
+        box(sign, 0, 0, 20, 6, layer=2, mask=1, sensor=True)
+        box(sign, 18, 0, 20, 6, layer=2, mask=1, sensor=True)
+        box(sign, 38, 0, 20, 6, layer=4, mask=1, sensor=True)
+        path.write_text(json.dumps(room), encoding="utf-8")
+        path = root / "rules.json"
+        sheet = json.loads(path.read_bytes())
+        for event in ("trigger.entered", "trigger.exited"):
+            sheet["rules"].append({"id": event, "name": event,
+                "when": {"event": event, "source": "dispatch/station-sign", "filters": {"actor": "dispatch/player"}},
+                "then": []})
+        path.write_text(json.dumps(sheet), encoding="utf-8")
+
+        game = Depot(root, save_directory=self.slots)
+        def edges() -> list[str]:
+            return [row["event"] for row in game.rules.runtime.trace if row.get("matched") and row["event"].startswith("trigger.")]
+
+        self.assertEqual(edges(), ["trigger.entered"])
+        for x in (52, 61, 70, 78):
+            game.controller.teleport(engine.Vec2(x, 136))
+            self.tick(game)
+        self.assertEqual(edges(), ["trigger.entered"])
+        for x in (90, 91, 70):
+            game.controller.teleport(engine.Vec2(x, 136))
+            self.tick(game)
+        self.assertEqual(edges(), ["trigger.entered", "trigger.exited", "trigger.entered"])
+        game._open("dispatch")
+        self.assertEqual(edges(), ["trigger.entered", "trigger.exited", "trigger.entered", "trigger.entered"])
+
     def test_last_pickup_and_use_same_tick_return_restore_and_new_game(self) -> None:
         root = self.project("depot")
         path = root / "levels" / "dispatch.json"
@@ -188,3 +235,42 @@ class NativeRulesTests(TestCase):
         for event in ("game.paused","menu.opened","input.context_changed","selection.changed","selection.confirmed",
                       "button.activated","setting.changed","ui.focus_changed","menu.closed","game.resumed"):
             self.assertIn(event, trace)
+
+    def test_sprite_fade_reverses_and_restores_the_original_draw_order(self) -> None:
+        root = self.project("depot")
+        path = root / "rules.json"
+        book = json.loads(path.read_bytes())
+        target = "dispatch/station-sign"
+        for event, opacity, options in (("zone.entered", .6, {"abovePlayer": True}),
+                                        ("zone.exited", 1., {}), ("room.entered", .9, {"seconds": 0})):
+            book["rules"].append({"id": event, "name": event, "room": "dispatch", "when": {"event": event},
+                                  "then": [{"type": "sprite.fade", "target": target, "value": opacity, "data": options}]})
+        path.write_text(json.dumps(book), encoding="utf-8")
+        game = Depot(root, save_directory=self.slots)
+        sign = game.rules.sprites[target]
+        self.assertIsInstance(sign, engine.Sprite)
+        self.assertEqual((sign.opacity, sign.layer), (.9, 1))
+        game.rules.emit("zone.entered", "awning", actor="player")
+        self.assertEqual((sign.opacity, sign.layer), (.9, game.player.layer + 1))
+        game.update(.1)
+        self.assertAlmostEqual(sign.opacity, .75)
+        game.rules.emit("zone.exited", "awning", actor="player")
+        game.update(.1)
+        self.assertAlmostEqual(sign.opacity, .875)
+        self.assertGreater(sign.layer, game.player.layer)
+        game.rules.emit("zone.entered", "awning", actor="player")
+        game.update(.2)
+        self.assertEqual(sign.opacity, .6)
+        game.rules.emit("zone.exited", "awning", actor="player")
+        game.update(.2)
+        self.assertEqual((sign.opacity, sign.layer), (1., 1))
+        game.rules.emit("zone.entered", "awning", actor="player")
+        game.update(.1)
+        game._open("sorting")
+        game.update(.2)
+        self.assertEqual((sign.opacity, sign.layer), (1., 1))
+        game._open("dispatch")
+        self.assertEqual(game.rules.sprites[target].opacity, .9)
+        game.rules.emit("zone.entered", "awning", actor="player")
+        game.rules.restart()
+        self.assertEqual((game.rules.sprites[target].opacity, game.rules.sprites[target].layer), (1., 1))

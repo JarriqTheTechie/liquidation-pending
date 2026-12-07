@@ -201,6 +201,12 @@ _PAD_LABELS = {
     Pad.BACK: "Back / Select", Pad.START: "Start / Options",
     Pad.LEFT_STICK: "Left stick click (L3)", Pad.RIGHT_STICK: "Right stick click (R3)",
     Pad.LEFT_SHOULDER: "Left shoulder (LB / L1)", Pad.RIGHT_SHOULDER: "Right shoulder (RB / R1)",
+    Pad.LEFT_TRIGGER: "Left trigger (LT / L2)", Pad.RIGHT_TRIGGER: "Right trigger (RT / R2)",
+    Pad.GUIDE: "Guide / Home", Pad.TOUCHPAD: "Touchpad click",
+    Pad.RIGHT_PADDLE1: "Right paddle 1", Pad.LEFT_PADDLE1: "Left paddle 1",
+    Pad.RIGHT_PADDLE2: "Right paddle 2", Pad.LEFT_PADDLE2: "Left paddle 2",
+    Pad.MISC1: "Extra button 1 (Share / Capture)", Pad.MISC2: "Extra button 2", Pad.MISC3: "Extra button 3",
+    Pad.MISC4: "Extra button 4", Pad.MISC5: "Extra button 5", Pad.MISC6: "Extra button 6",
 }
 _KEY_LABELS = {Key.ESCAPE: "Esc", Key.LEFT_CTRL: "Left Ctrl", Key.RIGHT_CTRL: "Right Ctrl"}
 

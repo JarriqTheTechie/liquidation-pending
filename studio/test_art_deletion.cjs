@@ -8,6 +8,41 @@ const { artworkDeletion } = require('./desktop/art-deletion.cjs');
 const { Authoring } = require('./desktop/authoring.cjs');
 const { json, write } = require('./desktop/files.cjs');
 const { commit, recover } = require('./desktop/edits.cjs');
+const { watchProjectArtwork } = require('./desktop/artwork-watch.cjs');
+
+test('the active artwork watch follows nested files and a replaced art directory', {timeout:10000}, async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'liquid-art-watch-'));
+  const art = path.join(root, 'art');
+  let wake, updates = 0;
+  const watch = watchProjectArtwork(root, () => { updates++; wake?.(); });
+  t.after(() => { watch.close(); fs.rmSync(root, {recursive:true, force:true}); });
+  async function change(action) {
+    let timer;
+    const next = new Promise((resolve, reject) => {
+      wake = resolve;
+      timer = setTimeout(() => reject(Error('Missing artwork change notification')), 2500);
+    });
+    try {
+      action();
+      await next;
+    } finally {
+      wake = undefined;
+      clearTimeout(timer);
+    }
+  }
+  await change(() => write(path.join(art, 'market', 'stall.PNG'), 'first version'));
+  await change(() => write(path.join(art, 'market', 'stall.PNG'), 'second version'));
+  await change(() => fs.renameSync(path.join(art, 'market'), path.join(art, 'props')));
+  await change(() => fs.unlinkSync(path.join(art, 'props', 'stall.PNG')));
+  await change(() => fs.renameSync(art, path.join(root, 'old-art')));
+  await change(() => write(path.join(art, 'new.svg'), 'new artwork'));
+  const before = updates;
+  watch.refresh();
+  watch.close();
+  write(path.join(art, 'another.png'), 'after closing');
+  await new Promise(resolve => setTimeout(resolve, 220));
+  assert.equal(updates, before);
+});
 
 function projectFixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'liquid-art-delete-'));

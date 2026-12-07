@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { type Level, type Config, type Project, type Proposal } from "./data";
 import { ruleSummary, describeAction, describeCondition } from "./ruleData";
 import { ScenarioResults } from "./RuleScenarios";
@@ -21,6 +21,11 @@ export function ProposalReview({
       ...project?.documents,
       ...(project && level ? { [level.id]: level } : {}),
     };
+  const previewURLs = useMemo(() => ({
+    ...(proposal.assetURLs ?? project?.assetURLs),
+    ...Object.fromEntries(Object.entries(proposal.sceneryArtwork ?? {}).map(([name, source]) =>
+      [name, "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source)])),
+  }), [proposal.assetURLs, proposal.sceneryArtwork, project?.assetURLs]);
   const ids = Object.keys(documents);
   const changed = ids.filter((id) => JSON.stringify(documents[id]) !== JSON.stringify(baseline[id]));
   const [room, setRoom] = useState(changed[0] ?? level?.id ?? ids[0]);
@@ -33,6 +38,8 @@ export function ProposalReview({
   const fieldChange = Object.keys(next ?? {}).filter(
     (k) => !current || current[k as keyof typeof current] !== next[k as keyof typeof next],
   );
+  const edits = <ul>{proposal.changes.map((change, index) => <li key={index}>{change}</li>)}</ul>;
+  const objectFillOpacity = proposal.kind === "room" ? 0.3 : 1;
   return (
     <div className="proposal-review">
       <h3>{proposal.kind === "idea" ? proposal.config.title : "Proposed changes"}</h3>
@@ -135,13 +142,9 @@ export function ProposalReview({
           <ScenarioResults results={proposal.ruleResults} />
         </>
       )}
-      {proposal.changes.length > 0 && (
-        <ul>
-          {proposal.changes.map((s, i) => (
-            <li key={i}>{s}</li>
-          ))}
-        </ul>
-      )}
+      {proposal.changes.length > 10
+        ? <details><summary>{proposal.changes.length} proposed edits</summary>{edits}</details>
+        : proposal.changes.length > 0 && edits}
       {ids.length > 0 && (
         <details open={["room", "tiles", "objects", "doors", "idea"].includes(proposal.kind)}>
           <summary>Room comparison</summary>
@@ -160,12 +163,12 @@ export function ProposalReview({
             {project && (
               <div>
                 <h4>Current</h4>
-                <MiniMap profile={project.config.artProfile} rigs={project.rigs} doc={before} urls={project.assetURLs} />
+                <MiniMap profile={project.config.artProfile} rigs={project.rigs} doc={before} urls={project.assetURLs} objectFillOpacity={objectFillOpacity} />
               </div>
             )}
             <div>
               <h4>Proposed</h4>
-              <MiniMap profile={proposal.config.artProfile} rigs={project?.rigs} doc={after} urls={proposal.assetURLs ?? project?.assetURLs} />
+              <MiniMap profile={proposal.config.artProfile} rigs={project?.rigs} doc={after} urls={previewURLs} objectFillOpacity={objectFillOpacity} />
             </div>
           </div>
         </details>

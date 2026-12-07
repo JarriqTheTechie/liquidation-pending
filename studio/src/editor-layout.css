@@ -34,17 +34,25 @@
 }
 .editor-task-heading button {border:0; background:transparent}
 .editor-task-body {position:relative; min-width:0; min-height:0; flex:1; overflow:auto; display:flex; flex-direction:column}
+.editor-workflow-content:not([hidden]) {display:contents}
 .editor-splitter {height:6px; flex:none; cursor:ns-resize; touch-action:none; background:var(--line)}
 .editor-splitter:hover, .editor-splitter:focus-visible {background:var(--selected-line); outline:none}
 .editor-assets {display:flex; flex-direction:column; min-height:0; border-top:1px solid var(--outline)}
-.editor-assets-search {display:flex; align-items:center; gap:6px; margin:6px 7px; padding:0 5px; background:var(--input); border:1px solid var(--line); border-radius:4px}
+.editor-asset-toolbar {display:flex; align-items:stretch; gap:4px; margin:6px 7px}
+.editor-assets-search {display:flex; flex:1; min-width:0; align-items:center; gap:6px; padding:0 5px; background:var(--input); border:1px solid var(--line); border-radius:4px}
 .editor-assets-search input {flex:1; min-height:25px; width:0; border:0; background:transparent}
+.editor-folder-view {display:inline-flex; align-items:center; gap:4px; padding:2px 5px; font-size:11px}
+.editor-folder-view[aria-pressed=true] {background:var(--selected); color:var(--selected-ink); border-color:var(--selected-line)}
 .editor-asset-files {flex:1; min-height:0; overflow:auto; padding:0 4px 4px}
 .editor-asset-files button {
   display:flex; width:100%; min-height:26px; padding:2px 6px; align-items:center; justify-content:flex-start; gap:6px;
+  padding-inline-start:calc(6px + min(34%, var(--folder-depth, 0) * 12px));
   border:0; border-radius:3px; background:transparent; color:var(--ink); cursor:grab; text-align:left;
 }
 .editor-asset-files button img {width:20px; height:20px; object-fit:contain; flex:none}
+.editor-asset-files button svg {flex:none}
+.editor-asset-files .editor-folder-row {cursor:pointer; gap:4px}
+.editor-folder-row[aria-expanded=false] svg:first-child {transform:rotate(-90deg)}
 .editor-asset-files button span {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .editor-asset-files button[aria-pressed=true] {color:var(--selected-ink); background:var(--selected)}
 .editor-asset-files .quiet {padding:3px 7px}

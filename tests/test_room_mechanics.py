@@ -14,6 +14,56 @@ from engine.starters import validate_project
 
 
 class RoomCombatTests(TestCase):
+    def test_authored_hud_tracks_health_and_scoped_variables_across_rooms(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            copytree(ROOT, root)
+            config_path = root / "game.json"
+            config = json.loads(config_path.read_bytes())
+            config["rules"] = "rules.json"
+            config_path.write_text(json.dumps(config))
+            sheet = empty_rules()
+            sheet["variables"] = [dict(id="wood", name="Wood", type="int", scope="room", default=7)]
+            sheet["rules"] = [
+                dict(id="show", name="Show wood", when=dict(event="game.ready"),
+                     then=[dict(type="hud.variable", target="wood", value="Original")]),
+                dict(id="gather", name="Gather wood", when=dict(event="pickup.collected"),
+                     then=[dict(type="variable.add", target="wood", value=1)]),
+            ]
+            (root / "rules.json").write_text(json.dumps(sheet))
+            level_path = root / "levels/dispatch.json"
+            doc = json.loads(level_path.read_bytes())
+            doc["mechanics"] = {"combat": {"health": 6, "meleeDamage": 1}}
+            doc["world2d"]["rendering"] = {"hud_labels": [
+                dict(binding="health", text="Life", color="#ffeedd"),
+                dict(binding="variable", variable="wood", text="Logs", anchor="BOTTOM_LEFT",
+                     position={"x": 20, "y": 18}, height=12),
+                dict(binding="text", text="Depot"),
+            ]}
+            level_path.write_text(json.dumps(doc))
+            validate_project(root)
+            game = Depot(root, save_directory=Path(tmp) / "saves")
+            assert game.scene.rendering2d and game.rules.combat
+            health, counter, title = (row.label for row in game.scene.rendering2d.hud_labels)
+            self.assertEqual([health.text, counter.text, title.text], ["Life 6/6", "Logs 7", "Depot"])
+            self.assertEqual(counter.layout.anchor, engine.Anchor.BOTTOM_LEFT)
+            game.controller.teleport(game.pickup_objects[0].position)
+            game.rules.combat._hurt(2, "test")
+            engine.run_headless(scene=game.manager, controls=game.controls, ticks=3)
+            self.assertEqual((health.text, counter.text), ("Life 4/6", "Logs 8"))
+            self.assertNotIn("HP ", game.rules.combat.hud.text)
+            self.assertIn("strike", game.rules.combat.hud.text)
+            self.assertFalse(game.rules._hud_labels)
+
+            game.manager.switch_to(game._open("sorting"))
+            engine.run_headless(scene=game.manager, controls=game.controls, ticks=2)
+            self.assertEqual([label.text for label in game.rules._hud_labels], ["Original 7"])
+            game.manager.switch_to(game._open("dispatch"))
+            engine.run_headless(scene=game.manager, controls=game.controls, ticks=2)
+            assert game.scene.rendering2d
+            self.assertEqual(game.scene.rendering2d.hud_labels[1].label.text, "Logs 8")
+            self.assertFalse(game.rules._hud_labels)
+
     def room(self, mechanics: dict):
         spec = RoomCombatSpec.read(mechanics)
         assert spec

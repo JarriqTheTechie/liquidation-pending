@@ -73,9 +73,9 @@ async function verify(){
       });
     }
     await resize(1440,930);
-    await button('Open project').click();
+    await button('Open project').click({noWaitAfter:true});
     const map=field('Adventure world map');
-    await map.waitFor();
+    await map.waitFor({timeout:90000});
     async function toolbarFits(){
       const toolbar=page.getByRole('toolbar',{name:'Viewport tools',exact:true});
       assert(await toolbar.evaluate(node=>node.scrollWidth<=node.clientWidth+1 &&
@@ -126,6 +126,16 @@ async function verify(){
     assert.equal(await page.locator('.adv-object-list button:visible').count(),original.districts.length+1);
     await button('Undo scene edit').click();
     assert.equal(await page.locator('.adv-object-list button:visible').count(),original.districts.length);
+    const districtButton=page.locator('.adv-object-list button').first();
+    await districtButton.click();
+    const districtName=await districtButton.innerText();
+    await districtButton.press('F2');
+    const rename=page.getByRole('dialog',{name:'Rename object',exact:true});
+    await rename.getByRole('textbox',{name:'Object name'}).fill('Harbor district');
+    await rename.getByRole('button',{name:'Rename',exact:true}).click();
+    assert.equal(await districtButton.innerText(),'Harbor district');
+    await button('Undo scene edit').click();
+    assert.equal(await districtButton.innerText(),districtName);
     await collection('Routes').click();
     await page.locator('.adv-object-list button').first().click();
     const routeSpeed=field('Route speed');

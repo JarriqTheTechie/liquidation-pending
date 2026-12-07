@@ -1,4 +1,5 @@
 import type { Level } from "./data";
+import {colliderOwner} from "./roomPhysics";
 
 export type Primitive = string | number | boolean;
 export interface CatalogEvent {
@@ -187,23 +188,35 @@ export const textOf = (v: unknown): string => (typeof v === "string" ? v : (JSON
 export const displayId = (s: string) => s.replace(/[._-]/g, " ").replace(/^./, (c) => c.toUpperCase());
 export function listObjects(docs: Rooms, kind?: string, actor?: string): Option[] {
   return Object.values(docs).flatMap((d) => {
-    const objects = d.objects
-      .filter((o) => !kind || (kind === "pickup" ? ["pickup", "chime"].includes(o.kind) : o.kind === kind))
-      .map((o) => o.id);
-    const sprites = d.world2d.entities
-      .filter((e) => (!kind || kind === "sprite") && ["sprite","rig"].includes(e.kind))
-      .map((e) => e.name);
-    const enemies = !kind || kind === "enemy" || kind === "actor" ? (d.mechanics?.enemies ?? []).map(enemy=>enemy.id) : [];
-    const props = !kind || kind === "prop" ? (d.mechanics?.props ?? []).map(prop=>prop.id) : [];
+    const labels=new Map<string,string>();
+    function add(id: string | undefined, name?: string) {
+      if (id && (!labels.has(id) || name)) labels.set(id, name && name!==id ? name+" ("+id+")" : id);
+    }
+    if (kind==="trigger")
+      for (const shape of d.world2d.colliders??[]) {
+        if (!shape.sensor) continue;
+        const owner=d.world2d.entities[colliderOwner(d,shape)];
+        if (owner) add(owner.name,owner.displayName);
+      }
+    for (const row of d.objects)
+      if (!kind || (kind==="pickup" ? ["pickup","chime"].includes(row.kind) : row.kind===kind)) add(row.id,row.displayName);
+    for (const row of d.world2d.entities) {
+      if (kind==="sprite-only" ? row.kind==="sprite" : (!kind || kind==="sprite") && ["sprite","rig"].includes(row.kind))
+        add(row.name,row.displayName);
+    }
+    if (!kind || kind==="enemy" || kind==="actor")
+      for (const row of d.mechanics?.enemies??[]) add(row.id,row.displayName);
     const placed = [
-      ["room-object", d.mechanics?.objects], ["socket", d.mechanics?.sockets], ["surface", d.mechanics?.surfaces],
+      ["prop", d.mechanics?.props], ["room-object", d.mechanics?.objects], ["socket", d.mechanics?.sockets], ["surface", d.mechanics?.surfaces],
       ["feature", d.mechanics?.features], ["power-up", d.mechanics?.player?.powerUps], ["stage",d.mechanics?.stages],
     ] as const;
-    const mechanics = placed.flatMap(([type, rows]) => !kind || kind === type ? (rows ?? []).map(row => row.id) : []);
-    const actors=(!kind||kind==="actor")?[actor,...(d.mechanics?.stages?.some(stage=>stage.kind==="local-coop")?["player-two"]:[])]:[];
-    return [...new Set([...objects, ...sprites, ...enemies, ...props, ...mechanics, ...actors.filter((id):id is string=>!!id)])]
-      .filter(Boolean)
-      .map((id) => ({ value: d.id + "/" + id, label: d.name + " / " + id }));
+    for (const [type,rows] of placed)
+      if (!kind || kind===type) for (const row of rows??[]) add(row.id,row.displayName);
+    if (!kind || kind==="actor") {
+      add(actor,d.world2d.entities.find(node=>node.name===actor)?.displayName);
+      if (d.mechanics?.stages?.some(stage=>stage.kind==="local-coop")) add("player-two");
+    }
+    return Array.from(labels, ([id,label])=>({value:d.id+"/"+id, label:d.name+" / "+label}));
   });
 }
 export function expression(x?: Operand): string {
@@ -226,7 +239,15 @@ export function describeCondition(c?: Condition): string {
   if (c.conditions) return displayId(c.op) + " (" + c.conditions.map(describeCondition).join(", ") + ")";
   return [expression(c.left), symbols[c.op] || c.op, expression(c.right)].join(" ");
 }
+export function newFadeAction(target?: string, opacity = 0.7, abovePlayer = false): RuleAction {
+  return {type: "sprite.fade", target, value: opacity, data: {seconds: 0.2, ...(abovePlayer ? {abovePlayer: true} : {})}};
+}
+export function opacityPercent(value: RuleAction["value"]) {
+  return typeof value === "number" ? Number((value * 100).toFixed(6)) : 70;
+}
 export function describeAction(a: RuleAction) {
+  if (a.type === "sprite.fade")
+    return "Fade " + (a.target || "sprite") + " to " + opacityPercent(a.value) + "% over " + (a.data?.seconds ?? 0.2) + " s";
   return [displayId(a.type), a.target, a.value === undefined ? "" : String(a.value)]
     .filter(Boolean)
     .join(" ");
@@ -297,6 +318,7 @@ export const actionTypes = [
   "message.show",
   "message.dismiss",
   "clip.play",
+  "sprite.fade",
   "sound.play",
   "custom.call",
   "event.emit",

@@ -6,6 +6,7 @@ import {MaterialUniforms,type UniformField} from "./MaterialUniforms";
 import {ShaderAIDraft} from "./ShaderAIDraft";
 import {MaterialUsage} from "./MaterialUsage";
 import {ShaderIncludes,type ShaderSource} from "./ShaderIncludes";
+import {Icon} from "./Icon";
 
 const presets = {
   Identity: { source: "return color;", parameters: [1, 1, 1, 1] },
@@ -25,21 +26,42 @@ const presets = {
 type Material = {file:string; source:string; sourceFile?:string; sourceRevision?:string|null; changedSources?:string[]; usedBy?:string[]; readOnly?:boolean;
   parameters:number[]; textures:(string|null)[];uniforms:UniformField[];revision:string};
 type Library = {files:string[]; sources:string[]; document:Material | null; undoId?:string};
-type Props = {project:Project; material?:string; onAssign?:(file:string)=>void; texture?:string;region?:Region;clip?:Clip;targetLabel?:string;
+type Props = {project:Project; material?:string; onAssign?:(file:string)=>void; texture?:string;region?:Region;clip?:Clip;targetLabel?:string;scopeName?:string;
   cameraSettings?:CameraEffectsDocument; onCameraSettingsChange?:(value:CameraEffectsDocument)=>void};
 const label = (file:string) => file.replace(/^materials\//, "").replace(/\.material\.json$/, "");
 
-export function ShaderMaterials({project, material, onAssign, texture, region,clip,targetLabel="sprite",cameraSettings={}, onCameraSettingsChange}:Props) {
+const cameras = {all: "All game cameras", left: "Left split camera", right: "Right split camera"} as const;
+const stages = {effects: "Before HUD", after_hud_effects: "After HUD"} as const;
+type View = keyof typeof cameras;
+type Stage = keyof typeof stages;
+const views: View[] = ["all", "left", "right"];
+const stageKeys: Stage[] = ["effects", "after_hud_effects"];
+
+export function ShaderMaterials({project, material, onAssign, texture, region,clip,targetLabel="sprite",scopeName,cameraSettings={}, onCameraSettingsChange}:Props) {
   const [intent,setIntent]=useState<"object"|"screen">("object");
-  const [cameraView,setCameraView]=useState<"all"|"left"|"right">("all");
-  const [cameraStage,setCameraStage]=useState<"effects"|"after_hud_effects">("effects");
+  const [cameraView,setCameraView]=useState<View>("all");
+  const [cameraStage,setCameraStage]=useState<Stage>("effects");
+  const [adding,setAdding]=useState(false);
+  const [toAdd,setToAdd]=useState("");
+  const [editing,setEditing]=useState(false);
   const [time,setTime]=useState(0);
-  const cameraEffects=(cameraView==="all"?cameraSettings:cameraSettings.view_effects?.[cameraView])?.[cameraStage]??[];
-  function onCameraEffectsChange(files:string[]){
+  function effects(view:View, stage:Stage) {
+    return (view==="all"?cameraSettings:cameraSettings.view_effects?.[view])?.[stage]??[];
+  }
+  function changeEffects(view:View, stage:Stage, files:string[]){
     const next=structuredClone(cameraSettings);
-    const stack=cameraView==="all"?next:((next.view_effects??={})[cameraView]??={});
-    if(files.length)stack[cameraStage]=files;else delete stack[cameraStage];
+    const stack=view==="all"?next:((next.view_effects??={})[view]??={});
+    if(files.length)stack[stage]=files;else delete stack[stage];
+    if(view!=="all" && next.view_effects && !Object.keys(stack).length){
+      delete next.view_effects[view];
+      if(!Object.keys(next.view_effects).length) delete next.view_effects;
+    }
     onCameraSettingsChange?.(next);
+  }
+  function moveEffect(view:View, stage:Stage, from:number, to:number) {
+    const files=effects(view, stage).slice();
+    [files[from], files[to]]=[files[to], files[from]];
+    changeEffects(view, stage, files);
   }
   const [files,setFiles] = useState<string[]>([]);
   const [opened,setOpened] = useState<Material | null>(null);
@@ -66,23 +88,29 @@ export function ShaderMaterials({project, material, onAssign, texture, region,cl
     setTextures(doc?.textures??[null,null]);setUniforms(doc?.uniforms??[]);
     setPreview("");
   };
-  function open(file="") {
+  function open(file="", edit=false) {
     const request = ++revision.current;
     setBusy(true); setStatus("");
     invoke<Library>("materialLibrary",{projectPath,file}).then(result => {
       if (request !== revision.current) return;
       setFiles(result.files); setSources(result.sources);setDocument(result.document);
+      setEditing(edit && (!file || !!result.document));
+      if (file && !result.document) setStatus("This material is no longer in the library.");
     }).catch(error=>{if (request === revision.current) setStatus(String(error.message));})
       .finally(()=>{if (request === revision.current) setBusy(false);});
   }
   useEffect(()=>{
-    open(material);
+    setEditing(false);setAdding(false);setToAdd("");
+    setCameraView("all");setCameraStage("effects");
+    open();
     return ()=>{revision.current++;};
-  },[projectPath,material]);
+  },[projectPath]);
   useEffect(()=>{setUndo([]);setRedo([]);},[projectPath]);
-  const dirty = !!opened?.changedSources?.length || source !== (opened?.source ?? presets.Identity.source) || sourceFile!==(opened?.sourceFile??"") ||
-    parameters.some((value,index)=>Number(value) !== (opened?.parameters ?? presets.Identity.parameters)[index]) ||
+  const draftChanged = (!opened && name!=="my-material") || source !== (opened?.source ?? presets.Identity.source) || sourceFile!==(opened?.sourceFile??"") ||
+    parameters.some((value,index)=>value.trim()==="" || Number(value) !== (opened?.parameters ?? presets.Identity.parameters)[index]) ||
     JSON.stringify(textures)!==JSON.stringify(opened?.textures??[null,null]) || JSON.stringify(uniforms)!==JSON.stringify(opened?.uniforms??[]);
+  const dirty = draftChanged || !!opened?.changedSources?.length;
+  const lockSelection = busy || (editing && draftChanged);
   const params = parameters.map(value=>value.trim() === "" ? NaN : Number(value));
   const entryFile=sourceFile||"shaders/"+name.trim()+".hlsl";
   async function chooseSource(file:string) {
@@ -127,7 +155,7 @@ export function ShaderMaterials({project, material, onAssign, texture, region,cl
           await invoke<Library>("materialSave",{projectPath, file:opened?.file ?? "materials/"+name.trim()+".material.json",
             revision:opened?.revision,source,sourceFile:entryFile,sourceRevision,parameters:params,textures,uniforms});
         if (request !== revision.current) return;
-        setFiles(result.files);setSources(result.sources);setDocument(result.document);
+        setFiles(result.files);setSources(result.sources);setDocument(result.document);setEditing(Boolean(result.document));
         if(kind==="undo"||kind==="redo")setHelperVersion(v=>v+1);
         if (result.undoId) {
           if(kind==="undo"){setUndo(undo.slice(0,-1));setRedo([...redo,result.undoId]);}
@@ -139,68 +167,163 @@ export function ShaderMaterials({project, material, onAssign, texture, region,cl
     } catch (error) {if (request === revision.current) setStatus(error instanceof Error ? error.message : String(error));}
     finally {if (request === revision.current) setBusy(false);}
   }
+  const rows = views.flatMap(view => stageKeys.flatMap(stage => {
+    const stack = effects(view, stage);
+    return stack.map((file, index) => ({view, stage, stack, file, index}));
+  }));
+  const parameterNames = uniforms.flatMap(field => {
+    const components = {float: "", int: "", bool: "", vec2: "XY", vec3: "XYZ", vec4: "XYZW", color: "RGBA"}[field.type];
+    return components ? [...components].map(component => field.name + " " + component) : [field.name];
+  });
+  const editorElement = useRef<HTMLElement>(null);
+  const editorOpener = useRef<HTMLElement | null>(null);
+  function showEditor(file = "") {
+    editorOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (editing && file && file === opened?.file) {
+      editorElement.current?.focus();
+      return;
+    }
+    if (!file) setIntent(onCameraSettingsChange && !onAssign ? "screen" : "object");
+    open(file, true);
+  }
+  useEffect(() => {
+    if (editing) {
+      editorElement.current?.focus({preventScroll:true});
+      editorElement.current?.scrollIntoView({block:"nearest"});
+    }
+  }, [editing, opened?.file]);
+  function closeEditor() {
+    setEditing(false);
+    setDocument(null);
+    setStatus("");
+    requestAnimationFrame(() => editorOpener.current?.focus());
+  }
   return <section className="shader-materials" aria-label="Shader materials">
-    <label>Material <select value={opened?.file ?? ""} onChange={e=>open(e.target.value)} disabled={busy}>
-      <option value="">New material</option>{files.map(file=><option key={file} value={file}>{label(file)}</option>)}
-    </select></label>
-    <MaterialUsage files={opened?.usedBy}/>
-    {opened?.readOnly&&<small>Shared from another catalog scene. Edit its source there or make a unique copy here.</small>}
-    {!opened?.readOnly&&!!opened?.changedSources?.length&&<small>Compile to update changes from {opened.changedSources.join(", ")}.</small>}
-    <div style={{display:"contents"}} inert={opened?.readOnly}>
-    {!opened && <label>File name <input value={name} onChange={e=>setName(e.target.value)} placeholder="my-material" pattern="[a-z0-9][a-z0-9_-]{0,59}" /></label>}
-    <label>Shader source<select value={sourceFile} disabled={busy} onChange={e=>void chooseSource(e.target.value)}>
-      <option value="">New source · shaders/{name.trim()}.hlsl</option>{sources.filter(f=>/\.hlsl$/i.test(f) && (f===sourceFile||!f.includes("/catalog-shared/"))).map(f=><option key={f}>{f}</option>)}
-    </select></label>
-    {!opened&&<label>Shader type<select aria-label="Shader type" value={intent} onChange={e=>setIntent(e.target.value as typeof intent)}>
-      <option value="object">Object</option><option value="screen">Screen effect</option></select></label>}
-    <label>Start from <select defaultValue="" onChange={event=>{
-      const preset = presets[event.target.value as keyof typeof presets];
-      if (preset) {setSource(preset.source); setParameters(preset.parameters.map(String)); setPreview("");}
-      event.target.value="";
-    }}><option value="">Choose a preset</option>{Object.keys(presets).filter(key=>opened||
-      (intent==="object"?!["Underwater","Scan lines"].includes(key):!["Hit flash","Dissolve","Outline"].includes(key)))
-      .map(key=><option key={key}>{key}</option>)}</select></label>
-    <label>Fragment body · HLSL <textarea spellCheck={false} value={source} rows={7}
-      onChange={e=>{setSource(e.target.value);setPreview("");}} /></label>
-    <ShaderAIDraft projectPath={projectPath} sourceFile={entryFile} source={source} uniforms={uniforms} onReview={code=>{setSource(code);setPreview("");}}/>
-    <ShaderIncludes key={projectPath+helperVersion} files={sources.filter(f=>!f.includes("/catalog-shared/"))} projectPath={projectPath} disabled={busy} onSave={saveHelper}/>
-    <small>Return RGBA using <code>color</code>, local <code>uv</code>, simulation <code>time</code> in seconds and <code>params</code>.
-      Use <code>sample_at(uv)</code> for the source, <code>texel_size</code> for local pixel size and <code>source_bounds</code> for atlas UV bounds.</small>
-    <fieldset><legend>Parameters</legend>{["X","Y","Z","W"].map((axis,i)=><label key={axis}>{axis}<input type="number" step="any"
-      value={parameters[i]} onChange={e=>{setParameters(parameters.map((v,j)=>i===j?e.target.value:v));setPreview("");}} /></label>)}</fieldset>
-    <MaterialUniforms fields={uniforms} change={setUniforms} values={parameters} changeValues={setParameters}/>
-    <details><summary>Texture inputs</summary>{["A","B"].map((name,i)=><label key={name}>Texture {name} · sample_{name.toLowerCase()}(uv)
-      <select value={textures[i]??""} onChange={e=>setTextures(textures.map((t,j)=>i===j?e.target.value||null:t))}>
-        <option value="">White</option>{project.assets.filter(f=>/\.(png|svg)$/i.test(f)).map(f=><option key={f}>{f}</option>)}</select></label>)}</details>
+    <div className="shader-overview">
+      {onCameraSettingsChange && <section className="shader-section shader-room-effects" aria-label="Camera effects">
+        <div className="shader-section-heading">
+          <div><h3>{project.adventure ? "Campaign effects" : "Room effects"}</h3>{scopeName && <small>{scopeName}</small>}</div>
+          <button type="button" aria-expanded={adding} disabled={busy || !files.length} onClick={() => {
+            setToAdd(opened?.file ?? files[0] ?? ""); setAdding(!adding);
+          }}><Icon name={adding ? "close" : "plus"} size={14}/>{adding ? "Cancel" : "Add effect"}</button>
+        </div>
+        {rows.length ? <div className="shader-effect-list">{rows.map(({view, stage, file, stack, index}) => {
+          const effectName = label(file);
+          const where = cameras[view] + " · " + stages[stage];
+          return <div className="shader-effect-row" key={view + ":" + stage + ":" + index}
+            role="group" aria-label={effectName + " · " + where}>
+            <div className="shader-effect-identity">
+              <button type="button" title={file} aria-label={"Edit " + effectName + " material"} disabled={lockSelection || !files.includes(file)}
+                onClick={() => showEditor(file)}><strong>{effectName}</strong></button>
+              <small>{where}</small>
+            </div>
+            <div className="shader-row-actions">
+              {stack.length > 1 && <>
+                <button type="button" title="Move earlier" aria-label={"Move " + effectName + " earlier"} disabled={index === 0}
+                  onClick={() => moveEffect(view, stage, index, index - 1)}><Icon name="up" size={14}/></button>
+                <button type="button" title="Move later" aria-label={"Move " + effectName + " later"} disabled={index === stack.length - 1}
+                  onClick={() => moveEffect(view, stage, index, index + 1)}><Icon name="down" size={14}/></button>
+              </>}
+              <button type="button" aria-label={"Remove " + effectName + " camera effect"}
+                onClick={() => changeEffects(view, stage, stack.filter((_, i) => i !== index))}><Icon name="trash" size={14}/>Remove</button>
+            </div>
+          </div>;
+        })}</div> : <p className="shader-empty">No camera effects applied.</p>}
+        {adding && <div className="shader-add-form">
+          <label>Material to add<select value={toAdd} onChange={e => setToAdd(e.target.value)}>
+            {files.map(file => <option key={file} value={file}>{label(file)}</option>)}</select></label>
+          <label>Camera target<select value={cameraView} onChange={e => setCameraView(e.target.value as View)}>
+            {views.map(view => <option key={view} value={view}>{cameras[view]}</option>)}</select></label>
+          <label>Apply effect<select value={cameraStage} onChange={e => setCameraStage(e.target.value as Stage)}>
+            {stageKeys.map(stage => <option key={stage} value={stage}>{stages[stage]}</option>)}</select></label>
+          <button type="button" disabled={!files.includes(toAdd) || busy || (dirty && opened?.file === toAdd)} onClick={() => {
+            changeEffects(cameraView, cameraStage, [...effects(cameraView, cameraStage), toAdd]); setAdding(false);
+          }}>Add to camera</button>
+        </div>}
+      </section>}
+      <section className="shader-section shader-library" aria-label="Material library">
+        <div className="shader-section-heading"><h3>Material library</h3>
+          <button type="button" disabled={lockSelection} onClick={() => showEditor()}><Icon name="plus" size={14}/>New material</button></div>
+        {files.length ? <div className="shader-library-list">{files.map(file =>
+          <button type="button" className="shader-library-item" key={file} aria-label={"Open " + label(file) + " material"}
+            aria-pressed={editing && opened?.file === file} disabled={lockSelection} title={file} onClick={() => showEditor(file)}>
+            <Icon name="layers" size={15}/><span>{label(file)}</span><Icon name="art" size={13}/>
+          </button>)}</div> : <p className="shader-empty">{busy ? "Loading materials…" : "No materials in this project."}</p>}
+        {onAssign && material && <div className="shader-object-assignment">
+          <span>On {targetLabel} <strong>{label(material)}</strong></span>
+          <button type="button" disabled={busy} onClick={() => onAssign("")}>Clear assignment</button>
+        </div>}
+      </section>
     </div>
-    <label>Shader preview time (s)<input type="number" min={0} max={120} step={.1} value={time}
-      onChange={e=>{if(Number.isFinite(e.currentTarget.valueAsNumber))setTime(e.currentTarget.valueAsNumber);}}/></label>
-    <div className="shader-actions"><button disabled={busy} onClick={()=>void action("preview")}>Preview shader</button>
-      <button disabled={busy} onClick={()=>void action("original")}>Preview original</button>
-      {!opened?.readOnly&&<button disabled={busy || (!opened && !/^[a-z0-9][a-z0-9_-]{0,59}$/.test(name.trim()))} onClick={()=>void action("save")}>Compile &amp; save</button>}
-      {opened&&<button disabled={busy||dirty} onClick={()=>void action("unique")}>Make unique</button>}
-      {!!undo.length&&<button disabled={busy} onClick={()=>void action("undo")}>Undo material edit</button>}
-      {!!redo.length&&<button disabled={busy} onClick={()=>void action("redo")}>Redo material edit</button>}
-    </div>
-    {preview && <img src={preview} alt="Native shader preview" width={160} height={128} />}
-    {onAssign && <div className="shader-actions"><button disabled={!opened || busy || dirty || material===opened.file}
-      onClick={()=>opened&&onAssign(opened.file)}>Assign to {targetLabel}</button>
-      {material && <button disabled={busy} onClick={()=>onAssign("")}>Clear assignment</button>}</div>}
-    {onCameraSettingsChange && <div className="shader-camera"><strong>Camera effects</strong>
-      <label>Camera target<select value={cameraView} onChange={e=>setCameraView(e.target.value as typeof cameraView)}>
-        <option value="all">All game cameras</option><option value="left">Left split camera</option><option value="right">Right split camera</option></select></label>
-      <label>Apply effect<select value={cameraStage} onChange={e=>setCameraStage(e.target.value as typeof cameraStage)}>
-        <option value="effects">Before HUD</option><option value="after_hud_effects">After HUD</option></select></label>
-      {cameraEffects.map((file,i)=><div key={i} className="shader-actions"><span>{i+1}. {label(file)}</span>
-        <button aria-label={"Move "+label(file)+" earlier"} disabled={!i} onClick={()=>{
-          const next=cameraEffects.slice(); [next[i-1],next[i]]=[next[i],next[i-1]]; onCameraEffectsChange(next);
-        }}>↑</button>
-        <button aria-label={"Move "+label(file)+" later"} disabled={i===cameraEffects.length-1} onClick={()=>{
-          const next=cameraEffects.slice(); [next[i],next[i+1]]=[next[i+1],next[i]]; onCameraEffectsChange(next);
-        }}>↓</button>
-        <button aria-label={"Remove "+label(file)+" camera effect"} onClick={()=>onCameraEffectsChange(cameraEffects.filter((_,j)=>i!==j))}>Remove</button>
-      </div>)}
-      <button disabled={!opened || busy || dirty} onClick={()=>opened&&onCameraEffectsChange([...cameraEffects,opened.file])}>Add to camera</button>
+    {editing && <section className="shader-editor" aria-label="Material editor" ref={editorElement} tabIndex={-1}>
+      <div className="shader-editor-heading">
+        <h3>{opened ? label(opened.file) : "New material"}</h3>
+        <button type="button" disabled={busy} onClick={closeEditor}>{draftChanged ? "Discard changes" : "Close editor"}</button>
+      </div>
+      {opened?.readOnly && <small>Shared catalog material. Make a unique copy to edit it here.</small>}
+      {!opened?.readOnly && !!opened?.changedSources?.length && <small>Compile to update changes from {opened.changedSources.join(", ")}.</small>}
+      <div className="shader-editor-fields" inert={busy || opened?.readOnly}>
+        {!opened && <>
+          <label>File name<input value={name} onChange={e => setName(e.target.value)} placeholder="my-material" pattern="[a-z0-9][a-z0-9_-]{0,59}"/></label>
+          <label>Shader type<select aria-label="Shader type" value={intent} onChange={e => setIntent(e.target.value as typeof intent)}>
+            <option value="object">Object</option><option value="screen">Screen effect</option></select></label>
+        </>}
+        <label>Start from<select defaultValue="" onChange={e => {
+          const preset = presets[e.target.value as keyof typeof presets];
+          if (preset) {setSource(preset.source); setParameters(preset.parameters.map(String)); setPreview("");}
+          e.target.value="";
+        }}><option value="">Choose a preset</option>
+          {Object.keys(presets).filter(key => opened || (intent === "object"
+            ? !["Underwater", "Scan lines"].includes(key) : !["Hit flash", "Dissolve", "Outline"].includes(key)))
+            .map(key => <option key={key}>{key}</option>)}</select></label>
+      </div>
+      <fieldset className="shader-parameter-grid" disabled={busy || opened?.readOnly}>
+        <legend>Parameters</legend>{["X","Y","Z","W"].map((axis,i) => <label key={axis}>{parameterNames[i] ?? axis}
+          <input type="number" step="any" value={parameters[i]} onChange={e => {
+            setParameters(parameters.map((v,j) => i === j ? e.target.value : v)); setPreview("");
+          }}/></label>)}
+      </fieldset>
+      <details className="shader-source">
+        <summary>Shader source</summary>
+        <div inert={busy || opened?.readOnly}>
+          <label>Shader source<select value={sourceFile} disabled={busy} onChange={e => void chooseSource(e.target.value)}>
+            <option value="">New source · shaders/{name.trim()}.hlsl</option>
+            {sources.filter(f => /\.hlsl$/i.test(f) && (f === sourceFile || !f.includes("/catalog-shared/")))
+              .map(f => <option key={f}>{f}</option>)}</select></label>
+          <label>Fragment body · HLSL<textarea spellCheck={false} value={source} rows={7} onChange={e => {
+            setSource(e.target.value); setPreview("");
+          }}/></label>
+          <small>Return RGBA using <code>color</code>, local <code>uv</code>, simulation <code>time</code> and <code>params</code>.
+            Use <code>sample_at(uv)</code> for the source, <code>texel_size</code> for local pixel size and <code>source_bounds</code> for atlas UV bounds.</small>
+          <ShaderAIDraft projectPath={projectPath} sourceFile={entryFile} source={source} uniforms={uniforms} onReview={code => {setSource(code);setPreview("");}}/>
+          <ShaderIncludes key={projectPath + helperVersion} files={sources.filter(f => !f.includes("/catalog-shared/"))}
+            projectPath={projectPath} disabled={busy} onSave={saveHelper}/>
+          <MaterialUniforms fields={uniforms} change={setUniforms} values={parameters} changeValues={setParameters}/>
+          <details><summary>Texture inputs</summary>{["A","B"].map((slot,i) => <label key={slot}>Texture {slot} · sample_{slot.toLowerCase()}(uv)
+            <select value={textures[i]??""} onChange={e => setTextures(textures.map((t,j) => i === j ? e.target.value || null : t))}>
+              <option value="">White</option>{project.assets.filter(f => /\.(png|svg)$/i.test(f)).map(f => <option key={f}>{f}</option>)}
+            </select></label>)}</details>
+        </div>
+      </details>
+      <MaterialUsage files={opened?.usedBy}/>
+      <div className="shader-editor-footer">
+        <label>Shader preview time (s)<input type="number" min={0} max={120} step={.1} value={time}
+          onChange={e => {if(Number.isFinite(e.currentTarget.valueAsNumber)) setTime(e.currentTarget.valueAsNumber);}}/></label>
+        <div className="shader-actions">
+          <button type="button" disabled={busy} onClick={() => void action("preview")}>Preview shader</button>
+          <button type="button" disabled={busy} onClick={() => void action("original")}>Preview original</button>
+          {!opened?.readOnly && <button type="button" disabled={busy || (!opened && !/^[a-z0-9][a-z0-9_-]{0,59}$/.test(name.trim()))}
+            onClick={() => void action("save")}>Compile &amp; save</button>}
+          {opened && <button type="button" disabled={busy||dirty} onClick={() => void action("unique")}>Make unique</button>}
+          {onAssign && <button type="button" disabled={!opened || busy || dirty || material === opened.file}
+            onClick={() => opened && onAssign(opened.file)}>Assign to {targetLabel}</button>}
+        </div>
+      </div>
+      {preview && <img src={preview} alt="Native shader preview" width={160} height={128}/>}
+    </section>}
+    {(undo.length > 0 || redo.length > 0) && <div className="shader-actions">
+      {!!undo.length && <button type="button" disabled={busy || (editing && draftChanged)} onClick={() => void action("undo")}>Undo material edit</button>}
+      {!!redo.length && <button type="button" disabled={busy || (editing && draftChanged)} onClick={() => void action("redo")}>Redo material edit</button>}
     </div>}
     {status && <output aria-live="polite">{status}</output>}
   </section>;

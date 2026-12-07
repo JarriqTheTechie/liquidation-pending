@@ -6,16 +6,19 @@ The Scene Tree sits above Project Assets on the left. The active room, arena, or
 
 | Task | Where to start |
 | --- | --- |
-| Lay out a room, move the spawn, or clone an object | **Scene**. Pick the item in the tree or on the canvas and edit its properties in the Inspector. |
+| Design an on-screen display | Click **HUD** beside **Shaders** in Project Assets. **Add element** places artwork, text, or a supported live counter. Drag it on the preview and use the Inspector fields to set its size and screen anchor. In a room with player health, **Customize player health** edits the existing readout. **Preview camera in viewport** shows the layout over the game. |
+| Move, rename, or copy scene objects | **Scene**. Pick the item in the tree or on the canvas. Press **F2** to give it a name, such as **Bike Rack**. Rules and scripts keep using its original ID. To copy the selection, press **Ctrl+C**, then **Ctrl+V** for each copy. **Ctrl+D** duplicates it immediately. |
 | Lay out a continuous map, edit districts, or place an instance | **Scene**. Choose a district, route, prefab, or instance in the Scene Tree and edit it in the Inspector. |
 | Bring in art, place it, or revise its source | **Assets**. Import saves a project asset. Place creates an instance. Edit source opens the shared artwork. The Project Assets dock supports dragging artwork directly to the viewport. |
 | Change a sprite, import drawn frames, or edit a rig | **Animation**. Select an actor and clip, or choose **Edit animation** from the Scene Inspector. Click a numbered frame to preview it. Clip FPS adjusts the playback speed while preserving relative frame timings. Import individual PNG frames in filename order, or enter the cell width and height to import a sprite sheet in row order. |
 | Change behavior | **Gameplay**. Use Mechanics for reusable behavior, Rules for triggers and actions, and Settings for project values. |
+| Fade a building when the player walks behind it | In **Scene**, select the building’s trigger shape and open **Inspector → Events**. Add **Player enters trigger → Fade to opacity** at 70% over 0.2 seconds with **Draw above player while faded** checked. Add **Player exits trigger → Fade to opacity** at 100% over 0.2 seconds. Use **Delete event** to remove a selected event and **Undo** to restore it. |
 | Run and check a game | **Playtest**. Check the run target before pressing Play. Use Scenarios, Live Trace, and Issues to investigate behavior. |
 | Combine game types | **Game scenes**. Add a continuous world, side-view room, or arena. Pick the starting scene and connect destinations with travel portals. **Edit scene** opens the selected scene in the same viewport. |
 | Reuse an enemy or prop | In the Scene Tree, select the parent and **Save branch as reusable scene**. Place the saved scene from Project Assets. **Edit source** updates its placements. **Instance overrides** changes one placement. Use **Game scenes → Shared scene sources** to use the branch in other parts of a mixed game. |
-| Apply a shader | **Project Assets → Shaders**. Choose a preset or write an HLSL fragment, then **Preview shader** and **Compile & save**. Assign the material to artwork or add it to a camera. Choose **After HUD** when the effect should include interface graphics. |
-| Check the rendered result | In **Shaders** or **Rendering**, set the preview time and choose **Preview camera in viewport**. **Return to editing** restores the interactive scene. |
+| Apply or remove a camera effect | Open **Project Assets → Shaders**. Under **Room effects**, choose **Add effect** to assign a saved material, or **Remove** beside an applied effect. Choose **Save project** to keep the room changes. |
+| Create or edit a shader | Select a material in **Material library**, or choose **New material**. Adjust its parameters or choose a preset. Open **Shader source** to edit HLSL. Use **Preview shader** and **Compile & save** to finish. |
+| Check the rendered result | In **Shaders** or **Rendering**, choose **Preview camera in viewport**. Use **Compare with editor** to see the difference or **Return to editing** to resume working on the scene. |
 
 Use **Player** for the controlled actor and **Spawn** for its starting location. Asset files can be shared by several instances. Change the instance in Scene when the edit applies to that placement. Change the source in Assets when the edit applies to the shared artwork.
 

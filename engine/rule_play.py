@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from hashlib import sha256
 import json
 import math
@@ -23,6 +23,7 @@ from .mechanic_bindings import ACTIONS, RULE_INPUT_ALIASES, MechanicBindings, bu
 from .object_mechanics import RoomObjects
 from .puzzle_mechanics import RoomPuzzles
 from .persistence import SaveSlots
+from .rendering2d import HudLabel2D
 from .rule_debug import RuleDebugger
 from .rule_menu import RulePauseMenu
 from .rule_sources import RuleSources
@@ -64,6 +65,25 @@ def presentation_step(action: dict[str, Any]) -> dict[str, Any] | None:
             "value": action["value"], "seconds": min(60., action.get("ticks", 32) / 64.)}
 
 
+@dataclass(slots=True)
+class _SpriteFade:
+    original_opacity: float
+    original_layer: int | None = None
+    target: float = 1.
+    remaining: float = 0.
+
+    def advance(self, sprite: engine.Sprite, seconds: float) -> None:
+        if seconds >= self.remaining:
+            sprite.opacity = self.target
+            self.remaining = 0.
+            if self.target == 1. and self.original_layer is not None:
+                sprite.layer = self.original_layer
+                self.original_layer = None
+        else:
+            sprite.opacity += (self.target - sprite.opacity) * (seconds / self.remaining)
+            self.remaining -= seconds
+
+
 class StarterRulePlay:
     """Attach once per play session. Room objects keep their authored names across visits and saves."""
 
@@ -95,6 +115,7 @@ class StarterRulePlay:
         self._result_scene: engine.Scene | None = None
         self._hud_scene: engine.Scene | None = None
         self._hud_labels: list[engine.Label] = []
+        self._variable_labels: dict[str, list[HudLabel2D]] = {}
         self._audio_ready = False
         self._queued_audio: dict[str, None] = {}
         self.debug = RuleDebugger.from_environment(self.simulation, lambda: self.runtime.snapshot())
@@ -106,6 +127,7 @@ class StarterRulePlay:
         if starter == "bellhop" or starter in STORY_STARTERS:
             self.bindings["jump"] = (Key.SPACE, Key.W, Key.UP, GamepadButton.SOUTH)
         self.sprites: dict[str, engine.Sprite | engine.CutoutRig] = {}
+        self._sprite_fades: dict[engine.Sprite, _SpriteFade] = {}
         self.actor_id = "courier" if starter == "bellhop" else "player"
         self.active_path = "near"
         self._object_paths: dict[str, str] = {}
@@ -144,6 +166,8 @@ class StarterRulePlay:
                     if act["type"] == "sound.play":
                         self.runtime.sound_ticks[act["target"]] = self._duration(act["target"])
         self._plates: set[str] = set()
+        self._trigger_owners: dict[engine.Collider2D, str] = {}
+        self._inside_triggers: set[str] = set()
         self._world: engine.CollisionWorld2D | None = None
         self._colliders: dict[str, engine.Collider2D] = {}
         self._rooms_started = False
@@ -313,6 +337,7 @@ class StarterRulePlay:
         self._notice_until = 0
         self._sounds.clear()
         self._queued_audio.clear()
+        self._reset_sprite_fades()
         self._ended = False
         self._result_scene = None
         self.room = ""
@@ -363,8 +388,34 @@ class StarterRulePlay:
                     self.room_features.body.world.set_enabled(barrier, enabled)
         elif kind == "clip.play" and target in self.sprites:
             self.sprites[target].play(str(action["value"]), restart=True)
+        elif kind == "sprite.fade":
+            sprite = self.sprites.get(target)
+            if isinstance(sprite, engine.Sprite):
+                options = action.get("data", {})
+                self._fade_sprite(sprite, action["value"], options.get("seconds", .2), options.get("abovePlayer", False))
         elif self.on_action and (step := presentation_step(action)) is not None:
             self.on_action(step)
+
+    def _fade_sprite(self, sprite: engine.Sprite, opacity: float, seconds: float, above_player: bool) -> None:
+        fade = self._sprite_fades.get(sprite)
+        if fade is None:
+            self._sprite_fades[sprite] = fade = _SpriteFade(sprite.opacity)
+        player = self.sprites.get(f"{self.room}/{self.actor_id}")
+        if above_player and opacity < 1. and player is not None and player is not sprite:
+            if fade.original_layer is None:
+                fade.original_layer = sprite.layer
+            sprite.layer = max(fade.original_layer, player.layer + 1)
+        fade.target = opacity
+        fade.remaining = seconds if sprite.opacity != opacity else 0.
+        if not fade.remaining:
+            fade.advance(sprite, 0.)
+
+    def _reset_sprite_fades(self) -> None:
+        for sprite, fade in self._sprite_fades.items():
+            sprite.opacity = fade.original_opacity
+            if fade.original_layer is not None:
+                sprite.layer = fade.original_layer
+        self._sprite_fades.clear()
 
     def _duration(self, relative: str) -> int:
         filename = (self.root / relative).resolve()
@@ -437,6 +488,10 @@ class StarterRulePlay:
         if scene is not self._hud_scene:
             self._hud_scene = scene
             self._hud_labels.clear()
+        for key, rows in self._variable_labels.items():
+            text = str(self.runtime.variable_value(key, self.room))
+            for row in rows:
+                row.display(text)
         lines: list[str] = []
         for entry in state["hud"].values():
             if entry["room"] and entry["room"] != self.room:
@@ -446,8 +501,9 @@ class StarterRulePlay:
                 remaining = state["timers"].get(target, {}).get("remaining", 0)
                 value: object = f"{math.ceil(remaining / 64)}s"
             else:
-                room_variables = state["roomVariables"].get(self.room, {})
-                value = room_variables.get(target, state["variables"].get(target, 0))
+                if target in self._variable_labels:
+                    continue
+                value = self.runtime.variable_value(target, self.room)
             lines.append(f"{entry['label']} {value}")
         while len(self._hud_labels) < len(lines):
             row = len(self._hud_labels)
@@ -542,6 +598,11 @@ class StarterRulePlay:
         if previous and self.active:
             self.sources.objects({})
         self.room = room.id
+        self._variable_labels.clear()
+        if scene.rendering2d is not None:
+            for row in scene.rendering2d.hud_labels:
+                if row.binding == "variable":
+                    self._variable_labels.setdefault(row.variable, []).append(row)
         self.graphics = {key: self._mechanic_assets.artwork(file) for key, file in room.graphics.items()}
         self.combat = None
         if room.combat is not None:
@@ -563,8 +624,16 @@ class StarterRulePlay:
                                    "inputs": dict(animation.inputs), "events": [], "finished": False,
                                    "reason": "Entered room with the controller's initial state"})
         self._plates.clear()
+        self._reset_sprite_fades()
         self.sprites.clear()
         self._world = scene.collision2d
+        self._inside_triggers.clear()
+        self._trigger_owners.clear()
+        if self._world is not None and self.active and (
+            self.runtime.watches("trigger.entered") or self.runtime.watches("trigger.exited")
+        ):
+            self._trigger_owners = {shape: shape.entity.name for shape in self._world.colliders
+                                    if shape.sensor and shape.entity.name}
         self._colliders = {f"{room.id}/{name}": c for c, name in (colliders or {}).items()}
         if self._world is not None and self.active:
             for key, collider in self._colliders.items():
@@ -609,6 +678,22 @@ class StarterRulePlay:
         self.emit("object.teleported", self.actor_id, x=actor.transform.position.x, y=actor.transform.position.y)
         self.sources.objects({})
         self.sources.objects({p.id: self.visible(p.id) for p in room.objects})
+        if controller is not None:
+            self._observe_triggers(controller)
+        if self._variable_labels:
+            self._draw_rule_hud(scene)
+
+    def _observe_triggers(self, body: engine.CharacterController2D) -> None:
+        if not self._trigger_owners:
+            return
+        inside = {owner for shape in body.world.overlap(body.collider)
+                  if (owner := self._trigger_owners.get(shape)) is not None
+                  and self.runtime.is_enabled(self.room, owner)}
+        previous, self._inside_triggers = self._inside_triggers, inside
+        for owner in sorted(previous - inside):
+            self.emit("trigger.exited", owner, actor=self.actor_id)
+        for owner in sorted(inside - previous):
+            self.emit("trigger.entered", owner, actor=self.actor_id)
 
     def configure_controls(self, controls: Controls) -> None:
         controls.mechanic_bindings = self.mechanic_bindings
@@ -633,6 +718,9 @@ class StarterRulePlay:
             self.routes.begin(seconds, self._combat_controls)
         if not self.active:
             return
+        for sprite, fade in self._sprite_fades.items():
+            if fade.remaining:
+                fade.advance(sprite, seconds)
         self._apply_abilities()
         self.runtime.advance()
         gameplay = input_context == "gameplay"
@@ -650,7 +738,7 @@ class StarterRulePlay:
                 bindings[name] = controls.action_buttons(action) if action in ACTIONS else fallback
         self.sources.input(controls, bindings, context=input_context, pointer_target=pointed,
                            spatial_inputs=gameplay)
-        if self.runtime.state["hud"] or self._hud_labels:
+        if self._variable_labels or self.runtime.state["hud"] or self._hud_labels:
             self._draw_rule_hud(scene)
         if self.notice and self.runtime.tick >= self._notice_until:
             previous = self.notice
@@ -748,6 +836,7 @@ class StarterRulePlay:
             platforms=[p.id for p in course.matching("lift")], jumped=jumped, bounced=bounced)
         position = body.position
         self.sources.spatial(self.actor_id, position, (course.width, course.height), self.tile_size)
+        self._observe_triggers(body)
         plates: set[str] = set()
         partner_plates: set[str] = set()
         partner = self.coop.position if self.coop is not None else None

@@ -75,17 +75,26 @@ _PAD_CAPTIONS = {
     GamepadButton.LEFT_STICK: "L3", GamepadButton.RIGHT_STICK: "R3",
     GamepadButton.START: "Start", GamepadButton.BACK: "Back",
     GamepadButton.LEFT_SHOULDER: "LB", GamepadButton.RIGHT_SHOULDER: "RB",
+    GamepadButton.LEFT_TRIGGER: "LT", GamepadButton.RIGHT_TRIGGER: "RT",
     GamepadButton.DPAD_UP: "Up", GamepadButton.DPAD_DOWN: "Down",
     GamepadButton.DPAD_LEFT: "Left", GamepadButton.DPAD_RIGHT: "Right",
+    GamepadButton.GUIDE: "Guide", GamepadButton.TOUCHPAD: "Touchpad",
+    GamepadButton.LEFT_PADDLE1: "L Paddle 1", GamepadButton.RIGHT_PADDLE1: "R Paddle 1",
+    GamepadButton.LEFT_PADDLE2: "L Paddle 2", GamepadButton.RIGHT_PADDLE2: "R Paddle 2",
+    GamepadButton.MISC1: "Extra 1", GamepadButton.MISC2: "Extra 2", GamepadButton.MISC3: "Extra 3",
+    GamepadButton.MISC4: "Extra 4", GamepadButton.MISC5: "Extra 5", GamepadButton.MISC6: "Extra 6",
 }
 _PAD_FAMILY_CAPTIONS = {
+    GamepadFamily.XBOX: {GamepadButton.GUIDE: "Xbox"},
     GamepadFamily.PLAYSTATION: {
         GamepadButton.START: "Options", GamepadButton.BACK: "Share",
         GamepadButton.LEFT_SHOULDER: "L1", GamepadButton.RIGHT_SHOULDER: "R1",
+        GamepadButton.LEFT_TRIGGER: "L2", GamepadButton.RIGHT_TRIGGER: "R2", GamepadButton.GUIDE: "PS",
     },
     GamepadFamily.NINTENDO: {
         GamepadButton.START: "+", GamepadButton.BACK: "-",
         GamepadButton.LEFT_SHOULDER: "L", GamepadButton.RIGHT_SHOULDER: "R",
+        GamepadButton.LEFT_TRIGGER: "ZL", GamepadButton.RIGHT_TRIGGER: "ZR", GamepadButton.GUIDE: "Home",
         GamepadButton.LEFT_STICK: "L Stick", GamepadButton.RIGHT_STICK: "R Stick",
     },
     GamepadFamily.GENERIC: {
@@ -108,7 +117,7 @@ _XBOX_BUTTON_PICTURES = {
     GamepadButton.START: "Menu", GamepadButton.BACK: "View",
 }
 _COMMON_PICTURES = {"Options": "Menu"}
-_TRIGGER_MARKINGS = {GamepadFamily.PLAYSTATION: ("L2", "R2"), GamepadFamily.NINTENDO: ("ZL", "ZR")}
+_TRIGGER_HINT_BUTTONS = {TriggerPrompt.LEFT: GamepadButton.LEFT_TRIGGER, TriggerPrompt.RIGHT: GamepadButton.RIGHT_TRIGGER}
 
 
 def _family(gamepad: GamepadState | None) -> GamepadFamily:
@@ -140,6 +149,8 @@ def _uses_xbox_style(gamepad: GamepadState | None) -> bool:
 def binding_glyph(binding: Key | GamepadButton | StickSource | StickPrompt | TriggerPrompt | str,
                   gamepad: GamepadState | None = None) -> str:
     """Return an inline glyph or a readable keycap, for use with prompt_font()."""
+    if isinstance(binding, TriggerPrompt):
+        binding = _TRIGGER_HINT_BUTTONS[binding]
     if isinstance(binding, GamepadButton):
         label = gamepad_button_label(binding, gamepad)
         xbox_style = _uses_xbox_style(gamepad)
@@ -153,10 +164,6 @@ def binding_glyph(binding: Key | GamepadButton | StickSource | StickPrompt | Tri
         return _CHARACTERS[binding.value.title() + " stick"]
     if isinstance(binding, StickPrompt):
         return _CHARACTERS[binding.value]
-    if isinstance(binding, TriggerPrompt):
-        labels = _TRIGGER_MARKINGS.get(_family(gamepad))
-        index = 0 if binding is TriggerPrompt.LEFT else 1
-        return _CHARACTERS[labels[index] if labels else binding.value]
     if isinstance(binding, Key):
         key = _KEY_CAPTIONS.get(binding, binding.name.removeprefix("DIGIT_").title())
         return f"[{key}]"

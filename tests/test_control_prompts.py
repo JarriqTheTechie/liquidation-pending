@@ -12,6 +12,7 @@ from engine.control_prompts import (
     prompt_line_height, prompt_lines,
 )
 from engine.input import Controls, GamepadButton as Pad, GamepadFamily, GamepadState, InputDevice, Key, _InputDevices
+from engine.mechanic_bindings import MechanicBindings
 
 
 class ControlPromptTests(TestCase):
@@ -141,6 +142,29 @@ class ControlPromptTests(TestCase):
         pictures = tuple(binding_glyph(control, xbox) for control in controls)
         self.assertEqual(len(set(pictures)), len(controls))
         self.assertTrue(all(picture in prompt_font().untinted for picture in pictures))
+
+    def test_bound_dodge_trigger_uses_the_controller_trigger_glyph(self) -> None:
+        row = PromptRow(engine.Scene(), engine.ScreenLayout())
+        for family, markings in ((GamepadFamily.XBOX, ("LT", "RT")), (GamepadFamily.PLAYSTATION, ("L2", "R2")),
+                                 (GamepadFamily.NINTENDO, ("ZL", "ZR"))):
+            pad = GamepadState(family)
+            for button, hint, marking in zip((Pad.LEFT_TRIGGER, Pad.RIGHT_TRIGGER), TriggerPrompt, markings, strict=True):
+                with self.subTest(family=family, button=button):
+                    self.controls.mechanic_bindings = MechanicBindings.read({"dodge": {"gamepad": [button.name]}})
+                    row.show(self.controls, [ControlPrompt.action("Dodge", self.controls, "dodge")], gamepad=pad)
+                    glyph = binding_glyph(hint, pad)
+                    self.assertEqual(gamepad_button_label(button, pad), marking)
+                    self.assertIn(glyph, prompt_font().untinted)
+                    self.assertEqual(row.label.text, glyph + " Dodge")
+
+    def test_all_mapped_buttons_have_a_caption_or_glyph(self) -> None:
+        for button in Pad:
+            with self.subTest(button=button):
+                self.assertTrue(gamepad_button_label(button))
+                self.assertTrue(binding_glyph(button))
+        self.assertEqual(binding_glyph(Pad.RIGHT_PADDLE2), "[R Paddle 2]")
+        self.assertEqual(binding_glyph(Pad.TOUCHPAD), "[Touchpad]")
+        self.assertEqual(binding_glyph(Pad.MISC6), "[Extra 6]")
 
     def test_configured_layout_and_monochrome_style_change_pictures_only(self) -> None:
         detected = GamepadState(GamepadFamily.PLAYSTATION, {Pad.SOUTH: "Cross"})

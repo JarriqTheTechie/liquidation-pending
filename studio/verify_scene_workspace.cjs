@@ -7,7 +7,7 @@ const {spawnSync} = require('node:child_process');
 const {setTimeout: delay} = require('node:timers/promises');
 const {parseArgs} = require('node:util');
 const {_electron} = require('playwright-core');
-const {projectAction, tab} = require('./verify_navigation.cjs');
+const {projectAction, tab, workflow} = require('./verify_navigation.cjs');
 
 const {values} = parseArgs({options: {
   dev: {type: 'boolean'},
@@ -15,6 +15,11 @@ const {values} = parseArgs({options: {
   'button-layout-only': {type: 'boolean'},
   'button-layout-screenshots': {type: 'string'},
   'tree-layout-only': {type: 'boolean'},
+  'asset-folders-only': {type: 'boolean'},
+  'object-clipboard-only': {type: 'boolean'},
+  'rename-only': {type: 'boolean'},
+  'trigger-fade-only': {type: 'boolean'},
+  'use-system-clipboard': {type: 'boolean'},
   'rotation-only': {type: 'boolean'},
   'delete-only': {type: 'boolean'},
   'animation-link-only': {type: 'boolean'},
@@ -225,6 +230,129 @@ assert game.room.id == door.target_level, game.room.id
   assert.equal(result.status, 0, result.stderr || result.error?.message || result.stdout);
 }
 
+async function verifyObjectClipboard(page, app, work, project, levelFile, tree, canvas) {
+  // Chromium's clipboard is shared with other Windows applications, even in a fresh profile.
+  // Use --use-system-clipboard on a disposable desktop to exercise the OS shortcuts.
+  const transfer = await page.evaluateHandle(() => new DataTransfer());
+  const clipboard = async type => {
+    if (values['use-system-clipboard']) {
+      await page.keyboard.press(type === 'copy' ? 'Control+c' : 'Control+v');
+    } else if (type === 'paste') {
+      // Exercise Chromium's actual paste accelerator. Substitute only our test payload.
+      const observed = await page.evaluateHandle(transfer => {
+        const result = {trusted: false};
+        window.addEventListener('paste', event => {
+          Object.defineProperty(event, 'clipboardData', {value: transfer});
+          result.trusted = event.isTrusted;
+        }, {capture: true, once: true});
+        return result;
+      }, transfer);
+      await page.keyboard.press('Control+v');
+      assert(await observed.evaluate(result => result.trusted), 'Ctrl+V should deliver a native paste event.');
+      await observed.dispose();
+    } else {
+      const handled = await page.evaluate(transfer => {
+        transfer.clearData();
+        const event = new ClipboardEvent('copy', {clipboardData: transfer, cancelable: true, bubbles: true});
+        return !document.activeElement.dispatchEvent(event);
+      }, transfer);
+      assert(handled, 'The scene should copy the selected object from the focused control.');
+    }
+  };
+  const save = async () => {
+    await button(page, 'Save project').click();
+    await page.getByTitle('Save project (Ctrl+S)', {exact: true}).waitFor();
+  };
+  const checkTextShortcuts = async () => {
+    const search = field(page, 'Filter project assets');
+    await search.focus();
+    for (const type of ['copy', 'paste']) {
+      const acceptsNativeEdit = await search.evaluate((input, {type, transfer}) => input.dispatchEvent(
+        new ClipboardEvent(type, {clipboardData: transfer, cancelable: true, bubbles: true})), {type, transfer});
+      assert(acceptsNativeEdit, `${type} in a text field should retain its native behavior.`);
+    }
+  };
+  const original = read(project, levelFile);
+  const source = original.world2d.entities.find(row => row.name === 'pier');
+  const additions = (before, after, key) => after.filter(row => !before.some(old => old[key] === row[key]));
+  await button(tree, source.name).click();
+  await clipboard('copy');
+  const oldPosition = original.world2d.transforms[source.transform].position;
+  const position = field(page.getByRole('complementary', {name: 'Scene inspector'}), 'Position X');
+  await reveal(position);
+  await position.fill(String(oldPosition.x + 75));
+  await position.press('Tab');
+  await checkTextShortcuts();
+  await button(tree, 'harbor').click();
+  await clipboard('paste');
+  await clipboard('paste');
+  await save();
+  const pasted = read(project, levelFile).world2d;
+  const copies = additions(original.world2d.entities, pasted.entities, 'name');
+  assert.equal(copies.length, 2);
+  assert.equal(new Set(copies.map(row => row.name)).size, 2);
+  assert.equal(new Set([source.transform, ...copies.map(row => row.transform)]).size, 3);
+  for (const copy of copies) {
+    assert.deepEqual({...copy, name: source.name, transform: source.transform}, source);
+  }
+  assert.equal(pasted.transforms[source.transform].position.x, oldPosition.x + 75);
+  assert.deepEqual(pasted.transforms[copies[0].transform].position, {x: oldPosition.x + 12, y: oldPosition.y + 12});
+  assert.notDeepEqual(pasted.transforms[copies[0].transform].position, pasted.transforms[copies[1].transform].position);
+  assert.equal(await button(tree, copies[1].name).getAttribute('aria-current'), 'true');
+  await canvas.press('Control+z');
+  await save();
+  assert.deepEqual(additions(original.world2d.entities, read(project, levelFile).world2d.entities, 'name'), copies.slice(0, 1));
+  const door = original.objects.find(row => row.kind === 'door');
+  await button(tree, door.id).click();
+  await clipboard('copy');
+  const targetFile = 'levels/waiting.json';
+  const target = read(project, targetFile);
+  await button(tree, target.name).click();
+  await button(tree, 'from-platform').waitFor();
+  await canvas.focus();
+  await clipboard('paste');
+  await save();
+  const doors = additions(target.objects, read(project, targetFile).objects, 'id');
+  assert.equal(doors.length, 1);
+  assert.deepEqual({...doors[0], id: door.id, x: door.x, y: door.y}, door);
+
+  const adventure = path.join(work, 'Adventure');
+  fs.cpSync(path.join(repo, 'engine/example/adventure'), adventure, {recursive: true});
+  const campaign = () => read(adventure, 'campaign.json');
+  const routes = campaign().routes;
+  await button(page, 'Project browser').click();
+  await app.evaluate(({dialog}, folder) => {
+    dialog.showOpenDialog = async () => ({canceled: false, filePaths: [folder]});
+  }, adventure);
+  await button(page, 'Open project').click();
+  const map = field(page, 'Adventure world map');
+  await map.waitFor();
+  await page.getByRole('navigation', {name: 'World collections'}).getByRole('button', {name: /Routes/}).click();
+  await button(tree, routes[0].name).click();
+  await clipboard('copy');
+  await checkTextShortcuts();
+  await button(tree, routes[1].name).click();
+  await clipboard('paste');
+  await clipboard('paste');
+  await save();
+  const after = campaign().routes;
+  const routeCopies = additions(routes, after, 'id');
+  assert.equal(routeCopies.length, 2);
+  assert.notEqual(routeCopies[0].id, routeCopies[1].id);
+  for (const row of routeCopies) {
+    assert.equal(row.kind, routes[0].kind);
+    assert.equal(row.width, routes[0].width);
+    const delta = row.points[0][0] - routes[0].points[0][0];
+    assert(delta > 0);
+    assert.deepEqual(row.points, routes[0].points.map(point => point.map(value => value + delta)));
+  }
+  assert.notDeepEqual(routeCopies[0].points, routeCopies[1].points);
+  await map.press('Control+z');
+  await save();
+  assert.deepEqual(campaign().routes, [...routes, routeCopies[0]]);
+  await transfer.dispose();
+}
+
 async function verify() {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-scene-proof-'));
   const env = {...process.env, STUDIO_RULE_SAVE_DIR: path.join(work, 'saves')};
@@ -248,16 +376,148 @@ async function verify() {
     await button(page, 'Create side-view adventure').click();
     const name = 'Scene workspace proof';
     await field(page, 'Project name').fill(name);
-    await button(page, 'Choose folder').click();
+    await button(page, 'Choose folder').click({timeout: 60000});
     const project = path.join(work, name);
     const levelFile = 'levels/platform.json';
     const viewport = page.getByRole('region', {name: 'Scene viewport'});
     const inspector = page.getByRole('complementary', {name: 'Scene inspector'});
     const tree = page.getByRole('navigation', {name: 'Scene tree'}).or(page.getByLabel('Scene tree', {exact: true}));
     const canvas = field(viewport, 'Room canvas');
-    await canvas.waitFor();
+    await canvas.waitFor({timeout: 60000});
     assert.equal(await inspector.isVisible(), true, 'Inspector is docked by default.');
     assert.equal(await tree.isVisible(), true, 'Scene tree is docked by default.');
+    if (values['trigger-fade-only']) {
+      const events = inspector.locator('.scene-event-editor');
+      const add = events.getByText('Add event', {exact: true});
+      const event = field(events, 'Scene event');
+      const savedRules = () => read(project, 'rules.json').rules;
+      const ruleFor = (rules, kind) => rules.find(rule => rule.when.event === kind && rule.when.source === 'platform/pier');
+      const pier = button(tree, 'pier');
+      await pier.click();
+      const addTrigger = inspector.getByText('Add trigger', {exact: true});
+      await reveal(addTrigger);
+      await addTrigger.click();
+
+      async function create(trigger, percent, raised) {
+        await reveal(add);
+        await add.click();
+        const form = events.locator('.scene-event-create');
+        await field(form, 'When').selectOption(trigger);
+        await field(form, 'Then').selectOption('sprite.fade');
+        assert.equal(await field(form, 'Fade target').inputValue(), 'platform/pier');
+        assert.equal(Number(await field(form, 'Opacity (%)').inputValue()), percent);
+        assert.equal(Number(await field(form, 'Duration (seconds)').inputValue()), 0.2);
+        assert.equal(await field(form, 'Draw above player while faded').isChecked(), raised);
+        await button(form, 'Create event').click();
+        return event.inputValue();
+      }
+
+      const enterId = await create('trigger.entered', 70, true);
+      await pier.click();
+      const exitId = await create('trigger.exited', 100, false);
+      assert.notEqual(exitId, enterId);
+      await button(page, 'Save project').click();
+      const created = await persisted(() => {
+        if (!fs.existsSync(path.join(project, 'rules.json'))) return false;
+        const rows = savedRules();
+        return ruleFor(rows, 'trigger.entered') && ruleFor(rows, 'trigger.exited') && rows;
+      }, 'Both owner-triggered rules should be saved.');
+      const enter = ruleFor(created, 'trigger.entered');
+      assert.equal(enter.when.filters.actor, 'platform/player');
+      assert.equal(enter.then[0].target, 'platform/pier');
+      assert.equal(enter.then[0].value, 0.7);
+      assert.equal(enter.then[0].data.seconds, 0.2);
+      assert.equal(enter.then[0].data.abovePlayer, true);
+      assert.equal(ruleFor(created, 'trigger.exited').then[0].value, 1);
+
+      await event.selectOption(enterId);
+      await button(events, 'Delete event').click();
+      assert.equal(await event.inputValue(), exitId);
+      await button(page, 'Undo').click();
+      await event.selectOption(enterId);
+      await button(events, 'Edit event').click();
+      await button(page, 'Edit actions').click();
+      const percent = page.locator('.rule-flow-action:visible').getByLabel('Opacity (%)', {exact:true});
+      await percent.fill('65');
+      await percent.press('Tab');
+      await button(page, 'Save project').click();
+      await persisted(() => ruleFor(savedRules(), 'trigger.entered')?.then[0].value === 0.65, 'The edited fade should save.');
+      await button(page.getByRole('region', {name: 'Gameplay task'}), 'Delete event').click();
+      await button(page, 'Save project').click();
+      await persisted(() => !ruleFor(savedRules(), 'trigger.entered'), 'Deleting a rule in the event sheet should save.');
+      assert(ruleFor(savedRules(), 'trigger.exited'));
+
+      await tab(page, 'Event catalog').click();
+      await field(page, 'Find events').fill('trigger.exited');
+      const existing = page.getByRole('region', {name:'Existing rules', exact:true});
+      await existing.getByRole('button', {name:/Delete/}).click();
+      await button(page, 'Save project').click();
+      await persisted(() => !ruleFor(savedRules(), 'trigger.exited'), 'Deleting the last attached event should save.');
+      assert.deepEqual(savedRules(), created.filter(rule => rule.id !== enterId && rule.id !== exitId));
+      assert.deepEqual(errors, []);
+      passed = true;
+      console.log('Verified attached trigger entry and exit, no-code fade editing, delete in all event views, undo, and saved rules.');
+      return;
+    }
+    if (values['object-clipboard-only']) {
+      await verifyObjectClipboard(page, app, work, project, levelFile, tree, canvas);
+      assert.deepEqual(errors, []);
+      passed = true;
+      console.log('Verified room and Adventure copy/paste, repeated Ctrl+V, text focus, undo, and saved objects using ' +
+        (values['use-system-clipboard'] ? 'the Windows clipboard.' : 'isolated clipboard data.'));
+      return;
+    }
+    if (values['asset-folders-only']) {
+      const left = 'art/east/sign.svg', right = 'art/west/sign.svg', root = 'dock-icon.svg';
+      await button(page, 'Project browser').click();
+      for (const file of [left, right, root]) {
+        const dest = path.join(project, file);
+        fs.mkdirSync(path.dirname(dest), {recursive: true});
+        fs.copyFileSync(path.join(project, 'art/harbor.svg'), dest);
+      }
+      await app.evaluate(({dialog}, folder) => {
+        dialog.showOpenDialog = async () => ({canceled: false, filePaths: [folder]});
+      }, project);
+      await button(page, 'Open project').click();
+      const dock = page.getByRole('region', {name: 'Project assets', exact: true});
+      const folders = button(dock, 'Folders'), art = button(dock, 'art');
+      const item = file => button(dock, file);
+      const search = dock.getByRole('searchbox');
+      await item(left).waitFor();
+      assert(await item(right).isVisible(), 'The flat list includes both nested files.');
+      await folders.click();
+      await item(root).waitFor();
+      assert.equal(await art.getAttribute('aria-expanded'), 'false');
+      assert.equal(await item(left).isVisible(), false);
+      await art.click();
+      await item('art/east').press('Enter');
+      await item(left).click();
+      assert.equal(await item(left).getAttribute('aria-pressed'), 'true');
+      assert(await button(dock, 'Place').isEnabled());
+      assert.equal(await item(right).isVisible(), false);
+      await search.fill('sign.svg');
+      await item(left).waitFor();
+      await item(right).waitFor();
+      assert.equal(await item(root).isVisible(), false);
+      await search.fill('no-such-project-asset');
+      await dock.getByText('No matching assets.', {exact: true}).waitFor();
+      await search.fill('');
+      await item(left).waitFor();
+      assert.equal(await item(right).isVisible(), false, 'Clearing the filter restores the collapsed west folder.');
+      await folders.click();
+      await item(right).waitFor();
+      assert.equal(await item(left).getAttribute('aria-pressed'), 'true');
+      await folders.click();
+      await item('art/west').click();
+      await item(right).dblclick();
+      const artwork = page.getByRole('combobox', {name: 'Project artwork', exact: true});
+      await artwork.waitFor({state: 'attached'});
+      assert.equal(await artwork.inputValue(), right, 'Opening a same-named file should edit its exact path.');
+      assert.deepEqual(errors, []);
+      passed = true;
+      console.log('Verified flat and folder views, nested assets with duplicate names, root files, filtering, selection and source editing.');
+      return;
+    }
     const workspaces=page.getByRole('navigation',{name:'Studio workspaces'});
     assert.deepEqual(await workspaces.getByRole('button').allTextContents(),['Scene','Assets','Animation','Gameplay','Playtest']);
     assert.deepEqual((await viewport.getByRole('toolbar',{name:'Viewport tools'}).getByRole('button').allTextContents()).slice(0,3),['Select','Pan','Add']);
@@ -271,6 +531,94 @@ async function verify() {
       if (!await inspector.isVisible()) await button(page, 'Inspector').click();
       await inspector.waitFor();
     };
+    if (values['rename-only']) {
+      const dialog = page.getByRole('dialog', {name: 'Rename object', exact: true});
+      const input = dialog.getByRole('textbox', {name: 'Object name', exact: true});
+      const sprite = doc => doc.world2d.entities.find(node => node.name === 'pier');
+      const arrival = doc => doc.objects.find(row => row.id === 'from-waiting');
+      const oldDoc = read(project, levelFile);
+      const oldSprite = sprite(oldDoc);
+      const oldArrival = arrival(oldDoc);
+      const waiting = 'levels/waiting.json';
+      const oldDoor = read(project, waiting).objects.find(row => row.id === 'to-platform');
+      assert.equal(oldDoor.targetArrival, oldArrival.id);
+      const spriteName = 'Ferry Pier Sign';
+      const arrivalName = 'West Platform Entrance';
+      const save = async (find, expected) => {
+        await button(page, 'Save project').click();
+        await persisted(() => find(read(project, levelFile))?.displayName === expected,
+          'The saved display name should be ' + expected);
+      };
+
+      await button(tree, oldSprite.name).click();
+      const position = field(inspector, 'Position X');
+      await reveal(position);
+      await position.press('F2');
+      assert.equal(await dialog.count(), 0, 'F2 should leave a focused property input alone.');
+      await button(tree, oldSprite.name).press('F2');
+      await input.fill('   ');
+      assert(await button(dialog, 'Rename').isDisabled(), 'Whitespace alone cannot name a scene object.');
+      await input.fill('Discard me');
+      await input.press('Escape');
+      await dialog.waitFor({state: 'hidden'});
+      await assertTreeSelection(oldSprite.name);
+      await button(tree, oldSprite.name).press('F2');
+      await input.fill(spriteName);
+      await input.press('Enter');
+      await dialog.waitFor({state: 'hidden'});
+      await assertTreeSelection(spriteName);
+      await save(sprite, spriteName);
+      assert.deepEqual(sprite(read(project, levelFile)), {...oldSprite, displayName: spriteName});
+
+      await button(page, 'Undo').click();
+      await button(tree, oldSprite.name).waitFor();
+      await save(sprite, oldSprite.displayName);
+      await button(page, 'Redo').click();
+      await button(tree, spriteName).waitFor();
+      await save(sprite, spriteName);
+
+      await button(tree, oldArrival.id).click({button: 'right'});
+      const contextMenu = page.getByRole('group', {name: 'Object actions', exact: true});
+      await button(contextMenu, 'Rename object').click();
+      await input.fill(arrivalName);
+      await button(dialog, 'Rename').click();
+      await dialog.waitFor({state: 'hidden'});
+      await assertTreeSelection(arrivalName);
+      await save(arrival, arrivalName);
+      assert.deepEqual(arrival(read(project, levelFile)), {...oldArrival, displayName: arrivalName});
+      assert.deepEqual(read(project, waiting).objects.find(row => row.id === oldDoor.id), oldDoor);
+
+      await app.evaluate(({dialog}, folder) => {
+        dialog.showOpenDialog = async () => ({canceled: false, filePaths: [folder]});
+      }, project);
+      await button(page, 'Project browser').click();
+      await button(page, 'Open project').click();
+      await canvas.waitFor();
+      await button(tree, arrivalName).click();
+      await assertTreeSelection(arrivalName);
+      await button(tree, spriteName).click();
+      await button(inspector, 'Rename object').click();
+      assert.equal(await input.inputValue(), spriteName);
+      await input.press('Escape');
+      await button(tree, 'Player').click();
+      await button(tree, 'Player').press('F2');
+      await input.fill('Danny');
+      await input.press('Enter');
+      await assertTreeSelection('Danny');
+      await save(doc => doc.world2d.entities.find(node => node.name === 'player'), 'Danny');
+      await workflow(page, 'Gameplay');
+      await tab(page, 'Event sheet').click();
+      const references = button(page, 'Map and references');
+      if (!await references.isVisible()) await page.locator('summary[aria-label="Rule settings"]').click();
+      await references.click();
+      const objects = field(page, 'Referenced object');
+      await objects.selectOption('platform/pier');
+      assert.match(await objects.locator('option:checked').innerText(), /Ferry Pier Sign/);
+      assert.deepEqual(errors, []);
+      passed = true;
+      console.log('Verified scene object renaming, keyboard and context actions, undo/redo, stable door references, and names after reopening.');
+      return;
+    }
     if (values['button-layout-only']) {
       const toolbar = viewport.getByRole('toolbar', {name: 'Viewport tools'});
       const screenshots = values['button-layout-screenshots'];

@@ -1,0 +1,107 @@
+.hud-editor {
+  width:100%; max-width:1500px; min-width:0; flex:none;
+  container:hud-pane / inline-size; color:var(--ink);
+  padding:14px clamp(12px,1.5vw,24px) 20px;
+}
+.hud-overview {
+  display:grid; grid-template-columns:minmax(0,1.45fr) minmax(200px,1fr);
+  align-items:start; gap:20px;
+}
+.hud-editor section, .hud-editor label {min-width:0;}
+.hud-editor h3 {margin:0; font-size:14px; line-height:1.35; font-weight:650; overflow-wrap:anywhere;}
+.hud-editor .hud-heading {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:6px 10px; min-height:30px; margin:0 0 8px;
+}
+.hud-editor small, .hud-editor .hud-note, .hud-editor .hud-empty {color:var(--muted); font-size:12px;}
+.hud-editor .hud-note {margin:6px 0 0; line-height:1.45;}
+.hud-editor .hud-empty {margin:0; padding:12px 0; border-block:1px solid var(--line);}
+.hud-editor button {min-height:26px; padding:4px 8px; gap:4px; font-size:12px;}
+.hud-editor .hud-frame {
+  position:relative; width:100%; overflow:hidden; isolation:isolate;
+  background-color:#222a35;
+  background-image:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px);
+  background-size:6.25% 6.25%; outline:1px solid var(--line); outline-offset:0;
+}
+.editor-task[data-hud-task] .editor-task-body {container:hud-dock / size;}
+@container hud-dock (min-height:1px) {
+  .hud-editor .hud-frame {
+    width:min(100%,calc(max(96px,100cqh - 85px) * var(--hud-aspect)));
+    margin-inline:auto;
+  }
+}
+.hud-editor button.hud-handle {
+  position:absolute; display:block; padding:0; margin:0; min-height:0; min-width:0;
+  border:none; border-radius:0; background:transparent; box-shadow:none;
+  touch-action:none; cursor:grab; user-select:none;
+}
+.hud-editor button.hud-handle:active {cursor:grabbing;}
+.hud-editor button.hud-built-in {
+  position:absolute; display:block; min-height:0; min-width:0; padding:0; border:0;
+  background:transparent; border-radius:0; box-shadow:none;
+}
+.hud-editor button.hud-built-in:hover, .hud-editor button.hud-built-in:focus-visible {outline:1px dashed #a4cfc8;}
+.hud-built-in svg {display:block; width:100%; height:100%; pointer-events:none;}
+.hud-default {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px; padding:8px 2px; border-block:1px solid var(--line);}
+.hud-default > div {display:grid; font-size:12px;}
+.hud-editor button.hud-handle:hover {outline:1px dashed #a4cfc8; outline-offset:1px;}
+.hud-editor button.hud-handle[aria-pressed=true], .hud-editor button.hud-handle:focus-visible {
+  outline:1px solid #74e1d2; outline-offset:1px;
+}
+.hud-handle img, .hud-handle svg, .hud-missing {display:block; width:100%; height:100%; pointer-events:none;}
+.hud-missing {display:grid; place-items:center; color:#ffe1b2; background:#4d4140;}
+.hud-missing svg {width:14px; height:14px; max-width:100%; max-height:100%;}
+.hud-list {
+  list-style:none; border-block:1px solid var(--line); margin:0; padding:0;
+  max-height:230px; overflow:auto;
+}
+.hud-list li + li {border-top:1px solid var(--line);}
+.hud-list li {margin:0; padding:0;}
+.hud-list button {
+  width:100%; min-width:0; display:flex; align-items:center; justify-content:flex-start; gap:8px; padding:5px;
+  text-align:left; border:0; border-radius:0; box-shadow:none; background:transparent; color:var(--ink);
+}
+.hud-list button[aria-pressed=true] {background:var(--selected); color:var(--selected-ink);}
+.hud-thumbnail {
+  flex:none; display:grid; place-items:center; width:28px; height:28px;
+  color:var(--muted); background:var(--side); border:1px solid var(--line); border-radius:3px;
+}
+.hud-thumbnail img {max-width:100%; max-height:100%; object-fit:contain;}
+.hud-identity {min-width:0; display:grid; gap:1px;}
+.hud-identity strong, .hud-identity small {overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.hud-identity strong {font-size:12px; font-weight:600;}
+.hud-create {
+  display:grid; gap:8px; padding:10px; margin:0 0 8px;
+  border:1px solid var(--line); border-radius:4px; background:var(--side);
+}
+.hud-editor label {display:grid; gap:3px; color:var(--muted); font-size:12px; text-align:left;}
+.hud-editor input, .hud-editor select, .hud-editor textarea {min-width:0; max-width:100%; font:inherit; color:var(--ink);}
+.hud-editor label>input, .hud-editor label>select, .hud-editor label>textarea {width:100%; min-height:27px;}
+.hud-editor textarea {resize:vertical;}
+.hud-editor .hud-preview select {width:auto; font-size:12px;}
+.hud-editor input[type=color] {width:100%; min-height:26px; padding:2px;}
+.hud-actions {display:flex; flex-wrap:wrap; gap:4px;}
+.hud-editor .hud-link {border:0; background:transparent; box-shadow:none; color:var(--teal); padding-inline:0;}
+.hud-create .hud-note button {display:block; margin-top:4px;}
+.hud-create-error {color:var(--danger,var(--ink)); font-size:12px; margin:0;}
+.hud-properties {border-top:1px solid var(--line); padding-top:10px; margin-top:14px;}
+.hud-property-groups {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 20px;}
+.hud-fields {display:grid; align-content:start; gap:8px;}
+.hud-numbers {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 8px;}
+@container hud-pane (min-width:900px) {
+  .hud-overview {display:contents;}
+  .hud-editor-layout {display:grid; grid-template-columns:minmax(160px,.72fr) minmax(240px,1.45fr) minmax(230px,1fr); gap:20px; align-items:start;}
+  .hud-elements {grid-row:1; grid-column:1;}
+  .hud-preview {grid-row:1; grid-column:2;}
+  .hud-properties {grid-row:1; grid-column:3; border:0; padding:0; margin:0;}
+  .hud-property-groups {grid-template-columns:1fr; gap:8px;}
+}
+@container hud-pane (min-width:1150px) {
+  .hud-editor-layout {grid-template-columns:minmax(200px,.85fr) minmax(250px,1.15fr) minmax(360px,1.4fr);}
+  .hud-property-groups {grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;}
+}
+@container hud-pane (max-width:520px) {
+  .hud-overview, .hud-property-groups {grid-template-columns:1fr;}
+  .hud-preview {order:1;}
+  .hud-list {max-height:150px;}
+}

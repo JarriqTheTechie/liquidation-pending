@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type SetStateAction } from "react";
 import {drawNavigation} from "./NavigationRegions";
 import {
   clone, smooth, uid,
@@ -21,7 +21,7 @@ import {drawRig, posedParts} from "./rig";
 import {connectTerrain} from "./terrain";
 import {tilePalette} from "./data";
 import { Icon } from "./Icon";
-import {useViewportSelection, type SelectionEntry} from "./ViewportSelectionTools";
+import {useViewportSelection, type SelectionEntry, type ViewportSelectionAccess} from "./ViewportSelectionTools";
 import {transformRoomSelection} from "./roomHierarchy";
 import {StudioViewport, ViewportTools, ViewportNavigation, beginViewportFrame, useViewportSize, viewportPoint, viewportZoom, type CanvasView} from "./StudioViewport";
 import { RotationDial, type RotationDialGeometry } from "./RotationDial";
@@ -29,7 +29,7 @@ import { drawLadderPreview, mechanicPreviewCorners, mechanicPreviewHit, mechanic
 import type { Frame, StoryRoom } from "./storyData";
 import {playerLayer, type Placement} from "./scenePaths";
 import {
-  containsFrame, isMechanicItem, mechanicTarget, objectFrame, objectLayer, overlayCorners, overlayHit, sameViewportItem, viewportOverlays,
+  containsFrame, isMechanicItem, mechanicTarget, objectFrame, objectLayer, overlayCorners, overlayHit, sameViewportItem, sceneItemDisplayName, viewportOverlays,
   type ViewportCamera, type ViewportLayers, type ViewportOverlay, type ViewportSelection,
   type ViewportTransform, type MechanicSelection,
 } from "./viewportItems";
@@ -142,7 +142,12 @@ type SpriteDrag = {
   rotation?: {previous?: number; delta: number};
 };
 
+export type OpenSceneObjectMenu = (event: React.MouseEvent<HTMLElement>, item: ViewportSelection | null) => void;
+
 type ViewportScene = {
+  objectMenuRef?: React.RefObject<OpenSceneObjectMenu | null>;
+  onRename?: (item: ViewportSelection) => void;
+  selectionRef?:React.RefObject<ViewportSelectionAccess<ViewportSelection> | null>;
   toolbar?: React.ReactNode;
   onAdd: () => void;
   layers: ViewportLayers;
@@ -217,6 +222,7 @@ export function MapCanvas(p: Props) {
   const [previewSeconds, setPreviewSeconds] = useState(0);
   const objectMenu = useRef<HTMLDivElement>(null);
   const contextItem = useRef<ViewportSelection | null>(null);
+  const menuAnchor = useRef<HTMLElement | null>(null);
   useEffect(() => {
     setPreviewSeconds(0);
     if (!p.previewLift&&!p.crossingPreview) return;
@@ -469,7 +475,7 @@ export function MapCanvas(p: Props) {
     function add(item:ViewportSelection,label:string,bounds:Frame|undefined,movable:boolean) {
       if(!bounds)return;
       const id=JSON.stringify(item);
-      if(!found.has(id))found.set(id,{item,label,bounds,movable});
+      if(!found.has(id))found.set(id,{item,label:sceneItemDisplayName(p.doc,item,p.storyRoom)??label,bounds,movable});
     }
     for(const overlay of [...overlays].reverse()) if(!at||overlayHit(overlay,at,view.z))
       add(overlay.item,overlay.label,enclosingFrame(overlayCorners(overlay)),isMechanicItem(overlay.item));
@@ -488,7 +494,33 @@ export function MapCanvas(p: Props) {
     }
     return [...found.values()];
   }
+  const openObjectMenu: OpenSceneObjectMenu = (event, item) => {
+    event.preventDefault();
+    const menu = objectMenu.current;
+    if (!menu) return;
+    menu.hidePopover();
+    if (!item || drag.current || !scene) return;
+    contextItem.current = item;
+    menuAnchor.current = event.currentTarget;
+    const clone = menu.querySelector<HTMLButtonElement>("[data-clone-object]");
+    if (clone) clone.hidden = !scene.canDuplicate?.(item);
+    const rename = menu.querySelector<HTMLButtonElement>("[data-rename-object]");
+    if (rename) rename.hidden = !scene.onRename || item.kind === "camera";
+    event.currentTarget.focus();
+    const anchor = event.currentTarget.getBoundingClientRect();
+    const keyboard = event.clientX === 0 && event.clientY === 0;
+    const x = keyboard ? anchor.left : event.clientX, y = keyboard ? anchor.bottom : event.clientY;
+    menu.style.left = x + "px";
+    menu.style.top = y + "px";
+    menu.showPopover();
+    const bounds = menu.getBoundingClientRect();
+    menu.style.left = Math.max(0, Math.min(x, window.innerWidth - bounds.width)) + "px";
+    menu.style.top = Math.max(0, Math.min(y, window.innerHeight - bounds.height)) + "px";
+    (clone && !clone.hidden ? clone : menu.querySelector("button"))?.focus();
+  };
+  useImperativeHandle(scene?.objectMenuRef, () => openObjectMenu);
   const selectionTools=useViewportSelection<ViewportSelection>({
+    selectionRef:scene?.selectionRef,
     enabled:!!scene&&p.tool==="select"&&!p.storyPlacement&&!scene.assetPlacement, primary:scene?.selection??null,
     keyOf:item=>item.kind==="entity"?JSON.stringify(["entity",p.doc.world2d.entities[item.index]?.name??item.index]):JSON.stringify(item),
     select:item=>scene?.onSelect(item),entries:()=>sceneEntries(),hits:at=>{
@@ -808,9 +840,10 @@ export function MapCanvas(p: Props) {
         if (sel || linkedObject) {
           ctx.font = 11 / view.z + "px sans-serif";
           ctx.fillStyle = "#252b31";
-          ctx.fillRect(x, y - 15 / view.z, ctx.measureText(o.id).width + 8 / view.z, 15 / view.z);
+          const label = o.displayName ?? o.id;
+          ctx.fillRect(x, y - 15 / view.z, ctx.measureText(label).width + 8 / view.z, 15 / view.z);
           ctx.fillStyle = sel ? "#fff4b6" : linkedColor;
-          ctx.fillText(o.id, x + 4 / view.z, y - 4 / view.z);
+          ctx.fillText(label, x + 4 / view.z, y - 4 / view.z);
         }
       }
     }
@@ -1317,45 +1350,34 @@ export function MapCanvas(p: Props) {
               scene?.assetPlacement?.cancel();
             }
           }}
-          onContextMenu={event => {
-            event.preventDefault();
-            const menu = objectMenu.current;
-            if (!menu) return;
-            menu.hidePopover();
-            const item = pickScene(p.doc, point(event));
-            if (!item || drag.current || !scene) return;
-            contextItem.current = item;
-            const clone = menu.querySelector<HTMLButtonElement>("[data-clone-object]");
-            if (clone) clone.hidden = !scene.canDuplicate?.(item);
-            event.currentTarget.focus();
-            menu.style.left = event.clientX + "px";
-            menu.style.top = event.clientY + "px";
-            menu.showPopover();
-            const bounds = menu.getBoundingClientRect();
-            menu.style.left = Math.max(0, Math.min(event.clientX, window.innerWidth - bounds.width)) + "px";
-            menu.style.top = Math.max(0, Math.min(event.clientY, window.innerHeight - bounds.height)) + "px";
-            (clone && !clone.hidden ? clone : menu.querySelector("button"))?.focus();
-          }}
+          onContextMenu={event => openObjectMenu(event, scene ? pickScene(p.doc, point(event)) : null)}
         />
         {scene?.onDuplicate && <div className="viewport-object-menu" ref={objectMenu} popover="auto"
+          role="group" aria-label="Object actions"
           onKeyDown={event => {
             if (event.key !== "Escape") return;
             event.preventDefault();
             event.stopPropagation();
             objectMenu.current?.hidePopover();
-            canvas.current?.focus();
+            menuAnchor.current?.focus();
           }}>
           <button type="button" onClick={() => {
             const item = contextItem.current;
             objectMenu.current?.hidePopover();
             if (item) { scene.onSelect(item); frameSelection(item); }
-            canvas.current?.focus();
+            menuAnchor.current?.focus();
           }}><Icon name="fit" size={15}/> Frame selection</button>
+          <button type="button" data-rename-object onClick={() => {
+            const item = contextItem.current;
+            objectMenu.current?.hidePopover();
+            menuAnchor.current?.focus();
+            if (item) scene.onRename?.(item);
+          }}><Icon name="art" size={15}/> Rename object</button>
           <button type="button" data-clone-object onClick={() => {
             const item = contextItem.current;
             objectMenu.current?.hidePopover();
             if (item) scene.onDuplicate?.(item);
-            canvas.current?.focus();
+            menuAnchor.current?.focus();
           }}><Icon name="copy" size={15}/> Clone object</button>
         </div>}
         {selectionTools.overlay}

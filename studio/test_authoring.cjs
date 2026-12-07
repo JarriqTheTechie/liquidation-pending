@@ -5,7 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
-const { Project } = require('./desktop/project.cjs');
+const { Project, create } = require('./desktop/project.cjs');
+const { materialize, readBase, rebaseProposal } = require('./desktop/proposals.cjs');
 const { Authoring } = require('./desktop/authoring.cjs');
 const { json, read } = require('./desktop/files.cjs');
 const { commit, recover } = require('./desktop/edits.cjs');
@@ -35,6 +36,13 @@ test('shared scene source updates reach other catalog scenes and preserve placem
 const repo = path.resolve(__dirname, '..');
 const template = path.join(repo, 'engine/example/depot');
 const run = promisify(execFile);
+const stall = {
+  type: 'scenery', room: 'room', id: 'fish-stall', x: 54, y: 88, width: 80, height: 32, layer: 2,
+  shapes: [
+    { fill: '#4a4943', points: [{x: 0, y: 0}, {x: 80, y: 0}, {x: 80, y: 32}, {x: 0, y: 32}] },
+    { fill: '#967583', points: [{x: 0, y: 0}, {x: 80, y: 0}, {x: 74, y: 8}, {x: 4, y: 8}] },
+  ],
+};
 function fixture(t, data) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-transaction-check-'));
   t.after(() => fs.rmSync(work, { recursive: true, force: true, maxRetries: 3 }));
@@ -52,6 +60,60 @@ function fixture(t, data) {
   });
   return { root, work, project: projectAt(root), author };
 }
+test('an empty room can preview, apply and undo editable market scenery with no source artwork', async t => {
+  const data = {summary: 'Add two market stalls.', operations: [stall, {...stall, id: 'tea-stall', x: 174}], artRequests: []};
+  const {work, author} = fixture(t, data);
+  const root = create(template, work, 'Market', 'hand-painted', 'empty');
+  const project = author.projectAt(root);
+  const draft = await author.generate(project, {kind: 'room', prompt: 'Lay out the stalls', level: 'room'});
+  const room = draft.documents.room;
+  const stalls = room.world2d.entities.filter(e => e.name?.endsWith('-stall'));
+  assert.equal(stalls.length, 2);
+  assert.equal(stalls[0].texture, stalls[1].texture);
+  const texture = stalls[0].texture;
+  assert.deepEqual(Object.keys(draft.sceneryArtwork), [texture]);
+  assert.match(draft.sceneryArtwork[texture], /<polygon id="shape-2" fill="#967583"/);
+  const file = path.join(root, texture);
+  assert.equal(fs.existsSync(file), false);
+  const applied = await author.apply(project, {id: draft.id});
+  assert.equal(fs.readFileSync(file, 'utf8'), draft.sceneryArtwork[texture]);
+  assert.deepEqual(applied.project.documents.room.world2d.transforms[stalls[0].transform].position, {x: 54, y: 88});
+
+  const revision = await author.generate(project, {kind: 'room', prompt: 'Keep the existing shops', level: 'room'})
+    .then(() => null, error => error.message);
+  assert.match(revision, /unchanged/);
+  data.operations = [{...stall, y: 92}];
+  const moved = await author.generate(project, {kind: 'room', prompt: 'Move the fish stall', level: 'room'});
+  assert.deepEqual(moved.sceneryArtwork, {});
+  const level = project.level('room'), saved = read(level);
+  saved.world2d.entities.find(e => e.name === stall.id).layer = 3;
+  json(level, saved);
+  assert.match(rebaseProposal(project, moved).conflicts.join(' '), /fish-stall/);
+  json(level, room);
+
+  const undone = await author.undo(project, {id: applied.undoId});
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(undone.project.documents.room.world2d.entities.length, 1);
+  await author.undo(project, {id: undone.undoId});
+  assert.equal(fs.readFileSync(file, 'utf8'), draft.sceneryArtwork[texture]);
+});
+
+test('project ideas carry scenery files into the created game and reject invalid artwork or conflicting IDs', async t => {
+  const shop = {...stall, room: 'dispatch'};
+  const data = {summary: 'Place a stall', operations: [shop], artRequests: []};
+  const {project, work, author} = fixture(t, data);
+  const base = readBase(project);
+  for (const [update, message] of [
+    [{id: 'player'}, /different scene entity/], [{id: base.documents.dispatch.objects[0].id}, /gameplay object/],
+    [{width: 1}, /vertices inside/], [{shapes: [{...shop.shapes[0], fill: 'url(external)'}]}, /hex color/],
+  ]) {
+    assert.throws(() => materialize(base, 'room', {...data, operations: [{...shop, ...update}]}), message);
+  }
+  const draft = await author.generate(null, {kind: 'idea', starter: 'depot', prompt: 'Add the market stall'});
+  const root = await author.create(draft.id, work, 'Generated Market');
+  const texture = read(path.join(root, 'levels/dispatch.json')).world2d.entities.find(e => e.name === stall.id).texture;
+  assert.equal(fs.readFileSync(path.join(root, texture), 'utf8'), draft.sceneryArtwork[texture]);
+});
 const request = { kind: 'doors', prompt: 'Add a delivery route with a marked arrival.', level: 'dispatch' };
 const data = {
   summary: 'Connect the dispatch door to a new arrival.',

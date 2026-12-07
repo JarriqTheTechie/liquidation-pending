@@ -1,12 +1,12 @@
 import {useEffect, useRef, useState, type ReactNode} from "react";
-import {ActionEditor, Choice, ConditionEditor, Field, ItemTools, moved, TriggerEditor, type Context} from "./RuleFields";
+import {ActionEditor, Choice, ConditionEditor, FadeFields, Field, ItemTools, moved, TriggerEditor, type Context} from "./RuleFields";
 import {TaskDisclosure} from "./TaskDisclosure";
-import {blankCondition, describeAction, describeCondition, displayId, hasConditionalBranch, listObjects, objectReferences, type RuleAction, type RuleRow} from "./ruleData";
+import {blankCondition, describeAction, describeCondition, displayId, hasConditionalBranch, listObjects, newFadeAction, objectReferences, type RuleAction, type RuleRow} from "./ruleData";
 import "./scene-events.css";
 
 export interface SceneEventView {
   target: HTMLElement;
-  object?: {id: string; kind: string};
+  object?: {id: string; kind: string; triggerShape?: boolean};
   openRule: (id: string) => void;
   showTarget?: (room: string, id: string) => void | Promise<void>;
   highlights?: (qualifiedIds: string[]) => void;
@@ -15,6 +15,7 @@ export interface SceneEventView {
 type EventChoice = {value: string; label: string};
 const spatialEvents: Record<string, EventChoice[]> = {
   zone: [{value: "zone.entered", label: "Player enters"}, {value: "zone.exited", label: "Player exits"}],
+  trigger: [{value: "trigger.entered", label: "Player enters trigger"}, {value: "trigger.exited", label: "Player exits trigger"}],
   door: [{value: "door.traversed", label: "Player uses door"}, {value: "interaction.accepted", label: "Interaction accepted"}],
   switch: [{value: "switch.on", label: "Switch turns on"}, {value: "switch.off", label: "Switch turns off"}],
   plate: [{value: "plate.pressed", label: "Plate pressed"}, {value: "plate.released", label: "Plate released"}],
@@ -67,9 +68,14 @@ const supportedStageEvents: Record<string, string[]> = {
   "local-coop":["coop.joined","coop.left","coop.downed","coop.revived"],
 };
 
+export function isPlayerAreaEvent(kind: string | undefined, event: string) {
+  return kind === "zone" ? event.startsWith("zone.")
+    : kind === "trigger" && spatialEvents.trigger.some(option => option.value === event);
+}
 function matches(rule: RuleRow, room: string, object?: SceneEventView["object"]) {
   const sources = [...(rule.when.sources ?? []), ...(rule.when.source ? [rule.when.source] : [])];
   if (!object) return rule.room === room && !sources.length;
+  if (object.triggerShape && !isPlayerAreaEvent("trigger", rule.when.event)) return false;
   return (!rule.room || rule.room === room) && sources.some(source => source === `${room}/${object.id}` || source === object.id);
 }
 
@@ -122,13 +128,14 @@ function EventActions({name, rows, ctx, change}: {
   </TaskDisclosure>;
 }
 
-export function SceneEvents({ctx, room, view, locked, create, change}: {
+export function SceneEvents({ctx, room, view, locked, create, change, remove}: {
   ctx: Context;
   room: string;
   view: SceneEventView;
   locked: boolean;
   create: (event: string, name: string, action: RuleAction) => string;
   change: (rule: RuleRow) => void;
+  remove: (id: string) => void;
 }) {
   const rows = ctx.book.rules.filter(row => matches(row, room, view.object));
   const [selected, select] = useState("");
@@ -137,6 +144,7 @@ export function SceneEvents({ctx, room, view, locked, create, change}: {
   const [action, setAction] = useState("");
   const [door, setDoor] = useState("");
   const [message, setMessage] = useState("");
+  const [fadeDraft, setFadeDraft] = useState<RuleAction | null>(null);
   const rule = rows.find(row => row.id === selected) ?? rows[0];
   const eventName = rule
     ? ctx.catalog.find(entry => entry.id === rule.when.event)?.label ?? displayId(rule.when.event)
@@ -149,14 +157,27 @@ export function SceneEvents({ctx, room, view, locked, create, change}: {
     })) : roomEvents)
     .filter(option => ctx.catalog.some(entry => entry.available && entry.id === option.value));
   const doors = listObjects(ctx.docs, "door");
+  const sprites = listObjects(ctx.docs, "sprite-only");
+  const source = view.object && room + "/" + view.object.id;
+  const owner = sprites.find(sprite => sprite.value === source)?.value;
   const actions = [
     ...(doors.length ? [{value: "door.unlock", label: "Unlock door"}] : []),
     {value: "message.show", label: "Show message"},
+    ...(sprites.length ? [{value: "sprite.fade", label: "Fade to opacity"}] : []),
   ].filter(option => !ctx.actions || ctx.actions.some(entry => entry.id === option.value));
   const nextEvent = choices.find(option => option.value === event) ?? choices[0];
-  const nextAction = actions.find(option => option.value === action) ?? actions[0];
+  const defaultAction = owner && view.object?.kind === "trigger" ? "sprite.fade" : "";
+  const nextAction = actions.find(option => option.value === (action || defaultAction)) ?? actions[0];
   const needsDoor = nextAction?.value === "door.unlock";
-  const canCreate = !!(nextEvent && nextAction && (needsDoor ? doors.some(option => option.value === door) : message.trim()));
+  const needsFade = nextAction?.value === "sprite.fade";
+  const fade = fadeDraft ?? newFadeAction(owner, nextEvent?.value.endsWith(".exited") ? 1 : 0.7,
+    Boolean(owner && nextEvent?.value === "trigger.entered"));
+  function chosenEffect(): RuleAction | undefined {
+    if (needsFade) return sprites.some(sprite => sprite.value === fade.target) ? fade : undefined;
+    if (needsDoor) return doors.some(option => option.value === door) ? {type: "door.unlock", target: door} : undefined;
+    if (nextAction?.value === "message.show" && message.trim()) return {type: "message.show", value: message.trim()};
+  }
+  const effect = chosenEffect();
   const targets = rule
     ? objectReferences([...rule.then, ...(rule.else ?? [])].map(effect => effect.target), ctx.docs).join("\n") : "";
   const highlight = useRef(view.highlights);
@@ -167,25 +188,31 @@ export function SceneEvents({ctx, room, view, locked, create, change}: {
   }, [targets]);
 
   function addEvent() {
-    if (!canCreate || !nextEvent || !nextAction) return;
-    const effect = needsDoor ? {type: nextAction.value, target: door} : {type: nextAction.value, value: message.trim()};
+    if (!effect || !nextEvent || !nextAction) return;
     select(create(nextEvent.value, `${nextEvent.label} · ${nextAction.label}`, effect));
     setAdding(false);
+    setFadeDraft(null);
   }
 
   return <fieldset className="scene-event-editor" disabled={locked}>
     <div className="scene-event-toolbar">
-      {choices.length > 0 && actions.length > 0 && <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+      {choices.length > 0 && actions.length > 0 && <button type="button" aria-expanded={adding} onClick={() => {setAdding(!adding); setFadeDraft(null);}}>
         {adding ? "Cancel" : "Add event"}
       </button>}
       <button type="button" onClick={() => view.openRule(rule?.id ?? "")}>{rule ? "Edit event" : "Open Rules"}</button>
+      {rule && <button type="button" onClick={() => {
+        const index = rows.indexOf(rule);
+        remove(rule.id);
+        select((rows[index + 1] ?? rows[index - 1])?.id ?? "");
+      }}>Delete event</button>}
     </div>
     {adding && <div className="scene-event-create">
-      <Choice name="When" value={nextEvent?.value ?? ""} options={choices} choose={setEvent}/>
+      <Choice name="When" value={nextEvent?.value ?? ""} options={choices} choose={value => {setEvent(value); setFadeDraft(null);}}/>
       <Choice name="Then" value={nextAction?.value ?? ""} options={actions} choose={setAction}/>
-      {needsDoor ? <Choice name="Door" value={door} options={doors} blank="Choose a door" choose={setDoor}/>
+      {needsFade ? <FadeFields action={fade} ctx={ctx} targetLabel="Fade target" change={setFadeDraft}/>
+        : needsDoor ? <Choice name="Door" value={door} options={doors} blank="Choose a door" choose={setDoor}/>
         : <Field name="Message"><input aria-label="Message" value={message} onChange={e => setMessage(e.target.value)}/></Field>}
-      <button type="button" disabled={!canCreate} onClick={addEvent}>Create event</button>
+      <button type="button" disabled={!nextEvent || !effect} onClick={addEvent}>Create event</button>
     </div>}
     {rule ? <>
       <Choice name="Scene event" value={rule.id} options={rows.map(row => ({value: row.id, label: row.name}))} choose={select}/>
@@ -202,7 +229,7 @@ export function SceneEvents({ctx, room, view, locked, create, change}: {
             <TriggerEditor ctx={ctx} trigger={rule.when} change={when => {
               if (when.event !== rule.when.event && view.object) {
                 const {source, sources} = rule.when;
-                const filters = view.object.kind === "zone" && when.event.startsWith("zone.") && ctx.actor ? {actor: `${room}/${ctx.actor}`} : undefined;
+                const filters = isPlayerAreaEvent(view.object.kind, when.event) && ctx.actor ? {actor: `${room}/${ctx.actor}`} : undefined;
                 change({...rule, when: {...when, ...(source ? {source} : {}), ...(sources ? {sources} : {}), ...(filters ? {filters} : {})}});
               } else change({...rule, when});
             }}/>

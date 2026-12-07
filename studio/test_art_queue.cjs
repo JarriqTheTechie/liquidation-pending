@@ -30,6 +30,39 @@ const request = {
 };
 
 for (const starter of ['depot', 'adventure']) {
+  test('discovers on-disk artwork and refreshes individual file URLs in ' + starter, t => {
+    const project = fixture(t, starter);
+    const initial = project.snapshot();
+    const name = 'art/Market/灯 #1.SvG';
+    const file = path.join(project.root, name);
+    fs.mkdirSync(path.dirname(file), {recursive:true});
+    fs.writeFileSync(file, '<svg');
+    const external = 'Title Card.PNG';
+    fs.copyFileSync(path.resolve(__dirname, '../engine/example/depot/art/parcel.png'), path.join(project.root, external));
+    fs.writeFileSync(path.join(project.root, '.studio/hidden.png'), 'private');
+
+    // A file still being written must not prevent the remaining library from opening.
+    const opened = project.snapshot();
+    assert.deepEqual(opened.assets, [...initial.assets, name, external].sort());
+    const discovered = project.artworkSnapshot();
+    assert.deepEqual(opened.assetURLs, discovered.assetURLs);
+    assert.equal(decodeURIComponent(new URL(discovered.assetURLs[name]).pathname), '/' + name);
+    for (const [known, url] of Object.entries(initial.assetURLs)) assert.equal(opened.assetURLs[known], url);
+
+    const source = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>';
+    fs.writeFileSync(file, source);
+    const written = project.artworkSnapshot();
+    assert.notEqual(written.assetURLs[name], discovered.assetURLs[name]);
+    fs.writeFileSync(file + '.tmp', source.replaceAll('10', '11'));
+    fs.renameSync(file + '.tmp', file);
+    const replaced = project.artworkSnapshot();
+    assert.notEqual(replaced.assetURLs[name], written.assetURLs[name]);
+    assert.equal(replaced.assetURLs[external], discovered.assetURLs[external]);
+    assert.deepEqual(project.artworkSnapshot(), replaced);
+    fs.unlinkSync(file);
+    assert(!project.artworkSnapshot().assets.includes(name));
+  });
+
   test('artwork queue survives opening, editing and deleting requests in ' + starter, t => {
     const project = fixture(t, starter);
     const original = readArtQueue(project.root);

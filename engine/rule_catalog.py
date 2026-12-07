@@ -180,6 +180,14 @@ _events(
 )
 _events(
     "Collision, zones and proximity",
+    "Attached trigger",
+    "resolved motion",
+    "trigger.entered trigger.exited",
+    "actor:object",
+    aliases="sensor,overlap,walk behind,trigger collider",
+)
+_events(
+    "Collision, zones and proximity",
     "Proximity sensor",
     "resolved motion",
     "proximity.entered proximity.exited",
@@ -441,6 +449,14 @@ _DETAILS = {
         "The swept player crossed a zone within one fixed tick with both endpoints outside.",
         "Passing alongside the zone without intersecting its bounds does not cross it.",
     ),
+    "trigger.entered": (
+        "The player's collision body first overlaps an attached trigger on the source object, including at spawn.",
+        "Moving between overlapping triggers on the same object keeps the player inside.",
+    ),
+    "trigger.exited": (
+        "The player's collision body leaves the last overlapping trigger on the source object.",
+        "Leaving one shape while touching another trigger on the same object keeps the player inside.",
+    ),
     "interaction.denied": (
         "An interaction was attempted on a target and refused; reason identifies the gate.",
         "Looking at a locked door without interacting does not produce a denial.",
@@ -664,6 +680,8 @@ _actions("ability.enable ability.disable", "ability", "", "Enable or disable the
 _actions("player.heal player.restore_stamina player.restore_shield", "", "number")
 _actions("player.effect", "effect", "", "Apply a named status effect with its authored duration.")
 _actions("clip.play", "sprite", "string")
+_ACTION_ROWS.append(dict(id="sprite.fade", label="Fade to opacity", target="sprite", value="number",
+                         description="Fade the sprite from its current opacity over the chosen duration."))
 _actions("sound.play sound.stop", "sound")
 _actions("light.set", "light", "number", "Fade a room light to the given intensity. Use room/light as the target.")
 _actions("weather.rain", "room", "number", "Fade rain to the given density in the target room.")
@@ -678,7 +696,7 @@ def action_catalog(hooks: Iterable[Mapping[str, Any]] = (), *, starter: str = ""
     return deepcopy([
         row for row in _ACTION_ROWS
         if (starter in STORY_STARTERS or row["id"] not in ("light.set", "weather.rain", "wind.gust", "prop.shake"))
-        and (not row["id"].startswith(("run.", "ability.", "hud.", "player.")) or starter in ("bellhop", "depot", "sideview", "sideview-action"))
+        and (not row["id"].startswith(("run.", "ability.", "hud.", "player.", "sprite.")) or starter in ("bellhop", "depot", "sideview", "sideview-action"))
     ])
 
 
@@ -706,7 +724,7 @@ def catalog(
             reason = "Requires checkpoint persistence."
         elif event == "object.pulled" and not exploration:
             reason = "Requires an exploration room with pushable props."
-        elif event in _NEW_ROOM_EVENTS and not exploration:
+        elif (event in _NEW_ROOM_EVENTS or event in ("trigger.entered", "trigger.exited")) and not exploration:
             reason = "Requires an exploration room."
         elif row["capability"] and row["capability"] not in capabilities and not (
             starter in STORY_STARTERS and event.startswith(("conversation.", "dialogue.", "choice.", "cutscene."))

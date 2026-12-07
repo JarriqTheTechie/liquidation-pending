@@ -43,6 +43,67 @@ const clip = {
 };
 const marker = { type: 'marker', room: 'dispatch', id: 'test-sample', kind: 'pickup', x: 88, y: 120 };
 
+test('compact provider outlines produce the same artwork and editable geometry as existing scenery drafts', async t => {
+  const project = fixture(t), base = readBase(project);
+  const points = [{x:0,y:0}, {x:40,y:0}, {x:40,y:28}, {x:0,y:28}];
+  const outline = '0,0 40,0 40,28 0,28';
+  const scenery = vertices => ({type:'scenery', room:'dispatch', id:'market-awning',
+    x:32, y:42, width:40, height:28, layer:2, shapes:[{fill:'#777755', points:vertices}]});
+  const previous = {...data(scenery(points)), ...materialize(base, 'room', data(scenery(points)))};
+  const prompt = 'Keep the market awning and change its layout';
+  const draft = await generateProposal(project, {propose:async options => {
+    const variant = options.schema.properties.operations.items.anyOf.find(item=>item.properties.type.enum[0]==='scenery');
+    assert.equal(variant.properties.shapes.items.properties.points.type, 'string');
+    assert(options.prompt.includes(JSON.stringify(scenery(outline))));
+    assert(!options.prompt.includes(JSON.stringify(scenery(points))));
+    return {data:data(scenery(outline))};
+  }}, {kind:'room', previous, prompt});
+  assert.deepEqual(draft.operations, previous.operations);
+  assert.deepEqual(draft.sceneryArtwork, previous.sceneryArtwork);
+  assert.deepEqual(rebaseProposal(project, draft).documents, draft.documents);
+  for (const invalid of ['0,0 0,1', '0,0 40,0 nope', '0,0 40,0 1.5,28', '0,0 40,0 1,29', Array(33).fill('0,0').join(' ')])
+    assert.throws(()=>materialize(base, 'room', data(scenery(invalid))), /Scenery points|vertices inside/);
+});
+
+test('room layout previews accept all 512 edits and enforce the same limits advertised to the provider', async t => {
+  const project = fixture(t), base = readBase(project);
+  const edits = Array.from({ length: 512 }, (_, i) => ({ ...marker, id: 'stall-' + i }));
+  const provider = { propose: async ({ schema }) => {
+    assert.equal(schema.properties.operations.minItems, 1);
+    assert.equal(schema.properties.operations.maxItems, edits.length);
+    assert.equal(schema.properties.artRequests.maxItems, 12);
+    return { data: data(...edits), model: 'fixture', effort: 'low' };
+  }};
+  const draft = await generateProposal(project, provider, { kind: 'room', prompt: 'Build an expansive market' });
+  assert.equal(draft.changes.length, edits.length);
+  assert.equal(draft.documents.dispatch.objects.filter(o => o.id.startsWith('stall-')).length, edits.length);
+  assert.equal(readBase(project).baseHash, base.baseHash);
+  assert.throws(() => materialize(base, 'room', data(...edits, marker)), /513 edits.*up to 512/);
+  assert.throws(() => materialize(base, 'objects', data(...edits.slice(0, 97))), /97 edits.*up to 96/);
+  const artRequest = { target: 'art/parcel.png', kind: 'sprite', prompt: 'Market stall' };
+  assert.throws(() => materialize(base, 'room', { ...data(marker), artRequests: Array(13).fill(artRequest) }),
+    /13 textures.*up to 12/);
+});
+
+test('room layout generation can repair empty and oversized responses without dropping requested edits', async t => {
+  const project = fixture(t);
+  for (const [edits, error] of [[[], /no edits/], [Array(513).fill(marker), /513 edits/]]) {
+    const prompts = [];
+    const provider = { propose: async ({ prompt }) => {
+      prompts.push(prompt);
+      return { data: prompts.length === 1 ? data(...edits) : data(marker, paint), model: 'fixture', effort: 'low' };
+    }};
+    const draft = await generateProposal(project, provider, { kind: 'room', prompt: 'Build a market with a path' });
+    assert.equal(prompts.length, 2);
+    assert.match(prompts[1], error);
+    assert.match(prompts[1], /Build a market with a path/);
+    assert.deepEqual(draft.operations, [marker, paint]);
+    if (edits.length) assert(!prompts[1].includes(JSON.stringify(edits)));
+  }
+  await assert.rejects(generateProposal(project, { propose: async () => ({ data: data() }) },
+    { kind: 'room', prompt: 'Build a market' }), /no edits.*concrete change/);
+});
+
 test('room proposals preserve a rig-driven player and validate its required clips', t => {
   const project=fixture(t);
   const file=path.join(project.root,'levels/dispatch.json');
@@ -205,6 +266,70 @@ test('tile generation confines the provider to the selected room, layer and rect
   assert.throws(() => assertCurrent(project, draft), /changed/);
   assert.equal(rebaseProposal(project, draft).conflicts.length, 1);
 });
+function proposalClient() {
+  const { CodexClient } = require('./desktop/codex.cjs');
+  const client = new CodexClient();
+  client.proc = {};
+  client.models = async () => [{id:'fixture', efforts:['low'], defaultEffort:'low'}];
+  return client;
+}
+
+test('proposal progress reports model activity and streamed draft size before review', {timeout:5000}, async t => {
+  const project = fixture(t), client = proposalClient(), updates = [];
+  const reply = JSON.stringify(data(paint));
+  client.call = async method => {
+    if (method === 'thread/start') return {thread:{id:'thread'}};
+    if (method === 'thread/archive') return new Promise(() => {}); // Review can open during cleanup.
+    assert.equal(method, 'turn/start');
+    setImmediate(() => {
+      const emit = (method, params) => client.job.event({method, params:{threadId:'thread', turnId:'turn', ...params}});
+      emit('turn/started', {turn:{id:'turn'}});
+      emit('item/started', {item:{type:'reasoning', id:'plan'}});
+      emit('item/started', {item:{type:'agentMessage', phase:'commentary', id:'comment'}});
+      emit('item/agentMessage/delta', {itemId:'comment', delta:'private commentary'});
+      emit('item/started', {item:{type:'agentMessage', id:'answer', phase:'final_answer'}});
+      emit('item/agentMessage/delta', {itemId:'answer', delta:reply.slice(0, 12)});
+      emit('item/agentMessage/delta', {itemId:'answer', delta:reply.slice(12)});
+      emit('item/completed', {item:{type:'agentMessage', id:'answer', text:reply, phase:'final_answer'}});
+      emit('turn/completed', {turn:{id:'turn', status:'completed'}});
+    });
+    return {turn:{id:'turn'}};
+  };
+  const draft = await generateProposal(project, client, {kind:'room', prompt:'Paint the floor', onProgress:e => updates.push(e)});
+  assert.deepEqual(draft.operations, [paint]);
+  assert(updates.some(e => e.stage === 'planning'));
+  assert(updates.some(e => e.stage === 'receiving' && e.receivedChars === 12));
+  assert.equal(updates.find(e => e.stage === 'received').receivedChars, reply.length);
+  assert.equal(updates.at(-1).operationCount, 1);
+  assert(updates.every(e => e.attempt === 1));
+  assert(!JSON.stringify(updates).includes('private commentary'));
+});
+
+test('cancellation releases a proposal waiting for either provider acknowledgement', {timeout:5000}, async () => {
+  for (const pending of ['thread/start', 'turn/start']) {
+    const client = proposalClient(), calls = [];
+    let ready, acknowledge;
+    const started = new Promise(resolve => { ready = resolve; });
+    client.call = async method => {
+      calls.push(method);
+      if (method === pending) return new Promise(resolve => { acknowledge = resolve; ready(); });
+      if (method === 'thread/start') return {thread:{id:'thread'}};
+      if (method === 'turn/start') return {turn:{id:'turn'}};
+      return {};
+    };
+    const request = client.propose({prompt:'Room',schema:{}});
+    await started;
+    client.cancel();
+    await assert.rejects(request, /cancelled/);
+    assert.equal(client.job, null);
+    assert.equal(client.starting, null);
+    acknowledge(pending === 'thread/start' ? {thread:{id:'thread'}} : {turn:{id:'turn'}});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls.filter(m => m === 'thread/archive').length, 1);
+    assert.equal(calls.includes('turn/interrupt'), pending === 'turn/start');
+  }
+});
+
 test('cancelling during provider startup rejects immediately and allows another request', async () => {
   const { CodexClient } = require('./desktop/codex.cjs');
   const client = new CodexClient();

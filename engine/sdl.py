@@ -37,6 +37,7 @@ EVENT_KEY_UP = 0x301
 EVENT_MOUSE_MOTION = 0x400
 EVENT_MOUSE_BUTTON_DOWN = 0x401
 EVENT_MOUSE_BUTTON_UP = 0x402
+EVENT_GAMEPAD_AXIS_MOTION = 0x650
 EVENT_GAMEPAD_BUTTON_DOWN = 0x651
 EVENT_GAMEPAD_BUTTON_UP = 0x652
 EVENT_GAMEPAD_ADDED = 0x653
@@ -92,6 +93,11 @@ class GamepadDeviceEvent(c.Structure):
                 ("timestamp", c.c_uint64), ("which", c.c_uint32)]
 
 
+class GamepadAxisEvent(c.Structure):
+    _fields_ = [*GamepadDeviceEvent._fields_, ("axis", c.c_uint8), ("padding", c.c_uint8 * 3),
+                ("value", c.c_int16), ("padding4", c.c_uint16)]
+
+
 class GamepadButtonEvent(c.Structure):
     _fields_ = [*GamepadDeviceEvent._fields_, ("button", c.c_uint8), ("down", c.c_bool),
                 ("padding1", c.c_uint8), ("padding2", c.c_uint8)]
@@ -101,7 +107,8 @@ class Event(c.Union):
     # SDL_Event is 128 bytes and contains 64-bit fields.
     _fields_ = [("type", c.c_uint32), ("keyboard", KeyboardEvent), ("motion", MouseMotionEvent),
                 ("mouse_button", MouseButtonEvent), ("gamepad", GamepadDeviceEvent),
-                ("gamepad_button", GamepadButtonEvent), ("storage", c.c_uint64 * 16)]
+                ("gamepad_button", GamepadButtonEvent), ("gamepad_axis", GamepadAxisEvent),
+                ("storage", c.c_uint64 * 16)]
 
 
 class ColorTargetInfo(c.Structure):

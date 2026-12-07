@@ -1,10 +1,10 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import type {PointerEvent,ReactNode} from "react";
+import type {PointerEvent,ReactNode,RefObject} from "react";
 import {Icon} from "./Icon";
 import {drawNavigation,type NavigationData} from "./NavigationRegions";
 import {StudioViewport,ViewportTools,ViewportNavigation,beginViewportFrame,useViewportSize,viewportPoint,viewportZoom,type CanvasView} from "./StudioViewport";
 import {adventureScene,adventureHits,drawAdventure,routePoints,transformAdventureItems,type WorldItem} from "./adventureViewport";
-import {useViewportSelection,type GroupTransform} from "./ViewportSelectionTools";
+import {useViewportSelection,type GroupTransform,type ViewportSelectionAccess} from "./ViewportSelectionTools";
 import {loadImage,type XY,type Project} from "./data";
 import {byId,nextId,num,records,str,titleOf,type CityMapView,type Edit,type Location,type RecordData} from "./adventureData";
 
@@ -23,8 +23,9 @@ function bounds(rows:RecordData[]):View {
   return {x,y,width:Math.max(1,...rows.map(r=>num(r.x)+num(r.width,300)-x)),
     height:Math.max(1,...rows.map(r=>num(r.y)+num(r.height,300)-y))};
 }
-export function AdventureMap({data,urls,project,location,name,navigate,edit,notice,changeView,controls,artworkPlacement,onDropArtwork}:{data:RecordData;urls:Record<string,string>;name:string;project?:Project;
+export function AdventureMap({data,urls,project,location,name,navigate,edit,notice,changeView,controls,artworkPlacement,onDropArtwork,selectionRef}:{data:RecordData;urls:Record<string,string>;name:string;project?:Project;
   controls?:ReactNode;
+  selectionRef?:RefObject<ViewportSelectionAccess<WorldItem>|null>;
   artworkPlacement?:ArtworkPlacement;
   onDropArtwork?: (file:string, position:Point)=>void;
   location:Location;navigate:(section:string,id:string,inspect?:boolean)=>void;edit:Edit;notice:(s:string)=>void;changeView:(patch:CityMapView)=>void}) {
@@ -78,7 +79,7 @@ export function AdventureMap({data,urls,project,location,name,navigate,edit,noti
     return viewportPoint(canvas.current!,projection,e);
   }
   const selection=useViewportSelection<WorldItem>({
-    enabled:editing,primary:selected?.item??null,keyOf:item=>item.section+"/"+item.id,
+    enabled:editing,selectionRef,primary:selected?.item??null,keyOf:item=>item.section+"/"+item.id,
     select:item=>navigate(item?.section??location.section,item?.id??""),
     entries:()=>scene.map(({item,label,bounds})=>({item,label,bounds,movable:true})),
     hits:at=>adventureHits(scene,at,z,selectedItem),toWorld:coords,view:projection,

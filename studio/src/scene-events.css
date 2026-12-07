@@ -18,6 +18,10 @@
   width: 100%;
   min-width: 0;
 }
+.scene-event-editor .rule-fade-values {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
 .scene-event-toolbar {
   display: flex;
   flex-wrap: wrap;

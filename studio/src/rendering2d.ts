@@ -6,8 +6,9 @@ export type RenderLight = {name:string;position:XY;radius:number;color:string;in
 export type RenderSun = {name:string;direction:XY;elevation:number;color:string;intensity:number};
 export type RenderOccluder = {name:string;points:XY[]};
 export type HudGraphic = {name:string;texture:string;material?:string;anchor:string;position:XY;width:number;height:number;opacity?:number;rotation?:number};
+export type HudLabel = {name:string;binding:"health"|"variable"|"text";text:string;variable?:string;anchor:string;position:XY;height:number;color?:string;opacity?:number};
 export type EmitterSettings={mode?:"continuous"|"burst";count?:number;rate?:number;lifetime?:number;speed?:number;angle?:number;spread?:number;
   gravity?:number;size?:number;seed?:number;color?:string;texture?:string;material?:string};
 export type RenderEmitter=EmitterSettings & {name:string;position:XY;canvas?:string;order?:number;resource?:string};
 export type EmitterResource={version:1;emitter:EmitterSettings};
-export type RenderEnvironment = {antialiasing?:"none"|"spatial";ambient?:string; layers?:CanvasLayer[]; lights?:RenderLight[];directional?:RenderSun[]; occluders?:RenderOccluder[]; emitters?:RenderEmitter[];hud?:HudGraphic[]};
+export type RenderEnvironment = {antialiasing?:"none"|"spatial";ambient?:string; layers?:CanvasLayer[]; lights?:RenderLight[];directional?:RenderSun[]; occluders?:RenderOccluder[]; emitters?:RenderEmitter[];hud?:HudGraphic[];hud_labels?:HudLabel[]};

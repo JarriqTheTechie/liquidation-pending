@@ -40,6 +40,8 @@
 .viewport-object-menu { position:fixed; inset:auto; margin:0; padding:4px; border:1px solid var(--line); border-radius:6px; background:var(--deep); color:inherit; }
 .viewport-object-menu button { display:flex; align-items:center; gap:8px; padding:6px 10px; }
 .viewport-object-menu button[hidden] { display:none; }
+.scene-rename-dialog {margin:auto; color:var(--ink); max-width:calc(100vw - 32px);}
+.scene-rename-dialog::backdrop {background:var(--backdrop);}
 .scene-rotation-dial {
   position:absolute; inset:0; z-index:1; overflow:hidden; pointer-events:none; color:#fff4b6;
 }

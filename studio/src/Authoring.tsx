@@ -10,11 +10,13 @@ import {
   type Project,
   type Proposal,
   type ProposalKind,
+  type ProposalProgress,
   type Starter,
 } from "./data";
 import { Icon } from "./Icon";
 import { ProposalReview } from "./ProposalReview";
 import { StarterOptions } from "./StarterBrowser";
+import { GenerationProgress } from "./ArtGeneration";
 
 const scopes: Record<ProposalKind, string> = {
   idea: "Game idea",
@@ -79,12 +81,27 @@ export function Authoring(p: Props) {
   const [tileLayer, setTileLayer] = useState(layers.includes(p.selection) ? p.selection : (layers[0] ?? ""));
   const [revision, setRevision] = useState(false),
     [revisionPrompt, setRevisionPrompt] = useState("");
+  const request = useRef<{id: string; sent: boolean; cancelled: boolean} | null>(null);
+  const [progress, setProgress] = useState<(ProposalProgress & {startedAt: number}) | null>(null);
   const lock = useRef(false),
     mounted = useRef(true),
     focus = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     mounted.current = true;
     let active = true;
+    const unsubscribe = window.studio?.onProposalProgress?.(next => {
+      if (!request.current || request.current.id !== next.requestId || request.current.cancelled) return;
+      setProgress(previous => {
+        if (request.current?.cancelled || request.current?.id !== next.requestId ||
+            !previous || previous.requestId !== next.requestId ||
+            (next.attempt !== undefined && next.attempt < (previous.attempt ?? 1))) return previous;
+        const attempt = next.attempt ?? previous.attempt;
+        const sameAttempt = attempt === (previous.attempt ?? 1);
+        return {...next, startedAt: previous.startedAt, attempt,
+          receivedChars: next.receivedChars ?? (sameAttempt ? previous.receivedChars : undefined),
+          operationCount: next.operationCount ?? (sameAttempt ? previous.operationCount : undefined)};
+      });
+    });
     invoke<{ models: ArtState["models"]; defaults: { model: string; effort: string }; issue?: string }>(
       "authorModels",
     )
@@ -98,6 +115,7 @@ export function Authoring(p: Props) {
       })
       .catch((e) => active && setIssue(errorText(e)));
     return () => {
+      unsubscribe?.();
       active = false;
       mounted.current = false;
     };
@@ -113,12 +131,16 @@ export function Authoring(p: Props) {
       return;
     }
     lock.current = true;
+    const currentRequest = {id: crypto.randomUUID(), sent: false, cancelled: false};
+    request.current = currentRequest;
+    setProgress({requestId: currentRequest.id, startedAt: Date.now(), stage: "preparing", label: "Preparing proposal", attempt: 1});
     setBusy("generate");
     setErr("");
     p.pending(true);
     p.activity(true);
     try {
       await p.beforeRequest();
+      if (currentRequest.cancelled || !mounted.current) throw Error("Generation cancelled.");
       const rect =
         scope === "tiles" && useRegion
           ? "; tile rectangle x=" +
@@ -130,7 +152,9 @@ export function Authoring(p: Props) {
             ", height=" +
             region[3]
           : "";
+      currentRequest.sent = true;
       const result = await invoke<Proposal>("generateProposal", {
+        requestId: currentRequest.id,
         kind: scope,
         prompt: instruction,
         starter: p.project?.config.starter ?? starter,
@@ -152,6 +176,7 @@ export function Authoring(p: Props) {
         previousId: revise ? proposal?.id : undefined,
       });
       if (!mounted.current) return;
+      if (currentRequest.cancelled) throw Error("Generation cancelled.");
       setProposal(result);
       setStale(false);
       setReviewHash("");
@@ -164,9 +189,28 @@ export function Authoring(p: Props) {
         if (!proposal) p.pending(false);
       }
     } finally {
+      request.current = null;
       lock.current = false;
       p.activity(false);
-      if (mounted.current) setBusy("");
+      if (mounted.current) {
+        setProgress(null);
+        setBusy("");
+      }
+    }
+  }
+  async function cancel() {
+    const current = request.current;
+    if (!current || current.cancelled) return;
+    current.cancelled = true;
+    setProgress(previous => previous && {...previous, stage: "cancelling", label: "Cancelling generation"});
+    if (!current.sent) return;
+    try {
+      await invoke("cancelProposal", {requestId: current.id});
+    } catch (e) {
+      if (request.current !== current || !mounted.current) return;
+      current.cancelled = false;
+      setProgress(previous => previous && {...previous, stage: "waiting", label: "Waiting for proposal"});
+      setErr(errorText(e));
     }
   }
   async function accept() {
@@ -193,6 +237,11 @@ export function Authoring(p: Props) {
   if (!p.visible) return null;
   const idea = scope === "idea",
     current = models.find((m) => m.id === model);
+  const progressDetail = progress && [
+    (progress.attempt ?? 1) > 1 && "Attempt " + progress.attempt,
+    !!progress.operationCount && progress.operationCount.toLocaleString() + (progress.operationCount === 1 ? " edit received" : " edits received"),
+    !!progress.receivedChars && progress.receivedChars.toLocaleString() + " characters received",
+  ].filter(Boolean).join(" · ");
   return (
     <div className="modal-back author-back">
       <section
@@ -397,11 +446,12 @@ export function Authoring(p: Props) {
             {err}
           </p>
         )}
+        {busy === "generate" && progress && <GenerationProgress name="Proposal generation progress" label={progress.label}
+          startedAt={progress.startedAt} detail={progressDetail || undefined}/>}
         <footer>
           {busy === "generate" ? (
             <>
-              <span role="status">Generating proposal…</span>
-              <button onClick={() => invoke("cancelProposal").catch((e) => setErr(errorText(e)))}>
+              <button disabled={progress?.stage === "cancelling"} onClick={cancel}>
                 Cancel generation
               </button>
               <button onClick={p.close}>Continue editing</button>

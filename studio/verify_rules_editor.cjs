@@ -151,8 +151,7 @@ async function main() {
         "Editing the selected event should preserve all rule IDs and avoid duplication.");
       assert.equal(afterEdit.find(rule => rule.id === authoredRule.id).then[0].value, updatedMessage);
       assert.deepEqual(afterEdit.find(rule => rule.id === otherRule.id), otherRule);
-      await button("Close tool").click();
-      await button("Inspector").click();
+      await workflow(page, "Scene");
       const inspector = page.getByRole("complementary", { name: "Scene inspector" });
       const events = inspector.locator('details[data-task-section="Events"]');
       if (await events.getAttribute("open") === null) await events.locator("summary").first().click();

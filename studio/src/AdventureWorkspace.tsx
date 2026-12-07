@@ -3,6 +3,7 @@ import {Art,artFieldCommands,artPurposeLabels,type ArtPurpose} from "./Art";
 import {AssetGenerationProgress} from "./ArtGeneration";
 import {EditorLayout,ProjectAssetsDock} from "./EditorLayout";
 import {ShaderMaterials} from "./ShaderMaterials";
+import {HudEditor} from "./HudEditor";
 import {SceneCatalog} from "./SceneCatalog";
 import {RenderEnvironmentPanel} from "./RenderEnvironmentPanel";
 import type {RenderEnvironment,CameraEffectsDocument} from "./rendering2d";
@@ -11,6 +12,8 @@ import {campaignTimelineTargets} from "./adventureBranches";
 import {NavigationRegions,type NavigationData} from "./NavigationRegions";
 import {PropertyTimeline,type PropertyTimelineData} from "./PropertyTimeline";
 import {useEditorDocks} from "./useEditorDocks";
+import {useSceneClipboard} from "./useSceneClipboard";
+import {RenameObjectDialog} from "./RenameObjectDialog";
 import {BuildTutorial} from "./BuildTutorial";
 import {getBuildGuide} from "./hollowmereTutorials";
 import {StatusDetails} from "./StatusDetails";
@@ -21,6 +24,8 @@ import {revealAfterNavigation,revealControl} from "./TaskDisclosure";
 import {adventureWorkflow,animationSections,fieldPurpose,gameplayCollections,initialDestination,locationLabel,playtestSections,workflowPurpose,workspaceLabel} from "./adventureWorkflows";
 import {errorText,importProjectArtwork,importedArtworkMessage,invoke,loadImage,type Project} from "./data";
 import {AdventureMap} from "./AdventureMap";
+import type {WorldItem} from "./adventureViewport";
+import type {ViewportSelectionAccess} from "./ViewportSelectionTools";
 import {MechanicBindings,type MechanicBindingCatalog,type MechanicBindingOverride} from "./MechanicBindings";
 import {AdventureFields,findInspectorControl} from "./AdventureFields";
 import {AdventureMotion,playerMotion,useAdventureMotion} from "./AdventureMotion";
@@ -30,9 +35,24 @@ import type {CheckRow} from "./DraftChecks";
 import {eventTitle,fieldLabel,findRecord,label,newRecord,nextId,num,object,optional,recordName,records,sectionTitle,str,titleOf,worlds,
   type AdventureSnapshot,type AdventureTab,type CityMapView,type Edit,type Location,type RecordData} from "./adventureData";
 import "./adventure.css";
+import {useProjectArtwork} from "./useProjectArtwork";
 
 type PendingArtwork={file:string;name:string;width:number;height:number};
 const decorativePrefabFields=new Set(["id","name","kind","art","width","height","scene_asset","scene_size"]);
+
+function appendRecord(doc:RecordData,section:string,template?:RecordData,offset=0) {
+  const next=newRecord(doc,section,template);
+  if(offset){
+    if(typeof next.x==="number")next.x+=offset;
+    if(typeof next.y==="number")next.y+=offset;
+    if(Array.isArray(next.points))next.points=next.points.map(point=>
+      Array.isArray(point)?point.map(value=>typeof value==="number"?value+offset:value):point);
+  }
+  const group=doc[section];
+  if(Array.isArray(group))group.push(next);
+  else doc[section]=[next];
+  return next;
+}
 
 export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirstPlay,onOpenScene,tutorialOpen,setTutorialOpen}:{
   onOpenScene:(path:string,target?:{room:string;entity:string})=>Promise<void>;
@@ -59,8 +79,10 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   const [sceneLocation,setSceneLocation]=useState(location);
   const [inspectScene,setInspectScene]=useState(true);
   const [sceneHistory,setSceneHistory]=useState(false);
+  const worldSelection=useRef<ViewportSelectionAccess<WorldItem>|null>(null);
   const last=useRef(new Map<string,Location>()),undo=useRef<RecordData[]>([]),redo=useRef<RecordData[]>([]);
   const [busy,setBusy]=useState(""),[msg,setMessage]=useState(""),[issue,setIssue]=useState(false);
+  useProjectArtwork(project.path, setProject, setMessage);
   const [ai,setAi]=useState(false),[drafting,setDrafting]=useState(false),[creatingArt,setCreatingArt]=useState(false);
   const [artSeen,setArtSeen]=useState(false),[playing,setPlaying]=useState(false);
   const [checkRequest,setCheckRequest]=useState(0);
@@ -80,6 +102,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   const [cropPicker,setCropPicker]=useState(false);
   const pendingFocus=useRef("");
   const [confirm,setConfirm]=useState<"remove"|"reload"|null>(null);
+  const [renameTarget,setRenameTarget]=useState<WorldItem|null>(null);
   const [removeTarget,setRemoveTarget]=useState<Location>(location);
   const active=useRef(false),dirty=motion.dirty||JSON.stringify(base.current.data)!==JSON.stringify(data);
   const {section,id,tab}=location,row=findRecord(data,section,id),rows=records(data,section);
@@ -91,8 +114,11 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   const inspectorLocation=worldActive||inspectScene||tab!=="Campaign"&&tab!=="Screens"?worldLocation:location;
   const inspectorRow=findRecord(data,inspectorLocation.section,inspectorLocation.id)??(inspectorLocation.section==="presentation"?{}:undefined);
   const worldRecord=worlds.includes(worldLocation.section)?findRecord(data,worldLocation.section,worldLocation.id):undefined;
+  const renameRecord=renameTarget&&findRecord(data,renameTarget.section,renameTarget.id);
   const materialTarget = worldLocation.section==="instances" && worldRecord ? composeInstance(data,worldRecord)
     : worldLocation.section==="prefabs" ? worldRecord : undefined;
+  const cameraSettings = {effects:data.cameraEffects, after_hud_effects:data.cameraAfterHudEffects,
+    view_effects:data.cameraViewEffects} as CameraEffectsDocument;
   const removalBlockers=confirm==="remove"?recordRemovalBlockers(data,removeTarget.section,removeTarget.id):[];
   const player=playerMotion(data,motion.assets);
   const locked=Boolean(busy||drafting||creatingArt);
@@ -277,20 +303,60 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     const side=location.panel==="inspect"?"right":"left";
     requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`.editor-dock-controls button[aria-controls$="-${side}"]`)?.focus());
   }
-  const overlay=cropPicker?{label:"editor",dismiss:()=>setCropPicker(false)}:confirm?{label:"editor",dismiss:()=>setConfirm(null)}:ai?{label:"editor",dismiss:()=>setAi(false)}:
+  const overlay=renameTarget?{label:"Rename object",dismiss:()=>setRenameTarget(null)}:cropPicker?{label:"editor",dismiss:()=>setCropPicker(false)}:confirm?{label:"editor",dismiss:()=>setConfirm(null)}:ai?{label:"editor",dismiss:()=>setAi(false)}:
     pendingArtwork?{label:"artwork placement",dismiss:cancelArtworkPlacement}:
     compact&&location.panel?{label:purpose,dismiss:closeDrawer}:null;
   const route={...location,label:tab==="Art"?artPurposeLabels[section as ArtPurpose]:[locationLabel(location),row&&id?titleOf(row):""].filter(Boolean).join(" / ")};
   const navigation=useWorkflowHistory(route,l=>{const v=resolveRecord(l);return JSON.stringify([v.tab,v.section,v.id,v.fieldGroup,v.asset]);},project.path,
     restored=>go({...restored,panel:restored.tab==="World"||compact?restored.panel:undefined}),overlay,s=>message(s,true),navigationLocked,locked?undefined:{label:"Projects",run:home});
+  useSceneClipboard({
+    scope:project.path,
+    active:target=>!locked&&!ai&&!confirm&&!renameTarget&&!cropPicker&&!pendingArtwork&&(worldActive||sceneHistory)&&
+      (target===document.body||Boolean(target.closest(".editor-viewport,.adv-browser"))||
+        inspectorLocation.tab==="World"&&Boolean(target.closest(".adv-inspector"))),
+    copy:()=>{
+      const selected=worldSelection.current?.read()??[];
+      const items=selected.length?selected:[worldLocation];
+      const objects=items.flatMap(({section,id})=>{
+        const record=worlds.includes(section)?findRecord(current.current,section,id):undefined;
+        return record?[{section,record}]:[];
+      });
+      if(!objects.length)return null;
+      message(objects.length===1?"Copied "+titleOf(objects[0].record)+".":"Copied "+objects.length+" objects.");
+      return objects;
+    },
+    paste:(snapshot,pasteNumber)=>{
+      const pasted:WorldItem[]=[];
+      edit(doc=>{
+        for(const {section,record} of snapshot){
+          const copy=appendRecord(doc,section,record,16*pasteNumber);
+          pasted.push({section,id:str(copy.id)});
+        }
+      });
+      if(pasted.length>1)worldSelection.current?.select(pasted);
+      const last=pasted[pasted.length-1];
+      selectWorldRecord(last.section,last.id,true);
+      message(snapshot.length===1?"Pasted "+titleOf(snapshot[0].record)+".":"Pasted "+pasted.length+" objects.");
+    },
+  });
   useEffect(()=>{
     function key(e:KeyboardEvent){
       const key=e.key.toLowerCase(),target=e.target as HTMLElement;
-      if(e.defaultPrevented||!e.ctrlKey&&!e.metaKey||locked||ai||confirm||cropPicker||document.querySelector("[data-studio-overlay]"))return;
+      if(e.defaultPrevented||locked||ai||confirm||renameTarget||cropPicker||document.querySelector("[data-studio-overlay]"))return;
+      if(key==="f2"&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&!pendingArtwork&&worldRecord&&
+        (worldActive||sceneHistory)&&!target.closest("input,textarea,select,[contenteditable=true],.adv-task,[role=dialog]")&&
+        (target===document.body||target.closest(".editor-viewport,.adv-browser,.adv-inspector"))){
+        e.preventDefault();setRenameTarget({section:worldLocation.section,id:worldLocation.id});return;
+      }
+      if(!e.ctrlKey&&!e.metaKey)return;
       if(key==="s"){
         e.preventDefault();flushInput();void action("Saving",save);
+      }else if(target.closest("[data-hud-task]")){
+        if((key==="z"||key==="y")&&!target.matches("input,textarea,select")){
+          e.preventDefault();historyStep(key==="z"&&!e.shiftKey,true);
+        }
       }else if(key==="d"&&worldRecord&&(worldActive||sceneHistory)&&!target.closest("input,textarea,select,[contenteditable=true],.adv-task")){
-        e.preventDefault();append(worldRecord,undefined,worldLocation,true);
+        e.preventDefault();append(worldRecord,undefined,worldLocation,16);
       }else if((key==="z"||key==="y")&&!target.matches("input,textarea,select")&&(tab!=="Art"||sceneHistory)){
         e.preventDefault();historyStep(key==="z"&&!e.shiftKey);
       }
@@ -298,23 +364,20 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     window.addEventListener("keydown",key,true);
     return()=>window.removeEventListener("keydown",key,true);
   });
-  function append(template?:RecordData,event?:string,target=location,offset=false){
+  function append(template?:RecordData,event?:string,target=location,offset=0){
     const section=target.section;
-    const next=newRecord(data,section,template);
-    if(offset){
-      if(typeof next.x==="number")next.x+=16;
-      if(typeof next.y==="number")next.y+=16;
-      if(Array.isArray(next.points))next.points=next.points.map(point=>
-        Array.isArray(point)?point.map(value=>typeof value==="number"?value+16:value):point);
-    }
-    if(section==="rules"&&event){
-      next.event=event;
-      next.name=next.message=eventTitle(event);
-    }
+    let id="";
+    edit(doc=>{
+      const next=appendRecord(doc,section,template,offset);
+      if(section==="rules"&&event){
+        next.event=event;
+        next.name=next.message=eventTitle(event);
+      }
+      id=str(next.id);
+    });
     if(target.tab==="Campaign")pendingFocus.current=fieldLabel(section,"name");
-    edit(d=>{const group=d[section];if(Array.isArray(group))group.push(next);else d[section]=[next];});
-    if(target.tab==="World")selectWorldRecord(section,str(next.id),true);
-    else navigate(section,str(next.id),"inspect");
+    if(target.tab==="World")selectWorldRecord(section,id,true);
+    else navigate(section,id,"inspect");
   }
   function drop(){
     const {section,id}=removeTarget;
@@ -530,8 +593,13 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
         tutorialId={project.config.tutorialStarter!} path={project.path} close={()=>setTutorialOpen(false)}
         openWorkflow={name=>{switchWorkflow(name);if(compact)setLocation(current=>({...current,panel:"browse"}));}}/> : undefined}
       catalog={<SceneCatalog project={project} open={async path=>{if(dirty)await save();await onOpenScene(path);}}/>}
-      previewKey={project.path} cameraPreview={(seconds,split)=>invoke("materialCamera",{projectPath:project.path,campaign:data,seconds,split})}
-      rendering={<RenderEnvironmentPanel project={project} value={data.rendering as RenderEnvironment|undefined} canvas={str(materialTarget?.canvas_layer)}
+      previewKey={project.path} cameraSettings={cameraSettings} hudSettings={data.rendering as RenderEnvironment|undefined}
+      cameraPreview={(seconds,split)=>invoke("materialCamera",{projectPath:project.path,campaign:data,seconds,split})}
+      hudEditor={close=><HudEditor key={project.path} project={project} roomName={project.name} selectedAsset={worldAsset}
+        supportsHealth={false} supportsVariables={false} value={data.rendering as RenderEnvironment|undefined}
+        onImport={importArtwork} onChange={value=>edit(draft=>{draft.rendering=value;})}
+        onEditScreens={()=>{close();go(destination("Screens","screens"));}}/>}
+      rendering={openHud=><RenderEnvironmentPanel openHud={openHud} project={project} value={data.rendering as RenderEnvironment|undefined} canvas={str(materialTarget?.canvas_layer)}
         normalMap={str(materialTarget?.normal_map)} setNormalMap={materialTarget?file=>edit(draft=>{const r=findRecord(draft,worldLocation.section,worldLocation.id);if(!r)return;
           if(worldLocation.section==="instances")r.overrides={...(object(r.overrides)?r.overrides:{}),normal_map:file||null};
           else if(file)r.normal_map=file;else delete r.normal_map;
@@ -542,8 +610,8 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
           if(worldLocation.section==="instances")r.overrides={...(object(r.overrides)?r.overrides:{}),canvas_layer:name};
           else if(name)r.canvas_layer=name;else delete r.canvas_layer;
         }):undefined}/>}
-      shaderMaterials={<ShaderMaterials project={project} texture={str(materialTarget?.art)} material={str(materialTarget?.material)}
-        cameraSettings={{effects:data.cameraEffects,after_hud_effects:data.cameraAfterHudEffects,view_effects:data.cameraViewEffects} as CameraEffectsDocument}
+      shaderMaterials={<ShaderMaterials project={project} scopeName={project.name} texture={str(materialTarget?.art)} material={str(materialTarget?.material)}
+        cameraSettings={cameraSettings}
         onCameraSettingsChange={camera=>edit(draft=>{draft.cameraEffects=camera.effects??[];draft.cameraAfterHudEffects=camera.after_hud_effects??[];
           draft.cameraViewEffects=camera.view_effects??{};})}
         onAssign={materialTarget ? file=>edit(draft=>{
@@ -562,7 +630,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
         disabled={locked}/>}
       treeOpen={worldBrowse} inspectorOpen={worldInspect} onToggleTree={()=>toggleDock("browse")} onToggleInspector={()=>toggleDock("inspect")}
       viewport={<div className="adv-world-surface" onPointerDownCapture={()=>setSceneHistory(true)}>
-        <AdventureMap data={data} urls={project.assetURLs} project={project} location={worldLocation} name={project.name}
+        <AdventureMap data={data} urls={project.assetURLs} project={project} location={worldLocation} name={project.name} selectionRef={worldSelection}
           navigate={selectWorldRecord} edit={edit} notice={message} changeView={changeWorldView}
           artworkPlacement={pendingArtwork?{name:pendingArtwork.name,place:placeArtwork,cancel:cancelArtworkPlacement}:undefined}
           onDropArtwork={!locked?beginArtworkPlacement:undefined} controls={<>
@@ -570,7 +638,9 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
               <button aria-label="Undo scene edit" title="Undo scene edit" disabled={!undo.current.length||locked} onClick={()=>historyStep(true,true)}><Icon name="undo"/></button>
               <button aria-label="Redo scene edit" title="Redo scene edit" disabled={!redo.current.length||locked} onClick={()=>historyStep(false,true)}><Icon name="redo"/></button>
               <button aria-label="Duplicate selection" title="Duplicate selection (Ctrl+D)" disabled={!worldRecord||locked}
-                onClick={()=>append(worldRecord,undefined,worldLocation,true)}><Icon name="copy"/></button>
+                onClick={()=>append(worldRecord,undefined,worldLocation,16)}><Icon name="copy"/></button>
+              <button aria-label="Rename object" title="Rename object (F2)" disabled={!worldRecord||locked}
+                onClick={()=>setRenameTarget({section:worldLocation.section,id:worldLocation.id})}><Icon name="art"/></button>
             </div>
             {!compact&&<div className="adv-toolset" role="group" aria-label="Editor panels">
               <button aria-label="Show scene tree" title="Scene tree and project assets" aria-expanded={worldBrowse} onClick={()=>toggleDock("browse")}><Icon name="layers"/></button>
@@ -638,6 +708,10 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       check={checkAdventure} checkRequest={checkRequest} checkRevision={tab==="Playtests"&&section==="Run"?JSON.stringify([data,motion.assets]):""}
       linkIssue={issueDestination} inspectIssues={inspectDraft}/></div>
     </div>}/>
+    {renameTarget&&renameRecord&&<RenameObjectDialog name={titleOf(renameRecord)} onCancel={()=>setRenameTarget(null)} onRename={name=>{
+      edit(doc=>{const record=findRecord(doc,renameTarget.section,renameTarget.id);if(record)record.name=name;});
+      setRenameTarget(null);
+    }}/>}
     {cropPicker&&<div className="adv-overlay" onClick={e=>{if(e.target===e.currentTarget&&!busy)setCropPicker(false);}}><section className="adv-confirm" role="dialog" aria-modal="true" aria-label="Choose a sprite to crop">
       <h2>Choose a sprite to crop</h2><p>Import a PNG to crop it in Art / Adjust.</p>
       <div><button disabled={!!busy} onClick={()=>setCropPicker(false)}>Cancel</button><button className="primary" disabled={!!busy} onClick={()=>void action("Importing artwork",async()=>{

@@ -27,6 +27,7 @@ class PauseWorkshopTests(TestCase):
             api = Mock(spec_set=list(sdl.SDL.__annotations__))
             api.SDL_GetWindowFlags.return_value = sdl.WINDOW_INPUT_FOCUS
             api.SDL_OpenGamepad.return_value = _handles.Gamepad(1)
+            api.SDL_GetGamepadAxis.return_value = 0
             devices = _InputDevices(api, _handles.Window(1), controls)
             self.addCleanup(devices.close)
             event = sdl.Event(type=sdl.EVENT_GAMEPAD_ADDED)
@@ -205,7 +206,7 @@ class PauseWorkshopTests(TestCase):
             api = Mock(spec_set=list(sdl.SDL.__annotations__))
             api.SDL_GetWindowFlags.return_value = sdl.WINDOW_INPUT_FOCUS
             api.SDL_OpenGamepad.return_value = _handles.Gamepad(1)
-            axes = [0, 0, 0, 0]
+            axes = [0] * 6
             api.SDL_GetGamepadAxis.side_effect = lambda pad, axis: axes[axis]
             devices = _InputDevices(api, _handles.Window(1), course.controls)
             self.addCleanup(devices.close)

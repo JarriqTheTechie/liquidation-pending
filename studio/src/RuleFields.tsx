@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import type {Rig,ArtProfile} from "./data";
 import { Icon } from "./Icon";
+import { Num } from "./Num";
 import {TaskDisclosure} from "./TaskDisclosure";
 import { MiniMap } from "./StudioMap";
 import "./rule-condition-tree.css";
@@ -10,6 +11,8 @@ import {
   blankCondition,
   displayId,
   movementAbilities,
+  newFadeAction,
+  opacityPercent,
   listObjects,
   type CatalogEvent,
   type Condition,
@@ -186,7 +189,7 @@ export function ObjectPicker({
           value={multiple ? "" : (values[0] ?? "")}
           choose={pick}
           options={options}
-          blank={multiple ? "Add object…" : "Any object"}
+          blank={multiple ? "Add object…" : kind === "sprite-only" ? "Choose a sprite…" : "Any object"}
         />
         <button
           type="button"
@@ -207,7 +210,7 @@ export function ObjectPicker({
               onClick={() => change(values.filter((i) => i !== v))}
               title={"Remove " + v}
             >
-              {v}
+              {options.find(option=>option.value===v)?.label??v}
               <Icon name="close" size={11} />
             </button>
           ))}
@@ -335,6 +338,7 @@ export function TriggerEditor({
         ctx={ctx}
         multiple
         name="Event sources"
+        kind={trigger.event==="trigger.entered" || trigger.event==="trigger.exited" ? "trigger" : undefined}
         values={trigger.sources ?? (trigger.source ? [trigger.source] : [])}
         change={(sources) => {
           const { source: _, sources: __, ...rest } = trigger;
@@ -586,6 +590,27 @@ export function ConditionEditor({
     </div>
   );
 }
+export function FadeFields({action, change, ctx, targetLabel = "Action target"}: {
+  action: RuleAction;
+  change: (value: RuleAction) => void;
+  ctx: Context;
+  targetLabel?: string;
+}) {
+  return <>
+    <ObjectPicker ctx={ctx} name={targetLabel} kind="sprite-only" values={action.target ? [action.target] : []}
+      change={values => change({...action, target: values[0]})}/>
+    <div className="rule-pair rule-fade-values">
+      <Num label="Opacity (%)" value={opacityPercent(action.value)} min={0} max={100} step={1}
+        change={percent => change({...action, value: percent / 100})}/>
+      <Num label="Duration (seconds)" value={Number(action.data?.seconds ?? 0.2)} min={0} step={0.05}
+        change={seconds => change({...action, data: {...action.data, seconds}})}/>
+    </div>
+    <label className="check"><input type="checkbox" checked={action.data?.abovePlayer === true}
+      onChange={e => change({...action, data: {...action.data, abovePlayer: e.target.checked}})}/>
+      Draw above player while faded
+    </label>
+  </>;
+}
 export function ActionEditor({
   a,
   change,
@@ -600,7 +625,10 @@ export function ActionEditor({
     native = ctx.actions?.find((e) => e.id === type);
   const opts = ctx.actions?.length
     ? ctx.actions.map((e) => ({ value: e.id, label: e.label }))
-    : actionTypes.map((id) => ({ value: id, label: displayId(id) }));
+    : actionTypes.map((id) => ({ value: id, label: id === "sprite.fade" ? "Fade to opacity" : displayId(id) }));
+  const actionType = <Choice name="Action type" value={type} options={opts}
+    choose={t => change(t === "sprite.fade" ? newFadeAction() : {type: t})}/>;
+  if (type === "sprite.fade") return <>{actionType}<FadeFields action={a} change={change} ctx={ctx}/></>;
   const kind = ["door", "object", "switch"].includes(prefix)
     ? prefix === "object"
       ? undefined
@@ -622,7 +650,7 @@ export function ActionEditor({
   const clipNames=Object.keys(target?.clips ?? ctx.rigs?.[target?.rig??""]?.clips ?? {});
   return (
     <>
-      <Choice name="Action type" value={type} options={opts} choose={(t) => change({ type: t })} />
+      {actionType}
       {kind !== null ? (
         <ObjectPicker
           ctx={ctx}
@@ -738,7 +766,7 @@ export function ItemTools({
   index: number;
   count: number;
   move: (i: number) => void;
-  remove: () => void;
+  remove?: () => void;
   label: string;
 }) {
   return (
@@ -759,9 +787,9 @@ export function ItemTools({
       >
         <Icon name="down" size={12} />
       </button>
-      <button title={"Delete " + label} aria-label={"Delete " + label} onClick={remove}>
+      {remove && <button title={"Delete " + label} aria-label={"Delete " + label} onClick={remove}>
         <Icon name="trash" size={12} />
-      </button>
+      </button>}
     </div>
   );
 }

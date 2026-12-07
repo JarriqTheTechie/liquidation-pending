@@ -3,7 +3,7 @@ const path = require('node:path');
 const { artRequestsFile, commit, contents, recover } = require('./edits.cjs');
 const { createHash, randomUUID } = require('node:crypto');
 const { inside, write, read, json, artwork, artworkInfo } = require('./files.cjs');
-const {isVector, inspectVectors} = require('./vector.cjs');
+const {isVector} = require('./vector.cjs');
 const {controllerFiles,controllerEdits,adapterEdits} = require('./controllers.cjs');
 const { ArtStore } = require('./art.cjs');
 const { normalizeMovement, legacyScripts, saveMovement } = require('./movement.cjs');
@@ -61,17 +61,27 @@ function upgradeStockScripts(root, template, starter) {
   if (edits.length && read(inside(template, 'game.json')).starter === starter) commit(root, edits);
 }
 
-function listFiles(root, pattern, relative = '') {
+function skippedArtworkError(error) {
+  return ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'EBUSY'].includes(error.code);
+}
+function listFiles(root, pattern, relative = '', skipUnavailable = false) {
   const out = [];
-  for (const entry of fs.readdirSync(path.join(root, relative), { withFileTypes: true })) {
+  let entries;
+  try {
+    entries = fs.readdirSync(path.join(root, relative), {withFileTypes:true});
+  } catch (error) {
+    if (skipUnavailable && relative && skippedArtworkError(error)) return out;
+    throw error;
+  }
+  for (const entry of entries) {
     if (entry.name.startsWith('.') || entry.name === '__pycache__' || entry.isSymbolicLink()) continue;
     const file = path.posix.join(relative, entry.name);
-    if (entry.isDirectory()) out.push(...listFiles(root, pattern, file));
+    if (entry.isDirectory()) out.push(...listFiles(root, pattern, file, skipUnavailable));
     else if (entry.isFile() && pattern.test(entry.name)) out.push(file);
   }
   return out;
 }
-const listImages = (root) => listFiles(root, /\.(png|svg)$/i);
+const listImages = (root) => listFiles(root, /\.(png|svg)$/i, '', true);
 const listSounds = (root) => listFiles(root, /\.wav$/i).sort();
 class Project {
   constructor(root, library, codex, template = path.resolve(__dirname, '../../engine/example/bellhop'), definition) {
@@ -85,15 +95,31 @@ class Project {
     upgradeStockScripts(this.root, this.template, config.starter);
     this.art = new ArtStore(this.root, library, (f) => this.url(f), codex, config.starter);
   }
-  url(f) {
+  url(f, version = this.serial) {
     return (
       'studio-asset://' +
       this.token +
       '/' +
       f.split('/').map(encodeURIComponent).join('/') +
       '?v=' +
-      this.serial
+      version
     );
+  }
+  artworkSnapshot() {
+    const assets = [], assetURLs = {};
+    for (const file of listImages(this.root).sort()) {
+      let stat;
+      try {
+        stat = fs.lstatSync(path.join(this.root, file), {bigint:true, throwIfNoEntry:false});
+      } catch (error) {
+        if (skippedArtworkError(error)) continue;
+        throw error;
+      }
+      if (!stat?.isFile()) continue;
+      assets.push(file);
+      assetURLs[file] = this.url(file, [stat.mtimeNs, stat.ctimeNs, stat.ino, stat.size].join('-'));
+    }
+    return {assets, assetURLs};
   }
   config() {
     const config = normalizeMovement(read(inside(this.root, 'game.json')), this.template);
@@ -179,8 +205,6 @@ class Project {
   snapshot(id) {
     const config = this.config(),
       activeLevel = config.levels.some((l) => l.id === id) ? id : config.startLevel;
-    const assets = listImages(this.root).sort();
-    inspectVectors(assets.filter(isVector).map(name => ({name,bytes:fs.readFileSync(artwork(this.root,name))})));
     const rigs = {},tileSets=readTileSets(this.root);
     const ruleState = this.ruleState(config,tileSets);
     const visit = (subdir) => {
@@ -210,8 +234,7 @@ class Project {
       levels: config.levels.map((l) => l.id),
       activeLevel,
       document: ruleState.documents[activeLevel],
-      assets,
-      assetURLs: Object.fromEntries(assets.map((f) => [f, this.url(f)])),
+      ...this.artworkSnapshot(),
     };
   }
   save({ level, document, config, rigChanges = [], controllerChanges = [], storyChanges, tileSetChanges }) {

@@ -28,11 +28,12 @@ import {
   type Variable,
 } from "./ruleData";
 
-export function EventCatalog({ catalog, rules, rooms, editRule, add, templates }: {
+export function EventCatalog({ catalog, rules, rooms, editRule, deleteEvent, add, templates }: {
   catalog: CatalogEvent[];
   rules: RuleRow[];
   rooms: Context["docs"];
   editRule: (id: string) => void;
+  deleteEvent: (id: string) => void;
   add: (e: string) => void;
   templates: () => void;
 }) {
@@ -116,10 +117,15 @@ export function EventCatalog({ catalog, rules, rooms, editRule, add, templates }
                   const name = rule.name || rule.id;
                   const scope = rule.room ? rooms[rule.room]?.name ?? rule.room : "Any room";
                   const detail = rule.enabled === false ? scope + " · Disabled" : scope;
-                  return <button type="button" key={rule.id} aria-label={"Edit " + name} aria-description={detail}
-                    onClick={() => editRule(rule.id)}>
-                    <span>{name}<small>{detail}</small></span><Icon name="arrow" size={14}/>
-                  </button>;
+                  return <div className="rule-catalog-entry" key={rule.id} role="group" aria-label={name}>
+                    <button type="button" aria-label={"Edit " + name} aria-description={detail}
+                      onClick={() => editRule(rule.id)}>
+                      <span>{name}<small>{detail}</small></span><Icon name="arrow" size={14}/>
+                    </button>
+                    <button type="button" aria-description={name} onClick={() => deleteEvent(rule.id)}>
+                      <Icon name="trash" size={13}/>Delete event
+                    </button>
+                  </div>;
                 })}
               </section>}
               <TaskDisclosure scope="classic.gameplay.catalog" name="Event details">

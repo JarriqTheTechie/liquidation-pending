@@ -1,21 +1,21 @@
-import type { XY } from "./data";
+import type { SceneName, XY } from "./data";
 import type { Combat } from "./combatData";
 
 export type RGB = [number, number, number];
 export type Frame = XY & { width: number; height: number };
 export type Camera = {mode: "fixed" | "follow"; x?:number; y?:number; width?:number; height?:number; zoom?:number; viewHeight?:number};
-export type Shot = Frame & {id:string; priority?:number; duration?:number; camera:Camera};
+export type Shot = SceneName & Frame & {id:string; priority?:number; duration?:number; camera:Camera};
 export type Lighting = {ambient?:{color:RGB; intensity:number}; lights?:Light[]};
-export type Light = XY & {id:string; radius:number; color?:RGB; intensity?:number; enabled?:boolean};
+export type Light = SceneName & XY & {id:string; radius:number; color?:RGB; intensity?:number; enabled?:boolean};
 export type Weather = {density?:number; speed?:number; slant?:number; opacity?:number; wind?:number};
 export type Scenery = {entity:string; parallaxX?:number; parallaxY?:number; sway?:number; swaySpeed?:number; pivotX?:number; pivotY?:number};
 export type Condition = {flag?:string; value?:boolean};
-export type Interaction = XY & Condition & {id:string; label?:string; radius?:number; target?:string; conversation?:string; sequence?:string};
+export type Interaction = SceneName & XY & Condition & {id:string; label?:string; radius?:number; target?:string; conversation?:string; sequence?:string};
 export type RoomPath = "near" | "far";
-export type Crossing = {id:string; label?:string; near:XY; far:XY; radius?:number; seconds?:number};
+export type Crossing = SceneName & {id:string; label?:string; near:XY; far:XY; radius?:number; seconds?:number};
 export type Depth = {nearLayer?:number; farLayer?:number; crossings:Crossing[]; objects?:Record<string,RoomPath>; tiles?:Record<string,RoomPath>; interactions?:Record<string,RoomPath>};
-export type Target = Frame & {id:string; health:number; path?:RoomPath; entity?:string};
-export type AmmoPickup = XY & {id:string; amount:number; radius?:number; path?:RoomPath; entity?:string};
+export type Target = SceneName & Frame & {id:string; health:number; path?:RoomPath; entity?:string};
+export type AmmoPickup = SceneName & XY & {id:string; amount:number; radius?:number; path?:RoomPath; entity?:string};
 export type RoomShooting = {targets?:Target[]; pickups?:AmmoPickup[]};
 export type Weapon = {name?:string; damage:number; range:number; magazine:number; reserve:number; reloadSeconds:number; fireInterval?:number};
 export type Shooter = {weapons:Record<string,Weapon>; startingWeapon?:string};

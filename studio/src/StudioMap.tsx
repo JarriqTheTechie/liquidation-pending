@@ -26,13 +26,14 @@ const paint: Record<string, string> = {
 export function MiniMap({
   doc,
   urls,
-  highlights,profile,rigs,
+  highlights,profile,rigs,objectFillOpacity = 1,
   allowed,
   pick,
 }: {
   doc?: Level;
   urls?: Record<string, string>;
   highlights?: string[];
+  objectFillOpacity?: number;
   profile?:ArtProfile;rigs?:Record<string,Rig>;
   allowed?: string[];
   pick?: (id: string) => void;
@@ -113,6 +114,7 @@ export function MiniMap({
         ctx.restore();
       }
       for (const o of map.objects) {
+        ctx.globalAlpha = o.width && o.height ? objectFillOpacity : 1;
         ctx.fillStyle = paint[o.kind] ?? "#e2e6d0";
         if (o.width && o.height) ctx.fillRect(o.x, o.y, o.width, o.height);
         else {
@@ -120,6 +122,7 @@ export function MiniMap({
           ctx.arc(o.x, o.y, Math.max(4, 2 / s), 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.globalAlpha = 1;
         if (highlights?.includes(o.id)) {
           const x = o.width ? o.x : o.x - 5,
             y = o.height ? o.y : o.y - 5;
@@ -150,7 +153,7 @@ export function MiniMap({
     return () => {
       active = false;
     };
-  }, [doc, urls, highlights,profile,rigs]);
+  }, [doc, urls, highlights,profile,rigs,objectFillOpacity]);
   return doc ? (
     <figure>
       <canvas

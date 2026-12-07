@@ -216,6 +216,8 @@
   gap: 3px;
 }
 .rule-catalog-existing h3 { margin: 8px 0 3px; }
+.rule-catalog-entry { display: flex; align-items: center; gap: 6px; }
+.rule-catalog-entry > button:first-child { flex: 1; min-width: 0; }
 .rule-catalog-existing button {
   justify-content: space-between;
   background: transparent;
@@ -548,6 +550,7 @@
 .rule-sheet-body .rule-sheet-inspector { max-width: 880px; gap: 12px; }
 .rule-sheet-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 14px;

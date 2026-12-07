@@ -560,6 +560,21 @@ class RuleTests(unittest.TestCase):
         self.assertGreaterEqual(sum(p["severity"] == "error" for p in issues), 2)
         self.assertTrue(any(p["ruleId"] == "draft" and p["severity"] == "warning" for p in issues))
 
+    def test_fade_requires_a_sprite_and_finite_opacity_and_duration(self) -> None:
+        doc = empty_rules()
+        action = {"type": "sprite.fade", "target": "room/sign", "value": .65}
+        rooms = {"room": {"world2d": {"entities": [{"name": "sign", "kind": "sprite"}, {"name": "rig", "kind": "rig"}]}}}
+        doc["rules"] = [rule("fade", "room.entered", [action])]
+        self.assertEqual(diagnose(doc, rooms), [])
+        for change, field in (({"target": "room/rig"}, ".target"), ({"value": 1.1}, ".value"),
+                              ({"value": float("nan")}, ".value"), ({"data": []}, ".data"),
+                              ({"data": {"seconds": -1}}, ".data.seconds"),
+                              ({"data": {"seconds": float("inf")}}, ".data.seconds"),
+                              ({"data": {"abovePlayer": 1}}, ".data.abovePlayer")):
+            with self.subTest(change=change):
+                doc["rules"][0]["then"] = [{**action, **change}]
+                self.assertTrue(any(d["path"].endswith(field) for d in diagnose(doc, rooms)))
+
     def test_live_controls_contacts_swept_zone_and_fast_animation_match_edges(self) -> None:
         game = RuleRuntime(empty_rules())
         game.enter_room("room")

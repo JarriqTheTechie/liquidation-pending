@@ -5,7 +5,7 @@ const { inside, read, artwork, artworkInfo, artTargetKey } = require('./files.cj
 const { listImages } = require('./project.cjs');
 const { artRequestsFile } = require('./edits.cjs');
 const { presetDocument } = require('./movement.cjs');
-const { proposalSchema, checkSchema } = require('./proposal-schema.cjs');
+const { proposalSchema, checkSchema, mapSceneryPoints, expandPoints, compactPoints } = require('./proposal-schema.cjs');
 const { readRuleFiles } = require('./rule-files.cjs');
 const ruleEdits = require('./rule-proposals.cjs');
 
@@ -86,7 +86,35 @@ function frameFits(frame, image) {
     frame.y + frame.height <= image.height
   );
 }
-function applyOperation(base, config, docs, op) {
+function sceneryTexture(base, artwork, op) {
+  const {width, height} = op;
+  requireThat(width > 0 && height > 0 && width <= 8192 && height <= 8192, 'Scenery needs dimensions from 1 to 8192 pixels.');
+  requireThat(Number.isSafeInteger(op.layer), 'Use a whole-number scenery layer.');
+  const shapes = op.shapes.map(({fill, points}, index) => {
+    requireThat(/^#[a-f\d]{6}$/i.test(fill), 'Use a six-digit hex color for each scenery shape.');
+    requireThat(points.every(p => p.x >= 0 && p.y >= 0 && p.x <= width && p.y <= height),
+      'Keep scenery vertices inside the local ' + width + ' × ' + height + ' artwork.');
+    const area = points.reduce((sum, p, i) => {
+      const q = points[(i + 1) % points.length];
+      return sum + p.x * q.y - p.y * q.x;
+    }, 0);
+    requireThat(area !== 0, 'Give every scenery polygon a visible area.');
+    return '<polygon id="shape-' + (index + 1) + '" fill="' + fill.toLowerCase() + '" points="' +
+      points.map(p => p.x + ',' + p.y).join(' ') + '"/>';
+  });
+  const source = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height +
+    '" viewBox="0 0 ' + width + ' ' + height + '">\n' + shapes.join('\n') + '\n</svg>\n';
+  const hash = digest(source);
+  const existing = Object.keys(base.assets).find(name => name.startsWith('art/scenery/') && base.assets[name].hash === hash);
+  if (existing) return existing;
+  const stem = (op.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'shape') + '-' + hash.slice(0, 16);
+  let name = 'art/scenery/' + stem + '.svg';
+  for (let i = 2; Object.hasOwn(base.assets, name); i++) name = 'art/scenery/' + stem + '-' + i + '.svg';
+  artwork[name] = source;
+  base.assets[name] = {width, height, alpha: true, hash};
+  return name;
+}
+function applyOperation(base, config, docs, op, sceneryArtwork) {
   if (op.type === 'title') {
     config.title = safeName(op.name);
     return 'Name the project “' + op.name + '”';
@@ -127,6 +155,13 @@ function applyOperation(base, config, docs, op) {
     return (existed ? 'Rename ' : 'Add ') + op.room + ' as “' + op.name + '”';
   }
   requireThat(doc, 'Unknown room ' + op.room + '.');
+  if (op.type === 'expandRoom') {
+    requireThat(op.width >= doc.width && op.height >= doc.height && op.width <= 8192 && op.height <= 8192,
+      'Expand ' + doc.id + ' from ' + doc.width + ' × ' + doc.height + ' to equal or larger dimensions, up to 8192 pixels per side.');
+    doc.width = op.width;
+    doc.height = op.height;
+    return 'Expand ' + doc.id + ' to ' + doc.width + ' × ' + doc.height + ' pixels';
+  }
   if (op.type === 'paint') {
     const layer = entity(doc, op.layer, 'tile_layer');
     const { row, column, rows, columns, tile } = op;
@@ -187,15 +222,25 @@ function applyOperation(base, config, docs, op) {
     return 'Set ' + doc.id + '/' + sprite.name + '/' + op.name + ' to ' + op.frames.length + ' frames';
   }
   safeName(op.id);
-  if (op.type === 'sprite') {
-    knownAsset(base, op.texture);
+  if (op.type === 'sprite' || op.type === 'scenery') {
     bounds(doc, op);
+    const scenery = op.type === 'scenery';
     let sprite = doc.world2d.entities.find((e) => e.name === op.id);
-    if (sprite) requireThat(sprite.kind === 'sprite', 'A different scene entity uses ' + op.id + '.');
+    if (sprite) requireThat(sprite.kind === 'sprite' && (!scenery || sprite.texture?.startsWith('art/scenery/')),
+      'A different scene entity uses ' + op.id + '.');
     else {
       sprite = { kind: 'sprite', name: op.id, transform: doc.world2d.transforms.length, layer: 2 };
       doc.world2d.transforms.push({});
       doc.world2d.entities.push(sprite);
+    }
+    if (scenery) {
+      sprite.texture = sceneryTexture(base, sceneryArtwork, op);
+      sprite.layer = op.layer;
+      sprite.size = {x: op.width, y: op.height};
+      sprite.pivot = {x: 0, y: 0};
+    } else {
+      knownAsset(base, op.texture);
+      sprite.texture = op.texture;
     }
     // Moving a sprite with a shared transform must leave its siblings in place.
     if (doc.world2d.entities.some((e) => e !== sprite && e.transform === sprite.transform)) {
@@ -203,8 +248,7 @@ function applyOperation(base, config, docs, op) {
       sprite.transform = doc.world2d.transforms.push(transform) - 1;
     }
     doc.world2d.transforms[sprite.transform].position = { x: op.x, y: op.y };
-    sprite.texture = op.texture;
-    return 'Place sprite ' + op.id + ' at ' + op.x + ', ' + op.y + ' in ' + doc.id;
+    return 'Place ' + (scenery ? 'scenery ' : 'sprite ') + op.id + ' at ' + op.x + ', ' + op.y + ' in ' + doc.id;
   }
   const ix = doc.objects.findIndex((o) => o.id === op.id);
   if (op.type === 'remove') {
@@ -347,7 +391,8 @@ function atlasLayout(documents, target) {
   }
   if (regions.size) return 'Keep all animation frames at x,y,width,height: ' + [...regions].join('; ');
 }
-function materialize(base, kind, data, level = base.config.startLevel, region) {
+function materialize(base, kind, proposal, level = base.config.startLevel, region) {
+  const data = { ...proposal, operations: mapSceneryPoints(proposal?.operations, expandPoints) };
   const config = structuredClone(base.config),
     documents = structuredClone(base.documents);
   const schema = proposalSchema(
@@ -371,24 +416,24 @@ function materialize(base, kind, data, level = base.config.startLevel, region) {
       ),
       'Every paint edit must stay inside the selected rectangle in ' + level + '/' + region.layer + '.',
     );
-  requireThat(
-    data.operations.length > 0 && data.operations.length <= 96,
-    'A proposal must contain 1–96 edits.',
-  );
-  requireThat(data.artRequests.length <= 12, 'A proposal may request up to 12 project textures.');
   const authored = ruleEdits.authorRules(base);
-  const changes = data.operations.map((op) => authored.apply(op) ?? applyOperation(base, config, documents, op));
+  const sceneryArtwork = {}, working = {...base, assets: {...base.assets}};
+  const changes = data.operations.map((op) => authored.apply(op) ?? applyOperation(working, config, documents, op, sceneryArtwork));
+  for (const op of data.operations.filter(op => op.type === 'scenery'))
+    requireThat(!documents[op.room].objects.some(o => o.id === op.id), 'A gameplay object uses the scenery ID ' + op.id + '.');
   for (const op of data.operations.filter(op => op.type === 'doorInitial'))
     requireThat(documents[op.room]?.objects.some(o => o.id === op.id && o.kind === 'door'), 'Unknown door: '+op.room+'/'+op.id);
   const rulesChanged = ruleEdits.changedRuleValues(base, authored);
   if (rulesChanged) config.rules = 'rules.json';
-  validateResult(base, config, documents, kind);
+  validateResult(working, config, documents, kind);
   const artRequests = data.artRequests.map((request) => {
     const { width, height, alpha } = knownAsset(base, request.target);
     const grid = atlasLayout(documents, request.target);
     return { ...request, width, height, transparent: alpha, ...(grid ? { grid } : {}) };
   });
-  return { base, baseHash: base.baseHash, config, documents, changes, artRequests, rulesChanged,
+  const placed = new Set(Object.values(documents).flatMap(doc => doc.world2d.entities.map(e => e.texture)));
+  for (const name of Object.keys(sceneryArtwork)) if (!placed.has(name)) delete sceneryArtwork[name];
+  return { base, baseHash: base.baseHash, config, documents, changes, artRequests, operations: data.operations, rulesChanged, sceneryArtwork,
     rules:authored.rules,scenarios:authored.scenarios,expectationChanges:ruleEdits.expectationChanges(base.scenarios ?? [],authored.scenarios) };
 }
 
@@ -439,6 +484,7 @@ async function generateProposal(project, codex, options) {
     kind,
     base.config.starter,
     Object.keys(base.config.movementPresets[base.config.movementPreset]),
+    {compactPoints: true},
   );
   const level = options.level || base.config.startLevel;
   requireThat(Object.hasOwn(base.documents, level), 'Choose an existing active room.');
@@ -447,6 +493,13 @@ async function generateProposal(project, codex, options) {
     'Design the requested ' +
       kind +
       ' edit for an editable 2D game. Return a concise summary, explicit operations, and optional artRequests for existing artwork targets only.',
+    `Return 1–${schema.properties.operations.maxItems} concrete operations and up to ${schema.properties.artRequests.maxItems} art requests. Artwork requests are separate from the edits that build the scene.`,
+    kind === 'room'
+      ? 'Build in the active room. Use expandRoom first for a larger layout. Keep spawn and aisles clear. Preserve objectives and mechanics unless the user asks for gameplay changes.'
+      : '',
+    ['room', 'idea'].includes(kind)
+      ? 'Reuse suitable project textures. For original artwork, group nearby details in one scenery sprite. Use broad ground and prop silhouettes with a few accents in the requested style. Each shape has a #RRGGBB fill and a compact points string such as "0,0 40,0 40,28 0,28" (3–32 local x,y integer pairs). Place scenery at its top-left. Draw ground behind props and the player. Give scenery and collision footprints distinct IDs. Paint only inside existing tile grids. Request replacement art only for relevant existing textures.'
+      : '',
     'Objects are in world pixels. Spawn, arrival, and pickup are points. Doors and areas use top-left x,y,width,height. Use existing object IDs to move them. Keep exactly one spawn per room and all required actors and goals.',
     'Every door needs targetLevel equal to an existing room ID and targetArrival equal to an arrival object ID there. Keep traversable routes. A room operation on an existing ID names it; to add a room use a unique safe ID and copyFrom equal to an existing room ID.',
     'Paint uses 0-based tile column/row and rectangle extents. Tile IDs start at 1 in tileset.tiles; 0 means empty. Supplied cell rows are run-length encoded [tile ID, count]. Do not place interactive objects inside collision tiles or blockers.',
@@ -469,8 +522,8 @@ async function generateProposal(project, codex, options) {
       ? 'Revise the following prior draft. Return the complete replacement proposal against the current project, including retained edits: ' +
         JSON.stringify({
           summary: previous.summary,
-          operations: previous.operations,
-          artRequests: previous.artRequests,
+          operations: mapSceneryPoints(previous.operations, compactPoints),
+          artRequests: previous.artRequests?.map(({target, kind, prompt}) => ({target, kind, prompt})),
         })
       : '',
     'Developer request: ' + prompt,
@@ -479,7 +532,13 @@ async function generateProposal(project, codex, options) {
     .join('\n');
   let input = guidance;
   for (let attempt = 0; ; attempt++) {
-    const response = await codex.propose({ prompt: input, model, effort, schema });
+    options.checkCancelled?.();
+    const progress = info => options.onProgress?.({...info, attempt:(options.previousAttempts ?? 0) + attempt + 1});
+    const correcting = attempt > 0 || !!options.diagnostics;
+    progress({stage:correcting ? 'retry' : 'request', label:correcting ? 'Requesting a corrected draft' : 'Requesting the first draft'});
+    const response = await codex.propose({ prompt: input, model, effort, schema, onProgress:progress });
+    options.checkCancelled?.();
+    progress({stage:'checking', label:'Checking the proposed edits', operationCount:response.data?.operations?.length});
     try {
       const result = materialize(base, kind, response.data, level, region);
       return {
@@ -489,7 +548,6 @@ async function generateProposal(project, codex, options) {
         level,
         region,
         summary: response.data.summary,
-        operations: response.data.operations,
         model: response.model,
         effort: response.effort,
         createdAt: new Date().toISOString(),
@@ -497,13 +555,17 @@ async function generateProposal(project, codex, options) {
         ...result,
       };
     } catch (e) {
-      if (attempt) throw Error('Could not validate the generated proposal: ' + e.message);
+      if (attempt) throw Error('Could not prepare this proposal for review. ' + e.message);
       input =
         guidance +
-        '\nRevise your prior response to fix this validation error: ' +
-        e.message +
-        '\nPrior response: ' +
-        JSON.stringify(response.data);
+        '\nGenerate a complete corrected proposal. ' + e.message;
+      if (response.data?.operations?.length > schema.properties.operations.maxItems) {
+        input += '\nRegroup the requested changes into fewer edits while preserving the layout and its connections.';
+      } else {
+        input += '\nPrior response: ' + JSON.stringify({
+          ...response.data, operations: mapSceneryPoints(response.data?.operations, compactPoints),
+        });
+      }
     }
   }
 }
@@ -520,6 +582,11 @@ function touched(base, op) {
   }
   if (op.type === 'room') return doc ? doc.name : base.documents[op.copyFrom];
   if (!doc) return undefined;
+  if (op.type === 'scenery') {
+    const sprite = doc.world2d.entities.find(e => e.name === op.id);
+    return [sprite, doc.world2d.transforms[sprite?.transform], base.assets[sprite?.texture]];
+  }
+  if (op.type === 'expandRoom') return [doc.width, doc.height];
   if (op.type === 'paint') {
     const layer = doc.world2d.entities.find((e) => e.name === op.layer);
     return [

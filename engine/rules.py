@@ -258,6 +258,13 @@ class RuleRuntime:
             return self.state["roomVariables"].setdefault(room, {})  # type: ignore[no-any-return]
         return self.state["variables"]  # type: ignore[no-any-return]
 
+    def variable_value(self, key: str, room: str) -> Any:
+        """Read a scoped variable, including its default before the first assignment."""
+        definition = self._variables.get(key)
+        if definition is None:
+            return 0
+        return self._var_store(key, room).get(key, definition["default"])
+
     def _tags(self, source: str) -> set[str]:
         return set(self.state["tags"].get(source, self.objects.get(source, {}).get("tags", [])))
 
@@ -270,7 +277,7 @@ class RuleRuntime:
                 event[key] if key in ("source", "event", "room", "tick") else event.get("data", {}).get(key)
             )
         if kind == "variable":
-            return self._var_store(key, event["room"]).get(key, self._variables[key]["default"])
+            return self.variable_value(key, event["room"])
         if kind == "collected":
             collected = set(self.state["collected"])
             return len(collected.intersection(spec["sources"])) if "sources" in spec else len(collected)

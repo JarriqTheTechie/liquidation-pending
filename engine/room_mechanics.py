@@ -316,6 +316,7 @@ class RoomCombat:
         scene.add(self.swing)
         self.hud = Label("", layout=ScreenLayout(anchor=Anchor.TOP_RIGHT, inset_x=12, inset_y=46,
                          height=10, reference_height=360, tint=Color(1., .93, .78), fit=(.9, .055)))
+        self.health_labels = [row for row in scene.rendering2d.hud_labels if row.binding == "health"] if scene.rendering2d else []
         scene.add(self.hud)
         self.resources_hud = None
         if self.player_systems is not None:
@@ -489,7 +490,10 @@ class RoomCombat:
                     enemy.warning.size = Vec2(16, 14) if active else Vec2(12, 10)
                 else:
                     enemy.warning.tint = Color(1., .22, .18) if active else _WARNING_TINT
-        parts = [f"HP {self.health:g}/{self.spec.health:g}"]
+        health = f"{self.health:g}/{self.spec.health:g}"
+        for row in self.health_labels:
+            row.display(health)
+        parts = [] if self.health_labels else [f"HP {health}"]
         if self.hostiles:
             parts.append(f"Wave {self.wave}/{self.spec.waves}" if self.spec.waves > 1 else
                          f"Enemies {sum(e.health > 0 for e in self.hostiles)}")

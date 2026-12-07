@@ -10,7 +10,7 @@ from typing import Any
 from . import _handles as h, sdl
 from .control_prompts import _uses_xbox_style, gamepad_button_label
 from .controller_settings import ControllerSettings
-from .input import GamepadButton, GamepadState, _describe_gamepad, _stick
+from .input import GamepadButton, GamepadState, _TRIGGER_BUTTONS, _describe_gamepad, _stick, trigger_pressed
 
 
 @dataclass(slots=True)
@@ -18,16 +18,17 @@ class _Device:
     handle: h.Gamepad
     state: GamepadState = field(default_factory=GamepadState)
     lit_until: dict[str, float] = field(default_factory=dict)
+    held_triggers: set[GamepadButton] = field(default_factory=set)
 
     def sample(self, api: sdl.SDL, instance: int, now: float) -> dict[str, Any]:
         axis = api.SDL_GetGamepadAxis
         left = _stick(axis(self.handle, 0), axis(self.handle, 1))
         right = _stick(axis(self.handle, 2), axis(self.handle, 3))
         buttons = [gamepad_button_label(button, self.state) for button in GamepadButton
-                   if api.SDL_GetGamepadButton(self.handle, button.value)]
-        for side, index in (("LT", 4), ("RT", 5)):
-            if axis(self.handle, index) > 8192:
-                buttons.append(side)
+                   if button not in _TRIGGER_BUTTONS.values() and api.SDL_GetGamepadButton(self.handle, button.value)]
+        self.held_triggers = {button for index, button in _TRIGGER_BUTTONS.items()
+                              if trigger_pressed(axis(self.handle, index), button in self.held_triggers)}
+        buttons.extend(gamepad_button_label(button, self.state) for button in self.held_triggers)
         # Keep a quick tap visible long enough for the renderer's next update.
         self.lit_until = {button: expiry for button, expiry in self.lit_until.items() if expiry > now}
         self.lit_until.update((button, now + .22) for button in buttons)

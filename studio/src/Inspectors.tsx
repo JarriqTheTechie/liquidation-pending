@@ -221,7 +221,7 @@ export function DoorDestination({
         >
           <option value="">Choose an arrival…</option>
           {arrivals(o.targetLevel ?? "").map((a) => (
-            <option key={a.id}>{a.id}</option>
+            <option key={a.id} value={a.id}>{a.displayName??a.id}</option>
           ))}
         </select>
       </label>
@@ -293,7 +293,7 @@ export function ObjectPanel({
       >
         <option value="">Select an object…</option>
         {doc.objects.map((o) => (
-          <option key={o.id}>{o.id}</option>
+            <option key={o.id} value={o.id}>{o.displayName??o.id}</option>
         ))}
       </select>
       {o && (
@@ -709,7 +709,7 @@ export function ClipsPanel({
         <select aria-label="Sprite" value={index} onChange={(e) => setSrcIndex(+e.target.value)}>
           {sprites.map((s) => (
             <option value={s.i} key={s.i}>
-              {s.n.name ?? "Sprite " + s.i}
+              {s.n.displayName ?? s.n.name ?? "Sprite " + s.i}
             </option>
           ))}
         </select>

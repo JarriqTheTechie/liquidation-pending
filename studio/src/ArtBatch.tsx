@@ -127,7 +127,7 @@ export function ProjectArtwork({project, asset, onAsset, recentImports, onPlaceA
         <img src={project.assetURLs[file]} alt="" loading="lazy" />
         <span>{file.split("/").pop()}</span>
       </button>)}
-    </div> : <p className="quiet">{query ? "No matching artwork." : "Imported artwork and drafts you use in game appear here."}</p>}
+    </div> : <p className="quiet">{query ? "No matching artwork." : "Add PNG or SVG files to your project’s art folder."}</p>}
   </section>;
 }
 

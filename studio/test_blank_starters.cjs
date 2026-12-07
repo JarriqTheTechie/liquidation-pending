@@ -3,10 +3,42 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { create } = require('./desktop/project.cjs');
-const { read } = require('./desktop/files.cjs');
+const { create, Project } = require('./desktop/project.cjs');
+const { json, read } = require('./desktop/files.cjs');
+const { materialize, readBase, rebaseProposal } = require('./desktop/proposals.cjs');
 
 const examples = path.resolve(__dirname, '../engine/example');
+
+test('layout proposals expand room bounds before placement and preserve existing artwork and tile grids', t => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-expand-room-'));
+  t.after(() => fs.rmSync(parent, {recursive: true, force: true}));
+  const template = path.join(examples, 'depot');
+  const root = create(template, parent, 'Market', 'hand-painted', 'example');
+  const project = new Project(root, path.join(parent, 'library'), null, template);
+  const base = readBase(project);
+  const room = base.config.startLevel;
+  const original = base.documents[room];
+  const expand = {type: 'expandRoom', room, width: 1600, height: 900};
+  const stall = {type: 'area', room, id: 'fish-stall', kind: 'solid', x: 1200, y: 400, width: 56, height: 32};
+  const data = {summary: 'Extend the market', operations: [expand, stall], artRequests: []};
+  const draft = materialize(base, 'room', data);
+  const updated = draft.documents[room];
+  assert.deepEqual([updated.width, updated.height], [1600, 900]);
+  assert.deepEqual(updated.world2d, original.world2d);
+  assert.deepEqual(updated.objects.slice(0, -1), original.objects);
+  assert.equal(updated.objects.at(-1).id, 'fish-stall');
+  assert.deepEqual(draft.config.settings, base.config.settings);
+  for (const width of [original.width - 1, 8193, 750.5]) {
+    assert.throws(() => materialize(base, 'room', {...data, operations: [{...expand, width}]}));
+  }
+  assert.throws(() => materialize(base, 'tiles', data));
+  assert.throws(() => materialize(base, 'room', {...data, operations: [stall, expand]}), /outside/);
+
+  json(project.level(room), {...original, width: original.width + 64});
+  const rebased = rebaseProposal(project, {...data, ...draft, kind: 'room', level: room});
+  assert.equal(rebased.conflicts.length, 1);
+  assert.match(rebased.conflicts[0], /Expand/);
+});
 
 test('each genre creates a blank room and still offers its gameplay example', t => {
   const temp = fs.realpathSync(os.tmpdir());

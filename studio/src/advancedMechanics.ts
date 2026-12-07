@@ -1,4 +1,4 @@
-import { uid, type Level } from "./data";
+import { uid, type Level, type SceneName } from "./data";
 import type { MechanicDraft, NativeMechanic, RoomEnemy, RoomMechanics } from "./mechanics";
 import type { Binding, RuleTemplate } from "./ruleData";
 
@@ -19,7 +19,7 @@ export function characterSetup(inPlay: string, visual = "The engine supplies the
     "For custom art, add a named sprite or cutout rig to the room and select it under Artwork in the character inspector.");
 }
 
-export type RoomRectangle = {id: string; x: number; y: number; width: number; height: number};
+export type RoomRectangle = SceneName & {id: string; x: number; y: number; width: number; height: number};
 export type PhysicalObject = RoomRectangle & {
   carryable?: boolean; breakable?: boolean; stackable?: boolean; throwSpeed?: number; breakSpeed?: number;
 };
@@ -34,7 +34,7 @@ export type RoomFeature = RoomRectangle & {kind: FeatureKind; label?: string; du
   laps?: number; order?: number};
 export type PlayerEffect = {id: string; duration: number; trigger?: "hit" | "manual"; damagePerSecond?: number;
   healingPerSecond?: number; damageMultiplier?: number; damageResistance?: number};
-export type PlayerPowerUp = PlayerEffect & {x: number; y: number; radius?: number};
+export type PlayerPowerUp = PlayerEffect & SceneName & {x: number; y: number; radius?: number};
 export type PlayerGear = {id: string; item: string; slot: string; durability?: number;
   damageMultiplier?: number; damageResistance?: number};
 export type PlayerData = {

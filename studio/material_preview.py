@@ -102,6 +102,17 @@ def camera_preview(root: Path, body: dict) -> dict[str, str]:
             temporary.unlink(missing_ok=True)
         assets = authored.assets
         manager = SceneManager(authored)
+        rendering = manager.current.rendering2d
+        if rendering and rendering.hud_labels:
+            from engine.room_mechanics import RoomCombatSpec
+            defaults = body.get("hudDefaults", {})
+            health = RoomCombatSpec.read(document.get("mechanics", {})) if any(
+                row.binding == "health" for row in rendering.hud_labels) else None
+            for row in rendering.hud_labels:
+                if row.binding == "variable":
+                    row.display(str(defaults.get(row.variable, 0)))
+                elif row.binding == "health" and health:
+                    row.display(f"{health.health:g}/{health.health:g}")
     manager.current.viewport = Viewport(window_size=(w, h), drawable_size=(w, h))
     if "campaign" not in body:
         manager.current._advance_animations(seconds)

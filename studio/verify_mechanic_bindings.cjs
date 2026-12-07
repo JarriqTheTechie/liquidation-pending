@@ -5,7 +5,7 @@ const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { isDeepStrictEqual, parseArgs } = require("node:util");
 const { _electron } = require("playwright-core");
-const { settings, tab } = require("./verify_navigation.cjs");
+const { settings, tab, workflow } = require("./verify_navigation.cjs");
 
 const { values } = parseArgs({ options: { exe: { type: "string" }, dev: { type: "boolean" } } });
 const executablePath = values.dev ? require("electron") : path.resolve(values.exe ??
@@ -16,31 +16,31 @@ const input = (scope, name) => scope.getByLabel(name, { exact: true });
 const keyboard = scope => input(scope, "Grapple keyboard binding 1");
 const gamepad = scope => input(scope, "Grapple gamepad binding 1");
 
-async function persist(page, project, expected) {
+async function persist(page, project, action, expected) {
   await button(page, "Save project").click();
   const file = path.join(project, "game.json");
   const deadline = Date.now() + 12000;
   let actual;
   while (Date.now() < deadline) {
-    actual = JSON.parse(fs.readFileSync(file, "utf8")).mechanicBindings?.grapple;
+    actual = JSON.parse(fs.readFileSync(file, "utf8")).mechanicBindings?.[action];
     if (isDeepStrictEqual(actual, expected)) return;
     await delay(60);
   }
   const status = await page.locator("footer.statusbar").innerText();
-  assert.deepEqual(actual, expected, "Grapple controls did not save. Studio status: " + status);
+  assert.deepEqual(actual, expected, action + " controls did not save. Studio status: " + status);
 }
 
-async function openGrapple(page) {
-  await button(page, "Tools").click();
-  await page.getByRole("menuitem", { name: "Mechanics", exact: true }).click();
-  const picker = page.getByRole("region", { name: "Mechanics", exact: true });
-  await input(picker, "Find mechanics").fill("Grappling swing");
-  await picker.locator(".rule-list").getByRole("button", { name: "Grappling swing" }).click();
-  await picker.getByRole("heading", { name: "Grappling swing", exact: true }).waitFor();
+async function openMechanic(page, mechanic, action) {
+  await workflow(page, "Gameplay");
+  await tab(page, "Mechanics", "Gameplay purposes").click();
+  const picker = page.locator(".rule-wide").filter({has: input(page, "Find mechanics")});
+  await input(picker, "Find mechanics").fill(mechanic);
+  await picker.locator(".rule-list").getByRole("button", { name: new RegExp("^" + mechanic + "\\b") }).click();
+  await picker.getByRole("heading", { name: mechanic, exact: true }).waitFor();
   const disclosure = picker.locator('details[data-task-section="Controls"]');
   await disclosure.waitFor();
   if (await disclosure.getAttribute("open") === null) await disclosure.locator("summary").click();
-  return picker.getByRole("region", { name: "Grapple", exact: true });
+  return picker.getByRole("region", { name: action, exact: true });
 }
 
 async function openControls(page) {
@@ -83,14 +83,25 @@ async function checkBindings() {
     assert(catalog.keys.some(choice => choice.id === "H"));
     assert(catalog.gamepad.some(choice => choice.id === "EAST"));
 
-    const grapple = await openGrapple(page);
+    const dodge = await openMechanic(page, "Dodge", "Dodge");
+    const firstPad = input(dodge, "Dodge gamepad binding 1");
+    const available = await firstPad.locator("option").evaluateAll(options => options.map(option => option.value));
+    for (const id of ["LEFT_SHOULDER", "RIGHT_SHOULDER", "LEFT_TRIGGER", "RIGHT_TRIGGER", "GUIDE", "TOUCHPAD",
+      "LEFT_PADDLE1", "RIGHT_PADDLE1", "LEFT_PADDLE2", "RIGHT_PADDLE2", "MISC1", "MISC2", "MISC3", "MISC4", "MISC5", "MISC6"]) {
+      assert(available.includes(id), "Missing gamepad choice for Dodge: " + id);
+    }
+    await firstPad.selectOption({label: "Right trigger (RT / R2)"});
+    await input(dodge, "Add gamepad binding for Dodge").selectOption({label: "Left trigger (LT / L2)"});
+    await persist(page, project, "dodge", {gamepad: ["RIGHT_TRIGGER", "LEFT_TRIGGER"]});
+
+    const grapple = await openMechanic(page, "Grappling swing", "Grapple");
     assert.equal(await keyboard(grapple).inputValue(), "Q");
     assert.equal(await gamepad(grapple).inputValue(), defaults.gamepad[0] ?? "");
     await keyboard(grapple).selectOption("H");
     await gamepad(grapple).selectOption("EAST");
     const shared = catalog.actions.filter(action => action.id !== "grapple" && action.keys.includes("H"));
     if (shared.length) await grapple.getByText(/Also used by/).first().waitFor();
-    await persist(page, project, { keys: ["H"], gamepad: ["EAST"] });
+    await persist(page, project, "grapple", { keys: ["H"], gamepad: ["EAST"] });
 
     const controls = await openControls(page);
     assert.equal(await keyboard(controls).inputValue(), "H");
@@ -101,21 +112,24 @@ async function checkBindings() {
     await button(page, "Project browser").click();
     await button(page, "Open project").click();
     await input(page, "Room canvas").waitFor();
-    const reopened = await openGrapple(page);
+    const reopenedDodge = await openMechanic(page, "Dodge", "Dodge");
+    assert.equal(await input(reopenedDodge, "Dodge gamepad binding 1").inputValue(), "RIGHT_TRIGGER");
+    assert.equal(await input(reopenedDodge, "Dodge gamepad binding 2").inputValue(), "LEFT_TRIGGER");
+    const reopened = await openMechanic(page, "Grappling swing", "Grapple");
     assert.equal(await keyboard(reopened).inputValue(), "H");
     assert.equal(await gamepad(reopened).inputValue(), "EAST");
 
     await keyboard(reopened).selectOption("");
     assert.equal(await keyboard(reopened).locator("option:checked").innerText(), "Unbound");
-    await persist(page, project, { keys: [], gamepad: ["EAST"] });
+    await persist(page, project, "grapple", { keys: [], gamepad: ["EAST"] });
     await button(reopened, "Reset Grapple controls").click();
     assert.equal(await keyboard(reopened).inputValue(), "Q");
     assert.equal(await gamepad(reopened).inputValue(), defaults.gamepad[0] ?? "");
-    await persist(page, project, undefined);
+    await persist(page, project, "grapple", undefined);
 
     assert.deepEqual(errors, []);
     passed = true;
-    console.log("Grapple keyboard and gamepad mappings saved, reopened, unbound, and reset in Studio.");
+    console.log("Dodge triggers persisted across reopen. Grapple keyboard and gamepad mappings saved, reopened, unbound, and reset.");
   } finally {
     await app?.close();
     if (passed && path.dirname(fs.realpathSync(work)) === fs.realpathSync(sandbox))

@@ -1,4 +1,4 @@
-import { transform, type Level, type Obj, type XY } from "./data";
+import { transform, type Level, type Obj, type SceneName, type XY } from "./data";
 import type { Frame, StoryRoom } from "./storyData";
 import {colliderLabel} from "./roomPhysics";
 
@@ -27,6 +27,35 @@ export function mechanicTarget(level: Level, item: MechanicSelection) {
 export function isMechanicItem(item: ViewportSelection | null | undefined): item is MechanicSelection {
   return !!item && (mechanicKinds as readonly string[]).includes(item.kind);
 }
+
+function sceneItemRecord(level: Level, item: ViewportSelection, story?: StoryRoom): SceneName | undefined {
+  if (isMechanicItem(item)) return mechanicTarget(level,item);
+  switch (item.kind) {
+    case "entity": return level.world2d.entities[item.index];
+    case "collider": return level.world2d.colliders?.[item.index];
+    case "object": return level.objects.find(row=>row.id===item.id);
+    case "shot": return story?.camera?.shots?.find(row=>row.id===item.id);
+    case "light": return story?.lighting?.lights?.find(row=>row.id===item.id);
+    case "interaction": return story?.interactions?.find(row=>row.id===item.id);
+    case "crossing": return story?.depth?.crossings?.find(row=>row.id===item.id);
+    case "target": return story?.shooting?.targets?.find(row=>row.id===item.id);
+    case "pickup": return story?.shooting?.pickups?.find(row=>row.id===item.id);
+    case "camera": return undefined;
+  }
+}
+
+export function sceneItemDisplayName(level: Level, item: ViewportSelection, story?: StoryRoom) {
+  return sceneItemRecord(level,item,story)?.displayName;
+}
+
+export function setSceneItemDisplayName(level: Level, item: ViewportSelection, name: string, story?: StoryRoom) {
+  const row=sceneItemRecord(level,item,story);
+  if (!row) throw Error("Select a placed object to rename.");
+  const trimmed=name.trim();
+  if (trimmed) row.displayName=trimmed;
+  else delete row.displayName;
+}
+
 export type ViewportLayers = { art: boolean; logic: boolean; collision: boolean };
 export type ViewportCamera = { center: XY; z: number };
 export type ViewportTransform = "move" | "rotate" | "scale";
@@ -96,37 +125,37 @@ export function viewportOverlays(level: Level, story: StoryRoom | undefined, lay
     result.push({item, shape: {kind: "circle", center, radius, marker: true}, color, label});
   }
   for (const enemy of level.mechanics?.enemies ?? []) rectangle({kind:"enemy", id:enemy.id},
-    {x:enemy.x-10,y:enemy.y-10,width:20,height:20}, enemy.behavior==="follow"||enemy.behavior==="escort"?"#88d9a8":"#e49184", enemy.id);
+    {x:enemy.x-10,y:enemy.y-10,width:20,height:20}, enemy.behavior==="follow"||enemy.behavior==="escort"?"#88d9a8":"#e49184", enemy.displayName??enemy.id);
   for (const prop of level.mechanics?.props ?? []) rectangle({kind:"prop", id:prop.id},
-    prop, "#ffd184", prop.id);
-  for(const prop of level.mechanics?.objects??[]) rectangle({kind:"physical-object",id:prop.id},prop,"#ffd184",prop.id);
-  for(const socket of level.mechanics?.sockets??[]) rectangle({kind:"socket",id:socket.id},socket,"#e9a8ff",socket.id);
-  for(const surface of level.mechanics?.surfaces??[]) rectangle({kind:"surface",id:surface.id},surface,"#79cee4",surface.id);
-  for(const feature of level.mechanics?.features??[]) rectangle({kind:"feature",id:feature.id},feature,"#a9d890",feature.label??feature.id);
-  for(const stage of level.mechanics?.stages??[]) rectangle({kind:"stage",id:stage.id},stage,"#8dbdff",stage.label??stage.id);
-  for(const powerUp of level.mechanics?.player?.powerUps??[]) marker({kind:"power-up",id:powerUp.id},powerUp,powerUp.radius??20,"#a9ed8a",powerUp.id);
+    prop, "#ffd184", prop.displayName??prop.id);
+  for(const prop of level.mechanics?.objects??[]) rectangle({kind:"physical-object",id:prop.id},prop,"#ffd184",prop.displayName??prop.id);
+  for(const socket of level.mechanics?.sockets??[]) rectangle({kind:"socket",id:socket.id},socket,"#e9a8ff",socket.displayName??socket.id);
+  for(const surface of level.mechanics?.surfaces??[]) rectangle({kind:"surface",id:surface.id},surface,"#79cee4",surface.displayName??surface.id);
+  for(const feature of level.mechanics?.features??[]) rectangle({kind:"feature",id:feature.id},feature,"#a9d890",feature.displayName??feature.label??feature.id);
+  for(const stage of level.mechanics?.stages??[]) rectangle({kind:"stage",id:stage.id},stage,"#8dbdff",stage.displayName??stage.label??stage.id);
+  for(const powerUp of level.mechanics?.player?.powerUps??[]) marker({kind:"power-up",id:powerUp.id},powerUp,powerUp.radius??20,"#a9ed8a",powerUp.displayName??powerUp.id);
   if (!story) return result;
   const { camera, lighting, interactions, depth, shooting } = story;
   if (camera) rectangle({kind: "camera"}, {
     x: camera.x ?? 0, y: camera.y ?? 0, width: camera.width ?? level.width, height: camera.height ?? level.height,
   }, "#92c3ff", "Camera", true);
-  for (const shot of camera?.shots ?? []) rectangle({kind: "shot", id: shot.id}, shot, "#93e0e2", shot.id, true);
-  for (const light of lighting?.lights ?? []) marker({kind: "light", id: light.id}, light, light.radius, "#f7cd73", light.id);
+  for (const shot of camera?.shots ?? []) rectangle({kind: "shot", id: shot.id}, shot, "#93e0e2", shot.displayName??shot.id, true);
+  for (const light of lighting?.lights ?? []) marker({kind: "light", id: light.id}, light, light.radius, "#f7cd73", light.displayName??light.id);
   for (const interaction of interactions ?? []) {
     const path = depth?.interactions?.[interaction.id];
     marker({kind: "interaction", id: interaction.id}, interaction, interaction.radius ?? 40, "#e2a3ff",
-      (interaction.label ?? interaction.id) + (path ? ` · ${path}` : ""));
+      (interaction.displayName ?? interaction.label ?? interaction.id) + (path ? ` · ${path}` : ""));
   }
   for (const crossing of depth?.crossings ?? []) {
     const item = {kind: "crossing", id: crossing.id} as const;
-    marker(item, crossing.near, crossing.radius ?? 40, "#ffe386", `Near · ${crossing.label || crossing.id}`);
-    marker(item, crossing.far, crossing.radius ?? 40, "#84e9ed", `Far · ${crossing.label || crossing.id}`);
+    marker(item, crossing.near, crossing.radius ?? 40, "#ffe386", `Near · ${crossing.displayName || crossing.label || crossing.id}`);
+    marker(item, crossing.far, crossing.radius ?? 40, "#84e9ed", `Far · ${crossing.displayName || crossing.label || crossing.id}`);
   }
   for (const target of shooting?.targets ?? []) rectangle({kind: "target", id: target.id}, {
     ...target, x: target.x - target.width / 2, y: target.y - target.height / 2,
-  }, "#ffb19c", `${target.id} · ${target.path ?? "both"}`);
+  }, "#ffb19c", `${target.displayName??target.id} · ${target.path ?? "both"}`);
   for (const pickup of shooting?.pickups ?? []) marker({kind: "pickup", id: pickup.id}, pickup, pickup.radius ?? 32,
-    "#b2fa83", `${pickup.id} · ${pickup.path ?? "both"}`);
+    "#b2fa83", `${pickup.displayName??pickup.id} · ${pickup.path ?? "both"}`);
   return result;
 }
 

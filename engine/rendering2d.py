@@ -6,10 +6,11 @@ import json
 from math import ceil, cos, floor, isfinite, radians, sin
 from pathlib import PurePosixPath
 from random import Random
+from typing import Any
 
 from .assets import TextureData
 from .geometry import Color, WHITE
-from .ui import Anchor, Image, ScreenLayout
+from .ui import Anchor, Image, Label, ScreenLayout
 from .world2d import DirectionalLight2D, Lighting2D, PointLight2D, Sprite, Vec2
 
 WHITE_PIXEL = TextureData(width=1, height=1, rgba=b"\xff" * 4)
@@ -43,6 +44,46 @@ def _rows(doc, key, maximum):
     if not isinstance(values, list) or len(values) > maximum or any(not isinstance(row, dict) for row in values):
         raise ValueError(f"Expected up to {maximum} {key}")
     return values
+
+
+def _hud_layout(row: dict[str, Any], default_height: float) -> ScreenLayout:
+    anchor = row.get("anchor", "TOP_LEFT")
+    if not isinstance(anchor, str) or anchor not in Anchor.__members__:
+        raise ValueError("Choose a HUD anchor")
+    position = _xy(row, "position")
+    return ScreenLayout(anchor=Anchor[anchor], inset_x=position.x, inset_y=position.y,
+                        height=_number(row, "height", default_height, .1),
+                        opacity=_number(row, "opacity", 1, 0, 1))
+
+
+@dataclass(slots=True)
+class HudLabel2D:
+    binding: str
+    text: str
+    variable: str
+    label: Label
+
+    @classmethod
+    def read(cls, row: dict[str, Any]) -> "HudLabel2D":
+        binding = row.get("binding")
+        if binding not in ("text", "health", "variable") or not isinstance(row.get("text"), str):
+            raise ValueError("Choose a HUD label type and supply its text")
+        variable = row.get("variable", "") if binding == "variable" else ""
+        if binding == "variable" and (not isinstance(variable, str) or not variable.strip()):
+            raise ValueError("Choose a Rules variable for the HUD counter")
+        layout = _hud_layout(row, 16)
+        layout.tint = _color(row.get("color", "#ffffff"))
+        result = cls(binding, row["text"], variable, Label("", layout=layout))
+        if binding == "text":
+            result.display("")
+        elif binding == "variable":
+            result.display("0")
+        return result
+
+    def display(self, value: str) -> None:
+        text = " ".join(part for part in (self.text, value) if part)
+        # The engine bitmap font contains printable ASCII and supports newlines.
+        self.label.text = "".join(ch if " " <= ch <= "~" or ch == "\n" else "?" for ch in text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,13 +232,11 @@ class Rendering2D:
             texture=row.get("texture")
             if not isinstance(texture,str) or PurePosixPath(texture).suffix.lower() not in (".png",".svg"):
                 raise ValueError("Choose a PNG or SVG for the HUD graphic")
-            anchor=row.get("anchor","TOP_LEFT")
-            if anchor not in Anchor.__members__:raise ValueError("Choose a HUD anchor")
-            pos=_xy(row,"position")
-            layout=ScreenLayout(anchor=Anchor[anchor],inset_x=pos.x,inset_y=pos.y,
-                width=_number(row,"width",64,.1),height=_number(row,"height",64,.1),
-                opacity=_number(row,"opacity",1,0,1),rotation_degrees=_number(row,"rotation",0))
+            layout = _hud_layout(row, 64)
+            layout.width = _number(row, "width", 64, .1)
+            layout.rotation_degrees = _number(row, "rotation", 0)
             self.hud.append(Image(texture,material=row.get("material"),layout=layout))
+        self.hud_labels = [HudLabel2D.read(row) for row in _rows(document, "hud_labels", 128)]
         for emitter in self.emitters:
             self.layer(emitter.canvas)
         if sum(len(emitter.sprites) for emitter in self.emitters) > 2048:

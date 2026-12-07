@@ -83,7 +83,7 @@ class _ActorDriver:
                 return fallback
             x = int(controls.action_held("move.right")) - int(controls.action_held("move.left"))
             y = int(controls.action_held("move.down")) - int(controls.action_held("move.up"))
-            return Vec2(x or controls.left_stick.x, y or controls.left_stick.y)
+            return Vec2(x or controls.left_stick.x, y or -controls.left_stick.y)
         if self.spec.input == "idle":
             return Vec2()
         try:

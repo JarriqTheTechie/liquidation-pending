@@ -71,6 +71,13 @@ class _Check:
         self.doc = document
         self.rooms = rooms
         self.objects = room_objects(rooms, starter)
+        self.trigger_owners: set[str] = set()
+        for room, level in (rooms or {}).items():
+            world = level.get("world2d", {})
+            sensors = {shape.get("entity") for shape in world.get("colliders", []) if shape.get("sensor")}
+            for index, entity in enumerate(world.get("entities", []), start=len(level.get("models", []))):
+                if entity.get("name") and entity.get("scene_index", index) in sensors:
+                    self.trigger_owners.add(f"{room}/{entity['name']}")
         self.starter = starter
         self.errors: list[Record] = []
         self.rule = ""
@@ -109,6 +116,12 @@ class _Check:
                 self.problem(path, "Missing object: " + ref)
             elif kinds and obj.get("kind") not in kinds:
                 self.problem(path, f"{ref} must be one of: {', '.join(kinds)}")
+
+    def event_source(self, event: Any, source: Any, path: str) -> None:
+        self.ref(source, path)
+        if (event in ("trigger.entered", "trigger.exited") and isinstance(source, str)
+                and source in self.objects and source not in self.trigger_owners):
+            self.problem(path, f"Add a trigger collider to {source} or choose an object that owns one.")
 
     def operand(self, spec: Any, path: str, event: Record) -> str:
         if not isinstance(spec, dict):
@@ -230,7 +243,7 @@ class _Check:
         elif target_type == "ability" and target not in MOVEMENT_ABILITIES:
             self.problem(path + ".target", "Choose sprint or dodge.")
         elif target_type in ("door", "object", "switch", "sprite"):
-            kinds = ("sprite", "rig") if target_type == "sprite" else (target_type,)
+            kinds = ("sprite", "rig") if target_type == "sprite" and op != "sprite.fade" else (target_type,)
             self.ref(target, path + ".target", kinds if target_type != "object" else ())
             if (
                 op == "clip.play"
@@ -273,8 +286,8 @@ class _Check:
                     self.problem(path + ".data", issue)
         if value_type and not value_matches(act.get("value"), value_type):
             self.problem(path + ".value", "Expected " + value_type + ".")
-        elif op in ("light.set", "weather.rain", "wind.gust", "prop.shake"):
-            minimum, maximum = {"light.set": (0, 1), "weather.rain": (0, 1), "wind.gust": (-4, 4),
+        elif op in ("sprite.fade", "light.set", "weather.rain", "wind.gust", "prop.shake"):
+            minimum, maximum = {"sprite.fade": (0, 1), "light.set": (0, 1), "weather.rain": (0, 1), "wind.gust": (-4, 4),
                                 "prop.shake": (0, 90)}[op]
             if not minimum <= act["value"] <= maximum:
                 self.problem(path + ".value", f"Choose a value from {minimum} to {maximum}.")
@@ -284,6 +297,16 @@ class _Check:
             and act["value"] <= 0
         ):
             self.problem(path + ".value", "Choose a positive quantity.")
+        if op == "sprite.fade":
+            data = act.get("data", {})
+            if not isinstance(data, dict):
+                self.problem(path + ".data", "Expected fade options.")
+            else:
+                seconds = data.get("seconds", .2)
+                if not value_matches(seconds, "number") or seconds < 0:
+                    self.problem(path + ".data.seconds", "Choose a nonnegative fade duration in seconds.")
+                if "abovePlayer" in data and type(data["abovePlayer"]) is not bool:
+                    self.problem(path + ".data.abovePlayer", "Choose whether to draw above the player.")
         if "repeat" in act and type(act["repeat"]) is not bool:
             self.problem(path + ".repeat", "Choose a boolean repeat setting.")
         if "ticks" in act and (type(act["ticks"]) is not int or act["ticks"] <= 0):
@@ -386,13 +409,13 @@ class _Check:
             if not event or not event.get("available"):
                 self.problem(path + ".when.event", f"Unavailable event {name!r} for this project.")
             if when.get("source"):
-                self.ref(when["source"], path + ".when.source")
+                self.event_source(name, when["source"], path + ".when.source")
             sources = when.get("sources", [])
             if not isinstance(sources, list):
                 self.problem(path + ".when.sources", "Choose a list of objects.")
             else:
                 for j, source in enumerate(sources):
-                    self.ref(source, f"{path}.when.sources[{j}]")
+                    self.event_source(name, source, f"{path}.when.sources[{j}]")
             filters = when.get("filters", {})
             if not isinstance(filters, dict):
                 self.problem(path + ".when.filters", "Expected typed field filters.")

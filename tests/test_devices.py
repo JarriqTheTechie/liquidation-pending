@@ -6,6 +6,7 @@ from engine.collision import Bounds, CollisionWorld, Wall
 from engine.example.room import Action, Player, ROOM_BINDINGS
 from engine.geometry import Position
 from engine.input import ActionMap, Controls, GamepadButton, InputFrame, Key, MouseButton, Stick, _InputDevices
+from engine.mechanic_bindings import MechanicBindings
 
 
 class DeviceTests(TestCase):
@@ -13,7 +14,7 @@ class DeviceTests(TestCase):
         self.api = Mock(spec_set=list(sdl.SDL.__annotations__))
         self.api.SDL_GetWindowFlags.return_value = sdl.WINDOW_INPUT_FOCUS
         self.api.SDL_OpenGamepad.side_effect = _handles.Gamepad
-        self.axes = [0, 0, 0, 0]
+        self.axes = [0] * 6
         self.api.SDL_GetGamepadAxis.side_effect = lambda pad, axis: self.axes[axis]
         self.controls = Controls(mouse_look=True)
         self.window = _handles.Window(1)
@@ -92,8 +93,61 @@ class DeviceTests(TestCase):
         self.assertFalse(actions.pressed(Action.RESET))
         self.assertEqual(self.api.SDL_CloseGamepad.call_count, 2)
 
+    def trigger_event(self, device: int, axis: int, value: int) -> None:
+        self.axes[axis] = value
+        event = sdl.Event(type=sdl.EVENT_GAMEPAD_AXIS_MOTION)
+        event.gamepad_axis.which = device
+        event.gamepad_axis.axis = axis
+        event.gamepad_axis.value = value
+        self.send(event)
+
+    def test_rebound_dodge_distinguishes_trigger_travel_from_bumper_click(self) -> None:
+        self.controls.mechanic_bindings = MechanicBindings.read({"dodge": {"gamepad": ["RIGHT_TRIGGER"]}})
+        self.device_event(sdl.EVENT_GAMEPAD_ADDED, 1)
+        self.device_event(sdl.EVENT_GAMEPAD_BUTTON_DOWN, 1, GamepadButton.RIGHT_SHOULDER.value)
+        self.trigger_event(1, 4, 32767)
+        self.trigger_event(1, 5, 16000)
+        self.assertFalse(self.controls.action_pressed("dodge"))
+        self.trigger_event(1, 5, 16384)
+        self.assertTrue(self.controls.action_pressed("dodge"))
+        self.controls._finish_frame()
+        self.trigger_event(1, 5, 13000)
+        self.devices.sample()
+        self.assertTrue(self.controls.action_held("dodge"))
+        self.assertFalse(self.controls.action_pressed("dodge"))
+        self.trigger_event(1, 5, 8192)
+        self.assertTrue(self.controls.action_released("dodge"))
+        self.controls._finish_frame()
+        self.trigger_event(1, 5, 32767)
+        self.trigger_event(1, 5, 0)
+        self.devices.sample()
+        self.assertTrue(self.controls.action_pressed("dodge"))
+        self.assertTrue(self.controls.action_released("dodge"))
+        self.assertFalse(self.controls.action_held("dodge"))
+
+    def test_trigger_held_during_connection_refocus_or_remap_needs_a_fresh_press(self) -> None:
+        trigger = GamepadButton.LEFT_TRIGGER
+        self.axes[4] = 32767
+        self.device_event(sdl.EVENT_GAMEPAD_ADDED, 1)
+        for event in (None, sdl.EVENT_WINDOW_FOCUS_GAINED, sdl.EVENT_GAMEPAD_REMAPPED):
+            if event == sdl.EVENT_WINDOW_FOCUS_GAINED:
+                self.send(sdl.Event(type=sdl.EVENT_WINDOW_FOCUS_LOST))
+                self.send(sdl.Event(type=event))
+            elif event is not None:
+                self.device_event(event, 1)
+            self.devices.sample()
+            self.assertFalse(self.controls.held(trigger))
+            self.axes[4] = 0
+            self.devices.sample()
+            self.axes[4] = 32767
+            self.devices.sample()
+            self.assertTrue(self.controls.pressed(trigger))
+            self.controls._finish_frame()
+        self.device_event(sdl.EVENT_GAMEPAD_REMOVED, 1)
+        self.assertFalse(self.controls.held(trigger))
+
     def test_deliberate_stick_input_claims_shared_controls(self) -> None:
-        axes = {1: [0, 0, 0, 0], 2: [0, 0, 0, 0]}
+        axes = {1: [0] * 6, 2: [0] * 6}
         self.api.SDL_GetGamepadAxis.side_effect = lambda pad, axis: axes[pad.value][axis]
         self.device_event(sdl.EVENT_GAMEPAD_ADDED, 1)
         self.device_event(sdl.EVENT_GAMEPAD_ADDED, 2)
@@ -125,10 +179,10 @@ class DeviceTests(TestCase):
 
     def test_stick_dead_zone_and_refocus(self) -> None:
         self.device_event(sdl.EVENT_GAMEPAD_ADDED, 1)
-        self.axes[:] = [300, -500, 0, 0]
+        self.axes[:4] = [300, -500, 0, 0]
         self.devices.sample()
         self.assertEqual(self.controls.left_stick, Stick())
-        self.axes[:] = [0, -32768, 32767, 0]
+        self.axes[:4] = [0, -32768, 32767, 0]
         self.devices.sample()
         self.assertEqual(self.controls.left_stick, Stick(y=1))
         self.assertEqual(self.controls.right_stick, Stick(x=1))
@@ -137,7 +191,7 @@ class DeviceTests(TestCase):
         self.devices.sample()
         self.assertEqual(self.controls.left_stick, Stick())
         self.assertEqual(self.controls.right_stick, Stick())
-        self.axes[:] = [0, 0, 0, 0]
+        self.axes[:4] = [0, 0, 0, 0]
         self.devices.sample()
         self.axes[0] = 16384
         self.devices.sample()

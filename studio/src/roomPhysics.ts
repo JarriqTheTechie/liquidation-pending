@@ -12,9 +12,10 @@ export function colliderOwner(level:Level, collider:RoomCollider) {
 
 export function colliderLabel(level:Level,index:number) {
   const collider=level.world2d.colliders![index];
+  if (collider.displayName) return collider.displayName;
   const owner=level.world2d.entities[colliderOwner(level,collider)];
   const kind=collider.role==="character"?"Character body":collider.sensor?"Trigger":"Collider";
-  return (owner?.name??owner?.kind??"Entity")+" · "+kind+" "+(index+1);
+  return (owner?.displayName??owner?.name??owner?.kind??"Entity")+" · "+kind+" "+(index+1);
 }
 
 // Copy only the transform branch connecting an owned shape to its owner's new pose.

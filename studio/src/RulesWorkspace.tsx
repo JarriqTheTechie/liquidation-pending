@@ -6,6 +6,7 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -31,7 +32,7 @@ import type {MechanicArtAccess} from "./MechanicGraphic";
 import type {GraphicChoices} from "./mechanicGraphics";
 import { Scenarios } from "./RuleScenarios";
 import { RuleDebugger } from "./RuleDebugger";
-import {SceneEvents, type SceneEventView} from "./SceneEvents";
+import {isPlayerAreaEvent, SceneEvents, type SceneEventView} from "./SceneEvents";
 import type {NativeMechanic} from "./mechanics";
 import type {StoryUse} from "./StoryRemoval";
 import {
@@ -54,6 +55,7 @@ import {
   type RuleSection,
   type RulesWorkspaceData,
   type Trace,
+  type Variable,
 } from "./ruleData";
 import "./rules.css";
 import type { RuleLocation } from "./studioNavigation";
@@ -62,6 +64,7 @@ export interface RulesHandle {
   save: () => Promise<void>;
   step: (back: boolean) => Promise<void>;
   currentDraft: () => RuleDraft | null;
+  createHudVariable: (name: string) => Promise<Variable>;
   hasDraftHistory: (back: boolean) => boolean;
   roomSaved: (previous: string, next: string) => void;
 }
@@ -143,6 +146,7 @@ function Sheet({
   draft,
   selected,
   choose,
+  deleteEvent,
   update,
   selectRoom,
   openObject,
@@ -160,6 +164,7 @@ function Sheet({
   draft: RuleDraft;
   selected: string;
   choose: (id: string) => void;
+  deleteEvent: (id: string) => void;
   update: (d: RuleDraft) => void;
   selectRoom: string;
   openObject: (room: string, id: string) => Promise<void>;
@@ -480,6 +485,7 @@ function Sheet({
               <Field name="Rule name"><input aria-label="Rule name" value={r.name} onChange={e=>edit({...r,name:e.target.value})}/></Field>
               <label className="check"><input type="checkbox" checked={r.enabled!==false}
                 onChange={e=>edit({...r,enabled:e.target.checked})}/>Enabled</label>
+              <button type="button" onClick={() => deleteEvent(r.id)}><Icon name="trash" size={13}/>Delete event</button>
             </div>
             <section className="rule-flow" aria-label="Rule flow">
               {flowRow("Trigger","when","When",eventSummary)}
@@ -517,8 +523,7 @@ function Sheet({
                 <button onClick={()=>ai("Revise rule "+r.id)}><Icon name="sparks" size={13}/>Revise rule</button>
                 <button onClick={duplicate}>Duplicate</button>
                 <ItemTools label="rule" index={rows.indexOf(r)} count={rows.length}
-                  move={i=>editBook({...book,rules:moved(rows,rows.indexOf(r),i)})}
-                  remove={()=>{editBook({...book,rules:rows.filter(x=>x.id!==r.id)});choose(rows.find(x=>x.id!==r.id)?.id??"");}}/>
+                  move={i=>editBook({...book,rules:moved(rows,rows.indexOf(r),i)})}/>
                 <code>{r.id}</code>
               </div>
             </TaskDisclosure>
@@ -565,6 +570,18 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
     loadNumber = useRef(0),
     saving = useRef<Promise<void> | null>(null);
   const applying = useRef<Promise<void> | null>(null);
+  const mountedProject = useRef<string | null>(p.project.path);
+  const currentRevision = useRef(p.project.ruleRevision);
+  const pendingRecovery = useRef<RuleDraft | null>(null);
+  useLayoutEffect(() => {
+    mountedProject.current = p.project.path;
+    currentRevision.current = p.project.ruleRevision;
+    return () => { mountedProject.current = null; };
+  }, [p.project.path, p.project.ruleRevision]);
+  function markRecovery(value: RuleDraft | null) {
+    pendingRecovery.current = value;
+    setRecovery(value);
+  }
   const dirty = !!draft && JSON.stringify(draft) !== base.current;
   function adopt(v: RuleDraft) {
     live.current = v;
@@ -585,7 +602,7 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
         if (raw) {
           const r = JSON.parse(raw);
           if (r.draft?.rules && JSON.stringify(r.draft) !== base.current) {
-            setRecovery(r.draft);
+            markRecovery(r.draft);
             if (r.revision !== w.revision)
               setIssue(
                 "The saved project changed after this recovery draft was created. Review it before saving.",
@@ -715,8 +732,46 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
       persistLocal(v);
     } else await p.history(back);
   }
+  async function createHudVariable(name: string): Promise<Variable> {
+    const label = name.trim();
+    if (!label) throw Error("Give the counter variable a name.");
+    if (applying.current) await applying.current;
+    if (saving.current) await saving.current;
+    const checkProject = () => {
+      if (mountedProject.current !== p.project.path)
+        throw Error("The project changed while the HUD variable was being created.");
+    };
+    checkProject();
+    const outOfDate = () => !!currentRevision.current && revision.current !== currentRevision.current;
+    if (!live.current || outOfDate()) {
+      const workspace = await invoke<RulesWorkspaceData>("rulesWorkspace", {projectPath: p.project.path});
+      checkProject();
+      if (currentRevision.current && workspace.revision !== currentRevision.current)
+        throw Error("Project rules changed while loading the HUD variable. Open Rules to refresh the project.");
+      // An event edit or another HUD counter may have initialized the draft during the request.
+      if (!live.current || outOfDate()) {
+        if (live.current && JSON.stringify(live.current) !== base.current)
+          throw Error("The project rules changed on disk. Review your unsaved Rules draft before adding a counter.");
+        reset(workspace, true);
+      }
+    }
+    if (pendingRecovery.current)
+      throw Error("Open Gameplay → Rules to restore or discard the recovered Rules draft before adding a counter.");
+    const draft = live.current;
+    if (!draft) throw Error("Could not load the project rules.");
+    const folded = label.toLowerCase();
+    const matches = draft.rules.variables.filter(v =>
+      v.id.toLowerCase() === folded || (v.name ?? "").trim().toLowerCase() === folded);
+    if (matches.length === 1 && matches[0].type === "int" && matches[0].scope === "project") return matches[0];
+    if (matches.length) throw Error("A variable already uses that name. Choose it from the variable list or enter another name.");
+    const variable: Variable = {
+      id: uid("variable", draft.rules.variables.map(v => v.id)), name: label, type: "int", default: 0, scope: "project",
+    };
+    edit({...draft, rules: {...draft.rules, variables: [...draft.rules.variables, variable]}});
+    return variable;
+  }
   useImperativeHandle(ref, () => ({
-    save, step: undo, currentDraft: () => live.current,
+    save, step: undo, currentDraft: () => live.current, createHudVariable,
     hasDraftHistory: back => !!history.current[back ? "past" : "future"].length,
     roomSaved(previous,next) {
       if (revision.current !== previous) return;
@@ -750,7 +805,7 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
     const when = {
       ...rule.when,
       ...(object ? {source: `${p.room}/${object.id}`} : {}),
-      ...(object?.kind === "zone" && event.startsWith("zone.") && ctx.actor ? {filters: {actor: `${p.room}/${ctx.actor}`}} : {}),
+      ...(isPlayerAreaEvent(object?.kind, event) && ctx.actor ? {filters: {actor: `${p.room}/${ctx.actor}`}} : {}),
     };
     edit({...current, rules: {...current.rules, rules: [...rows, {...rule, name, room: p.room, when, then: [action]}]}});
     return id;
@@ -759,6 +814,16 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
     const current = live.current;
     if (!current) return;
     edit({...current, rules: {...current.rules, rules: current.rules.rules.map(row => row.id === rule.id ? rule : row)}});
+  }
+  function deleteEvent(id: string) {
+    const current = live.current;
+    if (!current) return;
+    const rows = current.rules.rules;
+    const index = rows.findIndex(row => row.id === id);
+    if (index < 0) return;
+    edit({...current, rules: {...current.rules, rules: rows.filter(row => row.id !== id)}});
+    if (selected === id || !rows.some(row => row.id === selected))
+      choose((rows[index + 1] ?? rows[index - 1])?.id ?? "");
   }
   function jump(t: Trace) {
     if (t.ruleId) choose(t.ruleId);
@@ -776,6 +841,12 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
       const variables=row.given?.variables;
       if ((variables!=null&&typeof variables==="object"&&Object.hasOwn(variables,id))||row.then?.some(reads))
         uses.push({label:"Scenario "+(row.name||row.id),open:()=>{selectScenario(row.id);setSection("Scenarios");}});
+    }
+    for (const room of Object.values(docs)) {
+      for (const counter of room.world2d.rendering?.hud_labels ?? []) {
+        if (counter.binding === "variable" && counter.variable === id)
+          uses.push({label: "HUD counter " + counter.name + " in " + (room.name || room.id)});
+      }
     }
     const story=p.project.story;
     for(const [roomId, room] of Object.entries(story?.rooms??{}))
@@ -829,7 +900,7 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
           <button
             onClick={() => {
               if (live.current) {
-                setRecovery(clone(live.current));
+                markRecovery(clone(live.current));
                 localStorage.setItem(key(p.project.path), JSON.stringify({ draft: live.current, revision:revision.current }));
               }
               invoke<RulesWorkspaceData>("rulesWorkspace")
@@ -848,7 +919,7 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
           <button
             onClick={() => {
               edit(recovery);
-              setRecovery(null);
+              markRecovery(null);
             }}
           >
             Restore rule draft
@@ -856,7 +927,7 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
           <button
             onClick={() => {
               localStorage.removeItem(key(p.project.path));
-              setRecovery(null);
+              markRecovery(null);
             }}
           >
             Discard rule draft
@@ -868,9 +939,9 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
     {p.sceneEvents && createPortal(<>
       {notices}
       {workspace && draft ? <SceneEvents
-        key={`${p.room}/${p.sceneEvents.object?.kind ?? "room"}/${p.sceneEvents.object?.id ?? ""}`}
+        key={`${p.room}/${p.sceneEvents.object?.kind ?? "room"}/${p.sceneEvents.object?.id ?? ""}/${!!p.sceneEvents.object?.triggerShape}`}
         ctx={ctx} room={p.room} view={{...p.sceneEvents, showTarget: p.sceneEvents.showTarget ?? p.showObject}}
-        locked={!!recovery} create={createSceneEvent} change={changeSceneEvent}
+        locked={!!recovery} create={createSceneEvent} change={changeSceneEvent} remove={deleteEvent}
       /> : !issue && <p role="status">Loading events…</p>}
     </>, p.sceneEvents.target)}
     <section
@@ -936,6 +1007,7 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
               draft={draft}
               selected={selected}
               choose={choose}
+              deleteEvent={deleteEvent}
               update={edit}
               selectRoom={p.room}
               openObject={p.showObject}
@@ -956,6 +1028,7 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
               catalog={ctx.catalog}
               rules={draft.rules.rules}
               rooms={ctx.docs}
+              deleteEvent={deleteEvent}
               editRule={id=>{
                 choose(id);
                 setDependency(false);

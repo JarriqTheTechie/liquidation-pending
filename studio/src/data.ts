@@ -1,6 +1,8 @@
 import type { RuleDocument, Scenario, ScenarioResult } from "./ruleData";
 import type { RoomMechanics } from "./mechanics";
 export type XY = { x: number; y: number };
+// Editor names stay independent of identifiers used by rules and game scripts.
+export interface SceneName { displayName?: string }
 export type Region = XY & { width: number; height: number };
 export interface ArtVertex extends XY {u:number;v:number;weights?:Record<string,number>}
 export interface PolygonArt {vertices:ArtVertex[];triangles:[number,number,number][]}
@@ -68,7 +70,7 @@ export function resolveRoomTileSets(documents:Record<string,Level>,sets?:Record<
 }
 export type ClipFrame = {region:Region; seconds:number; marker?:string; texture?:string; pivot?:XY};
 export type Clip = { loop: boolean; frames: ClipFrame[] };
-export interface Node2D {
+export interface Node2D extends SceneName {
   polygon?:PolygonArt;
   canvas_layer?:string;
   normal_map?:string;
@@ -100,7 +102,7 @@ export interface Node2D {
   clips?: Record<string, Clip>;
   initial_clip?: string;
 }
-export type Obj = XY & {
+export type Obj = XY & SceneName & {
   id: string;
   kind: string;
   width?: number;
@@ -124,7 +126,7 @@ export type MovementField =
   | "jumpBuffer"
   | "coyoteTime";
 export type MovementPreset = Record<MovementField, number>;
-export type RoomCollider = {
+export type RoomCollider = SceneName & {
   entity: number;
   transform: number;
   shape: {kind:"box";width:number;height:number} | {kind:"circle";radius:number} |
@@ -237,6 +239,7 @@ export interface ArtRequest {
   transparent: boolean;
 }
 export interface Proposal {
+  sceneryArtwork?: Record<string, string>;
   conflicts?: string[];
   assetURLs?: Record<string, string>;
   base?: { documents: Record<string, Level>; config: Config; rules?: RuleDocument; scenarios?: Scenario[] };
@@ -323,6 +326,14 @@ export interface ArtProgress {
   label: string;
   percent?: number;
 }
+export interface ProposalProgress {
+  requestId: string;
+  stage: string;
+  label: string;
+  attempt?: number;
+  receivedChars?: number;
+  operationCount?: number;
+}
 declare global {
   interface Window {
     studio: {
@@ -330,6 +341,8 @@ declare global {
       invoke: (command: string, payload?: unknown) => Promise<unknown>;
       onStatus?: (cb: (message: string) => void) => () => void;
       onArtProgress?: (cb: (progress: ArtProgress) => void) => () => void;
+      onProposalProgress?: (cb: (progress: ProposalProgress) => void) => () => void;
+      onProjectArtworkChanged?: (cb: (event: {projectPath: string}) => void) => () => void;
     };
   }
 }
@@ -468,5 +481,6 @@ export async function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 export function errorText(err: unknown) {
-  return err instanceof Error ? err.message : String(err);
+  const message = err instanceof Error ? err.message : String(err);
+  return message.replace(/^(?:Error: )?Error invoking remote method 'studio': (?:Error: )?/, "");
 }

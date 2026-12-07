@@ -1,15 +1,15 @@
-import {clone, createObject, uid, type Config, type Level, type XY} from "./data";
+import {clone, createObject, uid, type Config, type Level, type SceneName, type XY} from "./data";
 import {availableName, defaultMovement} from "./movement";
 import type {Binding, RuleTemplate} from "./ruleData";
 import type {Story} from "./storyData";
 import {placedPresets, stageDefinitions, tacticsGrid, type PlacedStage} from "./placedMechanics";
 import {stageTravel} from "./stageViewport";
-import {mechanicRows, mechanicTarget, type MechanicSelection} from "./viewportItems";
+import {mechanicTarget, type MechanicSelection} from "./viewportItems";
 import {advancedMechanics, characterSetup, mechanicSetup, requiresSetup, type Difficulty, type ObjectSocket, type Perception, type PhysicalObject,
   type PlayerData, type RoomFeature, type RoomSurface} from "./advancedMechanics";
 
 export type EnemyBehavior = "patrol" | "chase" | "flee" | "guard" | "follow" | "escort";
-export type RoomEnemy = {
+export type RoomEnemy = SceneName & {
   id: string;
   behavior: EnemyBehavior;
   x: number;
@@ -33,7 +33,7 @@ export type RoomCombat = {
   knockback?: number;
   respawnDelay?: number;
 };
-export type RoomPushProp = {
+export type RoomPushProp = SceneName & {
   id: string;
   x: number;
   y: number;
@@ -86,7 +86,7 @@ function number(values: Record<string, unknown>, field: Binding): number {
   return value;
 }
 
-function roomIds(doc: Level) {
+export function roomIds(doc: Level) {
   return [
     ...doc.objects.map(object=>object.id),
     ...doc.world2d.entities.map(entity=>entity.name??""),
@@ -103,11 +103,11 @@ function roomIds(doc: Level) {
   ];
 }
 
-export function mechanicClonePosition(doc: Level, item: MechanicSelection): XY | undefined {
-  const row = mechanicTarget(doc,item);
+export function mechanicClonePosition(doc: Level, item: MechanicSelection, source=doc, distance=12): XY | undefined {
+  const row = mechanicTarget(source,item);
   if (!row) return;
-  const feature = item.kind==="feature" ? doc.mechanics?.features?.find(value=>value.id===item.id) : undefined;
-  const stage = item.kind==="stage" ? doc.mechanics?.stages?.find(value=>value.id===item.id) : undefined;
+  const feature = item.kind==="feature" ? source.mechanics?.features?.find(value=>value.id===item.id) : undefined;
+  const stage = item.kind==="stage" ? source.mechanics?.stages?.find(value=>value.id===item.id) : undefined;
   if (feature?.kind==="race-start" || stage && stageDefinitions(doc,stage.kind)?.singleton) return;
   const width = "width" in row ? Number(row.width??0) : 0;
   const height = "height" in row ? Number(row.height??0) : 0;
@@ -123,47 +123,26 @@ export function mechanicClonePosition(doc: Level, item: MechanicSelection): XY |
     }
     return;
   }
-  const travel = stage ? stageTravel(doc,stage.id) : {x:0,y:0};
+  const travel = stage ? stageTravel(source,stage.id) : {x:0,y:0};
+  if (width+Math.abs(travel.x)>doc.width || height+Math.abs(travel.y)>doc.height) return;
   function offset(value: number, limit: number, size: number, movement: number) {
     const min = Math.max(0,-movement), max = limit-size-Math.max(0,movement);
-    return Math.min(max,value+12)>value ? Math.min(max,value+12) : Math.max(min,value-12);
+    return Math.max(min, Math.min(max, value<max ? value+distance : value-distance));
   }
   return {x:offset(row.x,doc.width,width,travel.x),y:offset(row.y,doc.height,height,travel.y)};
 }
 
-export function cloneMechanic(doc: Level, item: MechanicSelection, position: XY, reserved: string[]): MechanicSelection {
-  const rows = mechanicRows(doc,item.kind);
-  const original = rows?.find(row=>row.id===item.id);
-  if (!rows || !original) return item;
-  const ids = [...roomIds(doc),...reserved];
-  const id = uid(item.id,ids);
-  const copy = Object.assign(clone(original),position,{id});
-  if (item.kind==="enemy" && "entity" in copy && typeof copy.entity==="string" && copy.entity) {
-    const entityName = copy.entity;
-    const entity = doc.world2d.entities.find(row=>row.name===entityName);
-    const transform = entity && doc.world2d.transforms[entity.transform];
-    if (entity && transform) {
-      const node = clone(entity), placement = clone(transform);
-      node.name = uid(entityName,[...ids,id]);
-      delete node.scene_index;
-      placement.position = {x:(transform.position?.x??0)+position.x-original.x,
-        y:(transform.position?.y??0)+position.y-original.y};
-      node.transform = doc.world2d.transforms.push(placement)-1;
-      doc.world2d.entities.push(node);
-      copy.entity = node.name;
-    }
-  }
+export function appendMechanicCopy(doc: Level, item: MechanicSelection,
+  original: NonNullable<ReturnType<typeof mechanicTarget>>, position: XY, id: string) {
+  const copy = Object.assign(clone(original), position, {id});
   if (item.kind==="feature" && "kind" in copy && copy.kind==="race-split") {
     const gates = doc.mechanics?.features?.filter(row=>row.kind==="race-split")??[];
     Object.assign(copy,{order:Math.max(0,...gates.map(row=>row.order??1))+1});
   }
-  const placements: (typeof copy)[] = rows;
+  const mechanics=doc.mechanics??={};
+  const keys={enemy:"enemies",prop:"props","physical-object":"objects",socket:"sockets",surface:"surfaces",feature:"features",stage:"stages"} as const;
+  const placements:(typeof copy)[]=item.kind==="power-up" ? ((mechanics.player??={}).powerUps??=[]) : (mechanics[keys[item.kind]]??=[]);
   placements.push(copy);
-  const graphics = doc.mechanics?.graphics;
-  if (graphics) for (const [key,file] of Object.entries(graphics)) {
-    if (key===item.id || key.startsWith(item.id+"/")) graphics[id+key.slice(item.id.length)] = file;
-  }
-  return {kind:item.kind,id};
 }
 
 const baseSetup = {

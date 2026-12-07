@@ -129,15 +129,30 @@ class GamepadButton(Enum):
     WEST = 2
     NORTH = 3
     BACK = 4
+    GUIDE = 5
     START = 6
     LEFT_STICK = 7
     RIGHT_STICK = 8
     LEFT_SHOULDER = 9
     RIGHT_SHOULDER = 10
+    # SDL exposes triggers as axes. Keep their logical button IDs outside SDL's button range.
+    LEFT_TRIGGER = -1
+    RIGHT_TRIGGER = -2
     DPAD_UP = 11
     DPAD_DOWN = 12
     DPAD_LEFT = 13
     DPAD_RIGHT = 14
+    MISC1 = 15
+    RIGHT_PADDLE1 = 16
+    LEFT_PADDLE1 = 17
+    RIGHT_PADDLE2 = 18
+    LEFT_PADDLE2 = 19
+    TOUCHPAD = 20
+    MISC2 = 21
+    MISC3 = 22
+    MISC4 = 23
+    MISC5 = 24
+    MISC6 = 25
 
 
 SPRINT_BUTTONS = (Key.LEFT_SHIFT, Key.RIGHT_SHIFT, GamepadButton.LEFT_STICK)
@@ -209,6 +224,19 @@ class _Axis(IntEnum):
     LEFT_Y = 1
     RIGHT_X = 2
     RIGHT_Y = 3
+    LEFT_TRIGGER = 4
+    RIGHT_TRIGGER = 5
+
+
+_TRIGGER_BUTTONS: dict[int, GamepadButton] = {
+    _Axis.LEFT_TRIGGER: GamepadButton.LEFT_TRIGGER,
+    _Axis.RIGHT_TRIGGER: GamepadButton.RIGHT_TRIGGER,
+}
+
+
+def trigger_pressed(value: int, held: bool = False) -> bool:
+    """Turn SDL's 0–32767 trigger travel into a button with separate press and release thresholds."""
+    return value > 8192 if held else value >= 16384
 
 
 type Button = Key | MouseButton | GamepadButton
@@ -439,6 +467,7 @@ class GamepadState(Keyboard):
         self.prompt_family: GamepadFamily | None = None
         self.xbox_colored = True
         self.button_labels: Mapping[GamepadButton, str] = MappingProxyType(dict(button_labels or {}))
+        self._blocked_triggers: set[GamepadButton] = set()
         self._left_neutral = self._right_neutral = False
         self._reset_sticks()
 
@@ -818,6 +847,7 @@ class _InputDevices:
         state = GamepadState()
         _describe_gamepad(self.api, pad, state, self.controls.controller_settings)
         self.controls._gamepads[device_id] = state
+        self._reset_triggers(device_id)
         if not self.controls.gamepad_connected:
             self.controls.gamepad_connected = True
             self.controls._prompt_device = InputDevice.GAMEPAD
@@ -847,6 +877,39 @@ class _InputDevices:
             self._reset_pad()
             self.controls._shared_gamepad = device_id
 
+    def _button(self, device_id: int, button: GamepadButton, down: bool) -> None:
+        controls = self.controls
+        state = controls._gamepads[device_id]
+        if state.held(button) == down:
+            return
+        if down:
+            self._select_pad(device_id)
+            self._button_activity = True
+            state._press(button)
+            if device_id == controls._shared_gamepad:
+                controls._press(button)
+        else:
+            state._release(button)
+            if device_id == controls._shared_gamepad:
+                controls._release(button)
+
+    def _reset_triggers(self, device_id: int) -> None:
+        # A trigger held through connection, remapping or refocus needs a fresh squeeze.
+        state = self.controls._gamepads[device_id]
+        state._blocked_triggers.clear()
+        for axis, button in _TRIGGER_BUTTONS.items():
+            self._button(device_id, button, False)
+            if trigger_pressed(self.api.SDL_GetGamepadAxis(self.pads[device_id], axis), held=True):
+                state._blocked_triggers.add(button)
+
+    def _trigger(self, device_id: int, button: GamepadButton, value: int) -> None:
+        state = self.controls._gamepads[device_id]
+        if button in state._blocked_triggers:
+            if not trigger_pressed(value, held=True):
+                state._blocked_triggers.remove(button)
+            return
+        self._button(device_id, button, trigger_pressed(value, state.held(button)))
+
     def handle(self, event: sdl.Event) -> None:
         controls = self.controls
         kind = event.type
@@ -868,6 +931,10 @@ class _InputDevices:
             if device_id in self.pads:
                 _describe_gamepad(self.api, self.pads[device_id], controls._gamepads[device_id],
                                   controls.controller_settings)
+                self._reset_triggers(device_id)
+        elif kind == sdl.EVENT_WINDOW_FOCUS_GAINED:
+            for device_id in self.pads:
+                self._reset_triggers(device_id)
         elif kind == sdl.EVENT_WINDOW_FOCUS_LOST:
             self._capture(False)
             self._reset_pad()
@@ -904,6 +971,11 @@ class _InputDevices:
                 controls.pointer = point
             if moved:
                 controls.active_device = InputDevice.MOUSE
+        elif kind == sdl.EVENT_GAMEPAD_AXIS_MOTION:
+            motion = event.gamepad_axis
+            trigger = _TRIGGER_BUTTONS.get(motion.axis)
+            if trigger is not None and controls.focused and motion.which in self.pads:
+                self._trigger(motion.which, trigger, motion.value)
         elif kind in (sdl.EVENT_GAMEPAD_BUTTON_DOWN, sdl.EVENT_GAMEPAD_BUTTON_UP):
             device_id = event.gamepad.which
             pad_state = controls._gamepads.get(device_id)
@@ -913,18 +985,7 @@ class _InputDevices:
                 button = GamepadButton(event.gamepad_button.button)
             except ValueError:
                 return
-            if kind == sdl.EVENT_GAMEPAD_BUTTON_DOWN:
-                if pad_state.held(button):
-                    return
-                self._select_pad(device_id)
-                self._button_activity = True
-                pad_state._press(button)
-                if device_id == controls._shared_gamepad:
-                    controls._press(button)
-            else:
-                pad_state._release(button)
-                if device_id == controls._shared_gamepad:
-                    controls._release(button)
+            self._button(device_id, button, kind == sdl.EVENT_GAMEPAD_BUTTON_DOWN)
 
     def sample(self) -> None:
         if not self.controls.mouse_look:
@@ -936,6 +997,8 @@ class _InputDevices:
         candidate = controls._shared_gamepad
         best = 0.
         for device_id, pad in self.pads.items():
+            for trigger_axis, button in _TRIGGER_BUTTONS.items():
+                self._trigger(device_id, button, axis(pad, trigger_axis))
             left = _stick(axis(pad, _Axis.LEFT_X), axis(pad, _Axis.LEFT_Y))
             right = _stick(axis(pad, _Axis.RIGHT_X), axis(pad, _Axis.RIGHT_Y))
             strength = controls._gamepads[device_id]._sample(left, right)

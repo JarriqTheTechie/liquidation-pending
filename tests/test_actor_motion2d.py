@@ -2,11 +2,29 @@ import unittest
 
 import engine
 from engine.actor_motion2d import ActorMotion2D, step_actors
+from engine.input import Controls, Key, Stick
 from engine.navigation2d import Navigation2D
 from engine.assets import TextureData
 
 
 class ActorMotionTests(unittest.TestCase):
+    def test_authored_top_down_player_stick_matches_arrow_keys(self):
+        def velocity(frame):
+            scene = engine.Scene()
+            player = scene.add(engine.Transform2D(), name="player")
+            scene.actor_motion[player] = ActorMotion2D("top-down", speed=100)
+            engine.run_headless(scene=scene, controls=Controls(), ticks=20, inputs=lambda _: frame)
+            return scene.motion_bodies[player].velocity
+
+        for key, x, y in ((Key.LEFT, -1, 0), (Key.RIGHT, 1, 0),
+                          (Key.UP, 0, 1), (Key.DOWN, 0, -1)):
+            with self.subTest(key=key):
+                digital = velocity(engine.InputFrame(held=frozenset({key})))
+                self.assertEqual(digital, engine.Vec2(100*x, -100*y))
+                for strength in (1, .5):
+                    analog = velocity(engine.InputFrame(left_stick=Stick(x*strength, y*strength)))
+                    self.assertEqual(analog, digital*strength)
+
     def test_platform_agent_uses_a_ladder_between_authored_walkable_regions(self):
         def region(name,y):
             return {"id":name,"points":[{"x":-20,"y":y-8},{"x":20,"y":y-8},{"x":20,"y":y+8},{"x":-20,"y":y+8}]}

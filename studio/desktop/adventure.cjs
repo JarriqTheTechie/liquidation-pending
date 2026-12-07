@@ -4,7 +4,6 @@ const {createHash} = require('node:crypto');
 const {Project,listImages,readSceneAssets} = require('./project.cjs');
 const {inside,read} = require('./files.cjs');
 const {artRequestsFile,contents,commit} = require('./edits.cjs');
-const {inspectVectors,isVector} = require('./vector.cjs');
 const {artPolicy,directionReferences,assertReferences} = require('./art-direction.cjs');
 
 const tables = ['stages','districts','prefabs','instances','routes','vehicles','items','holdings','contacts','missions',
@@ -26,8 +25,7 @@ class AdventureProject extends Project {
     return {data:{...JSON.parse(source),...(bindings===undefined?{}:{projectInputs:bindings})},revision:campaignRevision(source,bindings)};
   }
   snapshot() {
-    const config = this.config(), adventure = this.data(), assets = listImages(this.root).sort();
-    inspectVectors(assets.filter(isVector).map(name=>({name,bytes:fs.readFileSync(inside(this.root,name))})));
+    const config = this.config(), adventure = this.data();
     const rigs = {}, controllers = {};
     for (const [directory,collection] of [['rigs',rigs],['controllers',controllers]]) {
       const folder=inside(this.root,directory);
@@ -38,8 +36,8 @@ class AdventureProject extends Project {
         }
     }
     this.serial++;
-    return {path:this.root,name:config.title,config,adventure,assets,rigs,controllers,sceneAssets:readSceneAssets(this.root),
-      assetURLs:Object.fromEntries(assets.map(f=>[f,this.url(f)])),
+    return {path:this.root,name:config.title,config,adventure,rigs,controllers,sceneAssets:readSceneAssets(this.root),
+      ...this.artworkSnapshot(),
       artRequests:read(inside(this.root,artRequestsFile),[])};
   }
   async saveCampaign(request, service) {

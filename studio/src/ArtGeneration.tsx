@@ -10,14 +10,12 @@ export function AssetGenerationProgress({
   compact?: boolean;
 }) {
   const [progress, setProgress] = useState<ArtProgress | null>(null);
-  const [now, setNow] = useState(Date.now);
   useEffect(() => {
     let mounted = true;
     setProgress(null);
     const update = (next: ArtProgress | null) => {
       if (!mounted || next?.projectPath !== projectPath) return;
       setProgress((prev) => (!prev || next.serial >= prev.serial ? next : prev));
-      setNow(Date.now());
     };
     const off = window.studio.onArtProgress?.(update);
     void invoke<ArtProgress | null>("artGenerationProgress")
@@ -28,35 +26,34 @@ export function AssetGenerationProgress({
       off?.();
     };
   }, [projectPath]);
-  useEffect(() => {
-    if (progress?.status !== "running") return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [progress?.status]);
   if (!progress || progress.projectPath !== projectPath || progress.status !== "running") return null;
-  const seconds = Math.max(0, Math.floor((now - progress.startedAt) / 1000));
-  const time = Math.floor(seconds / 60) + "m " + String(seconds % 60).padStart(2, "0") + "s";
   const percent =
     typeof progress.percent === "number" && Number.isFinite(progress.percent)
       ? Math.max(0, Math.min(100, progress.percent))
       : undefined;
+  return <GenerationProgress label={progress.label} startedAt={progress.startedAt} percent={percent}
+    name={compact ? "Current asset progress" : "Asset generation progress"} compact={compact}
+    detail={progress.target + (percent !== undefined ? " · " + Math.round(percent) + "%" : "")}/>;
+}
+
+export function GenerationProgress({label, startedAt, name, detail, percent, compact = false}: {
+  label: string; startedAt: number; name: string; detail?: string; percent?: number; compact?: boolean;
+}) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const time = Math.floor(seconds / 60) + "m " + String(seconds % 60).padStart(2, "0") + "s";
   return (
     <div className={"asset-generation-progress" + (compact ? " compact" : "")}>
       <div>
-        <span role="status">{progress.label}</span>
+        <span role="status">{label}</span>
         <time aria-label="Elapsed time">{time}</time>
       </div>
-      <progress
-        aria-label={compact ? "Current asset progress" : "Asset generation progress"}
-        value={percent}
-        max={100}
-      />
-      {!compact && (
-        <small>
-          {progress.target}
-          {percent !== undefined ? " · " + Math.round(percent) + "%" : ""}
-        </small>
-      )}
+      <progress aria-label={name} value={percent} max={100} />
+      {!compact && detail && <small>{detail}</small>}
     </div>
   );
 }

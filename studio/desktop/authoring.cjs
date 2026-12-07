@@ -9,8 +9,12 @@ const { generateProposal, readBase, rebaseProposal } = require('./proposals.cjs'
 const { scenarioFile, revision } = require('./rule-files.cjs');
 const ruleChange = (proposal) =>
   proposal.rulesChanged ? { rules: proposal.rules, scenarios: proposal.scenarios } : undefined;
-const proposedEdits = (project, p) =>
-  diffProject(project, p.config, p.documents, p.artRequests, ruleChange(p));
+const proposedEdits = (project, p) => [
+  ...Object.entries(p.sceneryArtwork ?? {}).map(([name, source]) => ({
+    name, before: null, after: Buffer.from(source, 'utf8').toString('base64'), encoding: 'base64',
+  })),
+  ...diffProject(project, p.config, p.documents, p.artRequests, ruleChange(p)),
+];
 
 async function copyProject(from, to) {
   await fs.promises.cp(from, to, {
@@ -78,7 +82,16 @@ class Authoring {
   }
   async generate(project, request, job = {}) {
     let staging;
+    let providerAttempts = 0;
+    const progress = info => {
+      if (info.attempt) providerAttempts = info.attempt;
+      if (!job.cancelled) job.onProgress?.({...info, attempt: providerAttempts || undefined});
+    };
+    const checkCancelled = () => {
+      if (job.cancelled) throw new Error('Generation cancelled.');
+    };
     try {
+      progress({stage:'preparing', label:'Preparing the project context'});
       if (request.kind === 'idea') {
         staging = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'liquidation-idea-'));
         const original = this.previews.get(request.previousId)?.proposal.config;
@@ -98,34 +111,42 @@ class Authoring {
           throw new Error('Generate a fresh draft for this starter and project.');
         previous = entry.proposal;
       }
-      if (job.cancelled) throw new Error('Generation cancelled.');
+      checkCancelled();
       const ruleScope = this.ruleService && ['rules', 'idea'].includes(request.kind);
       const vocabulary = ruleScope ? await this.ruleService('rule-inspect', project.root, {}) : {};
       let proposal, diagnostics;
       for (let attempt = 0; attempt < 2; attempt++) {
-        if (job.cancelled) throw new Error('Generation cancelled.');
+        checkCancelled();
         proposal = await generateProposal(project, this.client, {
           ...request,
           previous,
           ...vocabulary,
           diagnostics,
+          previousAttempts: providerAttempts,
+          onProgress: progress,
+          checkCancelled,
         });
-        if (job.cancelled) throw new Error('Generation cancelled.');
+        checkCancelled();
         try {
           const changes = proposedEdits(project, proposal);
           if (request.kind !== 'idea' && !changes.length)
             throw new Error(
               'The proposal leaves the selected content unchanged. Try a more specific request.',
             );
+          progress({stage:'validating', label:'Validating the draft with the game engine', operationCount:proposal.operations.length});
           await this.checkedChanges(project, changes);
-          await this.testProposal(project, proposal);
+          checkCancelled();
+          if (this.ruleService && proposal.rulesChanged) {
+            progress({stage:'testing', label:'Running draft rule scenarios', operationCount:proposal.operations.length});
+            await this.testProposal(project, proposal);
+          }
           break;
         } catch (error) {
           if (!ruleScope || attempt || job.cancelled) throw error;
           diagnostics = error.message + '\nPrevious operations: ' + JSON.stringify(proposal.operations);
         }
       }
-      if (job.cancelled) throw new Error('Generation cancelled.');
+      checkCancelled();
       remember(this.previews, proposal.id, { proposal, token: staging ? null : project.token });
       return proposal;
     } finally {
@@ -150,11 +171,11 @@ class Authoring {
     const staging = await fs.promises.mkdtemp(path.join(parent, '.studio-idea-'));
     try {
       const project = await this.ideaTemplate(proposal.config.starter, proposal.config.artProfile ?? 'pixel-art', staging);
-      for (const { name, after } of proposedEdits(project, {
+      for (const { name, after, encoding } of proposedEdits(project, {
         ...proposal,
         config: { ...proposal.config, title },
       })) {
-        setContents(editFile(staging, name), after);
+        setContents(editFile(staging, name, encoding), after, encoding);
       }
       await this.validate(staging);
       json(inside(staging, '.studio/art-requests.json'), proposal.artRequests);

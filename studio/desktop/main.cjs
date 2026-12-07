@@ -5,6 +5,7 @@ const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { Project, create, listImages, listSounds } = require('./project.cjs');
+const { watchProjectArtwork } = require('./artwork-watch.cjs');
 const { readArtQueue, saveArtQueue } = require('./art-queue.cjs');
 const { projectPreviews, serveProjectCover } = require('./project-covers.cjs');
 const { AdventureProject, draftAdventure } = require('./adventure.cjs');
@@ -101,6 +102,7 @@ const authoring = new Authoring({
 });
 let win,
   project,
+  artworkWatch,
   playing,
   generation,
   exporting = false;
@@ -148,8 +150,8 @@ function generateAsset(p, payload) {
     }
   });
 }
-function cancelGeneration(kind) {
-  if (generation?.kind === kind) {
+function cancelGeneration(kind, requestId) {
+  if (generation?.kind === kind && (!requestId || requestId === generation.requestId)) {
     generation.cancelled = true;
     codex.cancel();
   }
@@ -201,7 +203,12 @@ async function open(folder) {
   const contents = next.snapshot();
   stop();
   ruleDebugger.reset();
+  artworkWatch?.close();
   project = next;
+  artworkWatch = watchProjectArtwork(next.root, () => {
+    if (project === next && win && !win.isDestroyed())
+      win.webContents.send('studio-project-artwork-changed', {projectPath:next.root});
+  });
   json(
     recentFile(),
     [{ path: folder, name: contents.name }, ...recent().filter((p) => p.path !== folder)].slice(0, 15),
@@ -372,12 +379,19 @@ async function invoke(command, payload) {
     }
   }
   if (command === 'generateProposal') {
-    const proposal = await generate('proposal', (job) => authoring.generate(project, payload, job));
+    const proposal = await generate('proposal', job => {
+      job.requestId = payload.requestId;
+      job.onProgress = ({stage, label, attempt, receivedChars, operationCount}) => {
+        if (generation !== job || job.cancelled || !job.requestId || !win || win.isDestroyed()) return;
+        win.webContents.send('studio-proposal-progress', {requestId: job.requestId, stage, label, attempt, receivedChars, operationCount});
+      };
+      return authoring.generate(project, payload, job);
+    });
     if (payload.kind !== 'idea') return proposal;
     const def = await definition(proposal.config.starter);
     return { ...proposal, definition: def, assets: def.assets, assetURLs: def.assetURLs };
   }
-  if (command === 'cancelProposal') return cancelGeneration('proposal');
+  if (command === 'cancelProposal') return cancelGeneration('proposal', payload.requestId);
   if (command === 'createIdea') {
     const parent = await chooseFolder('Choose a parent folder for your project');
     return parent ? open(await authoring.create(payload.id, parent, payload.name)) : null;
@@ -404,6 +418,9 @@ async function invoke(command, payload) {
   const p = project;
   if (!p) throw new Error('Open a project first.');
   switch (command) {
+    case 'projectArtwork':
+      if (payload.projectPath !== p.root) throw Error('The active project changed.');
+      return p.artworkSnapshot();
     case 'sceneCatalog': {
       if(payload.projectPath!==p.root) throw Error('Reopen the catalog for the current project.');
       const template=payload.method==='add'?starterPath(await definition(payload.starter)):undefined;
@@ -530,6 +547,8 @@ async function invoke(command, payload) {
     }
     case 'rulesWorkspace':
     case 'inspectRules': {
+      if (payload.projectPath !== undefined && payload.projectPath !== p.root)
+        throw Error('The active Rules project changed.');
       const snapshot = p.snapshot(payload.level);
       const rules = payload.rules ?? snapshot.rules,
         scenarios = payload.scenarios ?? snapshot.scenarios;
@@ -880,6 +899,7 @@ app.whenReady().then(() => {
     }
   });
   Menu.setApplicationMenu(null);
+  win.on('focus', () => artworkWatch?.refresh());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => {
     if (url !== pathToFileURL(index).href) e.preventDefault();
@@ -887,6 +907,7 @@ app.whenReady().then(() => {
   win.loadFile(index);
 });
 app.on('before-quit', () => {
+  artworkWatch?.close();
   stop();
   controllerSettings.stop();
   codex.close();

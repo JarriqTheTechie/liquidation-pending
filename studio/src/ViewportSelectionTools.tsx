@@ -1,4 +1,4 @@
-import {useRef, useState, type PointerEvent} from "react";
+import {useImperativeHandle, useRef, useState, type PointerEvent, type RefObject} from "react";
 import type {XY} from "./data";
 import type {Frame} from "./storyData";
 import type {ViewportTransform} from "./viewportItems";
@@ -30,7 +30,10 @@ function union(frames:Frame[]):Frame {
   const x=Math.min(...frames.map(f=>f.x)), y=Math.min(...frames.map(f=>f.y));
   return {x,y,width:Math.max(...frames.map(f=>f.x+f.width))-x,height:Math.max(...frames.map(f=>f.y+f.height))-y};
 }
+export type ViewportSelectionAccess<T> = {read:()=>T[]; select:(items:T[])=>void};
+
 type Options<T> = {
+  selectionRef?:RefObject<ViewportSelectionAccess<T> | null>;
   enabled:boolean; primary:T|null; keyOf:(item:T)=>string; select:(item:T|null)=>void;
   entries:()=>SelectionEntry<T>[]; hits:(at:XY)=>T[]; toWorld:(event:{clientX:number;clientY:number})=>XY;
   view:XY&{z:number}; transform:ViewportTransform; commit:(items:T[],change:GroupTransform)=>void;
@@ -53,6 +56,11 @@ export function useViewportSelection<T>(options:Options<T>) {
     setExtra(items.slice(0,-1).map(keyOf)); setPrimaryKey(last===null?"":keyOf(last));
     options.select(last);
   }
+  useImperativeHandle(options.selectionRef,()=>({
+    read:()=>primary===null ? [] : !options.enabled || keys.length===1 ? [primary] :
+      [...options.entries().filter(entry=>extra.includes(keyOf(entry.item))).map(entry=>entry.item),primary],
+    select:selectItems,
+  }));
   function updateSnap(value:Snap) {
     setSnap(value);
     try {localStorage.setItem("studio.viewport.snap",JSON.stringify(value));} catch { /* Storage is optional. */ }

@@ -52,3 +52,24 @@ class TestControllerSettings(TestCase):
         api.SDL_GetGamepadButton.return_value = False
         self.assertEqual(device.sample(api, 7, 10.1)['buttons'], ['A', 'LT'])
         self.assertEqual(device.sample(api, 7, 10.3)['buttons'], [])
+
+    def test_monitor_uses_trigger_thresholds_and_controller_labels(self) -> None:
+        api = Mock(spec_set=list(sdl.SDL.__annotations__))
+        axes = {4: 10000, 5: 16384}
+        api.SDL_GetGamepadAxis.side_effect = lambda _, axis: axes.get(axis, 0)
+        api.SDL_GetGamepadButton.side_effect = lambda _, button: button == GamepadButton.TOUCHPAD.value
+        device = _Device(_handles.Gamepad(7), GamepadState(GamepadFamily.PLAYSTATION))
+        first = device.sample(api, 7, 0.)['buttons']
+        self.assertIn('R2', first)
+        self.assertNotIn('L2', first)
+        self.assertEqual(len(first), 2)
+        axes.update({4: 16384, 5: 10000})
+        held = device.sample(api, 7, 1.)['buttons']
+        self.assertIn('L2', held)
+        self.assertIn('R2', held)
+        axes[5] = 8192
+        device.sample(api, 7, 2.)
+        self.assertNotIn('R2', device.sample(api, 7, 2.3)['buttons'])
+        physical_ids = {entry.args[1] for entry in api.SDL_GetGamepadButton.call_args_list}
+        self.assertTrue(all(0 <= button <= 25 for button in physical_ids))
+        self.assertIn(GamepadButton.TOUCHPAD.value, physical_ids)
