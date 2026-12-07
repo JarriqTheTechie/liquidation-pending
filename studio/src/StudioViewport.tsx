@@ -51,7 +51,7 @@ export function viewportZoom(view:CanvasView,z:number,anchor:XY):CanvasView {
 export function beginViewportFrame(canvas:HTMLCanvasElement,size:ViewportSize,view:CanvasView) {
   const ctx=canvas.getContext("2d");
   if (!ctx||!size.w||!size.h) return null;
-  const dpr=window.devicePixelRatio||1;
+  const dpr=canvas.ownerDocument.defaultView?.devicePixelRatio||1;
   const w=Math.max(1,Math.round(size.w*dpr)),h=Math.max(1,Math.round(size.h*dpr));
   if(canvas.width!==w) canvas.width=w;
   if(canvas.height!==h) canvas.height=h;
@@ -63,17 +63,18 @@ export function beginViewportFrame(canvas:HTMLCanvasElement,size:ViewportSize,vi
 }
 
 type Props=Omit<ComponentPropsWithRef<"canvas">,"ref"> & {
-  ref:CanvasRef; view:CanvasView; onView:(view:CanvasView)=>void;
+  independent?:boolean; ref:CanvasRef; view:CanvasView; onView:(view:CanvasView)=>void;
   shouldPan:(event:PointerEvent<HTMLCanvasElement>)=>boolean;
   onAssetDrop?:(file:string,point:XY)=>void;
   zoomRange?:[number,number];
 };
 
-export function StudioViewport({ref,view,onView,shouldPan,onAssetDrop,zoomRange=[.08,20],
+export function StudioViewport({independent,ref,view,onView,shouldPan,onAssetDrop,zoomRange=[.08,20],
   onPointerDown,onPointerMove,onPointerUp,onPointerCancel,onLostPointerCapture,...props}:Props) {
   const slot=useRef<HTMLDivElement>(null);
   const pan=useRef<{id:number;dx:number;dy:number}|null>(null);
   useLayoutEffect(()=>{
+    if(independent)return;
     const active=slot.current!;
     active.append(shared.host);
     ref.current=shared.canvas;
@@ -81,7 +82,7 @@ export function StudioViewport({ref,view,onView,shouldPan,onAssetDrop,zoomRange=
       ref.current=null;
       if(shared.host.parentElement===active)shared.parking.append(shared.host);
     };
-  },[ref]);
+  },[ref,independent]);
   useEffect(()=>{
     const node=ref.current;
     if(!node)return;
@@ -102,7 +103,7 @@ export function StudioViewport({ref,view,onView,shouldPan,onAssetDrop,zoomRange=
     if(pan.current?.id===event.pointerId){pan.current=null;return;}
     fallback?.(event);
   }
-  const surface=<canvas {...props} data-studio-viewport="2d" data-view-x={view.x} data-view-y={view.y} data-view-zoom={view.z} tabIndex={0}
+  const surface=<canvas ref={independent?ref:undefined} {...props} data-studio-viewport="2d" data-view-x={view.x} data-view-y={view.y} data-view-zoom={view.z} tabIndex={0}
     onPointerDown={event=>{
       if(event.button!==0&&event.button!==1)return;
       event.currentTarget.focus({preventScroll:true});
@@ -121,7 +122,8 @@ export function StudioViewport({ref,view,onView,shouldPan,onAssetDrop,zoomRange=
     onLostPointerCapture={event=>finish(event,onLostPointerCapture)}
     onDragOver={event=>{if(onAssetDrop&&event.dataTransfer.types.includes(VIEWPORT_ASSET_TYPE)){event.preventDefault();event.dataTransfer.dropEffect="copy";}}}
     onDrop={event=>{const file=event.dataTransfer.getData(VIEWPORT_ASSET_TYPE);if(file&&onAssetDrop){event.preventDefault();onAssetDrop(file,viewportPoint(event.currentTarget,view,event));}}}/>;
-  useLayoutEffect(()=>{shared.root.render(surface);});
+  useLayoutEffect(()=>{if(!independent)shared.root.render(surface);});
+  if(independent)return surface;
   return <div ref={slot} style={{display:"contents"}}/>;
 }
 

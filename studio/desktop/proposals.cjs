@@ -284,10 +284,12 @@ function applyOperation(base, config, docs, op, sceneryArtwork) {
 }
 
 function validateResult(base, config, documents, kind) {
+  const empty = config.starter === 'empty-2d';
   for (const doc of Object.values(documents)) {
+    const spawns = doc.objects.filter(o => o.kind === 'spawn').length;
     requireThat(
-      doc.objects.filter((o) => o.kind === 'spawn').length === 1,
-      doc.id + ' needs exactly one spawn.',
+      empty ? spawns <= 1 : spawns === 1,
+      doc.id + (empty ? ' can have at most one spawn.' : ' needs exactly one spawn.'),
     );
     const platformer = config.starter === 'bellhop';
     if (platformer)
@@ -295,15 +297,17 @@ function validateResult(base, config, documents, kind) {
         doc.objects.filter((o) => o.kind === 'goal').length === 1,
         doc.id + ' needs exactly one goal.',
       );
-    const player = doc.world2d.entities.find(e =>
-      e.name === (platformer ? 'courier' : 'player') && (e.kind === 'sprite' || e.kind === 'rig'));
-    requireThat(player, doc.id + ' needs a player sprite or rig.');
-    const clips = platformer ? ['idle', 'walk', 'jump'] : ['idle', 'walk'];
-    requireThat(
-      clips.every((name) => player.kind === 'rig'
-        ? base.rigClips?.[player.rig]?.includes(name) : player.clips?.[name]?.frames?.length),
-      doc.id + ' is missing a required player clip.',
-    );
+    if (!empty) {
+      const player = doc.world2d.entities.find(e =>
+        e.name === (platformer ? 'courier' : 'player') && (e.kind === 'sprite' || e.kind === 'rig'));
+      requireThat(player, doc.id + ' needs a player sprite or rig.');
+      const clips = platformer ? ['idle', 'walk', 'jump'] : ['idle', 'walk'];
+      requireThat(
+        clips.every((name) => player.kind === 'rig'
+          ? base.rigClips?.[player.rig]?.includes(name) : player.clips?.[name]?.frames?.length),
+        doc.id + ' is missing a required player clip.',
+      );
+    }
     for (const door of doc.objects.filter((o) => o.kind === 'door')) {
       requireThat(
         Object.hasOwn(documents, door.targetLevel) &&
@@ -500,7 +504,10 @@ async function generateProposal(project, codex, options) {
     ['room', 'idea'].includes(kind)
       ? 'Reuse suitable project textures. For original artwork, group nearby details in one scenery sprite. Use broad ground and prop silhouettes with a few accents in the requested style. Each shape has a #RRGGBB fill and a compact points string such as "0,0 40,0 40,28 0,28" (3–32 local x,y integer pairs). Place scenery at its top-left. Draw ground behind props and the player. Give scenery and collision footprints distinct IDs. Paint only inside existing tile grids. Request replacement art only for relevant existing textures.'
       : '',
-    'Objects are in world pixels. Spawn, arrival, and pickup are points. Doors and areas use top-left x,y,width,height. Use existing object IDs to move them. Keep exactly one spawn per room and all required actors and goals.',
+    'Objects are in world pixels. Spawn, arrival, and pickup are points. Doors and areas use top-left x,y,width,height. Use existing object IDs to move them.',
+    base.config.starter === 'empty-2d'
+      ? 'An empty 2D room may have zero or one spawn. Only add actors and objectives the user requests.'
+      : 'Keep exactly one spawn per room and all required actors and goals.',
     'Every door needs targetLevel equal to an existing room ID and targetArrival equal to an arrival object ID there. Keep traversable routes. A room operation on an existing ID names it; to add a room use a unique safe ID and copyFrom equal to an existing room ID.',
     'Paint uses 0-based tile column/row and rectangle extents. Tile IDs start at 1 in tileset.tiles; 0 means empty. Supplied cell rows are run-length encoded [tile ID, count]. Do not place interactive objects inside collision tiles or blockers.',
     'Frame clip operations target sprite entities with PNG or SVG sheets. Use the listed sheet dimensions and positive frame durations. Rig entities animate using their listed rigClips and retain their shared rigs. Preset settings use only the named starter fields. For a sprite operation, id is its world entity name. Remove applies to object IDs only.',

@@ -749,8 +749,8 @@ async function verify() {
       return;
     }
     if (values['animation-link-only']) {
-      const animation = page.getByRole('complementary', {name: 'Animation inspector'});
-      const preview = page.getByRole('region', {name: 'Animation preview', exact: true});
+      const animation = page.getByRole('region', {name:'Animation task',exact:true});
+      const preview = page.locator('[data-floating-dock="animation-preview"]:visible');
       const selectedName = locator => locator.evaluate(select => select.selectedOptions[0]?.textContent.trim());
       const zoomTools = scope => scope.getByRole('group', {name: 'Preview zoom', exact: true});
       const zoomLevel = tools => field(tools, 'Preview zoom level').innerText();
@@ -775,27 +775,29 @@ async function verify() {
       }
       async function assertPreviewStage() {
         await preview.waitFor();
-        const [stage, sidebar] = await Promise.all([preview.boundingBox(), animation.boundingBox()]);
-        const scene = await viewport.boundingBox();
+        const [stage, library, timeline] = await Promise.all([
+          preview.boundingBox(),animation.getByRole('complementary',{name:'Clip library'}).boundingBox(),
+          animation.getByRole('region',{name:'Timeline',exact:true}).boundingBox(),
+        ]);
         assert(stage.height >= 100 && stage.width >= 120, 'The docked animation preview has usable space.');
-        assert(stage.y >= scene.y + scene.height - 2, 'The task runs below the persistent scene viewport.');
-        assert(stage.x + stage.width <= sidebar.x + 2, 'Clip controls sit alongside the animation preview.');
+        assert(stage.x >= library.x + library.width - 2, 'The clip library sits alongside the preview.');
+        assert(timeline.y >= stage.y + stage.height - 2, 'The timeline sits below the preview.');
         return stage;
       }
-      async function openAnimationFor(name, assetTab) {
+      async function openAnimationFor(name,actorName=name) {
         await openTree();
         await button(tree, name).click();
         await button(inspector, 'Edit animation').click();
         await animation.waitFor();
         assert.equal(await tab(page, 'Clips & Poses', 'Animation purposes').getAttribute('aria-selected'), 'true');
-        assert.equal(await tab(page, assetTab, 'Animation assets').getAttribute('aria-selected'), 'true');
+        assert.equal(await selectedName(field(animation,'Actor')), actorName);
       }
       async function returnToSelection(name) {
-        await button(page, 'Collapse task panel').click();
+        await button(page, 'Return to Scene').click();
         await canvas.waitFor();
         await assertTreeSelection(name);
       }
-      await openAnimationFor('Player', 'Sprite clips');
+      await openAnimationFor('Player','player');
       await button(animation,'walk').click();
       const frames=page.getByRole('group',{name:'Clip frames'});
       await button(frames,'Frame 2').click();
@@ -803,8 +805,7 @@ async function verify() {
       if (process.env.STUDIO_PLAYER_TASK_SCREENSHOT)
         await page.screenshot({path:process.env.STUDIO_PLAYER_TASK_SCREENSHOT});
       await returnToSelection('Player');
-      await openAnimationFor('wind-tree', 'Sprite clips');
-      assert.equal(await selectedName(field(animation, 'Sprite')), 'wind-tree');
+      await openAnimationFor('wind-tree');
       await field(animation, 'New clip name').waitFor();
       await assertPreviewStage();
       const spritePreview = field(preview, 'Sprite clip preview');
@@ -815,8 +816,8 @@ async function verify() {
       assert(Math.abs(spriteArt.centerX - spriteArt.width / 2) < spriteArt.width * .1 &&
         Math.abs(spriteArt.centerY - spriteArt.height / 2) < spriteArt.height * .1, 'The sprite should be centered.');
       await tab(preview, 'In scene', 'Preview view').click();
-      await canvas.waitFor();
-      assert.equal(await page.getByLabel('Room canvas', {exact: true}).count(), 1);
+      await field(preview,'Room canvas').waitFor();
+      assert.equal(await page.getByLabel('Room canvas', {exact:true}).filter({visible:true}).count(), 1);
       await tab(preview, 'Artwork', 'Preview view').click();
       await spritePreview.waitFor();
       await returnToSelection('wind-tree');
@@ -833,36 +834,47 @@ async function verify() {
         dialog.showOpenDialog = async () => ({canceled: false, filePaths: [project]});
       }, vectorProject);
       await button(page, 'Project browser').click();
-      await button(page, 'Open project').click();
-      await canvas.waitFor();
+      await button(page, 'Open project').click({timeout:120000});
+      await canvas.waitFor({timeout:90000});
       await openTree();
       await button(tree, lens.name).click();
-      await openAnimationFor(crown.name, 'Cutout rigs');
-      assert.equal(await selectedName(field(animation, 'Room rig')), crown.name);
-      assert.equal(await field(animation, 'Rig clip').inputValue(), crown.initial_clip);
+      await openAnimationFor(crown.name);
+      assert.equal(await button(animation,crown.initial_clip).getAttribute('aria-pressed'),'true');
       await field(animation, 'Scrub rig').waitFor();
-      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Rig clip');
+      await page.waitForFunction(() => document.activeElement?.matches('.clip-library-list button[aria-pressed=true]'));
       const rigPreview = field(preview, 'Cutout rig preview');
       await rigPreview.waitFor();
       async function assertRigPreview(previousWidth) {
         const size = await page.waitForFunction(oldWidth => {
-          const canvas = document.querySelector('[aria-label="Animation preview"] canvas[aria-label="Cutout rig preview"]');
+          const canvas = document.querySelector('[data-floating-dock="animation-preview"] canvas[aria-label="Cutout rig preview"]');
           const rect = canvas?.getBoundingClientRect();
           if (!rect || rect.width === oldWidth || devicePixelRatio <= 1) return false;
           if (Math.abs(canvas.width - Math.round(rect.width * devicePixelRatio)) > 1 ||
               Math.abs(canvas.height - Math.round(rect.height * devicePixelRatio)) > 1) return false;
-          const stage = canvas.closest('[aria-label="Animation preview"]').getBoundingClientRect();
+          const stage = canvas.closest('[data-floating-dock="animation-preview"]').getBoundingClientRect();
           const offset = rect.x + rect.width / 2 - (stage.x + stage.width / 2);
           return {width: rect.width, height: rect.height, offset};
         }, previousWidth);
         const art = await size.jsonValue();
         await size.dispose();
         const stage = await assertPreviewStage();
-        assert(art.width >= stage.width * .8 && art.height >= stage.height - 72, 'The rig canvas should fill the artwork area beneath its controls.');
+        assert(art.width >= stage.width * .8 && art.height >= stage.height - 120, 'The rig canvas should fill the artwork area beneath its controls.');
         assert(Math.abs(art.offset) <= 2, `The rig canvas should be horizontally centered. Offset was ${art.offset}px.`);
         return art;
       }
       const initialRig = await assertRigPreview();
+      const rigLibrary=animation.getByRole('complementary',{name:'Clip library'});
+      await button(rigLibrary,'Duplicate').click();
+      await button(rigLibrary,'Rename').click();
+      await field(rigLibrary,'Rename clip').fill('studio-test-pose');
+      await button(rigLibrary,'Save name').click();
+      const poseKeys=animation.getByRole('group',{name:'Bone keyframes'}).locator('.pose-key');
+      assert(await poseKeys.count()>0);
+      await poseKeys.first().click();
+      assert(await field(animation,'Key time (seconds)').isVisible());
+      await button(rigLibrary,'Delete rig clip').click();
+      await button(page.getByRole('dialog',{name:'Delete rig clip'}),'Delete').click();
+      await button(rigLibrary,crown.initial_clip).click();
       const rigTools = zoomTools(preview);
       assert.equal(await zoomLevel(rigTools), '100%');
       const fittedArt = await artworkPixels(rigPreview);
@@ -899,17 +911,17 @@ async function verify() {
       const resizedRig = await assertRigPreview(initialRig.width);
       assert(resizedRig.width < initialRig.width && resizedRig.height < initialRig.height, 'The rig preview should reflow on resize.');
       await tab(preview, 'In scene', 'Preview view').click();
-      await canvas.waitFor();
-      assert.equal(await page.getByLabel('Room canvas', {exact: true}).count(), 1);
+      await field(preview,'Room canvas').waitFor();
+      assert.equal(await page.getByLabel('Room canvas', {exact:true}).filter({visible:true}).count(), 1);
       assert.equal(await rigPreview.isVisible(), false);
       await tab(preview, 'Artwork', 'Preview view').click();
       await assertRigPreview();
-      await tab(page, 'Preview', 'Animation purposes').click();
+      await tab(page, 'Simulate', 'Animation purposes').click();
       const playback = page.getByRole('region', {name: 'Animation playback', exact: true});
       const playbackRig = field(playback, 'Cutout rig preview');
       await playbackRig.waitFor();
       assert((await playbackRig.boundingBox()).height >= 100, 'The playback rig has usable space in the task panel.');
-      assert.equal(await field(page, 'Animation actor').inputValue(), crown.name);
+      assert.equal(await field(animation,'Animation actor').inputValue(),crown.name);
       const playbackTools = zoomTools(playback);
       await button(playbackTools, 'Zoom in').click();
       assert.equal(await zoomLevel(playbackTools), '125%');

@@ -322,20 +322,8 @@ function create(template, parent, name, profile = 'pixel-art', mode = 'example',
   const stage = fs.mkdtempSync(path.join(parent, '.studio-new-'));
   try {
     let config = read(path.join(template, 'game.json'));
-    if (mode === 'empty') {
-      if(config.starter!=='depot') throw Error('Empty 2D projects use the general room template.');
-      config=createBlank(template,stage,config);
-      const file=inside(stage,config.levels[0].path), room=read(file);
-      const actor=room.world2d.entities.find(node=>node.name==='player');
-      const pose=room.world2d.transforms[actor.transform];
-      actor.transform=0;
-      actor.motion={mode:'top-down',input:'player',speed:140,cell:32,target:''};
-      room.world2d.entities=[actor];
-      room.world2d.transforms=[pose];
-      room.objects=room.objects.filter(item=>item.kind==='spawn');
-      config.workspace='2d';
-      json(file,room);
-    } else if (mode === 'blank' && tutorialStarter) {
+    if (mode === 'empty' && config.starter !== 'empty-2d') throw Error('Choose the empty 2D runtime for this project.');
+    if (mode === 'blank' && tutorialStarter) {
       config = copyTutorialKit(template, stage, config.starter);
     } else if (mode === 'blank' && config.starter !== 'adventure') {
       config = createBlank(template, stage, config);
@@ -344,6 +332,7 @@ function create(template, parent, name, profile = 'pixel-art', mode = 'example',
         recursive: true,
         filter: (s) => !['__pycache__', '.studio', '.blank'].includes(path.basename(s)),
       });
+      if (mode === 'empty') fs.mkdirSync(inside(stage,'art'), {recursive:true});
       if (mode === 'blank') {
         config.blank = true;
         fs.copyFileSync(inside(template, '.blank/campaign.json'), inside(stage, 'campaign.json'));

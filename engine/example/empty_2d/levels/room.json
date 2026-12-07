@@ -1,0 +1,10 @@
+{
+  "version": 14,
+  "asset_root": "..",
+  "id": "room",
+  "name": "Room 1",
+  "width": 640,
+  "height": 360,
+  "objects": [],
+  "world2d": {"transforms": [], "entities": []}
+}

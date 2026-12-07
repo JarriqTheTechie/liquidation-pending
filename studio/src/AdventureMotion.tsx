@@ -1,9 +1,10 @@
-import {useRef,useState} from "react";
+import {useRef,useState,type ReactNode} from "react";
 import type {Level,Project,Rig} from "./data";
 import {editingController,type Controller,type Controllers} from "./animation";
 import {AnimationBindings} from "./AnimationBindings";
 import {AnimationTransitions} from "./AnimationTransitions";
-import {AnimationPreview} from "./AnimationPreview";
+import {AnimationPreview,type RenderMotionPreview} from "./AnimationPreview";
+import {PurposeTabs} from "./WorkflowShell";
 import {RigPanel} from "./RigPanel";
 import {object,str,type RecordData} from "./adventureData";
 import {AnimationDeleteControl,type AnimationUse} from "./AnimationDeletion";
@@ -49,13 +50,13 @@ export function useAdventureMotion(project:Project){
     canUndo:!!undo.current.length,canRedo:!!redo.current.length};
 }
 
-export function AdventureMotion({project,data,motion,section,select,art,onSetup,selectedClip,onClip}:{project:Project;data:RecordData;motion:ReturnType<typeof useAdventureMotion>;
-  section:string;select:(s:string)=>void;art:(name:string)=>void;onSetup:()=>void;selectedClip?:string;onClip:(clip:string)=>void}){
+export function AdventureMotion({project,data,motion,section,select,art,onSetup,selectedClip,onClip,renderPreview,actorTools}:{project:Project;data:RecordData;motion:ReturnType<typeof useAdventureMotion>;
+  section:string;select:(s:string)=>void;art:(name:string)=>void;onSetup:()=>void;selectedClip?:string;onClip:(clip:string)=>void;
+  renderPreview?:RenderMotionPreview;actorTools?:ReactNode}){
   const {file,controller,raw}=playerMotion(data,motion.assets);
   const rig=raw.rig,graph=raw.controller&&editingController(raw.controller);
   const doc:Level={version:1,id:"player",name:"Player",width:1280,height:720,objects:[],
     world2d:{transforms:[{}],entities:[{name:"Player",kind:"rig",rig:file,transform:0,animation_controller:controller}]}};
-  const [stage,setStage]=useState<HTMLDivElement|null>(null);
   const [selectedAsset,setSelectedAsset]=useState("");
   const files=[...Object.keys(motion.assets.rigs),...Object.keys(motion.assets.controllers)].sort();
   const managed=files.includes(selectedAsset)?selectedAsset:files[0];
@@ -63,21 +64,20 @@ export function AdventureMotion({project,data,motion,section,select,art,onSetup,
     ? [{kind:"actor",label:"Campaign presentation · Player "+(managed===file?"rig":"controller")}] : [];
   const actor={node:doc.world2d.entities[0],project,rig};
   function editGraph(fn:(g:Controller)=>void){motion.edit(d=>{d.controllers[controller]=editingController(d.controllers[controller]);fn(d.controllers[controller]);});}
-  return <div className="adv-motion" role="tabpanel" id="adventure-purpose-panel" aria-label={section}>{["Transitions","States & inputs"].includes(section)&&<aside className="adv-browser"><div className="adv-pane-title"><h2>Player animation</h2></div>
-    <nav aria-label="Animation tools">{["Transitions","States & inputs"].map(s=><button key={s}
-      aria-current={section===s?"page":undefined} onClick={()=>select(s)}>{s}</button>)}</nav></aside>}
-    {section==="Poses & clips"&&rig?<div className="adv-motion-rig"><div className="adv-motion-pose">
-      <div className="adv-sheet-head"><div><h2>Player rig</h2><p>{file}</p></div></div>
-      <div ref={setStage}/></div>
-      <aside className="adv-motion-tools"><RigPanel assetOnly project={{...project,rigs:motion.assets.rigs}} doc={doc} index={0}
-        select={()=>{}} art={art} previewHost={stage} initialClip={selectedClip} onClip={onClip} change={fn=>motion.edit(d=>fn(doc,d.rigs))}
-        openAnimationUse={use=>{if(use.kind==="controller")select("States & inputs");}}/></aside></div>:
-      graph&&rig&&section==="Transitions"?<AnimationTransitions graph={graph} edit={editGraph}/>:
+  return <div className="adv-motion motion-workbench" role="tabpanel" id="adventure-purpose-Animation" aria-label={section}>
+    {["Transitions","States & inputs"].includes(section)&&
+      <PurposeTabs label="Controller tools" items={["Transitions","States & inputs"]} value={section} onChange={select}
+        getLabel={s=>s==="Transitions"?"State graph":s}/>}
+    <div className="motion-content">
+    {section==="Poses & clips"&&rig?<RigPanel assetOnly workbench={{renderPreview,actorTools}} project={{...project,...motion.assets}} doc={doc} index={0}
+        select={()=>{}} art={art} initialClip={selectedClip} onClip={onClip} change={fn=>motion.edit(d=>fn(doc,d.rigs))}
+        openAnimationUse={use=>{if(use.kind==="controller")select("States & inputs");}}/>:
+      graph&&rig&&section==="Transitions"?<AnimationTransitions key={controller} graph={graph} edit={editGraph} clips={Object.keys(rig.clips)} layoutKey={project.path+"|"+controller}/>:
       graph&&rig&&section==="States & inputs"?<AnimationBindings graph={graph} clips={Object.keys(rig.clips)} edit={editGraph}/>:
-      rig&&section==="Preview"&&Object.keys(rig.clips).length>0?<AnimationPreview graph={graph} clips={Object.keys(rig.clips)} art={actor}
+      rig&&section==="Preview"&&Object.keys(rig.clips).length>0?<AnimationPreview graph={graph} clips={Object.keys(rig.clips)} art={actor} renderPreview={renderPreview}
         initialClip={selectedClip} onClip={onClip} editClip={clip=>{onClip(clip);select("Poses & clips");}}/>:
       <div className="empty"><p>{rig&&section==="Preview"?"The player has no animation clips.":!rig?"Choose a player rig to edit its animation.":"Choose a player controller to edit animation behavior."}</p>
-        <button onClick={rig&&section==="Preview"?()=>select("Poses & clips"):onSetup}>{rig&&section==="Preview"?"Add a clip":"Choose animation assets"}</button></div>}
+        <button onClick={rig&&section==="Preview"?()=>select("Poses & clips"):onSetup}>{rig&&section==="Preview"?"Add a clip":"Choose animation assets"}</button></div>}</div>
     {managed&&<details className="adv-motion-tools"><summary>Manage animation assets</summary>
       <label className="field">Animation asset<select value={managed} onChange={event=>setSelectedAsset(event.target.value)}>
         {files.map(name=><option key={name}>{name}</option>)}

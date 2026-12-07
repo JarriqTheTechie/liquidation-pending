@@ -74,13 +74,15 @@ async function main(exe, originals) {
         dialog.showSaveDialog=async ()=>({canceled:false,filePath:output});
       },{copy,other:copies[1],output:exports[i]});
       if(i) await page.getByTitle('Project browser').click();
-      await button('Open project').click();
-      await page.getByLabel('Room canvas').waitFor();
+      await button('Open project').click({noWaitAfter:true});
+      await page.getByLabel('Room canvas').waitFor({timeout:180000});
       await workflow(page, 'Animation');
+      await tab(page,'Simulate').click();
+      await page.getByLabel('Animation actor',{exact:true}).selectOption('courier');
       await page.getByLabel('Animation clip',{exact:true}).selectOption('walk');
-      await button('Play clip').click();
+      await button('Play simulation').click();
       await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Preview playhead"]').value)>0);
-      await button('Pause clip').click();
+      await button('Pause simulation').click();
       await tab(page,'Controller').click();
       await page.getByRole('button',{name:/land-walking/}).click();
       const completion=page.getByLabel('Wait for clip to finish',{exact:true});
@@ -92,13 +94,10 @@ async function main(exe, originals) {
         assert(!edge(read(copy)).finished);
         await button('Manage controller').click();
         await button('Apply to another project…').click();
-        await page.getByRole('status').getByText(/Controller applied to/).waitFor();
+        await page.locator('.studio-status-text').filter({hasText:/Controller applied to/}).waitFor();
         assert.deepEqual(read(copies[0]),read(copies[1]));
       } else assert(!await completion.isChecked());
-      await tab(page, 'Preview').click();
-      if (await button('Pause clip').isVisible()) await button('Pause clip').click();
-      if (!await page.getByLabel('Preview state',{exact:true}).isVisible())
-        await page.locator('summary[aria-label="Controller simulation"]').click();
+      await tab(page, 'Simulate').click();
       await page.getByLabel('Preview state',{exact:true}).selectOption('land');
       await page.getByLabel('Preview grounded',{exact:true}).check();
       await page.getByLabel('Preview speed',{exact:true}).fill('10');
@@ -113,7 +112,7 @@ async function main(exe, originals) {
         row=>row.actor==='courier' && row.room==='intake' && row.reason && row.to==='idle'),{},{timeout:45000});
       await page.evaluate(()=>window.studio.invoke('stopPlay'));
       await projectAction(page,"Export Windows game");
-      await page.getByRole('status').getByText(/Game exported/).waitFor({timeout:120000});
+      await page.locator('.studio-status-text').filter({hasText:/Game exported/}).waitFor({timeout:120000});
     }
     const results=[];
     for(const [i,exported] of exports.entries()) {

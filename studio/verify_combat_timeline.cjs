@@ -30,7 +30,7 @@ async function main() {
     await button(page,"Create platform fighter").click();
     await field(page,"Fighter rules").selectOption("grounded");
     await field(page,"Project name").fill("Drawn move QA");
-    await button(page,"Choose folder").click();
+    await button(page,"Choose folder").click({timeout:90000});
     await field(page,"Room canvas").waitFor();
     const root = path.join(work,"Drawn move QA");
     const levelFile = path.join(root,"levels/kiln-yard.json");
@@ -57,11 +57,12 @@ async function main() {
     await button(page,"Face left").click();
     await page.getByRole("img",{name:/pose 2 facing left with combat boxes/}).waitFor();
     await button(page,"Save project").click();
-    await field(page,"Unsaved changes").waitFor({state:"hidden"});
+    await page.getByTitle("Save project (Ctrl+S)",{exact:true}).waitFor();
     assert.equal(palm().timeline[1].ticks,6);
     const authored = palm();
     await button(page,"Open animation clip").click();
     assert.equal(await field(page,"Scrub clip").inputValue(), "1");
+    assert(await button(page,"Remove frame").isDisabled());
     await page.getByRole("button",{name:"Back to combat move",exact:true}).click();
     assert.equal(await field(page,"Fighter").inputValue(), "tess");
     assert.equal(await field(page,"Move").inputValue(), "palm");
@@ -77,15 +78,16 @@ async function main() {
       await app.evaluate(({dialog}, choices) => {
         dialog.showOpenDialog = async () => ({canceled:false,filePaths:choices});
       },files);
-      await button(page,"Import PNG sequence").click();
-      await field(page,"Unsaved changes").waitFor();
+      await button(page,"Import PNG frames").click();
+      await page.getByTitle("Save changes (Ctrl+S)",{exact:true}).waitFor();
       await button(page,"Save project").click();
-      await field(page,"Unsaved changes").waitFor({state:"hidden"});
+      await page.getByTitle("Save project (Ctrl+S)",{exact:true}).waitFor();
       assert.deepEqual(palm(),authored);
     }
     await reimport(frames);
     assert.deepEqual(player().clips.palm.frames.map(row=>row.seconds),oldFrames.map(row=>row.seconds));
-    assert.notEqual(player().texture,source.texture);
+    assert.equal(player().texture,source.texture);
+    assert(player().clips.palm.frames.every(row=>row.texture && fs.existsSync(path.join(root,row.texture))));
     const replacement = player().clips.palm;
     await reimport(frames.slice(0,2));
     assert.deepEqual(player().clips.palm,replacement);

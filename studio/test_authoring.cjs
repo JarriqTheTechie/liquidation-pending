@@ -63,7 +63,7 @@ function fixture(t, data) {
 test('an empty room can preview, apply and undo editable market scenery with no source artwork', async t => {
   const data = {summary: 'Add two market stalls.', operations: [stall, {...stall, id: 'tea-stall', x: 174}], artRequests: []};
   const {work, author} = fixture(t, data);
-  const root = create(template, work, 'Market', 'hand-painted', 'empty');
+  const root = create(path.join(repo,'engine/example/empty_2d'), work, 'Market', 'hand-painted', 'empty');
   const project = author.projectAt(root);
   const draft = await author.generate(project, {kind: 'room', prompt: 'Lay out the stalls', level: 'room'});
   const room = draft.documents.room;
@@ -93,7 +93,7 @@ test('an empty room can preview, apply and undo editable market scenery with no 
 
   const undone = await author.undo(project, {id: applied.undoId});
   assert.equal(fs.existsSync(file), false);
-  assert.equal(undone.project.documents.room.world2d.entities.length, 1);
+  assert.equal(undone.project.documents.room.world2d.entities.length, 0);
   await author.undo(project, {id: undone.undoId});
   assert.equal(fs.readFileSync(file, 'utf8'), draft.sceneryArtwork[texture]);
 });

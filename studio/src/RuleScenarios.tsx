@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { clone, errorText, invoke, uid } from "./data";
 import { Icon } from "./Icon";
-import {TaskDisclosure,revealAfterNavigation} from "./TaskDisclosure";
+import {TaskDisclosure,revealControl} from "./TaskDisclosure";
 import {
   Choice,
   ConditionEditor,
@@ -214,6 +214,14 @@ export function Scenarios({
 }) {
   const scenarios = draft.scenarios,
     selected = scenarios.find((s) => s.id === selection) ?? scenarios[0];
+  const nameInput=useRef<HTMLInputElement>(null);
+  const focusNewScenario=useRef("");
+  useLayoutEffect(()=>{
+    if(selected && focusNewScenario.current===selected.id){
+      focusNewScenario.current="";
+      revealControl(nameInput.current);
+    }
+  },[selected?.id]);
   const [results, setResults] = useState<ScenarioResult[]>([]),
     [busy, setBusy] = useState(false),
     [issue, setIssue] = useState("");
@@ -230,10 +238,9 @@ export function Scenarios({
       copy && selected
         ? { ...clone(selected), id, name: selected.name + " copy" }
         : { id, name: "New scenario", room: Object.keys(ctx.docs)[0], given: {}, when: [], then: [] };
+    focusNewScenario.current=s.id;
     change([...scenarios, s]);
     setSelection(s.id);
-    revealAfterNavigation(()=>document.querySelector<HTMLInputElement>('.rule-wide input[aria-label="Scenario name"]') ??
-      document.querySelector<HTMLElement>('.rule-wide [data-task-section="Edit scenario"] input'));
     setResults([]);
   }
   async function run(only: boolean) {
@@ -295,7 +302,7 @@ export function Scenarios({
               <div className="rule-toolbar">
                 <Field name="Scenario name">
                   <input
-                    aria-label="Scenario name"
+                    aria-label="Scenario name" ref={nameInput}
                     value={selected.name}
                     onChange={(e) => update({ ...selected, name: e.target.value })}
                   />

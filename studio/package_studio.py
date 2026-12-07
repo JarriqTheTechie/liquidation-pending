@@ -81,7 +81,7 @@ def editor_package(destination: Path, runtime_zip: Path | None) -> None:
         _install_engine(resources / "runtime" / "engine")
         shutil.copyfile(runtime_zip, resources / "python-runtime.zip")
         from engine.starters import starter_catalog
-        for starter in starter_catalog():
+        for starter in starter_catalog(include_empty=True):
             _install_template(resources, str(starter["template"]), str(starter["id"]))
             variants = starter.get("fighterRules")
             if isinstance(variants, list):

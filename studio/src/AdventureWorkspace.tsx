@@ -1,7 +1,8 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {Art,artFieldCommands,artPurposeLabels,type ArtPurpose} from "./Art";
 import {AssetGenerationProgress} from "./ArtGeneration";
-import {EditorLayout,ProjectAssetsDock} from "./EditorLayout";
+import {EditorLayout,ProjectAssetsDock,type WorkflowDock} from "./EditorLayout";
+import {FloatingDock,focusFloatingDock,getPersistedFloatingDocks,useDockDetached,type DockId,type DockShortcut} from "./FloatingDock";
 import {ShaderMaterials} from "./ShaderMaterials";
 import {HudEditor} from "./HudEditor";
 import {SceneCatalog} from "./SceneCatalog";
@@ -39,6 +40,8 @@ import {useProjectArtwork} from "./useProjectArtwork";
 
 type PendingArtwork={file:string;name:string;width:number;height:number};
 const decorativePrefabFields=new Set(["id","name","kind","art","width","height","scene_asset","scene_size"]);
+const campaignDocks = {Campaign:"gameplay",Screens:"screens",Art:"art",Animation:"animation",Playtests:"playtest"} as const;
+type ToolTab=keyof typeof campaignDocks;
 
 function appendRecord(doc:RecordData,section:string,template?:RecordData,offset=0) {
   const next=newRecord(doc,section,template);
@@ -76,9 +79,21 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   });
   const current=useRef(data);
   const [location,setLocation]=useState<Location>(()=>initialDestination(data,"World","districts"));
+  const [toolLocations,setToolLocations]=useState<Partial<Record<ToolTab,Location>>>({});
+  const [inspectedTool,setInspectedTool]=useState<Location>();
+  const [draftLocation,setDraftLocation]=useState<Location>();
+  const [navigationCount,setNavigationCount]=useState(0);
+  const [restorePreview,setRestorePreview]=useState(false);
+  const animationFloating=useDockDetached("animation"),previewFloating=useDockDetached("animation-preview");
+  const floatingTools={Animation:animationFloating,Art:useDockDetached("art"),Playtests:useDockDetached("playtest"),
+    Screens:useDockDetached("screens"),Campaign:useDockDetached("gameplay")};
+  useEffect(()=>{let active=true;void getPersistedFloatingDocks().then(docks=>{if(active)setRestorePreview(docks.includes("animation-preview"));}).catch(()=>{});
+    return()=>{active=false;};},[]);
+  useEffect(()=>{if(previewFloating)setRestorePreview(false);},[previewFloating]);
   const [sceneLocation,setSceneLocation]=useState(location);
   const [inspectScene,setInspectScene]=useState(true);
   const [sceneHistory,setSceneHistory]=useState(false);
+  const animationTimelineFocused=useRef(false);
   const worldSelection=useRef<ViewportSelectionAccess<WorldItem>|null>(null);
   const last=useRef(new Map<string,Location>()),undo=useRef<RecordData[]>([]),redo=useRef<RecordData[]>([]);
   const [busy,setBusy]=useState(""),[msg,setMessage]=useState(""),[issue,setIssue]=useState(false);
@@ -105,13 +120,14 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   const [renameTarget,setRenameTarget]=useState<WorldItem|null>(null);
   const [removeTarget,setRemoveTarget]=useState<Location>(location);
   const active=useRef(false),dirty=motion.dirty||JSON.stringify(base.current.data)!==JSON.stringify(data);
-  const {section,id,tab}=location,row=findRecord(data,section,id),rows=records(data,section);
+  const {section,id,tab}=location,row=findRecord(data,section,id);
   const worldActive=tab==="World";
-  const timelineTargets=useMemo(()=>tab==="Animation"?campaignTimelineTargets(data,project.sceneAssets):[],[data,project.sceneAssets,tab]);
+  const animationVisible=tab==="Animation"||animationFloating||previewFloating||restorePreview;
+  const timelineTargets=useMemo(()=>animationVisible?campaignTimelineTargets(data,project.sceneAssets):[],[data,project.sceneAssets,animationVisible]);
   const worldBrowse=worldDocks.compact ? location.panel==="browse" : worldDocks.docks.browse;
   const worldInspect=worldDocks.compact ? location.panel==="inspect" : worldDocks.docks.inspect;
   const worldLocation=worldActive?location:sceneLocation;
-  const inspectorLocation=worldActive||inspectScene||tab!=="Campaign"&&tab!=="Screens"?worldLocation:location;
+  const inspectorLocation=inspectScene?worldLocation:inspectedTool??(tab==="Campaign"||tab==="Screens"?location:worldLocation);
   const inspectorRow=findRecord(data,inspectorLocation.section,inspectorLocation.id)??(inspectorLocation.section==="presentation"?{}:undefined);
   const worldRecord=worlds.includes(worldLocation.section)?findRecord(data,worldLocation.section,worldLocation.id):undefined;
   const renameRecord=renameTarget&&findRecord(data,renameTarget.section,renameTarget.id);
@@ -151,7 +167,6 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   }
   const workflow=adventureWorkflow(tab),purpose=workflowPurpose(tab,section),gameplay=gameplayCollections(data);
   const firstArt=str(records(data,"prefabs").find(prefab=>project.assetURLs[str(prefab.art)])?.art,project.assets[0]??"");
-  const sections=tab==="World"?worlds:tab==="Screens"?["screens"]:gameplay[purpose]||[];
   const singleton=tab==="Campaign"&&object(data[section]);
   const purposeLists:Record<Workflow,string[]>={Build:["World","Screens"],Gameplay:Object.keys(gameplay).filter(k=>gameplay[k].length),
     Art:Object.values(artPurposeLabels),Animation:Object.keys(animationSections),Playtest:playtestSections};
@@ -175,7 +190,20 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     flushInput();setAi(false);setConfirm(null);setCropPicker(false);
     if(next.tab==="Art")setArtSeen(true);
     const resolved=resolveRecord(next);
+    const tool=resolved.tab==="World"?null:resolved.tab;
+    if(tool){
+      setToolLocations(old=>({...old,[tool]:resolved}));
+      const workflow=adventureWorkflow(tool),purpose=workflowPurpose(tool,resolved.section);
+      last.current.set(workflow,resolved);last.current.set(workflow+"/"+purpose,resolved);last.current.set(tool+"/"+resolved.section,resolved);
+    }
     if((resolved.panel==="inspect"||pendingFocus.current)&&!compact&&!worldDocks.docks.inspect)worldDocks.toggle("inspect");
+    if(tool==="Campaign"||tool==="Screens")setInspectedTool(resolved);
+    if(tool&&tab!==tool&&focusFloatingDock(campaignDocks[tool])){
+      if(tool==="Campaign"||tool==="Screens")setInspectScene(false);
+      if(compact&&resolved.panel==="inspect")setLocation(l=>({...l,panel:"inspect"}));
+      return;
+    }
+    setNavigationCount(n=>n+1);
     if(next.tab==="World")setSceneLocation(resolved);
     else if(worldActive)setSceneLocation(location);
     setInspectScene(next.tab!=="Campaign"&&next.tab!=="Screens");
@@ -201,11 +229,6 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       ...(t==="World"?{map:worldLocation.map}:{}),
       ...(t==="Art"?{asset:(tab==="Art"?location.asset:last.current.get("Art")?.asset)??firstArt}:{})};
   }
-  function navigate(s:string,selected:string,panel?:Location["panel"]){
-    const previous=s===section?location:destination(tab,s);
-    go({...previous,id:selected,entries:previous.id===selected?previous.entries:undefined,fieldGroup:previous.id===selected?previous.fieldGroup:undefined,panel:worldActive||compact?panel:undefined});
-  }
-  function selectCollection(s:string){go({...destination(tab,s),panel:worldActive?location.panel:undefined});}
   function switchPurpose(w:Workflow,p:string){
     const saved=last.current.get(w+"/"+p);
     if(saved){go({...saved,panel:undefined});return;}
@@ -216,15 +239,15 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     if(w==="Art")go(destination("Art",p));
   }
   function showWorld(){
-    if(worldActive)return;
+    if(worldActive){setNavigationCount(n=>n+1);return;}
     go({...worldLocation,panel:undefined});
   }
   function switchWorkflow(w:Workflow){
     if(w==="Build"){showWorld();return;}
-    if(w===workflow)return;
+    if(w===workflow){if(tab!=="World")focusFloatingDock(campaignDocks[tab]);setNavigationCount(n=>n+1);return;}
     const saved=last.current.get(w);
     if(saved){go({...saved,panel:undefined});return;}
-    switchPurpose(w,w==="Art"?"queue":w==="Animation"?"Preview":w==="Gameplay"&&gameplay.Rules.length?"Rules":purposeLists[w][0]);
+    switchPurpose(w,w==="Art"?"queue":w==="Animation"?"Clips & Poses":w==="Gameplay"&&gameplay.Rules.length?"Rules":purposeLists[w][0]);
   }
   async function save(){
     const pending=current.current;
@@ -377,7 +400,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     });
     if(target.tab==="Campaign")pendingFocus.current=fieldLabel(section,"name");
     if(target.tab==="World")selectWorldRecord(section,id,true);
-    else navigate(section,id,"inspect");
+    else go({...target,id,entries:undefined,fieldGroup:undefined,panel:compact?"inspect":undefined});
   }
   function drop(){
     const {section,id}=removeTarget;
@@ -385,7 +408,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     edit(d=>{const value=d[section];if(Array.isArray(value))d[section]=value.filter(r=>!object(r)||r.id!==id);});
     setConfirm(null);
     const next=str(records(data,section).find(r=>r.id!==id)?.id);
-    if(removeTarget.tab==="World")selectWorldRecord(section,next,true);else navigate(section,next,"inspect");
+    if(removeTarget.tab==="World")selectWorldRecord(section,next,true);else go({...removeTarget,id:next,entries:undefined,fieldGroup:undefined});
   }
   function openRemovalBlocker(source:NonNullable<RemovalBlocker["location"]>) {
     const {section:s,id:sourceId,field,entries}=source;
@@ -396,8 +419,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     go({...destination(t,s),id:sourceId,fieldGroup:fieldPurpose(s,record,field),entries,
       panel:t==="World"||compact?"inspect":undefined});
   }
-  const filter=location.filter||"",setFilter=(v:string)=>setLocation(l=>({...l,filter:v}));
-  const editable=["World","Campaign","Screens"].includes(tab),art=tab==="Art"?location:last.current.get("Art");
+  const editable=["World","Campaign","Screens"].includes(tab);
   const canDraft=editable&&section!=="projectInputs"||tab==="Animation"&&section!=="Preview"&&!!player.raw.rig&&!!player.raw.controller;
   const draftLabel=tab==="Animation"?(section==="Poses & clips"?"Draft poses":"Draft transitions"):
     singleton?"Draft "+sectionTitle(section).toLowerCase():"Draft "+recordName(section);
@@ -443,6 +465,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     });
   }
   const projectActions=[
+    {id:"reset-layout",label:"Reset layout",run:()=>window.dispatchEvent(new Event("studio-reset-layout"))},
     ...(buildGuide?[{id:"build-tutorial",label:"Build tutorial",run:()=>{
       setTutorialOpen(true);
       if (compact) setLocation(current=>({...current,panel:"browse"}));
@@ -478,10 +501,10 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     }
   },[location]);
   const commands:StudioCommand[]=[...artFieldCommands(()=>go(destination("Art","generate"))),
-    {id:"animation-simulation",label:"Controller simulation",group:"Animation · Preview",keywords:"simulate tick inputs events",
+    {id:"animation-simulation",label:"Controller simulation",group:"Animation · Simulate",keywords:"simulate tick inputs events",
       disabled:!player.raw.rig||!player.raw.controller,run:()=>{
         go(destination("Animation","Preview"));
-        revealAfterNavigation(()=>document.querySelector<HTMLElement>(".animation-playback [aria-label='Preview state']"));
+        revealAfterNavigation(()=>document.querySelector<HTMLElement>(".simulation-controls [aria-label='Preview state']"));
       }}];
   const destinations:[AdventureTab,string[]][]=[
     ["World",worlds],["Screens",["screens"]],["Campaign",Object.values(gameplay).flat()],
@@ -508,7 +531,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
     }
   }
   commands.unshift({id:"crop-sprite",label:"Crop sprite",group:"Assets / Adjust",keywords:"raster PNG crop artwork",run:()=>{
-    const current=art?.asset,asset=current&&/\.png$/i.test(current)?current:project.assets.find(s=>/\.png$/i.test(s));
+    const current=(tab==="Art"?location:toolLocations.Art)?.asset,asset=current&&/\.png$/i.test(current)?current:project.assets.find(s=>/\.png$/i.test(s));
     if(asset)go({...destination("Art","crop"),asset});
     else setCropPicker(true);
   }},{id:"check-draft",label:"Run checks",keywords:"validate draft test scenarios",group:"Playtest / Run",run:()=>{
@@ -518,14 +541,14 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
   }},{id:"append-route-point",label:"Add route point",group:"Scene / World / Routes",run:()=>{
     const next=destination("World","routes");go({...next,map:{...next.map,tool:"route"}});
   }});
-  if(canDraft)commands.push({id:"ai-draft",label:draftLabel,keywords:"draft with AI",group:workspaceLabel(tab)+" / "+purpose,disabled:locked,run:()=>setAi(true)});
+  if(canDraft)commands.push({id:"ai-draft",label:draftLabel,keywords:"draft with AI",group:workspaceLabel(tab)+" / "+purpose,disabled:locked,run:()=>{setDraftLocation(location);setAi(true);}});
   function toggleDock(panel:"browse"|"inspect"){
     if(compact)setLocation(l=>({...l,panel:l.panel===panel?undefined:panel}));
     else worldDocks.toggle(panel);
   }
   function updateInspector(next:Location){
     if(next.tab==="World")selectWorld(next);
-    else setLocation(next);
+    else {setInspectedTool(next);setToolLocations(old=>({...old,[next.tab]:next}));if(tab===next.tab)setLocation(next);}
   }
   function editSharedSource(file:string){
     const branch=project.sceneAssets?.[file],owner=branch?.catalogSource?.owner;
@@ -557,7 +580,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       update={change=>edit(draft=>change((draft.navigation??={regions:[],links:[]}) as NavigationData))}/>}
   </aside>;
   const draftButton=canDraft&&<button className="adv-ai" disabled={locked} aria-label={draftLabel}
-    title={draftLabel+" with AI"} onClick={()=>setAi(true)}><Icon name="sparks" size={15}/>{draftLabel}</button>;
+    title={draftLabel+" with AI"} onClick={()=>{setDraftLocation(location);setAi(true);}}><Icon name="sparks" size={15}/>{draftLabel}</button>;
   const worldRecords=records(data,worldLocation.section).filter(r=>[titleOf(r),str(r.id)].join(" ").toLowerCase().includes((worldLocation.filter||"").toLowerCase()));
   const tree=<nav id="adventure-browse" className="adv-browser" aria-label="Scene tree">
     <header className="scene-pane-heading"><b>Scene tree</b><span className="grow"/>
@@ -579,7 +602,108 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
       </div></div>}
     <button className="adv-screens-action" onClick={()=>go(destination("Screens","screens"))}><Icon name="layers" size={14}/>Screens</button>
   </nav>;
-  const taskTitle=tab==="World"?undefined:tab==="Screens"?"Screens":workspaceLabel(tab);
+  function dockShortcut(command:DockShortcut,id:DockId){
+    if(locked||ai||confirm||renameTarget||cropPicker)return;
+    if(command==="save"){void action("Saving",save);return;}
+    if(id==="animation-preview" || id==="animation"&&!animationTimelineFocused.current)motion.history(command==="undo");
+    else if(id!=="art")historyStep(command==="undo",true);
+  }
+  function updateTool(next:Location){
+    if(next.tab==="World")return;
+    setToolLocations(old=>({...old,[next.tab]:next}));
+    if(next.tab===tab)setLocation(next);
+  }
+  function renderMotionPreview(artwork:ReactNode,transport:ReactNode){
+    return <FloatingDock id="animation-preview" title="Animation preview" className="workbench-preview">
+      <div className="clip-stage-art">{artwork}</div>{transport}
+    </FloatingDock>;
+  }
+  function renderTool(task:ToolTab,view:Location,visible:boolean) {
+    const tab=task,{section,id}=view,rows=records(data,section);
+    const workflow=adventureWorkflow(tab),purpose=workflowPurpose(tab,section);
+    const editable=tab==="Campaign"||tab==="Screens",singleton=tab==="Campaign"&&object(data[section]);
+    const sections=tab==="Screens"?["screens"]:gameplay[purpose]||[];
+    const canDraft=editable&&section!=="projectInputs"||tab==="Animation"&&section!=="Preview"&&!!player.raw.rig&&!!player.raw.controller;
+    const label=tab==="Animation"?(section==="Poses & clips"?"Draft poses":"Draft transitions"):
+      singleton?"Draft "+sectionTitle(section).toLowerCase():"Draft "+recordName(section);
+    const taskDraftButton=canDraft&&<button className="adv-ai" disabled={locked} onClick={()=>{setDraftLocation(view);setAi(true);}}>
+      <Icon name="sparks" size={15}/>{label}</button>;
+    function selectRecord(selected:string){
+      go({...view,id:selected,panel:compact?"inspect":undefined,fieldGroup:view.id===selected?view.fieldGroup:undefined,entries:view.id===selected?view.entries:undefined});
+    }
+    return <div className="adv-task" onFocusCapture={event=>{
+      const timeline=tab==="Animation"&&Boolean((event.target as HTMLElement).closest(".adv-property-timeline"));
+      if(tab==="Animation")animationTimelineFocused.current=timeline;
+      setSceneHistory(timeline);
+    }}>
+    {tab!=="Art"&&<div className="adv-purposebar">{tab!=="Screens"&&<PurposeTabs label={workflow+" purposes"}
+      items={purposeLists[workflow]} value={purpose}
+      getLabel={p=>p==="Preview"?"Simulate":p} onChange={p=>switchPurpose(workflow,p)} panelId={"adventure-purpose-"+tab}/>}<span className="grow"/>
+      {taskDraftButton}
+    </div>}
+    {editable&&<div role="tabpanel" id={"adventure-purpose-"+tab} aria-label={purpose} className="adv-record-task">
+      {(sections.length>1||tab==="Screens")&&<nav className="adv-task-collections" aria-label={purpose+" collections"}>
+        {tab==="Screens"?<>
+          <label>Screen<select aria-label="Screen layout" value={id} onChange={e=>selectRecord(e.target.value)}>
+            {rows.map(r=><option key={str(r.id)} value={str(r.id)}>{titleOf(r)}</option>)}</select></label>
+          <button onClick={()=>append(undefined,undefined,view)}>Add screen</button></>:
+        sections.map(s=><button key={s} aria-pressed={s===section} onClick={()=>go(destination(tab,s))}>{sectionTitle(s)}</button>)}
+      </nav>}
+      {tab==="Campaign"&&section==="projectInputs"&&<MechanicBindings bindings={{catalog:controlsCatalog,
+        current:(data.projectInputs??{}) as Record<string,MechanicBindingOverride>,change:(id,value)=>edit(draft=>{
+          const inputs={...(object(draft.projectInputs)?draft.projectInputs:{})};
+          if(value) inputs[id]=value;else delete inputs[id];
+          if(Object.keys(inputs).length) draft.projectInputs=inputs;else delete draft.projectInputs;
+        })}}/>}
+      {tab==="Campaign"&&section!=="projectInputs"&&!singleton&&<AdventureTable data={data} section={section} id={id} select={selectRecord}
+        create={event=>append(undefined,event,view)} search={view.filter||""} setSearch={filter=>updateTool({...view,filter})}/>}
+      {tab==="Campaign"&&section!=="projectInputs"&&singleton&&<button className="adv-inspect-settings" onClick={()=>{setInspectedTool(view);setInspectScene(false);
+        if(compact)setLocation(l=>({...l,panel:"inspect"}));else if(!worldInspect)worldDocks.toggle("inspect");}}>
+        <Icon name="settings" size={14}/>Inspect {sectionTitle(section).toLowerCase()}</button>}
+      {tab==="Screens"&&<AdventureScreens data={data} project={project} id={id} select={selectRecord} edit={edit}
+        sample={view.sample||"Day 3"} setSample={sample=>updateTool({...view,sample})}/>}
+    </div>}
+    {tab==="Art"&&<div className="adv-art"><Art project={project} asset={view.asset??firstArt}
+      active={visible} onQueueRequests={artRequests=>setProject(previous=>({...previous,artRequests}))}
+      onPlaceAsset={beginArtworkPlacement} placementLabel="Place in scene"
+      onAsset={asset=>updateTool({...view,asset})} onSnapshot={setProject}
+      notice={message} busy={locked} ownBusy={creatingArt} onBusy={setCreatingArt} tab={(section||"generate") as ArtPurpose}
+      intent={reviewIntent} onDraftReady={(target,id)=>setReadyArt({target,id})}
+      onDraftUsed={v=>setReadyArt(previous=>previous?.id===v?null:previous)}
+      beforeDelete={save}
+      openArtworkUse={use=>{
+        if(use.kind==="rig"){go(destination("Animation","Poses & clips"));return;}
+        const collection=use.collection;
+        if (!collection) return;
+        const targetTab:AdventureTab=(worlds as string[]).includes(collection)?"World":collection==="screens"?"Screens":"Campaign";
+        const target=use.id??str(records(current.current,collection)[0]?.id);
+        const record=findRecord(current.current,collection,target);
+        go({...destination(targetTab,collection),id:target,panel:targetTab==="World"||compact?"inspect":undefined,
+          fieldGroup:record&&use.field?fieldPurpose(collection,record,use.field):undefined});
+      }}
+      onTab={section=>go({...view,section})}/></div>}
+    {tab==="Animation"&&<AdventureMotion project={project} data={data} motion={motion} section={section} select={s=>go(destination("Animation",s))}
+      onSetup={()=>go({...destination("Campaign","presentation"),fieldGroup:"Characters"})}
+      selectedClip={selectedClip||undefined} onClip={setSelectedClip} renderPreview={renderMotionPreview}
+      art={asset=>go({...destination("Art","generate"),asset})}/>}
+    {tab==="Animation"&&<div onFocusCapture={()=>setSceneHistory(true)} className="adv-property-timeline"><PropertyTimeline project={project}
+      entities={timelineTargets} lights={(data.rendering as RenderEnvironment|undefined)?.lights} timeline={data.timeline as PropertyTimelineData|undefined}
+      update={change=>{setSceneHistory(true);edit(draft=>change((draft.timeline??={duration:2,loop:true,tracks:[]}) as PropertyTimelineData));}}/></div>}
+    {tab==="Playtests"&&<div className="adv-checks-host" role="tabpanel" aria-label={section} id={"adventure-purpose-"+tab}><AdventureChecks active={visible} section={section}
+      data={data} projectName={project.name} playing={playing} playDisabled={locked||ai||!!confirm||cropPicker}
+      play={debug=>action("Starting",()=>play(debug))}
+      check={checkAdventure} checkRequest={checkRequest} checkRevision={visible&&section==="Run"?JSON.stringify([data,motion.assets]):""}
+      linkIssue={issueDestination} inspectIssues={inspectDraft}/></div>}
+    </div>;
+  }
+  const defaultSections:Record<ToolTab,string>={Screens:"screens",Animation:"Poses & clips",Campaign:gameplay.Rules[0]??"settings",Art:"queue",Playtests:"Run"};
+  const tasks:WorkflowDock[]=(Object.keys(campaignDocks) as ToolTab[]).map(tool=>{
+    const visible=tab===tool||floatingTools[tool];
+    const mounted=visible || (tool==="Animation"&&animationVisible) || (tool==="Art"&&artSeen);
+    const view=tab===tool?location:toolLocations[tool]??initialDestination(data,tool,defaultSections[tool]);
+    return {id:campaignDocks[tool],title:tool==="Screens"?"Screens":workspaceLabel(tool),content:mounted?renderTool(tool,view,visible):null};
+  });
+  const draftView=draftLocation??location;
   const tools=[{id:"adventure-screens",label:"Screens",run:()=>go(destination("Screens","screens"))}];
   return <main className="app adventure" data-art-profile={project.config.artProfile||"vector"}>
     <WorkflowShell workflow={workflow} projectName={project.name} onWorkflow={switchWorkflow} onProjects={()=>void home()}
@@ -648,66 +772,7 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
             </div>}
             {worldActive&&draftButton}</>}/>
       </div>}
-      taskTitle={taskTitle} onCloseTask={showWorld} task={<div className="adv-task" onFocusCapture={()=>setSceneHistory(false)}>
-    {!worldActive&&tab!=="Art"&&<div className="adv-purposebar">{tab!=="Screens"&&<PurposeTabs label={workflow+" purposes"}
-      items={purposeLists[workflow]} value={purpose}
-      onChange={p=>switchPurpose(workflow,p)} panelId="adventure-purpose-panel"/>}<span className="grow"/>
-      {draftButton}
-    </div>}
-    {!worldActive&&editable&&<div role="tabpanel" id="adventure-purpose-panel" aria-label={purpose} className="adv-record-task">
-      {(sections.length>1||tab==="Screens")&&<nav className="adv-task-collections" aria-label={purpose+" collections"}>
-        {tab==="Screens"?<>
-          <label>Screen<select aria-label="Screen layout" value={id} onChange={e=>navigate("screens",e.target.value,"inspect")}>
-            {rows.map(r=><option key={str(r.id)} value={str(r.id)}>{titleOf(r)}</option>)}</select></label>
-          <button onClick={()=>append()}>Add screen</button></>:
-        sections.map(s=><button key={s} aria-pressed={s===section} onClick={()=>selectCollection(s)}>{sectionTitle(s)}</button>)}
-      </nav>}
-      {tab==="Campaign"&&section==="projectInputs"&&<MechanicBindings bindings={{catalog:controlsCatalog,
-        current:(data.projectInputs??{}) as Record<string,MechanicBindingOverride>,change:(id,value)=>edit(draft=>{
-          const inputs={...(object(draft.projectInputs)?draft.projectInputs:{})};
-          if(value) inputs[id]=value;else delete inputs[id];
-          if(Object.keys(inputs).length) draft.projectInputs=inputs;else delete draft.projectInputs;
-        })}}/>}
-      {tab==="Campaign"&&section!=="projectInputs"&&!singleton&&<AdventureTable data={data} section={section} id={id} select={s=>navigate(section,s,"inspect")}
-        create={event=>append(undefined,event)} search={filter} setSearch={setFilter}/>}
-      {tab==="Campaign"&&section!=="projectInputs"&&singleton&&<button className="adv-inspect-settings" onClick={()=>{setInspectScene(false);
-        if(compact)setLocation(l=>({...l,panel:"inspect"}));else if(!worldInspect)worldDocks.toggle("inspect");}}>
-        <Icon name="settings" size={14}/>Inspect {sectionTitle(section).toLowerCase()}</button>}
-      {tab==="Screens"&&<AdventureScreens data={data} project={project} id={id} select={s=>navigate("screens",s,"inspect")} edit={edit}
-        sample={location.sample||"Day 3"} setSample={sample=>setLocation(l=>({...l,sample}))}/>}
-    </div>}
-    {artSeen&&<div className="adv-art" hidden={tab!=="Art"}><Art project={project} asset={art?.asset??firstArt}
-      active={tab==="Art"} onQueueRequests={artRequests=>setProject(previous=>({...previous,artRequests}))}
-      onPlaceAsset={beginArtworkPlacement} placementLabel="Place in scene"
-      onAsset={asset=>{if(tab==="Art")setLocation(l=>({...l,asset}));}} onSnapshot={setProject}
-      notice={message} busy={locked} ownBusy={creatingArt} onBusy={setCreatingArt} tab={(art?.section||"generate") as ArtPurpose}
-      intent={reviewIntent} onDraftReady={(target,id)=>setReadyArt({target,id})}
-      onDraftUsed={v=>setReadyArt(previous=>previous?.id===v?null:previous)}
-      beforeDelete={save}
-      openArtworkUse={use=>{
-        if(use.kind==="rig"){go(destination("Animation","Poses & clips"));return;}
-        const collection=use.collection;
-        if (!collection) return;
-        const targetTab:AdventureTab=(worlds as string[]).includes(collection)?"World":collection==="screens"?"Screens":"Campaign";
-        const target=use.id??str(records(current.current,collection)[0]?.id);
-        const record=findRecord(current.current,collection,target);
-        go({...destination(targetTab,collection),id:target,panel:targetTab==="World"||compact?"inspect":undefined,
-          fieldGroup:record&&use.field?fieldPurpose(collection,record,use.field):undefined});
-      }}
-      onTab={section=>go({...location,tab:"Art",section})}/></div>}
-    {tab==="Animation"&&<div onFocusCapture={()=>setSceneHistory(true)} className="adv-property-timeline"><PropertyTimeline project={project}
-      entities={timelineTargets} lights={(data.rendering as RenderEnvironment|undefined)?.lights} timeline={data.timeline as PropertyTimelineData|undefined}
-      update={change=>{setSceneHistory(true);edit(draft=>change((draft.timeline??={duration:2,loop:true,tracks:[]}) as PropertyTimelineData));}}/></div>}
-    {tab==="Animation"&&<AdventureMotion project={project} data={data} motion={motion} section={section} select={s=>go(destination("Animation",s))}
-      onSetup={()=>go({...destination("Campaign","presentation"),fieldGroup:"Characters"})}
-      selectedClip={selectedClip||undefined} onClip={setSelectedClip}
-      art={asset=>go({...destination("Art","generate"),asset})}/>}
-    <div className="adv-checks-host" role="tabpanel" aria-label={section} id={tab==="Playtests"?"adventure-purpose-panel":undefined} hidden={tab!=="Playtests"}><AdventureChecks active={tab==="Playtests"} section={section}
-      data={data} projectName={project.name} playing={playing} playDisabled={locked||ai||!!confirm||cropPicker}
-      play={debug=>action("Starting",()=>play(debug))}
-      check={checkAdventure} checkRequest={checkRequest} checkRevision={tab==="Playtests"&&section==="Run"?JSON.stringify([data,motion.assets]):""}
-      linkIssue={issueDestination} inspectIssues={inspectDraft}/></div>
-    </div>}/>
+      activeTask={tab==="World"?undefined:campaignDocks[tab]} tasks={tasks} navigation={navigationCount} onShortcut={dockShortcut} onCloseTask={showWorld}/>
     {renameTarget&&renameRecord&&<RenameObjectDialog name={titleOf(renameRecord)} onCancel={()=>setRenameTarget(null)} onRename={name=>{
       edit(doc=>{const record=findRecord(doc,renameTarget.section,renameTarget.id);if(record)record.name=name;});
       setRenameTarget(null);
@@ -719,9 +784,9 @@ export function AdventureWorkspace({project:initial,onHome,firstPlayLabel,onFirs
         setProject(next);const name=next.assets.find(s=>/\.png$/i.test(s)&&!project.assets.includes(s))||next.assets.find(s=>/\.png$/i.test(s));
         if(name)go({...destination("Art","crop"),asset:name});else message("Choose a PNG sprite to crop.",true);
       })}>Import PNG</button></div></section></div>}
-    {ai&&<div className="adv-overlay" onClick={e=>{if(e.target===e.currentTarget&&!drafting)setAi(false);}}><AdventureDraft data={tab==="Animation"?player.document:data} section={section} id={id}
-      actor={tab==="Animation"?{campaign:data,slot:section==="Poses & clips"?"rig":"controller"}:undefined}
-      required={project.config.assetGeneration} apply={tab==="Animation"?d=>motion.edit(a=>{
+    {ai&&<div className="adv-overlay" onClick={e=>{if(e.target===e.currentTarget&&!drafting)setAi(false);}}><AdventureDraft data={draftView.tab==="Animation"?player.document:data} section={draftView.section} id={draftView.id}
+      actor={draftView.tab==="Animation"?{campaign:data,slot:draftView.section==="Poses & clips"?"rig":"controller"}:undefined}
+      required={project.config.assetGeneration} apply={draftView.tab==="Animation"?d=>motion.edit(a=>{
         const revised=d as unknown as typeof player.raw;
         a.rigs[player.file]=revised.rig;a.controllers[player.controller]=revised.controller;
       }):replace} close={()=>setAi(false)} activity={setDrafting}/></div>}

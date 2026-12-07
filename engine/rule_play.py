@@ -563,7 +563,7 @@ class StarterRulePlay:
         controller = self._animation
         if controller is None:
             return
-        speed = math.hypot(velocity.x, velocity.y) if self.starter == "depot" else abs(velocity.x)
+        speed = math.hypot(velocity.x, velocity.y) if self.starter in ("depot", "empty-2d") else abs(velocity.x)
         values = {"speed": speed, "verticalSpeed": velocity.y, "grounded": grounded}
         pulses = {"landed": landed, "jumped": jumped, "airBloom": air_bloom, "respawned": respawned}
         record = controller.step({name: value for name, value in values.items() if name in controller.inputs},
@@ -571,7 +571,7 @@ class StarterRulePlay:
         if record and self.debug:
             self._animation_trace(record)
 
-    def open(self, room: Course, scene: engine.Scene, actor: engine.Sprite | engine.CutoutRig, *, arrival: str = "",
+    def open(self, room: Course, scene: engine.Scene, actor: engine.Sprite | engine.CutoutRig | None, *, arrival: str = "",
              colliders: dict[engine.Collider2D, str] | None = None,
              controller: engine.CharacterController2D | None = None) -> None:
         previous = self.room
@@ -605,10 +605,10 @@ class StarterRulePlay:
                     self._variable_labels.setdefault(row.variable, []).append(row)
         self.graphics = {key: self._mechanic_assets.artwork(file) for key, file in room.graphics.items()}
         self.combat = None
-        if room.combat is not None:
+        if room.combat is not None and actor is not None:
             room.combat.validate_scene(scene, self.actor_id)
             self.combat = RoomCombat(room.combat, scene, actor, self.actor_id, Vec2(room.width, room.height),
-                                     top_down=self.starter == "depot", emit=self._combat_event,
+                                     top_down=self.starter in ("depot", "empty-2d"), emit=self._combat_event,
                                      saved=self._combat_rooms.get(room.id), visible=lambda key: self.visible(key)
                                      and (self.room_world is None or self.room_world.is_on_duty(key)),
                                      enabled=lambda key: self.runtime.is_enabled(room.id, key)
@@ -617,7 +617,7 @@ class StarterRulePlay:
                                      inventory=lambda key: self.runtime.state["inventory"].get(key, 0),
                                      suspicion_thresholds=self.runtime.thresholds("suspicion.crossed") if self.active else (),
                                      graphics=self.graphics)
-        self._animation = actor.animation_controller
+        self._animation = actor.animation_controller if actor is not None else None
         if self._animation and self.debug:
             animation = self._animation
             self._animation_trace({"id": "initial", "from": "", "to": animation.state, "clip": animation.clip,
@@ -638,9 +638,9 @@ class StarterRulePlay:
         if self._world is not None and self.active:
             for key, collider in self._colliders.items():
                 self._world.set_enabled(collider, self.runtime.is_enabled(room.id, key))
-        if controller is not None and room.props:
+        if controller is not None and actor is not None and room.props:
             self._attach_props(room, scene, controller, actor.layer)
-        if controller is not None:
+        if controller is not None and actor is not None:
             spawns = [feature for feature in room.features if feature.kind == "spawn"]
             if spawns and not (arrival or self._restoring) and controller.position == room.spawn:
                 spawn = self._room_rng.choices(spawns, [feature.options["weight"] for feature in spawns])[0]
@@ -653,7 +653,8 @@ class StarterRulePlay:
         self.sources = RuleSources(self.runtime)
         self.sprites = {f"{room.id}/{e.name}": sprite for e in scene.entities if e.name and
                         isinstance(sprite := scene.get(e), (engine.Sprite, engine.CutoutRig))}
-        self.sprites[f"{room.id}/{self.actor_id}"] = actor
+        if actor is not None:
+            self.sprites[f"{room.id}/{self.actor_id}"] = actor
         for identity, sprite in self.sprites.items():
             self.sources.bind_sprite(identity, sprite)
             sprite.visible = sprite.visible and self.visible(identity)
@@ -675,7 +676,8 @@ class StarterRulePlay:
                 self.emit("travel.completed", previous=previous)
             if arrival:
                 self.emit("arrival.reached", arrival)
-        self.emit("object.teleported", self.actor_id, x=actor.transform.position.x, y=actor.transform.position.y)
+        if actor is not None:
+            self.emit("object.teleported", self.actor_id, x=actor.transform.position.x, y=actor.transform.position.y)
         self.sources.objects({})
         self.sources.objects({p.id: self.visible(p.id) for p in room.objects})
         if controller is not None:
@@ -915,7 +917,7 @@ class StarterRulePlay:
     def _attach_routes(self, course: Course, scene: engine.Scene, body: engine.CharacterController2D, layer: int) -> None:
         if course.routes is not None:
             self.routes = RoomRoutes(course.routes, scene, body, layer, self._advanced_event,
-                top_down=self.starter == "depot", graphics=self.graphics,
+                top_down=self.starter in ("depot", "empty-2d"), graphics=self.graphics,
                 enabled=lambda key: self.runtime.is_enabled(course.id, key) and self.in_scope(key),
                 saved=self._stage_progress.get(course.id, {}).get("routes"))
 

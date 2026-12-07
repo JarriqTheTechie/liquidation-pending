@@ -1,8 +1,10 @@
+import {ClipLibrary,ClipWorkbench,secondsLabel,type WorkbenchOptions} from "./ClipWorkbench";
+import {Icon} from "./Icon";
 import { PurposeTabs } from "./WorkflowShell";
 import { TaskDisclosure } from "./TaskDisclosure";
 import { RigPreview } from "./RigPreview";
 import { invoke,smooth } from "./data";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Level, type Project, type Rig, type RigKey, type Pose, uid } from "./data";
 import { poseAt } from "./rig";
@@ -24,19 +26,21 @@ type Props = {
   assetOnly?: boolean;
   previewHost?: HTMLElement|null;
   stagePreview?: boolean;
+  workbench?: WorkbenchOptions;
   initialClip?: string;
   onClip?: (clip:string,index:number)=>void;
   openAnimationUse?:(use:AnimationUse)=>void;
 };
-export function RigPanel({ project, doc, index, select, change, art, preview, assetOnly=false,previewHost,stagePreview,initialClip,onClip,openAnimationUse }: Props) {
+export function RigPanel({ project, doc, index, select, change, art, preview, assetOnly=false,previewHost,stagePreview,workbench,initialClip,onClip,openAnimationUse }: Props) {
   const [purpose,setPurpose]=useState<"Skeleton"|"Parts"|"Motion">("Motion");
+  const draggedKey=useRef<{bone:string; time:number} | null>(null);
   const [materials,setMaterials]=useState<string[]>([]);
   useEffect(()=>{let active=true;if(purpose==="Parts")invoke<{files:string[]}>("materialLibrary",{projectPath:project.path})
     .then(r=>{if(active)setMaterials(r.files);}).catch(()=>{});return()=>{active=false;};},[purpose,project.path]);
   const files = project.rigs ?? {},
     entities = doc.world2d.entities;
   const instances = entities.map((n, i) => ({ n, i })).filter(({ n }) => n.kind === "rig");
-  const active = instances.find((r) => r.i === index) ?? instances[0],
+  const active = instances.find((r) => r.i === index) ?? (workbench && index===-1 ? undefined : instances[0]),
     node = active?.n,
     filename = node?.rig ?? "",
     rig = files[filename];
@@ -44,7 +48,6 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
     [boneId, setBone] = useState(""),
     [partId, setPart] = useState(""),
     [clipId, setClipId] = useState(initialClip??""),
-    [newName, setNewName] = useState(""),
     [fileName, setFileName] = useState(""),
     [seconds, setSeconds] = useState(0),
     [playing, setPlaying] = useState(false),
@@ -62,10 +65,11 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
     time = Math.min(duration, seconds);
   const keys = (bone && clip?.tracks[bone.id]) || [],
     existing = keys.find((k) => Math.abs(k.time - time) < 0.00001);
+  useEffect(()=>{if(initialClip)setClipId(initialClip);},[initialClip]);
   useEffect(() => {
     setPlaying(false);
     setSeconds(0);
-  }, [filename, clipName, doc.id]);
+  }, [filename, clipName, doc.id, active?.i]);
   useEffect(() => {
     if (!playing || !clip) return;
     const start = performance.now(),
@@ -115,17 +119,17 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
   function writeKey(r: Rig, delta: Pose = {}) {
     if (!bone) return;
     const track = (r.clips[clipName].tracks[bone.id] ??= []),
-      at = Math.round(time * 10000) / 10000;
+      at = existing?.time ?? Math.min(r.clips[clipName].duration, Math.round(time * 10000) / 10000);
     const key: RigKey = { ...structuredClone(poseAt(bone, track, at)), time: at, ...delta };
     r.clips[clipName].tracks[bone.id] = [...track.filter((k) => Math.abs(k.time - at) > 0.00001), key].sort(
       (a, b) => a.time - b.time,
     );
   }
-  const pose = bone && (mode === "rest" ? poseAt(bone, [], 0) : poseAt(bone, keys, time));
+  const pose = bone && (mode === "rest" || !clip ? poseAt(bone, [], 0) : poseAt(bone, keys, time));
   const updatePose = (delta: Pose) => {
     setPlaying(false);
     edit((r) => {
-      if (mode === "rest")
+      if (mode === "rest" || !clip)
         Object.assign(
           r.bones.find((b) => b.id === bone!.id)!,
           delta,
@@ -139,12 +143,11 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
   const texture = project.assets[0];
   const rigView = rig && node && <RigPreview key={JSON.stringify([doc.id, active?.i, filename])} rig={rig} urls={project.assetURLs}
     clip={mode==="clip"?clipName:""} time={time} smooth={smooth(project.config.artProfile,node.sampling)}
-    stage={stagePreview}
+    stage={workbench?true:stagePreview??true}
     flipX={node.flip_x} flipY={node.flip_y} part={purpose==="Parts"?part?.id:undefined}
     setPivot={pivot=>{if(part)edit(r=>{r.parts.find(p=>p.id===part.id)!.pivot=pivot;});}}/>;
-  return (
-    <>
-      {!assetOnly&&<><label className="field">
+  const rigLibrary = <>
+      {!assetOnly && workbench?.actorTools==null && <label className="field">
         Room rig
         <select aria-label="Room rig" value={active?.i ?? ""} onChange={(e) => select(+e.target.value)}>
           {!active && <option value="">No rig placed</option>}
@@ -154,8 +157,8 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
             </option>
           ))}
         </select>
-      </label>
-      <details open={!rig}>
+      </label>}
+      {!assetOnly && <details open={!rig}>
         <summary>Rig library</summary>
         <label className="field">
           Rig asset
@@ -202,36 +205,93 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
         >
           Create and place rig
         </button>
-      </details></>}
-      {rig && node && active && (
-        <>
-          {!assetOnly&&<p className="quiet file-label">{filename}</p>}
-          {previewHost?createPortal(rigView,previewHost):!assetOnly&&!stagePreview&&rigView}
-          {!assetOnly&&<details>
-            <summary>Rig placement</summary>
-            <div className="two-col">
-              {(["x", "y"] as const).map((k) => (
-                <Num
-                  key={k}
-                  label={"World " + k.toUpperCase()}
-                  value={doc.world2d.transforms[node.transform].position?.[k] ?? 0}
-                  change={(v) =>
-                    change((d) => {
-                      const t = d.world2d.transforms[node.transform];
-                      (t.position ??= { x: 0, y: 0 })[k] = v;
-                    })
-                  }
-                />
-              ))}
+      </details>}
+  </>;
+  const uses=useMemo(()=>clip && node ? clipUses(project,doc,node,clipName,filename) : [],
+    [project,doc,node,clipName,filename,clip]);
+  if (!rig || !node || !active) return <ClipWorkbench options={workbench} library={rigLibrary}
+    artwork={<p className="animation-stage-empty">Place a cutout rig to preview its poses.</p>}
+    timeline={<h3>Pose timeline</h3>} inspectorTitle="Pose properties" inspector={null}/>;
+  const selectTime=(value:number)=>{
+    setPlaying(false);
+    setMode("clip");
+    setSeconds(value);
+  };
+  const poseKeys=Object.entries(clip?.tracks??{}).filter(([,track])=>track.length);
+  function moveKey(boneName:string,from:number,to:number) {
+    const track=clip.tracks[boneName];
+    if(!Number.isFinite(to) || to<0 || to>duration || !track?.some(k=>k.time===from))return;
+    if(track.some(k=>k.time!==from && Math.abs(k.time-to)<.00001))return;
+    edit(r=>{
+      const row=r.clips[clipName].tracks[boneName];
+      row.find(k=>k.time===from)!.time=to;
+      row.sort((a,b)=>a.time-b.time);
+    });
+    setBone(boneName);
+    selectTime(to);
+  }
+  const transport = clip && <div className="clip-transport">
+    <button className="iconbtn" aria-label={playing?"Stop rig":"Play rig"} title={playing?"Stop rig":"Play rig"}
+      onClick={()=>{if(!playing && time>=duration)setSeconds(0);setMode("clip");setPlaying(!playing);}}>
+      <Icon name={playing?"stop":"play"}/></button>
+    <input type="range" aria-label="Scrub rig" min={0} max={duration} step={.001} value={time} onChange={e=>selectTime(+e.target.value)}/>
+    <output>{time.toFixed(2)} / {secondsLabel(duration)}</output>
+  </div>;
+  return <ClipWorkbench options={workbench} artwork={previewHost?createPortal(rigView,previewHost):rigView} transport={transport}
+    library={<>
+      <ClipLibrary key={filename} rig items={Object.entries(rig.clips).map(([name,c])=>({name,detail:secondsLabel(c.duration)}))}
+        selected={clipName} select={name=>{setClip(name);setMode("clip");}} initial={node.initial_clip} uses={uses} openUse={openAnimationUse}
+        create={name=>{edit(r=>{r.clips[name]={duration:1,loop:false,tracks:{}};});setClip(name);setMode("clip");}}
+        duplicate={()=>{const name=uid(clipName+"-copy",Object.keys(rig.clips));edit(r=>{r.clips[name]=structuredClone(clip);});setClip(name);}}
+        rename={name=>{edit(r=>{r.clips[name]=r.clips[clipName];delete r.clips[clipName];});setClip(name);}}
+        remove={()=>{edit(r=>{delete r.clips[clipName];});setClip(Object.keys(rig.clips).find(key=>key!==clipName)??"");}}/>
+      {rigLibrary}
+    </>}
+    timeline={<>
+      <div className="clip-timeline-head"><div><h3>Pose timeline</h3>{clip && <small>{clipName} &middot; {secondsLabel(duration)}</small>}</div></div>
+      {clip ? <>
+        <div className="pose-tracks" role="group" aria-label="Bone keyframes">
+          {poseKeys.map(([name,track])=><div className="pose-track" key={name}>
+            <button className="bone-name" title={name} aria-pressed={bone?.id===name} onClick={()=>setBone(name)}>{name}</button>
+            <div className="pose-track-keys" onDragOver={e=>{
+              if(draggedKey.current?.bone===name)e.preventDefault();
+            }} onDrop={e=>{
+              const dragged=draggedKey.current;
+              if(dragged?.bone!==name)return;
+              e.preventDefault();
+              const rect=e.currentTarget.getBoundingClientRect();
+              const fraction=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width));
+              moveKey(name,dragged.time,Math.min(duration,Math.round(duration*fraction*1000)/1000));
+            }}>
+              {track.map(key=><button className="pose-key" key={key.time} aria-label={name+" at "+secondsLabel(key.time)}
+                title={name+" at "+secondsLabel(key.time)} aria-pressed={bone?.id===name && existing===key}
+                style={{left:(key.time/duration*100)+"%"}}
+                draggable onDragStart={e=>{
+                  draggedKey.current={bone:name,time:key.time};
+                  e.dataTransfer.setData("application/x-studio-pose",String(key.time));
+                  e.dataTransfer.effectAllowed="move";selectTime(key.time);setBone(name);
+                }} onDragEnd={()=>{draggedKey.current=null;}}
+                onClick={()=>{setBone(name);setPurpose("Motion");selectTime(key.time);}}/>)}
             </div>
-            <Num
-              label="Draw order"
-              value={node.layer ?? 0}
-              change={(v) => changeNode((n) => (n.layer = Math.round(v)))}
-            />
-            <SamplingField value={node.sampling} change={(v) => changeNode((n) => (n.sampling = v))} />
-          </details>}
-          <PurposeTabs label="Rig properties" items={["Motion","Skeleton","Parts"] as const} value={purpose} onChange={setPurpose}/>
+          </div>)}
+          {!poseKeys.length && <p className="empty">Choose a bone and add its first key at the playhead.</p>}
+        </div>
+        <div className="clip-key-actions">
+          <button disabled={!bone || !!existing} onClick={()=>{selectTime(time);edit(r=>writeKey(r));}}>Add key</button>
+          <button disabled={!existing} onClick={()=>edit(r=>{
+            const track=r.clips[clipName].tracks[bone!.id].filter(k=>k.time!==existing!.time);
+            if(track.length)r.clips[clipName].tracks[bone!.id]=track;
+            else delete r.clips[clipName].tracks[bone!.id];
+          })}>Remove key</button>
+          <small>{bone?.id} &middot; {secondsLabel(time)}</small>
+        </div>
+      </> : <p className="empty">Create a clip to add pose keys.</p>}
+    </>}
+    inspectorTitle="Pose properties"
+    inspector={<>
+      <PurposeTabs label="Rig properties" items={["Motion","Skeleton","Parts"] as const} value={purpose} onChange={setPurpose}/>
+      {existing && bone && purpose==="Motion" && <Num label="Key time (seconds)" value={existing.time} step={.001} min={0} max={duration}
+        change={next=>moveKey(bone.id,existing.time,next)}/>}
           {(purpose==="Skeleton" || purpose==="Motion") && <>
 
           <label className="field">
@@ -305,19 +365,19 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
             </>
           )}
           </>}
-          {(purpose==="Skeleton" || purpose==="Motion") && bone && <TaskDisclosure scope="animation.rig" name="Pose transforms">
+          {(purpose==="Skeleton" || purpose==="Motion") && bone && <TaskDisclosure scope="animation.rig" name="Pose transforms" defaultOpen>
               <label className="field">
                 Edit pose
                 <select
                   aria-label="Edit pose"
-                  value={mode}
+                  value={clip ? mode : "rest"}
                   onChange={(e) => {
                     setPlaying(false);
                     setMode(e.target.value as typeof mode);
                   }}
                 >
                   <option value="rest">Rest pose</option>
-                  <option value="clip">Pose at playhead</option>
+                  <option value="clip" disabled={!clip}>Pose at playhead</option>
                 </select>
               </label>
               {pose && (
@@ -459,38 +519,8 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
               </>
             )}
           </>}
-          {purpose==="Motion" && <>
-          <div className="section-head">Rig timeline</div>
-          <label className="field">
-            Rig clip
-            <select aria-label="Rig clip" value={clipName} onChange={(e) => setClip(e.target.value)}>
-              {Object.keys(rig.clips).map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-          <div className="inline">
-            <input
-              aria-label="New rig clip name"
-              placeholder="Clip name"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-            />
-            <button
-              disabled={!newName.trim() || !!rig.clips[newName.trim()]}
-              onClick={() => {
-                const id = newName.trim();
-                edit((r) => (r.clips[id] = { duration: 1, loop: false, tracks: {} }));
-                setClip(id);
-                setMode("clip");
-                setNewName("");
-              }}
-            >
-              Add clip
-            </button>
-          </div>
-          {clip && (
-            <>
+
+      {purpose==="Motion" && clip && <TaskDisclosure scope="animation.rig" name="Clip settings" defaultOpen>
               <Num
                 label="Clip duration (seconds)"
                 min={Math.max(
@@ -519,77 +549,32 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
               </button>}
               {!assetOnly && node.initial_clip===clipName &&
                 <button onClick={()=>changeNode(n=>{delete n.initial_clip;})}>Clear start clip</button>}
-              <AnimationDeleteControl label="Delete rig clip" name={clipName}
-                uses={clipUses(project,doc,node,clipName,filename)} openUse={openAnimationUse}
-                remove={()=>{edit(r=>{delete r.clips[clipName];});setClip("");}}/>
-              <label className="field">
-                Playhead · {time.toFixed(2)} s
-                <input
-                  type="range"
-                  aria-label="Scrub rig"
-                  min={0}
-                  max={duration}
-                  step={0.001}
-                  value={time}
-                  onChange={(e) => {
-                    setPlaying(false);
-                    setMode("clip");
-                    setSeconds(+e.target.value);
-                  }}
-                />
-              </label>
-              <button
-                onClick={() => {
-                  if (!playing && time >= duration) setSeconds(0);
-                  setMode("clip");
-                  setPlaying(!playing);
-                }}
-              >
-                {playing ? "Stop rig" : "Play rig"}
-              </button>
-              <div className="clip-list">
-                {keys.map((k) => (
-                  <button
-                    key={k.time}
-                    className={existing === k ? "on" : ""}
-                    onClick={() => {
-                      setPlaying(false);
-                      setMode("clip");
-                      setSeconds(k.time);
-                    }}
-                  >
-                    {k.time.toFixed(2)} s
-                  </button>
-                ))}
-              </div>
-              <div className="inline">
-                <button
-                  disabled={!bone || !!existing}
-                  onClick={() => {
-                    setMode("clip");
-                    edit((r) => writeKey(r));
-                  }}
-                >
-                  Add key
-                </button>
-                <button
-                  disabled={!existing}
-                  onClick={() =>
-                    edit((r) => {
-                      const remaining = keys.filter((k) => k.time !== existing!.time);
-                      if (remaining.length) r.clips[clipName].tracks[bone!.id] = remaining;
-                      else delete r.clips[clipName].tracks[bone!.id];
+
+      </TaskDisclosure>}
+          {!assetOnly&&<details>
+            <summary>Rig placement</summary>
+            <div className="two-col">
+              {(["x", "y"] as const).map((k) => (
+                <Num
+                  key={k}
+                  label={"World " + k.toUpperCase()}
+                  value={doc.world2d.transforms[node.transform].position?.[k] ?? 0}
+                  change={(v) =>
+                    change((d) => {
+                      const t = d.world2d.transforms[node.transform];
+                      (t.position ??= { x: 0, y: 0 })[k] = v;
                     })
                   }
-                >
-                  Remove key
-                </button>
-              </div>
-            </>
-          )}
-          </>}
-        </>
-      )}
-    </>
-  );
+                />
+              ))}
+            </div>
+            <Num
+              label="Draw order"
+              value={node.layer ?? 0}
+              change={(v) => changeNode((n) => (n.layer = Math.round(v)))}
+            />
+            <SamplingField value={node.sampling} change={(v) => changeNode((n) => (n.sampling = v))} />
+          </details>}
+
+    </>}/>;
 }

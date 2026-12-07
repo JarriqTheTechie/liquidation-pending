@@ -31,10 +31,7 @@ async function main() {
     const json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
     async function save() {
       await page.keyboard.press("Control+s");
-      await page
-        .locator(".save-state:visible")
-        .filter({ hasText: /^Saved$/ })
-        .waitFor();
+      await page.getByTitle("Save project (Ctrl+S)",{exact:true}).waitFor();
     }
     const paths = [];
     for (const [i, number] of [10, 2].entries()) {
@@ -75,23 +72,23 @@ async function main() {
     await button("Choose folder").click();
     await field("Room canvas").waitFor();
     assert.equal(json("game.json").artProfile, "hand-painted");
-    await animationAsset(page,"Sprite clips");
+    await animationAsset(page,"courier");
     await field("New clip name").fill("turn");
     await page.getByTitle("Create clip").click();
     await page.getByText("Import drawn frames",{exact:true}).click();
-    await button("Import PNG sequence").click();
-    await page.getByText("1/2", { exact: true }).waitFor();
+    await button("Import PNG frames").click();
+    await page.getByText("1 / 2", { exact: true }).waitFor();
     await field("Onion skin").check();
     await field("Scrub clip").focus();
     await page.keyboard.press("End");
-    await page.getByText("2/2", { exact: true }).waitFor();
+    await page.getByText("2 / 2", { exact: true }).waitFor();
     await save();
     const room = json("game.json").levels[0].path;
     const keeper = json(room).world2d.entities.find((n) => n.clips?.turn);
     assert.equal(keeper.clips.turn.frames.length, 2);
     assert.equal(keeper.clips.turn.frames[0].region.width, 8);
     assert(fs.existsSync(path.join(root, keeper.texture)));
-    await animationAsset(page,"Cutout rigs");
+    await animationAsset(page,-1);
     await field("New rig name").fill("observatory");
     await button("Create and place rig").click();
     await field("Cutout rig preview").waitFor();
@@ -103,7 +100,7 @@ async function main() {
     await button("Add key").click();
     await field("Scrub rig").focus();
     await page.keyboard.press("End");
-    await page.getByLabel("Pose transforms",{exact:true}).click();
+    if(!await field("Rotation (degrees)").isVisible())await page.getByLabel("Pose transforms",{exact:true}).click();
     await field("Rotation (degrees)").fill("60");
     await field("Rotation (degrees)").press("Tab");
     await tab(page,"Parts").click();
@@ -128,11 +125,11 @@ async function main() {
     await page.getByTitle("Project browser").click();
     await button("Open project").click();
     await field("Room canvas").waitFor();
-    await animationAsset(page,"Cutout rigs");
+    await animationAsset(page,json(room).world2d.entities.find(n=>n.rig==="rigs/observatory.json").name);
     await tab(page,"Motion").click();
-    await field("Rig clip").selectOption("unfold");
+    await button("unfold").click();
     await field("Bone").selectOption("bone-1");
-    await button("1.00 s").click();
+    await button("bone-1 at 1 s").click();
     assert.equal(await field("Rotation (degrees)").inputValue(), "60");
     if (exe) {
       const {showcases} = await page.evaluate(() => window.studio.invoke("home"));
@@ -156,8 +153,7 @@ async function main() {
           (profile) => document.querySelector("main").dataset.artProfile === profile,
           profile,
         );
-        await animationAsset(page,"Sprite clips");
-        await field("Sprite").selectOption({label:"courier"});
+        await animationAsset(page,"courier");
         await page.locator(".clip-list").getByRole("button", { name: "walk", exact: true }).click();
         await field("Frame duration (seconds)").fill("0.17");
         await field("Frame duration (seconds)").press("Tab");
@@ -180,10 +176,11 @@ async function main() {
           await tab(page,"Rooms").click();
           if (room.id !== config.startLevel)
             await page.locator("aside.left .tree-row").filter({ hasText: room.id }).first().click();
-          await animationAsset(page,"Cutout rigs");
+          const rigActor=JSON.parse(fs.readFileSync(path.join(copy,room.path))).world2d.entities.find(n=>n.kind==="rig");
+          await animationAsset(page,rigActor.displayName??rigActor.name);
           await field("Cutout rig preview").waitFor();
           await tab(page,"Motion").click();
-          await field("Rig clip").selectOption("open");
+          await button("open").click();
           await button("Play rig").click();
           await page.waitForFunction(
             () => Number(document.querySelector('[aria-label="Scrub rig"]').value) > 0,

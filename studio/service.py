@@ -197,7 +197,7 @@ def run(command: str, root: Path, args: list[str], body: dict[str, Any] | None =
                            "preview": ET.tostring(element, encoding="unicode")})
         return result
     if command == "starters":
-        return starter_catalog()
+        return starter_catalog(include_empty="--include-empty" in args)
     config = json.loads((root / "game.json").read_text(encoding="utf-8"))
     if config.get("starter") == "adventure" and command in {"adventure-inspect","adventure-scenarios","validate","export"}:
         from engine.adventure_assets import inspect_adventure

@@ -30,8 +30,8 @@ export function TaskDisclosure({scope, name, summary, children, defaultOpen = fa
 /** Reveal the original editable control. Opening a section does not invoke its edit handler. */
 export function revealControl(element: HTMLElement | null | undefined) {
   if (!element?.isConnected) return;
-  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-    if (parent instanceof HTMLDetailsElement) parent.open = true;
+  for (let details = element.closest("details"); details; details = details.parentElement?.closest("details") ?? null) {
+    details.open = true;
   }
   element.focus({preventScroll:true});
   element.scrollIntoView({block:"nearest", inline:"nearest"});

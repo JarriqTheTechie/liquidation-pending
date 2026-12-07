@@ -17,7 +17,7 @@ const exampleCovers = {
 };
 const covers: Record<string, string> = exampleCovers;
 
-export type StarterMode = "blank" | "example" | "empty";
+export type StarterMode = "blank" | "example";
 
 export type BrowserProject = { name: string; path: string; coverURL?: string; example?: keyof typeof exampleCovers; profile?: string };
 
@@ -122,10 +122,12 @@ export function StarterOptions({ scope, starters, starter, setStarter, artProfil
 export function StarterBrowser({
   starters,
   choose,
+  empty,
   idea,
 }: {
   starters: Starter[];
   choose: (id: Starter["id"], mode: StarterMode) => void;
+  empty: () => void;
   idea: () => void;
 }) {
   const tile = (card: Starter) => <button key={card.id} className="starter-tile" aria-label={card.createLabel}
@@ -141,7 +143,7 @@ export function StarterBrowser({
   const tutorialStarters = starters.filter(card => card.tutorial);
   return (
     <div className="starter-shelf">
-        <button className="browser-idea" aria-label="Create empty 2D project" onClick={()=>choose("depot","empty")}>
+        <button className="browser-idea" aria-label="Create empty 2D project" onClick={empty}>
           <Icon name="plus" size={16}/><strong>Empty 2D project</strong><Icon name="arrow" size={15}/></button>
       {starters.filter(card => !card.tutorial).map(tile)}
       {tutorialStarters.length > 0 && <h2 className="hollowmere-shelf-title">Hollowmere tutorials</h2>}

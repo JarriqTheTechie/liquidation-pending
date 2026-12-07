@@ -3,7 +3,7 @@ import { errorText, invoke, type Level, type Project, type Rig } from "./data";
 import { type Controllers, type Controller, editingController, type AnimationLocation } from "./animation";
 import { AnimationTransitions, type EditController } from "./AnimationTransitions";
 import { AnimationBindings } from "./AnimationBindings";
-import { AnimationPreview, AnimationTrace } from "./AnimationPreview";
+import { AnimationPreview, AnimationTrace, type RenderMotionPreview } from "./AnimationPreview";
 import { AnimationDraft } from "./AnimationDraft";
 import { PurposeTabs } from "./WorkflowShell";
 import { Icon } from "./Icon";
@@ -17,6 +17,7 @@ type Props={
   playDebug:()=>Promise<void>;save:()=>Promise<void>;history:(back:boolean)=>Promise<void>;canUndo:boolean;canRedo:boolean;
   notice:(text:string)=>void;activity:(value:boolean)=>void;
   onEditClips:(index:number,clip?:string)=>void;
+  renderPreview?:RenderMotionPreview;
 };
 function actorName(name:string|undefined,index:number) { return name??"Actor "+(index+1); }
 export function AnimationWorkspace(p:Props) {
@@ -68,7 +69,7 @@ export function AnimationWorkspace(p:Props) {
   const editing=location.section!=="Preview" && location.section!=="Playtest trace";
   return <div className="animation-workspace" hidden={!p.visible} aria-label="Animation controllers">
     <header className="animation-header">
-      <div><h2>{editing?"Animation controller":location.section==="Preview"?"Animation preview":"Animation trace"}</h2>{editing&&path&&<small>{path}</small>}</div>
+      <div><h2>{editing?"Animation controller":location.section==="Preview"?"Simulate animation":"Animation trace"}</h2>{editing&&path&&<small>{path}</small>}</div>
       <label className="field">Room<select aria-label="Animation room" disabled={locked} value={doc.id}
         onChange={e=>run(()=>p.changeRoom(e.target.value))}>{project.config.levels.map(l=><option key={l.id} value={l.id}>{project.documents?.[l.id]?.name??l.id}</option>)}</select></label>
       <label className="field">Actor<select aria-label="Animation actor" disabled={locked||!actor} value={actor?.name??""}
@@ -114,15 +115,16 @@ export function AnimationWorkspace(p:Props) {
       <p>{actor?"This actor has no animation clips.":"This room has no sprite or cutout rig."}</p>
       <button onClick={()=>p.onEditClips(actor?.index??-1)}>{actor?"Add a clip":"Add animated artwork"}</button></div>}
     {location.section==="Preview"&&p.visible&&art&&actor&&clips.length>0&&
-      <div className="animation-body" key={doc.id+"/"+actor.name}><AnimationPreview graph={graph} art={art} clips={clips}
+      <div className="animation-body" key={doc.id+"/"+actor.name}><AnimationPreview graph={graph} art={art} clips={clips} renderPreview={p.renderPreview}
         initialClip={location.clip} onClip={clip=>p.setLocation({...location,actor:actor.name,clip})}
         editClip={clip=>p.onEditClips(actor.index,clip)}/></div>}
     {path&&!graph&&<p role="alert" className="warning animation-empty">The assigned controller could not be loaded.</p>}
     {graph&&art&&actor&&path&&<>
       {editing && <PurposeTabs label="Controller tools" items={["Transitions","States & inputs","AI draft"] as const}
+        getLabel={section=>section==="Transitions"?"State graph":section}
         value={location.section as "Transitions"|"States & inputs"|"AI draft"} onChange={section=>p.setLocation({...location,actor:actor.name,section})}/>}
       <div className="animation-body" hidden={location.section==="Preview"} key={doc.id+"/"+actor.name+"/"+path}>
-        {location.section==="Transitions"&&<AnimationTransitions graph={graph} edit={edit}/>}
+        {location.section==="Transitions"&&<AnimationTransitions graph={graph} edit={edit} clips={clips} layoutKey={project.path+"|"+path}/>}
         {location.section==="States & inputs"&&<AnimationBindings graph={graph} clips={clips} edit={edit}/>}
         {location.section==="Playtest trace"&&p.visible&&<AnimationTrace graph={graph} room={doc.id} actor={actor.name} play={p.playDebug}/>}
         <AnimationDraft graph={graph} art={art} clips={clips} visible={p.visible&&location.section==="AI draft"}

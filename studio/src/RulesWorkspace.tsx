@@ -79,7 +79,11 @@ interface Props {
   levelDraft?: { document: Project["document"]; config: Project["config"];tileSetChanges?:ReturnType<typeof import("./data").resourceChanges<import("./data").TileSet>>;rigChanges:ReturnType<typeof import("./data").rigChanges>;
     controllerChanges:ReturnType<typeof import("./animation").controllerChanges> };
   room: string;
-  visible: boolean;
+  gameplayHost: HTMLElement | null;
+  playtestHost: HTMLElement | null;
+  gameplayVisible: boolean;
+  playtestVisible: boolean;
+  playtestSection: "Issues" | "Scenarios" | "Debugger" | null;
   sceneEvents?: SceneEventView;
   mechanics?: NativeMechanic[];
   applyMechanic?: (preset: NativeMechanic, values: Record<string, unknown>,graphics:GraphicChoices) => void;
@@ -540,7 +544,8 @@ function Sheet({
 }
 
 export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorkspace(p, ref) {
-  const needsRules = p.visible || !!p.sceneEvents;
+  const visible = p.gameplayVisible || p.playtestVisible;
+  const needsRules = visible || !!p.sceneEvents;
   const [workspace, setWorkspace] = useState<RulesWorkspaceData | null>(null),
     [draft, setDraft] = useState<RuleDraft | null>(null),
     [recovery, setRecovery] = useState<RuleDraft | null>(null),
@@ -548,7 +553,8 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
     [issue, setIssue] = useState(""),
     [focusPath, setFocusPath] = useState(""),
     [inspecting, setInspecting] = useState(false);
-  const { section, issuesOpen, selected, scenario, refObject, dependency } = p.location;
+  const { section, selected, scenario, refObject, dependency } = p.location;
+  const issuesOpen=p.playtestVisible && p.playtestSection==="Issues";
   const newRuleScope=useRef<Pick<RuleRow,"room"|"group">>({});
   useEffect(()=>{
     if(section!=="Event catalog")newRuleScope.current={};
@@ -557,7 +563,6 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
     p.setLocation((old) => (old[key] === value ? old : { ...old, [key]: value }));
   }
   const setSection = p.openSection,
-    setIssuesOpen = (v: boolean) => navigate("issuesOpen", v),
     choose = (v: string) => navigate("selected", v),
     selectScenario = (v: string) => navigate("scenario", v),
     setRefObject = (v: string) => navigate("refObject", v),
@@ -864,10 +869,10 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
   }
   const lastProblemRequest=useRef(0);
   useEffect(()=>{
-    if(!p.visible||!draft||!p.problemRequest||p.problemRequest.nonce===lastProblemRequest.current)return;
+    if(!visible||!draft||!p.problemRequest||p.problemRequest.nonce===lastProblemRequest.current)return;
     lastProblemRequest.current=p.problemRequest.nonce;
     problemLink(p.problemRequest.problem);
-  },[p.visible,draft,p.problemRequest]);
+  },[visible,draft,p.problemRequest]);
   function problemLink(v: Problem) {
     if (v.scenarioId) selectScenario(v.scenarioId);
     if (v.ruleId) choose(v.ruleId);
@@ -891,7 +896,6 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
       path.startsWith("then")?"Actions":path.startsWith("else")?"Alternate actions":"Rule inspector");
     setFocusPath(v.path);
     setDependency(false);
-    setIssuesOpen(false);
   }
   const notices = <>
       {issue && (
@@ -935,18 +939,10 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
         </div>
       )}
   </>;
-  return <>
-    {p.sceneEvents && createPortal(<>
-      {notices}
-      {workspace && draft ? <SceneEvents
-        key={`${p.room}/${p.sceneEvents.object?.kind ?? "room"}/${p.sceneEvents.object?.id ?? ""}/${!!p.sceneEvents.object?.triggerShape}`}
-        ctx={ctx} room={p.room} view={{...p.sceneEvents, showTarget: p.sceneEvents.showTarget ?? p.showObject}}
-        locked={!!recovery} create={createSceneEvent} change={changeSceneEvent} remove={deleteEvent}
-      /> : !issue && <p role="status">Loading events…</p>}
-    </>, p.sceneEvents.target)}
-    <section
+  function renderView(section:RuleSection|"Issues", playtest:boolean) {
+    const issuesOpen=section==="Issues";
+    return <section
       className="rules-workspace"
-      style={{ display: p.visible ? "flex" : "none" }}
       aria-label="Rules workspace"
     >
       <div className="document-bar">
@@ -1130,12 +1126,12 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
               change={(scenarios) => edit({ ...draft, scenarios })}
             />
           ) : null}
-          <div style={{ display: section === "Debugger" && !issuesOpen ? "contents" : "none" }}>
+          {playtest && <div style={{ display: section === "Debugger" ? "contents" : "none" }}>
             <RuleDebugger setPlaying={p.setPlaying}
               ctx={ctx}
               draft={draft}
               room={p.room}
-              visible={p.visible && section === "Debugger" && !issuesOpen}
+              visible={p.playtestVisible && section === "Debugger"}
               notify={p.notice}
               save={save}
               open={jump}
@@ -1145,11 +1141,23 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
                 setSection("Scenarios");
               }}
             />
-          </div>
+          </div>}
         </>
       ) : (
         !issue && <p className="rule-detail">Loading rule definitions…</p>
       )}
-    </section>
+    </section>;
+  }
+  return <>
+    {p.sceneEvents && createPortal(<>
+      {notices}
+      {workspace && draft ? <SceneEvents
+        key={`${p.room}/${p.sceneEvents.object?.kind ?? "room"}/${p.sceneEvents.object?.id ?? ""}/${!!p.sceneEvents.object?.triggerShape}`}
+        ctx={ctx} room={p.room} view={{...p.sceneEvents, showTarget: p.sceneEvents.showTarget ?? p.showObject}}
+        locked={!!recovery} create={createSceneEvent} change={changeSceneEvent} remove={deleteEvent}
+      /> : !issue && <p role="status">Loading events…</p>}
+    </>, p.sceneEvents.target)}
+    {p.gameplayHost && createPortal(renderView(section,false),p.gameplayHost)}
+    {p.playtestHost && createPortal(renderView(p.playtestSection??"Debugger",true),p.playtestHost)}
   </>;
 });

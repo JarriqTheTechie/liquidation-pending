@@ -37,8 +37,9 @@ def value_matches(value: Any, kind: str) -> bool:
 def room_objects(rooms: Mapping[str, Any] | None, starter: str = "depot") -> dict[str, Record]:
     result: dict[str, Record] = {}
     for room, level in (rooms or {}).items():
-        actor = "courier" if starter == "bellhop" else "player"
-        result[f"{room}/{actor}"] = dict(id=actor, kind="actor")
+        if starter != "empty-2d":
+            actor = "courier" if starter == "bellhop" else "player"
+            result[f"{room}/{actor}"] = dict(id=actor, kind="actor")
         for row in level.get("world2d", {}).get("entities", []):
             if row.get("name"):
                 result[f"{room}/{row['name']}"] = row

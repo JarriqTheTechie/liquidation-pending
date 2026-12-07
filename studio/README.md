@@ -2,7 +2,11 @@
 
 Open or create a game in Projects. Every starter opens in Scene inside the standard Windows window. Use the Windows title bar to move, snap, minimize, maximize, or close Studio.
 
-The Scene Tree sits above Project Assets on the left. The active room, arena, or world stays in the central viewport. The Inspector on the right names the selected instance or record. Assets, Animation, Gameplay, and Playtest open below the viewport. Drag the divider, or focus it and use the arrow keys, to resize the task. Click Scene to collapse it. At smaller window sizes, use Tree & Assets and Inspector to open the side drawers.
+Choose **Projects > New > Empty 2D project** to start with one empty scene. Name the project, choose an art profile, and select the parent folder. To add a controllable actor, import your artwork, place it in the scene, and set **Inspector > Movement controller** to **Top-down** or **Platformer** with **Driven by** set to **Player**.
+
+The Scene Tree sits above Project Assets on the left, with the Inspector on the right. Open **Animation** for a full-height workbench. Choose **Clips & Poses** to edit an actor, **Controller** to connect states and order transitions, or **Simulate** to test playback and inputs. **Return to Scene** brings back the viewport. Other tasks open below the viewport with a resizable divider.
+
+Use the pop-out arrow in a panel header to open a movable Windows window, or drag the header outside Studio. You can move Animation or just its preview onto a second monitor and continue working on the scene, HUD or shaders in the main window. Click **Dock back** or close the floating window to return the panel. Studio remembers its last position. Choose **Project > Reset layout** to bring all panels back. At smaller window sizes, use **Tree & Assets** and **Inspector** to open the side drawers.
 
 | Task | Where to start |
 | --- | --- |

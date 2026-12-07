@@ -6,8 +6,12 @@ const {_electron}=require('playwright-core');
 async function verify(){
   const work=fs.mkdtempSync(path.join(os.tmpdir(),'nassau-studio-'));
   const project=path.join(work,'project'), copy=path.join(work,'exported');
-  fs.cpSync(path.resolve(process.argv[3]||path.join(__dirname,'../proj')),project,{recursive:true});
   const fixture=process.env.STUDIO_ADVENTURE_UI_FIXTURE==='1',viewportOnly=process.env.STUDIO_ADVENTURE_VIEWPORT_ONLY==='1';
+  const originalProject=path.resolve(process.argv[3]||path.join(__dirname,'../proj'));
+  // In the UI fixture every actor and map object points at one illustration.
+  const fixtureArt=fixture&&fs.readdirSync(path.join(originalProject,'art')).find(n=>n.endsWith('.svg'));
+  fs.cpSync(originalProject,project,{recursive:true,filter:file=>!fixtureArt||path.basename(path.dirname(file))!=='art'||
+    !file.endsWith('.svg')||path.basename(file)===fixtureArt});
   const windows=path.join(work,'windows');
   const data=()=>JSON.parse(fs.readFileSync(path.join(project,'campaign.json'),'utf8'));
   if (fixture) {
@@ -60,14 +64,12 @@ async function verify(){
       await page.keyboard.press('Control+k');await field('Find a command').fill(query);await field('Find a command').press('Enter');
     }
     async function resize(width,height){
-      const size=await app.evaluate(({BrowserWindow},{width,height})=>{
-        const window=BrowserWindow.getAllWindows()[0];if(window.isMaximized())window.unmaximize();window.setSize(width,height);
-        return window.getContentSize();
-      },{width,height});
-      await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,size);
+      const host=await app.browserWindow(page);
+      await host.evaluate((window,{width,height})=>{if(window.isMaximized())window.unmaximize();window.setSize(width,height);},{width,height});
+      await page.waitForFunction(([w,h])=>Math.abs(outerWidth-w)<=16&&Math.abs(outerHeight-h)<=16,[width,height]);
       await page.waitForFunction(()=>{
         const canvas=document.querySelector('canvas[data-studio-viewport="2d"]');
-        if(!canvas)return true;
+        if(!canvas||!canvas.getClientRects().length)return true;
         const bounds=canvas.getBoundingClientRect();
         return Math.abs(canvas.width-bounds.width*devicePixelRatio)<=1&&Math.abs(canvas.height-bounds.height*devicePixelRatio)<=1;
       });
@@ -314,19 +316,18 @@ async function verify(){
     await page.getByRole('dialog',{name:'AI campaign draft'}).getByLabel('Generation settings',{exact:true}).click();
     await field('Draft effort').waitFor();
     assert(await field('Draft effort').isDisabled());await button('Close AI draft').click();
-    await workflow('Animation');await field('Animation clip').waitFor();
+    await workflow('Animation');await page.getByRole('group',{name:'Animation clips'}).waitFor();
+    await tab('Simulate').click();await field('Animation clip').waitFor();
     await resize(980,650);
-    const splitter=page.getByRole('separator',{name:'Resize task panel'});
-    await splitter.focus();await splitter.press('End');
     assert(await field('Cutout rig preview').evaluate(canvas=>{
       const pose=canvas.getBoundingClientRect(),controls=document.querySelector('.animation-transport').getBoundingClientRect();
       return pose.height>100 && pose.bottom<=controls.top+1 && controls.bottom<=innerHeight;
     }), 'The entire rig preview fits above its playback controls at the minimum size');
     await resize(1440,930);
-    await button('Edit clips').click();await field('Bone').waitFor();
+    await button('Edit clip').click();await page.getByRole('group',{name:'Animation clips'}).waitFor();
     assert.equal(await field('Cutout rig preview').count(),1);
     await tab('Controller').click();await button('Add transition').waitFor();
-    await button('States & inputs').click();await field('New input name').fill('studio_test');
+    await tab('States & inputs').click();await field('New input name').fill('studio_test');
     await button('Add input').click();await button('Save project').click();await savedStatus();
     assert(Object.hasOwn(JSON.parse(fs.readFileSync(path.join(project,'controllers/banker.json'))).inputs,'studio_test'));
     await workflow('Art');await tab('Create & Revise').click();

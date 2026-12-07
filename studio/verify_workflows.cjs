@@ -58,12 +58,12 @@ async function checkLayout(page, label) {
     const viewport = document.documentElement.clientWidth;
     const result = [];
     if(document.documentElement.scrollWidth > viewport+1) result.push('Window scrolls horizontally');
-    for(const selector of ['.animation-workspace','.rules-workspace']) {
-      if(document.querySelectorAll(selector).length>1) result.push('Repeated editor panel: '+selector);
-    }
     // These controls must remain reachable without scrolling or overlapping another action.
     const surface = document.querySelector('.workflow-shell');
     const visible = b=>b.getClientRects().length && !b.closest('[hidden],[inert]');
+    for(const selector of ['.animation-workspace','.rules-workspace']) {
+      if([...document.querySelectorAll(selector)].filter(visible).length>1) result.push('Repeated editor panel: '+selector);
+    }
     for(const button of surface.querySelectorAll('button')) {
       if(!visible(button)) continue;
       const box = button.getBoundingClientRect();

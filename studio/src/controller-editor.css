@@ -1,0 +1,65 @@
+﻿.controller-editor {
+  display: grid;
+  grid-template-columns: minmax(330px, 1.7fr) minmax(245px, 1fr);
+  grid-template-rows: minmax(240px, 1fr) minmax(160px, .8fr);
+  min-height: 430px;
+  height: 100%;
+  min-width: 0;
+}
+.controller-diagram, .controller-priority, .controller-properties { min-width: 0; min-height: 0; }
+.controller-diagram { display: flex; flex-direction: column; }
+.controller-toolbar, .controller-connect, .controller-new-state {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 10px; background: var(--panel);
+}
+.controller-toolbar h3 { margin: 0 auto 0 0; }
+.controller-new-state .field { margin: 0; }
+.controller-connect { justify-content: space-between; color: var(--teal); }
+.controller-map {
+  flex: 1; overflow: auto; position: relative; background-color: var(--deep);
+  background-image: radial-gradient(var(--line) .8px, transparent .8px); background-size: 16px 16px;
+}
+.controller-plane { position: relative; }
+.controller-wires { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.controller-wires .wire { stroke: var(--muted); stroke-width: 1.25; fill: none; opacity: .65; }
+.controller-wires .related .wire { opacity: .95; }
+.controller-wires .active .wire { stroke: var(--teal); opacity: 1; stroke-width: 2.5; }
+.controller-wires .wire-target { stroke: transparent; stroke-width: 10; fill: none; pointer-events: stroke; cursor: pointer; }
+button.controller-node {
+  position: absolute; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  gap: 3px; padding: 5px 12px; background: var(--panel); border: 1px solid var(--line);
+  touch-action: none; user-select: none; cursor: move; box-shadow: 0 1px 4px var(--shadow);
+}
+.controller-node strong,.controller-node small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.controller-node.wildcard { border-style: dashed; }
+.controller-node.selected { background: var(--selected); border-color: var(--teal); }
+.controller-priority, .controller-properties { padding: 10px 12px; overflow: auto; }
+.controller-priority { grid-column: 1; border-top: 1px solid var(--line); background: var(--side); }
+.controller-priority .animation-edges { margin-top: 6px; }
+.controller-priority .animation-edges button { min-width: 0; width: 100%; }
+.controller-priority .animation-edges button div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.controller-priority .animation-edges small { color: var(--muted); }
+.controller-properties { grid-column: 2; grid-row: 1 / 3; border-left: 1px solid var(--line); background: var(--panel); }
+.controller-properties h3 { overflow-wrap: anywhere; }
+.simulation-workbench { flex: 1; display: grid; grid-template-columns: minmax(240px, 1fr) minmax(200px, 290px); min-height: 300px; min-width: 0; }
+.simulation-preview { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.simulation-preview .animation-playback-stage { flex: 1; min-height: 150px; }
+.simulation-preview .animation-transport { padding: 6px 10px; margin: 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.simulation-controls { overflow: auto; min-width: 0; padding: 10px 14px; border-left: 1px solid var(--line); background: var(--side); }
+.simulation-controls h3,.simulation-controls h4 { margin: 8px 0; }
+.simulation-controls .field { margin-bottom: 8px; }
+.simulation-controls .animation-result { overflow-wrap: anywhere; }
+.simulation-controls .check { display: flex; align-items: center; gap: 5px; }
+.simulation-controls .simulation-readout { margin-bottom: 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 5px; }
+.animation-body:has(> .simulation-workbench) { display: flex; }
+@container (max-width: 620px) {
+  .controller-editor { grid-template-columns: minmax(0,1fr); grid-template-rows: 260px auto auto; height: auto; }
+  .controller-priority { grid-row: 3; }
+  .controller-properties { grid-column: 1; grid-row: 2; border-top: 1px solid var(--line); border-left: 0; }
+  .simulation-workbench { display: flex; flex-direction: column; }
+  .simulation-preview { min-height: 230px; }
+}
+.animation-body, .adv-motion.motion-workbench .motion-content { container-type: inline-size; }
+.adv-motion.motion-workbench { display: flex; flex-direction: column; }
+.adv-motion.motion-workbench .motion-content { flex: 1; min-height: 0; overflow: auto; }
+.motion-content > .simulation-workbench { height: 100%; }
+.motion-workbench > .adv-motion-tools { flex: none; max-height: 40%; padding: 8px 12px; border-top: 1px solid var(--line); }

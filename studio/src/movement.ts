@@ -61,10 +61,13 @@ export function movementConfig(config: Config): Config {
   }
   return { ...config, settings, movementPreset: "Bellhop", movementPresets: { Bellhop: values } };
 }
-const depotKeys: MovementField[] = ["speed", "acceleration", "braking"];
+export function usesTopDownPresets(config:Config){
+  return config.starter==="depot"||config.starter==="empty-2d";
+}
+const topDownKeys: MovementField[] = ["speed", "acceleration", "braking"];
 export function fieldsFor(config: Config) {
-  if (config.starter !== "depot") return movementFields;
-  return depotKeys.map((key) => ({
+  if (!usesTopDownPresets(config)) return movementFields;
+  return topDownKeys.map((key) => ({
     ...movementFields.find((f) => f.key === key)!,
     label: { speed: "Walk speed (px/s)", acceleration: "Acceleration (px/s²)", braking: "Braking (px/s²)" }[
       key as "speed" | "acceleration" | "braking"

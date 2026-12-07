@@ -19,6 +19,11 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+export function resetEditorDocks(){
+  current={browse:true,inspect:true};
+  listeners.forEach(listener=>listener());
+}
+
 export function useEditorDocks() {
   const docks = useSyncExternalStore(subscribe, () => current);
   const [compact, setCompact] = useState(() => matchMedia("(max-width:1099px)").matches);

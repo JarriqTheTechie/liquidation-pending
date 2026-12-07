@@ -1,0 +1,2 @@
+scenes = ["levels/room.json"]
+files = ["game.json"]

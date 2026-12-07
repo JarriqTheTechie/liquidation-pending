@@ -45,7 +45,7 @@ export function SpriteClipPreview({src,region,previous,previousSrc,previousPivot
     const element = viewport.current!;
     function resize({width,height}: Size) {
       if (width <= 0 || height <= 0) return;
-      const density = window.devicePixelRatio;
+      const density = element.ownerDocument.defaultView?.devicePixelRatio ?? 1;
       const pixels = {width: Math.max(1, Math.round(width * density)), height: Math.max(1, Math.round(height * density)), density};
       setSize(prior => prior.width === pixels.width && prior.height === pixels.height && prior.density === density ? prior : pixels);
     }

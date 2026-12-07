@@ -47,7 +47,7 @@ async function launch(paths, errors) {
 
 async function save(page) {
   await page.keyboard.press('Control+s');
-  await page.locator('.save-state:visible').filter({hasText: /^Saved$/}).waitFor();
+  await page.getByTitle("Save project (Ctrl+S)",{exact:true}).waitFor();
 }
 
 async function editLevel(page, paths) {
@@ -121,8 +121,7 @@ async function editLevel(page, paths) {
   await save(page);
   console.log('A failing draft check opened the affected lift and preserved unsaved edits and saved project bytes.');
 
-  await animationAsset(page,'Sprite clips');
-  await page.getByLabel('Sprite',{exact:true}).selectOption({label:'courier'});
+  await animationAsset(page,'courier');
   await page.getByLabel('New clip name').fill('delivery');
   await page.getByTitle('Create clip').click();
   await page.getByText("Slice sprite sheet",{exact:true}).click();
@@ -130,7 +129,7 @@ async function editLevel(page, paths) {
   await button(page, 'Use full sequence').click();
   await page.getByLabel('Scrub clip').press('End');
   await button(page, 'Play clip').click();
-  await button(page, 'Play clip').click();
+  await button(page, 'Pause clip').click();
   await save(page);
   assert.equal(readJson(tower).world2d.entities.find(e => e.name === 'courier').clips.delivery.frames.length, 6);
   await settings(page, 'Movement');

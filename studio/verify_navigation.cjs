@@ -20,9 +20,10 @@ async function settings(page, purpose) {
   await tab(page,"Settings","Gameplay purposes").click();
   await tab(page,purpose,"Settings categories").click();
 }
-async function animationAsset(page, asset) {
+async function animationAsset(page, actor) {
   await workflow(page,"Animation");
   await tab(page,"Clips & Poses","Animation purposes").click();
-  await tab(page,asset,"Animation assets").click();
+  const picker=page.getByRole("combobox",{name:"Actor",exact:true});
+  await picker.selectOption(typeof actor==="number" ? String(actor) : {label:actor});
 }
 module.exports = {tab, workflow, projectAction, settings, animationAsset};

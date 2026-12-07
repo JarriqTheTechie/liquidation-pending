@@ -1,5 +1,7 @@
 import {useEffect, useRef} from "react";
 
+import {listenToDockWindows} from "./FloatingDock";
+
 const sceneFormat = "application/x-liquidation-studio-scene";
 
 type SceneClipboard<T> = {
@@ -14,14 +16,14 @@ export function useSceneClipboard<T>({scope, active, copy, paste}: SceneClipboar
 
   useEffect(() => {
     function inScene(event: ClipboardEvent) {
-      const target = event.target instanceof Element ? event.target : document.activeElement;
+      const target = (event.target as Node | null)?.nodeType === 1 ? event.target as HTMLElement : (event.currentTarget as Window).document.activeElement as HTMLElement | null;
       return scope && target && !event.defaultPrevented &&
         !target.closest("input,textarea,select,[role=textbox],[data-hud-task]") &&
-        !(target instanceof HTMLElement && target.isContentEditable) &&
+        !target.isContentEditable &&
         !document.querySelector("[data-studio-overlay]") && active(target);
     }
     function onCopy(event: ClipboardEvent) {
-      if (!event.clipboardData || !inScene(event) || window.getSelection()?.isCollapsed === false) return;
+      if (!event.clipboardData || !inScene(event) || (event.currentTarget as Window).getSelection()?.isCollapsed === false) return;
       const item = copy();
       if (item == null) return;
       // Only the token goes on the OS clipboard. Project-relative references stay in Studio.
@@ -38,11 +40,13 @@ export function useSceneClipboard<T>({scope, active, copy, paste}: SceneClipboar
       const next = item.pastes + 1;
       if (paste(item.snapshot, next) !== false) item.pastes = next;
     }
-    window.addEventListener("copy", onCopy);
-    window.addEventListener("paste", onPaste);
-    return () => {
-      window.removeEventListener("copy", onCopy);
-      window.removeEventListener("paste", onPaste);
-    };
+    return listenToDockWindows(win => {
+      win.addEventListener("copy", onCopy);
+      win.addEventListener("paste", onPaste);
+      return () => {
+        win.removeEventListener("copy", onCopy);
+        win.removeEventListener("paste", onPaste);
+      };
+    });
   }, [scope, active, copy, paste]);
 }

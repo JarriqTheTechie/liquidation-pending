@@ -1,13 +1,16 @@
 import {createContext, useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode} from "react";
+import {FloatingDock, DockShortcutContext, focusFloatingDock, resetDockLayout, useDockDetached, type DockId, type DockShortcut} from "./FloatingDock";
+import {resetEditorDocks} from "./useEditorDocks";
 import {Icon} from "./Icon";
 import {folderRows, type AssetRow} from "./projectAssetRows";
 import {VIEWPORT_ASSET_TYPE} from "./viewportItems";
 import type {CameraEffectsDocument, RenderEnvironment} from "./rendering2d";
 import "./editor-layout.css";
 
+export type WorkflowDock = {id:DockId; title:string; content:ReactNode};
 type EditorLayoutProps = {
   tree: ReactNode; assets: ReactNode; viewport: ReactNode; inspector: ReactNode;
-  task?: ReactNode; taskTitle?: string; shaderMaterials?: ReactNode; onCloseTask: () => void;
+  tasks:WorkflowDock[]; activeTask?:DockId; navigation?:number; onShortcut:(action:DockShortcut,id:DockId)=>void; shaderMaterials?: ReactNode; onCloseTask: () => void;
   hudEditor?: (close: () => void) => ReactNode;
   onHudOpen?: () => void;
   rendering?: (openHud: () => void) => ReactNode; previewKey?:string; cameraPreview?:(seconds:number,split:boolean)=>Promise<{image:string;driver:string}>;
@@ -22,10 +25,20 @@ type AssetPanel = "Shaders" | "HUD" | "Rendering";
 const AssetPanels = createContext<Partial<Record<AssetPanel, () => void>>>({});
 const clampSize = (size: number) => Math.max(26, Math.min(68, size));
 
-export function EditorLayout({tree, assets, viewport, inspector, task, taskTitle: workflowTitle, shaderMaterials, hudEditor, onHudOpen, rendering, cameraPreview, previewKey, cameraSettings, hudSettings, catalog, tutorial, onCloseTask,
+export function EditorLayout({tree, assets, viewport, inspector, tasks, activeTask, navigation, onShortcut, shaderMaterials, hudEditor, onHudOpen, rendering, cameraPreview, previewKey, cameraSettings, hudSettings, catalog, tutorial, onCloseTask,
   treeOpen = true, inspectorOpen = true, onToggleTree, onToggleInspector}: EditorLayoutProps) {
   const [panel,setPanel]=useState<AssetPanel|"Game scenes"|null>(null);
-  const visualTask = panel === "Shaders" || panel === "HUD";
+  const panelIds = {Shaders:"shaders",HUD:"hud",Rendering:"rendering","Game scenes":"game-scenes"} as const;
+  const selected = panel ? panelIds[panel] : activeTask;
+  const taskTitle = panel ?? tasks.find(tool=>tool.id===activeTask)?.title;
+  const animationDetached = useDockDetached("animation");
+  const treeDetached = useDockDetached("tree"), assetsDetached = useDockDetached("assets"), inspectorDetached = useDockDetached("inspector");
+  const centralAnimation = selected==="animation" && !animationDetached;
+  function openPanel(next:keyof typeof panelIds) {
+    if(focusFloatingDock(panelIds[next]))return;
+    if(next==="HUD")onHudOpen?.();
+    setPanel(next);
+  }
   const [camera,setCamera]=useState<{image:string;driver:string}|null>(null), [previewTime,setPreviewTime]=useState(0);
   const [previewStatus,setPreviewStatus]=useState("");
   const [splitPreview,setSplitPreview]=useState(false);
@@ -36,9 +49,8 @@ export function EditorLayout({tree, assets, viewport, inspector, task, taskTitle
   useLayoutEffect(() => {
     setPanel(null);setCamera(null);setPreviewStatus("");
     return () => {previewRequested.current=false;latest.current++;};
-  }, [workflowTitle,previewKey]);
-  const taskTitle = panel ?? workflowTitle;
-  function openHud(){onHudOpen?.();setPanel("HUD");}
+  }, [activeTask,navigation,previewKey]);
+  function openHud(){openPanel("HUD");}
   function closeCamera(){previewRequested.current=false;latest.current++;setCamera(null);setPreviewStatus("");}
   function closePanel(){setPanel(null);closeCamera();}
   async function preview(){
@@ -88,24 +100,33 @@ export function EditorLayout({tree, assets, viewport, inspector, task, taskTitle
   const previewButton = <button type="button" className="camera-preview-button" disabled={previewStatus==="Rendering camera…"} onClick={()=>void preview()}>
     <Icon name="visible" size={14}/>{camera?"Refresh camera preview":"Preview camera in viewport"}</button>;
 
-  return <div className="editor-layout" data-tree={treeOpen} data-inspector={inspectorOpen}>
+  const assetTools:WorkflowDock[]=[
+    ...(catalog?[{id:"game-scenes" as const,title:"Game scenes",content:catalog}]:[]),
+    ...(shaderMaterials?[{id:"shaders" as const,title:"Shaders",content:shaderMaterials}]:[]),
+    ...(hudEditor?[{id:"hud" as const,title:"HUD",content:hudEditor(closePanel)}]:[]),
+    ...(rendering?[{id:"rendering" as const,title:"Rendering",content:rendering(openHud)}]:[])
+  ];
+  function reset(){void resetDockLayout();resetEditorDocks();setSize(44);}
+  useEffect(()=>{
+    window.addEventListener("studio-reset-layout",reset);
+    return ()=>window.removeEventListener("studio-reset-layout",reset);
+  },[]);
+  return <DockShortcutContext.Provider value={onShortcut}><div className="editor-layout" data-tree={treeOpen&&!(treeDetached&&assetsDetached)} data-inspector={inspectorOpen&&!inspectorDetached}>
     <div className="editor-dock-controls" role="group" aria-label="Editor docks">
-      <button type="button" onClick={onToggleTree} aria-controls={id+"-left"} aria-expanded={treeOpen}>
-        <Icon name="layers" size={14}/> Tree &amp; Assets</button>
-      <button type="button" onClick={onToggleInspector} aria-controls={id+"-right"} aria-expanded={inspectorOpen}>
-        <Icon name="settings" size={14}/> Inspector</button>
+      <button type="button" onClick={onToggleTree} aria-controls={id+"-left"} aria-expanded={treeOpen}><Icon name="layers" size={14}/> Tree &amp; Assets</button>
+      <button type="button" onClick={onToggleInspector} aria-controls={id+"-right"} aria-expanded={inspectorOpen}><Icon name="settings" size={14}/> Inspector</button>
+      <button type="button" onClick={reset}>Reset layout</button>
     </div>
-    <div className="editor-left" id={id+"-left"} hidden={!treeOpen}>
-      <div className="editor-tree">{tutorial ?? tree}</div>
-      {catalog && <button type="button" className="editor-catalog-button" onClick={()=>setPanel("Game scenes")}>Game scenes</button>}
-      <AssetPanels.Provider value={{
-        Shaders: shaderMaterials ? () => setPanel("Shaders") : undefined,
-        HUD: hudEditor ? openHud : undefined,
-        Rendering: rendering ? () => setPanel("Rendering") : undefined,
-      }}>{assets}</AssetPanels.Provider>
+    <div className="editor-left" id={id+"-left"} hidden={!treeOpen||treeDetached&&assetsDetached} data-tree-out={treeDetached} data-assets-out={assetsDetached}>
+      <FloatingDock id="tree" title="Scene tree"><div className="editor-tree">{tutorial ?? tree}</div>
+        {catalog && <button type="button" className="editor-catalog-button" onClick={()=>openPanel("Game scenes")}>Game scenes</button>}
+      </FloatingDock>
+      <FloatingDock id="assets" title="Project Assets"><AssetPanels.Provider value={{
+        Shaders:shaderMaterials?()=>openPanel("Shaders"):undefined, HUD:hudEditor?openHud:undefined, Rendering:rendering?()=>openPanel("Rendering"):undefined
+      }}>{assets}</AssetPanels.Provider></FloatingDock>
     </div>
     <div className="editor-center" ref={center} style={{"--task-size":size+"%"} as CSSProperties}>
-      <div className="editor-viewport" ref={view} tabIndex={-1}>{viewport}
+      <div className="editor-viewport" ref={view} tabIndex={-1} hidden={centralAnimation}>{viewport}
         {camera&&<div className="native-camera-view" data-compare={compare} aria-label="Native camera preview"><header><span>Game camera · {camera.driver}</span>
           <label><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)}/> Compare with editor</label>
           <button onClick={closeCamera}>Return to editing</button></header>
@@ -116,7 +137,7 @@ export function EditorLayout({tree, assets, viewport, inspector, task, taskTitle
           {compare&&<label className="native-camera-comparison">Editor<input type="range" min="0" max="100" value={divider}
             aria-label="Game camera comparison" onChange={e=>setDivider(e.target.valueAsNumber)}/>Game camera</label>}
         </div>}</div>
-      <section className="editor-task" data-visual-task={visualTask||undefined} data-hud-task={panel==="HUD"||undefined} aria-label={taskTitle ? taskTitle+" task" : "Task panel"} hidden={!taskTitle}>
+      <section className="editor-task-stack" data-central={centralAnimation} hidden={!selected}>
         <div className="editor-splitter" tabIndex={0} role="separator" aria-label="Resize task panel"
           aria-orientation="horizontal" aria-controls={id+"-task"} aria-valuemin={26} aria-valuemax={68}
           aria-valuenow={Math.round(size)} aria-valuetext={Math.round(size)+" percent"}
@@ -136,27 +157,38 @@ export function EditorLayout({tree, assets, viewport, inspector, task, taskTitle
             setSize(current => clampSize(event.key === "Home" ? 26 : event.key === "End" ? 68 :
               current + (event.key === "ArrowUp" ? 4 : -4)));
           }}/>
-        <header className="editor-task-heading"><strong>{taskTitle}</strong>
-          {visualTask&&cameraPreview&&<div className="shader-preview-tools">
-            {previewButton}
-            <button type="button" aria-label="Camera preview options" title="Camera preview options" aria-expanded={previewOptions}
-              aria-controls={id+"-camera-options"} onClick={()=>setPreviewOptions(!previewOptions)}><Icon name="settings" size={15}/></button>
-          </div>}
-          <button type="button" title="Collapse task panel" aria-label="Collapse task panel" onClick={panel ? closePanel : onCloseTask}>
-            <Icon name="down" size={14}/></button></header>
-        <div className="editor-task-body" id={id+"-task"}>
-          {visualTask&&cameraPreview&&<>
-            <div className="shader-camera-options" id={id+"-camera-options"} hidden={!previewOptions}>{previewFields}</div>
-            {previewStatus&&<output className="shader-camera-status" aria-live="polite">{previewStatus}</output>}
-          </>}
-          <div className="editor-workflow-content" hidden={panel!==null}>{task}</div>
-          {panel==="Game scenes"?catalog:panel==="Shaders" ? shaderMaterials : panel==="HUD"?hudEditor?.(closePanel):panel==="Rendering"?rendering?.(openHud):null}
-          {panel==="Rendering"&&cameraPreview&&<div className="render-preview-controls">{previewFields}{previewButton}
-            {previewStatus&&<output>{previewStatus}</output>}</div>}</div>
+        {[...tasks,...assetTools].map(tool=><TaskDock key={tool.id} tool={tool} active={selected===tool.id}
+          close={panel?closePanel:onCloseTask} visual={tool.id==="hud"||tool.id==="shaders"}
+          onRestoreHud={onHudOpen}
+          previewActions={cameraPreview&&<div className="shader-preview-tools">{previewButton}
+            <button type="button" aria-label="Camera preview options" aria-expanded={previewOptions} onClick={()=>setPreviewOptions(!previewOptions)}><Icon name="settings" size={15}/></button></div>}
+          previewControls={cameraPreview&&<><div className="shader-camera-options" hidden={!previewOptions}>{previewFields}</div>
+            {previewStatus&&<output className="shader-camera-status" aria-live="polite">{previewStatus}</output>}</>}
+          renderingControls={cameraPreview&&<div className="render-preview-controls">{previewFields}{previewButton}{previewStatus&&<output>{previewStatus}</output>}</div>}
+          />)}
       </section>
     </div>
-    <div className="editor-right" id={id+"-right"} hidden={!inspectorOpen}>{inspector}</div>
-  </div>;
+    <div className="editor-right" id={id+"-right"} hidden={!inspectorOpen||inspectorDetached}><FloatingDock id="inspector" title="Inspector">{inspector}</FloatingDock></div>
+  </div></DockShortcutContext.Provider>;
+}
+
+function TaskDock({tool,active,close,visual,onRestoreHud,previewActions,previewControls,renderingControls}:{
+  tool:WorkflowDock;active:boolean;close:()=>void;visual:boolean;onRestoreHud?:()=>void;
+  previewActions:ReactNode;previewControls:ReactNode;renderingControls:ReactNode;
+}) {
+  const detached=useDockDetached(tool.id);
+  const assetTool=["game-scenes","rendering","hud","shaders"].includes(tool.id);
+  const visible=active||detached;
+  return <FloatingDock id={tool.id} title={tool.title} active={active} className="editor-task-dock"
+    onDetachedChange={floating=>{if(floating&&tool.id==="hud")onRestoreHud?.();}}
+    actions={<>{visual&&previewActions}{!detached&&<button type="button" title={tool.id==="animation"?"Return to Scene":"Collapse task panel"}
+      aria-label={tool.id==="animation"?"Return to Scene":"Collapse task panel"} onClick={close}>
+      {tool.id==="animation"?"Return to Scene":<Icon name="down" size={14}/>}</button>}</>}>
+    <section className="editor-task" aria-label={tool.title+" task"} data-visual-task={visual||undefined} data-hud-task={tool.id==="hud"||undefined}>
+      {visual&&previewControls}
+      <div className="editor-task-body">{(!assetTool||visible)&&tool.content}{tool.id==="rendering"&&renderingControls}</div>
+    </section>
+  </FloatingDock>;
 }
 
 export function ProjectAssetsDock({files, urls, selected, onSelect, onImport, onPlace, onEdit, disabled}: {

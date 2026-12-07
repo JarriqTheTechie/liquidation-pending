@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { invoke, errorText, type Config, type MovementPreset } from "./data";
-import { availableName, defaultMovement, fieldsFor, validPreset } from "./movement";
+import { availableName, defaultMovement, fieldsFor, usesTopDownPresets, validPreset } from "./movement";
 import { Num } from "./Num";
 import { TaskDisclosure } from "./TaskDisclosure";
 
-const roomStarters = ["bellhop", "depot", "sideview", "sideview-action"];
+const roomStarters = ["empty-2d", "bellhop", "depot", "sideview", "sideview-action"];
 const mobilityDefaults = {sprintMultiplier:1, dodgeSpeed:0, dodgeDuration:.16, dodgeCooldown:.55};
 
 export function supportsRoomMotion(config: Config) {
@@ -109,7 +109,7 @@ export function MovementPanel({
   const selected = Object.hasOwn(presets, selection) ? selection : active;
   const values = presets[selected];
   const fields = fieldsFor(config);
-  const basics = config.starter === "depot" ? fields : fields.filter(f => ["speed","jump","gravity"].includes(f.key));
+  const basics = usesTopDownPresets(config) ? fields : fields.filter(f => ["speed","jump","gravity"].includes(f.key));
   const fine = fields.filter(f => !basics.includes(f));
   function fieldInput(field: typeof fields[number]) {
     return <Num key={selected+"-"+field.key} label={field.label} help={field.help} value={values[field.key]}
@@ -145,7 +145,7 @@ export function MovementPanel({
           [name]: {
             ...(nameAction === "Duplicate"
               ? values
-              : config.starter === "depot"
+              : usesTopDownPresets(config)
                 ? ({ speed: 140, acceleration: 850, braking: 1050 } as MovementPreset)
                 : defaultMovement),
           },
@@ -185,7 +185,7 @@ export function MovementPanel({
   return (
     <section className="movement-panel">
       <div className="section-head">
-        {config.starter === "depot" ? "Top-down movement" : "Platformer movement"}
+        {usesTopDownPresets(config) ? "Top-down movement" : "Platformer movement"}
       </div>
       {compatibilityNotice && <p className="warning">{compatibilityNotice}</p>}
       <label className="field">

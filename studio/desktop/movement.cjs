@@ -16,7 +16,7 @@ function presetDocument(input, starter = 'bellhop') {
     throw new Error('Expected a movement preset with a name and numeric values.');
   }
   const values = {};
-  const family = starter === 'depot' ? 'topdown' : 'platformer';
+  const family = ['depot','empty-2d'].includes(starter) ? 'topdown' : 'platformer';
   const sourceFamily = input.family ?? (Object.hasOwn(input.values, 'jump') ? 'platformer' : 'topdown');
   if (sourceFamily !== family) throw new Error('Choose a ' + family + ' movement preset for this starter.');
   for (const key of family === 'topdown' ? topDown : fields) {
@@ -71,6 +71,7 @@ const starter03 = {
 const depot03 = { 'main.py': '09942e37b38afdc0bf649d73a25cb890a0214db28668e5d452fb0e0d6fac6727' };
 
 function legacyScripts(root, template, stored, { rules = false } = {}) {
+  if (stored.starter === 'empty-2d') return {updates: []};
   if (require('./story.cjs').hasStory(stored.starter)) {
     const script = 'main.py';
     const target = inside(root, script);

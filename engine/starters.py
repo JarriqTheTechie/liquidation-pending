@@ -38,6 +38,7 @@ SIDEVIEW_ADVENTURE_STARTERS = frozenset(("sideview", "sideview-action"))
 _SIDEVIEW_OBJECTS = ("spawn", "solid", "oneway", "lift", "door", "arrival", "zone", "switch", "plate")
 
 STARTERS = {s.id: s for s in (
+    Starter("empty-2d", "Empty 2D", "player", (), ("spawn", "solid", "door", "arrival", "zone", "switch", "plate"), (), "topdown"),
     Starter("bellhop", "Bellhop on the Breeze", "courier", ("idle", "walk", "jump"),
             ("spawn", "chime", "checkpoint", "goal", "beetle", "solid", "oneway", "hazard", "lift", "door", "arrival",
              "zone", "switch", "plate"),
@@ -83,9 +84,12 @@ _HOLLOWMERE_CATALOG = (
 )
 
 
-def starter_catalog() -> list[dict[str, object]]:
+def starter_catalog(*, include_empty: bool = False) -> list[dict[str, object]]:
     catalog: list[dict[str, object]] = []
-    for identity, category, description, create_label, default_name, profile, cover, example_name in _STUDIO_CATALOG:
+    entries = _STUDIO_CATALOG
+    if include_empty:
+        entries += (("empty-2d", "2D", "", "Create empty 2D project", "Untitled Game", "pixel-art", "", ""),)
+    for identity, category, description, create_label, default_name, profile, cover, example_name in entries:
         starter = STARTERS.get(identity)
         entry: dict[str, object] = dict(
             id=identity, label=starter.label if starter else "Continuous Top-down Adventure",
@@ -345,7 +349,7 @@ class StarterProject:
                 raise ValueError("gameplay object IDs must be unique")
             spawn = [item.position for item in objects if item.kind == "spawn"]
             goal = [item.position for item in objects if item.kind == "goal"]
-            if len(spawn) != 1:
+            if len(spawn) != 1 and not (self.starter == "empty-2d" and not spawn):
                 raise ValueError("level requires one spawn")
             if self.starter == "bellhop" and len(goal) != 1:
                 raise ValueError("Bellhop level requires one goal")
@@ -384,7 +388,7 @@ class StarterProject:
                 raise ValueError("Local co-op reserves the player-two ID")
             if (props or room_objects or features or stages) and self.starter == "platformfighter":
                 raise ValueError("Room mechanics belong to exploration rooms")
-            return Course(level_id, _text(doc, "name"), size.x, size.y, spawn[0], objects,
+            return Course(level_id, _text(doc, "name"), size.x, size.y, spawn[0] if spawn else Vec2(), objects,
                           combat=combat, props=props, room_objects=room_objects, features=features,
                           routes=RouteMechanicsSpec.read(mechanics, size, prop_ids),
                           puzzles=PuzzleSpec.read(mechanics, size, prop_ids),
@@ -398,7 +402,8 @@ class StarterProject:
         return self._scene(level_id), course
 
     def _scene(self, level_id: str) -> engine.SceneFile:
-        level = engine.load_scene(self.root / self.levels[level_id], required_entities=[STARTERS[self.starter].player])
+        required = [] if self.starter == "empty-2d" else [STARTERS[self.starter].player]
+        level = engine.load_scene(self.root / self.levels[level_id], required_entities=required)
         level.scene.art_profile = self.art_profile
         return level
 
@@ -415,9 +420,10 @@ def validate_project(root: Path) -> StarterProject:
             if project.starter == "platformfighter":
                 raise ValueError(f"{room_id}: room combat belongs to exploration rooms")
             combat.validate_scene(level.scene, definition.player)
-        actor = level.scene.get(level.scene.entity(definition.player))
-        if not isinstance(actor, (engine.Sprite, engine.CutoutRig)) or not set(definition.clips).issubset(actor.clips):
-            raise ValueError(f"{room_id}: the {definition.player} needs {', '.join(definition.clips)} animation clips")
+        if definition.clips:
+            actor = level.scene.get(level.scene.entity(definition.player))
+            if not isinstance(actor, (engine.Sprite, engine.CutoutRig)) or not set(definition.clips).issubset(actor.clips):
+                raise ValueError(f"{room_id}: the {definition.player} needs {', '.join(definition.clips)} animation clips")
         try:
             level.scene._preflight(level.assets)
         except (ValueError, RuntimeError) as error:

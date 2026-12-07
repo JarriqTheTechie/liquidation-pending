@@ -168,6 +168,7 @@ type ViewportScene = {
 
 
 type Props = {
+  independent?:boolean;
   doc: Level;
   project: Project;
   layer: number;
@@ -1325,7 +1326,7 @@ export function MapCanvas(p: Props) {
         <button onClick={()=>{finish(true);p.onTool("pan");}}>Cancel</button>
       </div>}
       <div className="canvas-holder">
-        <StudioViewport view={view} onView={setView} shouldPan={()=>p.tool==="pan" && !scene?.assetPlacement && !p.onStoryPlace}
+        <StudioViewport independent={p.independent} view={view} onView={setView} shouldPan={()=>p.tool==="pan" && !scene?.assetPlacement && !p.onStoryPlace}
           {...selectionTools.canvasProps} ref={canvas}
           aria-label="Room canvas"
           tabIndex={0}

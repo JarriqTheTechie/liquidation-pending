@@ -38,7 +38,7 @@ async function main() {
     const save = async () => {
       await button("Save project").click();
       await page
-        .locator(".rules-workspace .save-state")
+        .locator(".rules-workspace:visible .save-state")
         .filter({ hasText: /^Saved$/ })
         .waitFor();
     };

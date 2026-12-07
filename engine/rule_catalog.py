@@ -696,7 +696,8 @@ def action_catalog(hooks: Iterable[Mapping[str, Any]] = (), *, starter: str = ""
     return deepcopy([
         row for row in _ACTION_ROWS
         if (starter in STORY_STARTERS or row["id"] not in ("light.set", "weather.rain", "wind.gust", "prop.shake"))
-        and (not row["id"].startswith(("run.", "ability.", "hud.", "player.", "sprite.")) or starter in ("bellhop", "depot", "sideview", "sideview-action"))
+        and (not row["id"].startswith(("run.", "ability.", "hud.", "player.", "sprite."))
+             or starter in ("bellhop", "depot", "empty-2d", "sideview", "sideview-action"))
     ])
 
 
@@ -710,7 +711,7 @@ def catalog(
     capabilities = set(capabilities)
     if starter in STORY_STARTERS:
         capabilities.update(("combat", "weapons"))
-    exploration = starter in ("bellhop", "depot") or starter in SIDEVIEW_ADVENTURE_STARTERS
+    exploration = starter in ("bellhop", "depot", "empty-2d") or starter in SIDEVIEW_ADVENTURE_STARTERS
     records = []
     for event, row in _EVENTS.items():
         reason = ""

@@ -1,0 +1,13 @@
+{
+  "starter": "empty-2d",
+  "workspace": "2d",
+  "title": "Untitled Game",
+  "artProfile": "pixel-art",
+  "rulesAdapter": 1,
+  "startLevel": "room",
+  "levels": [{"id": "room", "path": "levels/room.json"}],
+  "settings": {"cameraViewHeight": 360, "cameraFollow": 12},
+  "movementPreset": "Default",
+  "movementPresets": {"Default": {"speed": 140, "acceleration": 850, "braking": 1050}},
+  "art": {}
+}

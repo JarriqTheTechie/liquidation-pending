@@ -24,7 +24,7 @@ async function verify() {
     const button = name => page.getByRole("button", { name, exact: true });
     const save = async () => {
       await button("Save project").click();
-      await page.locator(".save-state:visible").filter({ hasText: /^Saved$/ }).waitFor();
+      await page.getByTitle("Save project (Ctrl+S)",{exact:true}).waitFor();
     };
     await tab(page, "New").click();
     await button("Create platform fighter").click();
@@ -56,10 +56,10 @@ async function verify() {
     await button("Delete sprite").click();
     await save();
     assert(!doc().world2d.entities.some(entity => entity.texture === image));
-    await animationAsset(page, "Sprite clips");
     await sprite.selectOption({ label: "player" });
     assert(await button("Delete sprite").isDisabled());
     await page.getByText("Player artwork", { exact: true }).waitFor();
+    await animationAsset(page,"player");
     await button("palm").click();
     await button("Delete clip").click();
     const clipReview = page.getByRole("dialog", { name: "Delete clip" });

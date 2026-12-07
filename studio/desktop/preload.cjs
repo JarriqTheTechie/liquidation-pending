@@ -6,6 +6,11 @@ contextBridge.exposeInMainWorld('studio', {
     ipcRenderer.on('studio-project-artwork-changed', listener);
     return () => ipcRenderer.removeListener('studio-project-artwork-changed', listener);
   },
+  onDockEvent: (callback) => {
+    const listener = (_, value) => callback(value);
+    ipcRenderer.on('studio-dock-event', listener);
+    return () => ipcRenderer.removeListener('studio-dock-event', listener);
+  },
   onAppearance: (callback) => {
     const listener = (_, value) => callback(value);
     ipcRenderer.on('studio-appearance', listener);

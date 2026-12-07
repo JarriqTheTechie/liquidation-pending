@@ -1,5 +1,6 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol, nativeImage, nativeTheme, Menu } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol, nativeImage, nativeTheme, Menu, screen } = require('electron');
 const fs = require('node:fs');
+const {installDockWindows} = require('./dock-windows.cjs');
 const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
@@ -44,9 +45,9 @@ function starterPath(def, fighterRules) {
   if (variant?.template) return path.join(templates, variant.template);
   return path.join(templates, packed ? def.id : def.template);
 }
-async function starters() {
+async function starters(includeEmpty = false) {
   if (!catalog)
-    catalog = run([service, 'starters', resources], resources)
+    catalog = run([service, 'starters', resources, '--include-empty'], resources)
       .then((output) =>
         JSON.parse(output).map((def) => {
           const assets = listImages(starterPath(def)).sort();
@@ -64,10 +65,11 @@ async function starters() {
         catalog = undefined;
         throw error;
       });
-  return catalog;
+  const definitions = await catalog;
+  return includeEmpty ? definitions : definitions.filter(item => item.id !== 'empty-2d');
 }
 async function definition(id) {
-  const def = (await starters()).find((item) => item.id === id);
+  const def = (await starters(true)).find((item) => item.id === id);
   if (!def) throw new Error('Unknown project starter.');
   return def;
 }
@@ -397,7 +399,7 @@ async function invoke(command, payload) {
     return parent ? open(await authoring.create(payload.id, parent, payload.name)) : null;
   }
   if (command === 'newProject') {
-    const def = await definition(payload.preset ?? 'bellhop');
+    const def = await definition(payload.mode === 'empty' ? 'empty-2d' : payload.preset ?? 'bellhop');
     const template = starterPath(def, payload.fighterRules);
     const defaults = def.fighterRules?.find(item => item.id === payload.fighterRules) ?? def;
     const parent = await chooseFolder('Choose a parent folder for your project');
@@ -836,6 +838,7 @@ async function invoke(command, payload) {
       throw new Error('Unknown Studio operation: ' + command);
   }
 }
+let dockWindows;
 app.whenReady().then(() => {
   try {
     const saved = read(appearanceFile(), 'system');
@@ -876,6 +879,7 @@ app.whenReady().then(() => {
       event.senderFrame?.url.split(/[?#]/)[0] !== pathToFileURL(index).href
     )
       throw new Error('Invalid Studio client.');
+    if (['getDockLayout','getDockState','prepareDock','showDock','focusDock','closeDock','resetDockLayout'].includes(cmd)) return dockWindows.command(cmd, payload);
     return invoke(cmd, payload);
   });
   win = new BrowserWindow({
@@ -900,13 +904,14 @@ app.whenReady().then(() => {
   });
   Menu.setApplicationMenu(null);
   win.on('focus', () => artworkWatch?.refresh());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  dockWindows = installDockWindows(win, screen, path.join(app.getPath('userData'), 'dock-layout.json'), windowBackground);
   win.webContents.on('will-navigate', (e, url) => {
     if (url !== pathToFileURL(index).href) e.preventDefault();
   });
   win.loadFile(index);
 });
 app.on('before-quit', () => {
+  dockWindows?.shutdown();
   artworkWatch?.close();
   stop();
   controllerSettings.stop();

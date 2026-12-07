@@ -163,6 +163,7 @@ export interface Config {
   artProfile?: ArtProfile;
   rules?: string;
   starter?: RuntimeStarter;
+  workspace?:"2d";
   tutorialStarter?: HollowmereStarter;
   fighterRules?: FighterRules;
   title: string;
@@ -199,7 +200,7 @@ export interface Project {
   artRequests?: ArtRequest[];
 }
 export type FighterRules = "platform" | "grounded";
-type RuntimeStarter = "bellhop" | "depot" | "sideview" | "platformfighter" | "sideview-action" | "adventure";
+type RuntimeStarter = "empty-2d" | "bellhop" | "depot" | "sideview" | "platformfighter" | "sideview-action" | "adventure";
 export type HollowmereStarter = "hollowmere-lantern-post" | "hollowmere-underbriar" | "hollowmere-ashwake" |
   "hollowmere-crooked-ferry" | "hollowmere-ledger";
 export interface Starter {
@@ -337,6 +338,7 @@ export interface ProposalProgress {
 declare global {
   interface Window {
     studio: {
+      onDockEvent?: (cb: (event: {id: string; kind: "redock" | "closed"}) => void) => () => void;
       onAppearance?: (cb: (state: StudioAppearance) => void) => () => void;
       invoke: (command: string, payload?: unknown) => Promise<unknown>;
       onStatus?: (cb: (message: string) => void) => () => void;

@@ -33,7 +33,7 @@ export function RigPreview({ rig, urls, clip, time, smooth, flipX, flipY, part, 
     if (!stage || !el) return;
     function resize({ width, height }: Pick<DOMRectReadOnly, "width" | "height">) {
       if (width <= 0 || height <= 0) return;
-      const density = window.devicePixelRatio;
+      const density = el!.ownerDocument.defaultView?.devicePixelRatio ?? 1;
       const pixelWidth = Math.max(1, Math.round(width * density));
       const pixelHeight = Math.max(1, Math.round(height * density));
       setStageSize((size) => size.width === pixelWidth && size.height === pixelHeight && size.density === density
