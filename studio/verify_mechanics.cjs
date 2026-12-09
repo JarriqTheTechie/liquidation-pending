@@ -5,7 +5,7 @@ const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { parseArgs } = require("node:util");
 const { _electron } = require("playwright-core");
-const { tab } = require("./verify_navigation.cjs");
+const { tab, workflow } = require("./verify_navigation.cjs");
 
 const { values } = parseArgs({ options: { exe: { type: "string" }, dev: { type: "boolean" } } });
 const executablePath = values.dev ? require("electron") : path.resolve(values.exe ??
@@ -39,8 +39,8 @@ async function saved(root) {
 }
 
 async function openMechanics(page) {
-  await button(page, "Tools").click();
-  await page.getByRole("menuitem", { name: "Mechanics", exact: true }).click();
+  await workflow(page, "Gameplay");
+  await tab(page, "Mechanics", "Gameplay purposes").click();
   await field(page, "Find mechanics").waitFor();
 }
 
@@ -120,8 +120,6 @@ async function run() {
     await apply();
     // Saving must include the recipe even while template application is still pending.
     await button(page, "Save project").click();
-    await page.getByText("Confirm the restart", { exact: true }).first().waitFor();
-
     const { room, recipe } = await saved(project).catch(async error => {
       const status = await page.locator("footer.statusbar").innerText();
       throw Error(error.message + " Studio status: " + status, { cause: error });
@@ -142,10 +140,10 @@ async function run() {
     await button(page, "Project browser").click();
     await button(page, "Open project").click();
     await field(page, "Room canvas").waitFor();
-    await button(page, "Show scene tree").click();
-    const sceneTree = page.getByRole("navigation", { name: "Scene tree", exact: true });
+    const sceneTree = page.getByRole("navigation", { name: "Room tree", exact: true });
+    if (!await sceneTree.isVisible()) await button(page, "Show room tree").click();
     await button(sceneTree, room.mechanics.objects[0].id).click();
-    const inspector = page.getByRole("complementary", { name: "Scene inspector", exact: true });
+    const inspector = page.getByRole("complementary", { name: "Room inspector", exact: true });
     assert.equal(await field(inspector, "Carryable").isChecked(), true);
     assert.equal(await field(inspector, "Stackable").isChecked(), false);
     await openMechanics(page);

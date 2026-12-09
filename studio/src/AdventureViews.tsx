@@ -1,12 +1,12 @@
 import {useEffect,useRef,useState} from "react";
 import {Icon} from "./Icon";
 import {AdventureHUD} from "./AdventureHUD";
-import {DraftChecks,type CheckRow} from "./DraftChecks";
+import {DraftChecks,type CheckRow,type useWindowsExport} from "./DraftChecks";
 import {TaskDisclosure} from "./TaskDisclosure";
 import {errorText,invoke,loadImage,type ArtState,type Project} from "./data";
 import {drawCampaignBranch} from "./adventureBranches";
 import {Num} from "./Num";
-import {byId,eventTitle,fieldLabel,label,num,object,options,recordName,records,sectionTitle,str,titleOf,type Edit,type RecordData,type Value} from "./adventureData";
+import {byId,composeInstance,eventTitle,fieldLabel,label,num,object,options,recordName,records,sectionTitle,str,titleOf,type Edit,type RecordData,type Value} from "./adventureData";
 
 const money=(v:number)=>"$"+v.toLocaleString("en-US");
 const columns:Record<string,string[]>={holdings:["value","seconds","stage"],items:["kind","price"],vehicles:["price","speed","capacity"],
@@ -50,13 +50,28 @@ export function AdventureTable({data,section,id,select,create,search,setSearch}:
       {!items.length&&<p className="empty">{search?"No matches. Try another search.":"Use Add "+recordName(section)+" to create the first one."}</p>}</div>
   </div>;
 }
-const snapshots:Record<string,Record<string,string>>={
-  "Day 3":{district:"Downtown",day:"3",clock:"11:24",cash:"$8,400",pending:"$28,000",countdown:"04:00",remaining:"$4,482,000",fund:"$0",
-    health:"100",stamina:"82",investigation:"Suspicion",bounty:"2",stage:"Discovery",vehicle:"On foot",mission:"Meet your contact",encounter:"Clear",escapeNet:"$0",inventory:"2 items",properties:"1"},
-  "Pursuit":{district:"Harbour",day:"3",clock:"11:48",cash:"$6,000",pending:"$28,000",countdown:"00:11",remaining:"$4,482,000",fund:"$0",
-    health:"68",stamina:"41",investigation:"Suspicion",bounty:"3",stage:"The Hunt",vehicle:"Sedan",mission:"Reach the pier",encounter:"Pursuit",escapeNet:"$0",inventory:"1 item",properties:"1"},
-  "After payout":{district:"Residential",day:"3",clock:"12:07",cash:"$9,000",pending:"$0",countdown:"—",remaining:"$4,482,000",fund:"$25,000",
-    health:"89",stamina:"73",investigation:"Suspicion",bounty:"2",stage:"Discovery",vehicle:"On foot",mission:"Prepare departure",encounter:"Clear",escapeNet:"$25,000",inventory:"2 items",properties:"1"}};
+function screenPreview(data:RecordData,sample:string) {
+  const choices=Object.entries({missions:"On mission",encounters:"In encounter",holdings:"After settlement"}).flatMap(([section,prefix])=>
+    records(data,section).map(row=>({key:section+"/"+row.id,section,row,label:prefix+" · "+titleOf(row)})));
+  const picked=choices.find(entry=>entry.key===sample), settings=object(data.settings)?data.settings:{};
+  const mission=picked?.section==="missions"?picked.row:undefined, districts=records(data,"districts");
+  const source=byId(data,"instances",str(mission?.source)), first=districts[0];
+  const x=num(source?.x,num(settings.startX,num(first?.x)+num(first?.width)/2));
+  const y=num(source?.y,num(settings.startY,num(first?.y)+num(first?.height)/2));
+  const district=districts.find(d=>x>=num(d.x)&&x<num(d.x)+num(d.width)&&y>=num(d.y)&&y<num(d.y)+num(d.height));
+  const holdings=records(data,"holdings"),settled=picked?.section==="holdings",released=settled?num(picked.row.value):0;
+  const cash=num(settings.startCash,8400)+released,fare=num(settings.escapeFare,25000);
+  const minutes=Math.round(num(settings.openingHour,8)*60)%1440,stages=records(data,"stages");
+  const homes=records(data,"instances").map(r=>composeInstance(data,r)).filter(r=>r.kind==="safehouse"&&!r.price);
+  const stageIndex=num(picked?.row.stage,1);
+  return {choices,sample:picked?.key??"",location:{x,y,goal:byId(data,"instances",str(mission?.target))},
+    values:{district:district?titleOf(district):"—",day:"1",clock:[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,"0")).join(":"),
+      cash:money(cash),fund:money(0),pending:money(0),remaining:money(holdings.reduce((n,r)=>n+num(r.value),0)-released),fare:money(fare),
+      escapeNet:money(Math.max(0,cash-fare)),countdown:"—",health:"100%",stamina:"100%",investigation:"0%",bounty:"0%",
+      mission:mission?titleOf(mission):"No active mission",stage:stages[stageIndex-1]?titleOf(stages[stageIndex-1]):String(stageIndex),
+      vehicle:"On foot",inventory:"0 items",properties:String(homes.length),relationships:"0",settled:Number(settled)+" / "+holdings.length,
+      encounter:picked?.section==="encounters"?titleOf(picked.row):"No encounter"}};
+}
 export function AdventureScreens({data,project,id,select,edit,sample,setSample}:{data:RecordData;project:Project;id:string;select:(id:string)=>void;edit:Edit;sample:string;setSample:(v:string)=>void}){
   const presentation=object(data.presentation)?data.presentation:{},hudScene=str(presentation.hudScene);
   const hud=useRef<HTMLCanvasElement>(null),position=object(presentation.hudPosition)?presentation.hudPosition:{};
@@ -73,9 +88,7 @@ export function AdventureScreens({data,project,id,select,edit,sample,setSample}:
   const [delta,setDelta]=useState<[number,number]>([0,0]);
   const board=useRef<HTMLDivElement>(null),drag=useRef<{id:string;x:number;y:number;resize:boolean}|null>(null);
   const selected=byId(data,"screens",id),visible=records(data,"screens").filter(r=>r.kind==="hud"&&r.visible!==false||r.id===id);
-  const settings=object(data.settings)?data.settings:{};
-  const values={...snapshots[sample],settled:sample==="After payout"?"2 / "+records(data,"holdings").length:"1 / "+records(data,"holdings").length,
-    fare:money(num(settings.escapeFare)),relationships:sample==="Pursuit"?"3":"2"};
+  const preview=screenPreview(data,sample);
   function begin(e:React.PointerEvent<HTMLElement>,row:RecordData,resize=false){
     e.stopPropagation();if(e.button!==0)return;select(str(row.id));setDelta([0,0]);
     drag.current={id:str(row.id),x:e.clientX,y:e.clientY,resize};board.current?.setPointerCapture(e.pointerId);
@@ -83,8 +96,8 @@ export function AdventureScreens({data,project,id,select,edit,sample,setSample}:
   function coords(e:React.PointerEvent){const b=board.current!.getBoundingClientRect(),d=drag.current!;
     return [Math.round((e.clientX-d.x)*1280/b.width),Math.round((e.clientY-d.y)*720/b.height)] as [number,number];}
   return <div className="adv-screen-canvas"><div className="adv-sheet-head"><div><h2>{selected?titleOf(selected):"Screen layout"}</h2><p>1280 × 720 viewport</p></div>
-    <label className="adv-sample">Preview state<select value={sample} aria-label="Screen preview state" onChange={e=>setSample(e.target.value)}>
-      {Object.keys(snapshots).map(s=><option key={s}>{s}</option>)}</select></label></div>
+    <label className="adv-sample">Preview state<select value={preview.sample} aria-label="Screen preview state" onChange={e=>setSample(e.target.value)}>
+      <option value="">Game start</option>{preview.choices.map(s=><option key={s.key} value={s.key}>{s.label}</option>)}</select></label></div>
     {!!Object.keys(project.sceneAssets??{}).length&&<TaskDisclosure scope="campaign.screens" name="HUD scene" summary={hudScene}>
       <label className="field">HUD scene<select aria-label="HUD scene" value={hudScene} onChange={e=>hudEdit("hudScene",e.target.value)}>
         <option value="">No HUD scene</option>{Object.keys(project.sceneAssets??{}).map(file=><option key={file}>{file}</option>)}</select></label>
@@ -104,35 +117,30 @@ export function AdventureScreens({data,project,id,select,edit,sample,setSample}:
         return <div key={str(r.id)} className={"adv-widget "+(current?"selected":"")} aria-label={"Screen "+titleOf(r)}
           onPointerDown={e=>begin(e,r)} style={{left:left/12.8+"%",top:top/7.2+"%",width:w/12.8+"%",height:h/7.2+"%",
             borderLeftColor:str(r.accent,"#f1cf88"),backgroundColor:str(r.background,"#1d3439"),zIndex:r.kind==="menu"?2:1}}>
-          <AdventureHUD data={data} row={r} sample={sample} values={values} w={w} h={h}/>
+          <AdventureHUD data={data} row={r} projectName={project.name} location={preview.location} values={preview.values} w={w} h={h}/>
           {current&&<button aria-label="Resize screen" className="adv-resize" onPointerDown={e=>begin(e,r,true)}/>}
         </div>;})}
     </div><small className="quiet">Drag a panel to move it. Drag its corner to resize.</small></div>;
 }
 
-export function AdventureChecks({data,play,projectName,section,active,playing,playDisabled,inspectIssues,check,checkRequest,checkRevision,linkIssue}:{
+export function AdventureChecks({data,play,projectName,section,active,playing,playDisabled,check,checkRequest,checkRevision,linkIssue,publish}:{
   data:RecordData;play:(debug:boolean)=>Promise<void>;projectName:string;
-  section:string;active:boolean;playing:boolean;playDisabled:boolean;inspectIssues:()=>Promise<string>;
-  check:()=>Promise<CheckRow[]>;checkRequest:number;checkRevision:string;linkIssue:(detail:string)=>(()=>void)|undefined}) {
+  section:string;active:boolean;playing:boolean;playDisabled:boolean;
+  check:()=>Promise<CheckRow[]>;checkRequest:number;checkRevision:string;linkIssue:(detail:string)=>(()=>void)|undefined;publish:ReturnType<typeof useWindowsExport>}) {
   const [results,setResults]=useState<{id:string;name:string;passed:boolean;detail:string}[]>([]),[busy,setBusy]=useState(false);
   const [issue,setIssue]=useState(""),[live,setLive]=useState(false),[rows,setRows]=useState<{serial:number;id:string;room:string;source:string;tick:number;payload:unknown}[]>([]);
-  const [filter,setFilter]=useState(""),[validation,setValidation]=useState("");
+  const [filter,setFilter]=useState("");
   useEffect(()=>{if(!active||section!=="Live Trace")return;let mounted=true,timer:ReturnType<typeof setTimeout>,last="",serial=0;
     async function poll(){try{const r=await invoke<{session:string;live:boolean;serial:number;entries:typeof rows}>("adventureTrace",{after:serial});
       if(!mounted)return;const fresh=last!==r.session;last=r.session;serial=r.serial;setLive(r.live);setRows(old=>[...(fresh?[]:old),...r.entries].slice(-200));
     }catch(e){if(mounted)setIssue(errorText(e));}if(mounted)timer=setTimeout(poll,800);}void poll();return()=>{mounted=false;clearTimeout(timer);};
   },[active,section]);
   return <div className="adv-checks">
-    <section hidden={section!=="Run"}><h2>Playtest</h2>
+    <section hidden={section!=="Run" && section!=="Issues"}>{section==="Run" && <><h2>Playtest</h2>
       {playing&&<p>The game is running. Use Stop in the toolbar to return to editing.</p>}
       <div className="play-target-actions"><button className="primary" disabled={playing||playDisabled}
-        onClick={()=>void play(false)}>Play {projectName}</button></div>
-      <DraftChecks run={check} request={checkRequest} revision={checkRevision} description="Validate campaign data and artwork, then run the scenarios using your current edits."/></section>
-    {section==="Issues"&&<section><div className="adv-sheet-head"><h2>Campaign validation</h2>
-      <button disabled={busy} onClick={async()=>{setBusy(true);setIssue("");setValidation("");try{
-        setValidation(await inspectIssues());
-      }catch(e){setIssue(errorText(e));}finally{setBusy(false);}}}>Validate campaign</button></div>
-      {validation&&<p role="status">{validation}</p>}</section>}
+        onClick={()=>void play(false)}>Play {projectName}</button></div></>}
+      <DraftChecks run={check} request={checkRequest} revision={checkRevision} publish={publish} disabled={playDisabled} description="Validate campaign data and artwork, then run the scenarios using your current edits."/></section>
     {section==="Scenarios"&&<section><div className="adv-sheet-head"><div><h2>Campaign scenarios</h2>
     <p>{results.length?results.filter(r=>r.passed).length+" of "+results.length+" passed":"Test the current campaign draft."}</p></div>
     <button className="primary" disabled={busy} onClick={async()=>{setBusy(true);setIssue("");try{

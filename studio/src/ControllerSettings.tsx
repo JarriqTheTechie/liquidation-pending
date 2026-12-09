@@ -133,7 +133,7 @@ function ControllerDialog({ close }: {close: () => void}) {
       }
     }}>
     <header className="controller-header">
-      <h2 id="controllers-title">Controllers</h2>
+      <h2 id="controllers-title">Gamepads &amp; Input</h2>
       <button type="button" className="iconbtn" aria-label="Close controllers" disabled={saving} onClick={close}>
         <Icon name="close" />
       </button>

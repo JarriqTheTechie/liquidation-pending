@@ -1,5 +1,6 @@
 import type { RuleDocument, Scenario, ScenarioResult } from "./ruleData";
 import type { RoomMechanics } from "./mechanics";
+import type { GameUiDocument, StarterFontOption, UiFontPreset } from "./gameUiData";
 export type XY = { x: number; y: number };
 // Editor names stay independent of identifiers used by rules and game scripts.
 export interface SceneName { displayName?: string }
@@ -163,6 +164,7 @@ export interface Config {
   artProfile?: ArtProfile;
   rules?: string;
   starter?: RuntimeStarter;
+  movementFamily?: "topdown" | "platformer";
   workspace?:"2d";
   tutorialStarter?: HollowmereStarter;
   fighterRules?: FighterRules;
@@ -180,7 +182,11 @@ export interface Project {
   story?: import("./storyData").Story;
   storyPresets?: import("./storyData").StoryPreset[];
   storySounds?: string[];
+  gameUi?: GameUiDocument;
+  uiFonts?: UiFontPreset[];
+  uiStarterFonts?: StarterFontOption[];
   adventure?: import("./adventureData").AdventureSnapshot;
+  legacyPlayerAssets?: {rig?:string;controller?:string};
   controllers?: import("./animation").Controllers;
   rigs?: Record<string, Rig>;
   rules?: RuleDocument;
@@ -204,6 +210,7 @@ type RuntimeStarter = "empty-2d" | "bellhop" | "depot" | "sideview" | "platformf
 export type HollowmereStarter = "hollowmere-lantern-post" | "hollowmere-underbriar" | "hollowmere-ashwake" |
   "hollowmere-crooked-ferry" | "hollowmere-ledger";
 export interface Starter {
+  screenBindings?: string[];
   id: RuntimeStarter | HollowmereStarter;
   label: string;
   category: string;

@@ -23,6 +23,7 @@ export type StoryRoom = {jump?:boolean; camera?:Camera & {shots?:Shot[]}; lighti
 export type Choice = Condition & {id:string; text:string; next?:string|null};
 export type StoryNode = {speaker:string; text:string; next?:string|null; choices?:Choice[]};
 export type Conversation = {start:string; nodes:Record<string,StoryNode>};
+export const newConversation = (speaker="Narrator"):Conversation => ({start:"start",nodes:{start:{speaker,text:"A new line."}}});
 export type CueKind = "dialogue" | "battle" | "wait" | "camera" | "light" | "weather" | "gust" | "shake" | "fade" | "move" | "animation" | "sound";
 export type Cue = {kind:CueKind; target?:string; x?:number; y?:number; clip?:string; value?:number; seconds?:number};
 export type Story = {version:1; rooms:Record<string,StoryRoom>; conversations:Record<string,Conversation>; sequences:Record<string,Cue[]>; combat?:Combat; shooter?:Shooter};

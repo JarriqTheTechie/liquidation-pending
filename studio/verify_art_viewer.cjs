@@ -16,6 +16,7 @@ const shapes = [{ name: 'wide', width: 3072, height: 192 }, { name: 'tall', widt
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 
 async function addFixtures(app, project) {
+  fs.mkdirSync(path.join(project,'art'),{recursive:true});
   for (const { name, width, height } of shapes) {
     const base = path.join(project, 'art', 'viewer-' + name);
     const encoded = await app.evaluate(({ nativeImage }, { width, height }) => {
@@ -90,6 +91,7 @@ async function exercise(app, project) {
   await resize(app, page, 1280, 800);
   await button(page, 'Open project').click();
   await workflow(page, 'Art');
+  await page.getByRole('separator',{name:'Resize task panel'}).press('End');
   await tab(page, 'Create & Revise', 'Art purposes').click();
   await button(page, 'Edit existing').click();
   const picker = page.getByLabel('Project artwork', { exact: true });
@@ -108,7 +110,7 @@ async function exercise(app, project) {
       await checkScale(main, initial);
       if (ext === 'png') {
         const { image, surface } = initial;
-        assert(Math.max(image.width / surface.width, image.height / surface.height) > 0.8, 'Oversized PNG should fill the available framing area');
+        close(Math.min(surface.width-image.width,surface.height-image.height),24,'Fit leaves the frame inset on its limiting axis');
       }
       await button(main, 'Zoom in').click();
       const zoomed = await geometry(main);
@@ -159,8 +161,26 @@ async function exercise(app, project) {
 
   await tab(page, 'Adjust', 'Art purposes').click();
   await select('wide.png');
-  await page.getByRole('spinbutton', { name: 'width', exact: true }).fill('100');
-  await page.getByRole('spinbutton', { name: 'height', exact: true }).fill('150');
+  await button(main, 'Actual size').click();
+  const {image}=await geometry(main), field=name=>page.getByRole('spinbutton',{name,exact:true});
+  async function drag(x,y,dx,dy) {
+    await page.mouse.move(x,y);await page.mouse.down();
+    await page.mouse.move(x+dx,y+dy,{steps:4});await page.mouse.up();
+  }
+  await drag(image.cx+50,image.cy+30,-100,-60);
+  assert.equal(await field('width').inputValue(),'100');
+  assert.equal(await field('height').inputValue(),'60');
+  const selected=main.getByRole('group',{name:'Crop selection'});
+  const initialX=Number(await field('x').inputValue());
+  await drag(image.cx,image.cy,20,5);
+  assert.equal(Number(await field('x').inputValue()),initialX+20);
+  const corner=await selected.locator('[data-crop-handle=se]').boundingBox();
+  await drag(corner.x+corner.width/2,corner.y+corner.height/2,10,10);
+  assert.equal(await field('width').inputValue(),'110');
+  assert.equal(await field('height').inputValue(),'70');
+  await field('y').fill('0');
+  await field('width').fill('100');
+  await field('height').fill('150');
   await button(page, 'Create cropped revision').click();
   await page.getByRole('tabpanel', { name: 'History', exact: true }).waitFor();
   await button(page, 'Compare').click();
@@ -187,7 +207,7 @@ async function exercise(app, project) {
 async function verify() {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-art-viewer-'));
   try {
-    for (const [name, source] of [['platformer', '../engine/example/depot'], ['adventure', '../proj']]) {
+    for (const [name, source] of [['platformer', '../engine/example/depot'], ['adventure', '../engine/example/adventure']]) {
       const project = path.join(work, name);
       fs.cpSync(path.resolve(__dirname, source), project, { recursive: true });
       const env = { ...process.env, STUDIO_CODEX: path.join(work, 'offline.exe') };
@@ -197,7 +217,7 @@ async function verify() {
       const app = await _electron.launch({ executablePath, args, env });
       try {
         await exercise(app, project);
-        console.log(`Verified ${name} viewer framing, centering, panning, zoom, and compact revision comparison.`);
+        console.log(`Verified ${name} crop drawing, moving, resizing, saved revision, zoom and compact comparison.`);
       } finally {
         await app.close();
       }

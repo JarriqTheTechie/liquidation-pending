@@ -7,7 +7,7 @@
   padding: 0 8px 0 9px;
   flex: 0 0 44px;
   border-bottom: 1px solid var(--line);
-  background: var(--side);
+  background: var(--studio-chrome);
 }
 .workflow-shell > button {
   height: 30px;
@@ -15,37 +15,51 @@
   flex-shrink: 0;
   white-space: nowrap;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--studio-radius);
   padding: 0;
   background: transparent;
+  box-shadow: none;
   color: var(--muted);
 }
 .workflow-shell .wf-icon, .workflow-shell .wf-home { width:30px; justify-content:center; }
 .workflow-shell > button:hover:not(:disabled), .workflow-shell > button[aria-expanded="true"] {
   color: var(--ink);
   background: var(--hover);
+  border-color: var(--line);
 }
-.wf-home .brandmark, .wf-home .brandmark svg {width:24px; height:24px; border-radius:5px;}
+.wf-home .brandmark, .wf-home .brandmark svg {width:24px; height:24px; border-radius:var(--studio-radius);}
 .workflow-shell .wf-project-name {gap:7px; min-width:0; max-width:clamp(110px,24vw,260px); padding-inline:7px; color:var(--ink);}
-.wf-project-name span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-.wf-project-name span {font-weight:600;}
+.workflow-shell .wf-project-name::before {
+  content:""; width:6px; height:6px; border-radius:50%; flex:none;
+  background:var(--teal); box-shadow:0 0 6px var(--teal);
+}
+.wf-project-name span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; letter-spacing:-.01em;}
 .wf-project-name svg {flex:none; color:var(--muted);}
 .wf-separator {width:1px; height:16px; flex:none; margin-inline:3px; background:var(--line);}
-.wf-workspaces {display:flex; gap:2px; min-width:0; overflow-x:auto; scrollbar-width:thin;}
-.wf-workspaces button {
-  flex:none; min-height:30px; padding:0 9px; border:1px solid transparent; background:transparent;
-  color:var(--muted); font-size:12px; white-space:nowrap;
+.wf-workspaces {
+  display:flex; gap:1px; min-width:0; overflow-x:auto; scrollbar-width:thin;
+  padding:2px; border:1px solid var(--line); border-radius:var(--studio-radius); background:var(--deep);
 }
-.wf-workspaces button[aria-current="page"] {color:var(--selected-ink); background:var(--selected); border-color:var(--selected-line);}
+.wf-workspaces button {
+  flex:none; min-height:26px; height:26px; padding:0 9px; border:0; border-radius:var(--studio-radius);
+  background:transparent; box-shadow:none; color:var(--muted);
+  font-size:11px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; white-space:nowrap;
+}
+.wf-workspaces button:hover:not(:disabled) {color:var(--ink); background:var(--hover);}
+.wf-workspaces button[aria-current="page"] {
+  color:var(--ink); background:var(--panel);
+  box-shadow:0 1px 2px var(--shadow), inset 0 -2px 0 var(--teal);
+}
 .workflow-shell .wf-spacer {min-width:0; align-self:stretch;}
 .wf-play-target {
-  border-inline-start:1px solid var(--selected-line); padding-inline-start:6px; font-size:11px; font-weight:500;
+  border-inline-start:1px solid color-mix(in srgb, currentColor 32%, transparent);
+  padding-inline-start:6px; font-size:11px; font-weight:600; letter-spacing:0.02em;
   max-width:clamp(52px,12vw,155px); overflow:hidden; text-overflow:ellipsis;
 }
 .studio-status-text {min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .studio-status-details {
   width:min(560px, calc(100vw - 40px)); padding:18px; border:1px solid var(--line);
-  border-radius:10px; background:var(--panel); color:var(--ink); pointer-events:auto;
+  border-radius:var(--studio-overlay-radius); background:var(--panel); color:var(--ink); pointer-events:auto;
 }
 .studio-status-details::backdrop { background:var(--backdrop); }
 .studio-status-details h2 {margin:0 0 12px; font-size:16px;}
@@ -58,10 +72,18 @@
 .app .workflow-shell > .wf-find {background:transparent;}
 .app .workflow-shell > .wf-find:hover:not(:disabled) {background:var(--hover);}
 .workflow-shell .wf-save {position:relative;}
-.wf-save i {position:absolute; inset:4px 4px auto auto; width:5px; height:5px; background:var(--warm); border-radius:50%;}
+.wf-save i {
+  position:absolute; inset:4px 4px auto auto; width:6px; height:6px;
+  background:var(--teal); border-radius:50%; box-shadow:0 0 6px var(--teal);
+}
 .workflow-shell .wf-play {
-  gap:6px; margin-inline-start:3px; padding:0 11px; color:var(--selected-ink); background:var(--selected);
-  border-color:var(--selected-line); font-size:12px; font-weight:650;
+  gap:6px; margin-inline-start:4px; padding:0 12px;
+  color:var(--on-accent); background:var(--teal); border-color:var(--teal);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 0.22);
+  font-size:11px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase;
+}
+.workflow-shell .wf-play:hover:not(:disabled) {
+  color:var(--on-accent); background:var(--accent-hover); border-color:var(--accent-hover);
 }
 dialog.wf-action-drawer {
   --wf-drawer-offset: -20px;
@@ -85,11 +107,11 @@ dialog.wf-action-drawer[data-side="right"] {
 .wf-drawer-heading button {width:28px; height:28px; flex:none; display:grid; place-items:center; padding:0; border:0; background:transparent;}
 .wf-drawer-actions {overflow:auto; overscroll-behavior:contain; padding:7px;}
 .wf-drawer-actions button {display:flex; align-items:center; gap:10px; width:100%; text-align:left; justify-content:flex-start;
-  min-height:39px; padding:5px 8px; border:1px solid transparent; background:transparent; border-radius:5px;}
-.wf-drawer-actions button[aria-current="page"] {background:var(--selected); color:var(--selected-ink);}
+  min-height:38px; padding:5px 8px; border:1px solid transparent; background:transparent; box-shadow:none; border-radius:var(--studio-radius);}
+.wf-drawer-actions button[aria-current="page"] {background:var(--selected); color:var(--selected-ink); border-color:var(--selected-line);}
 .wf-drawer-actions button:hover:not(:disabled), .wf-drawer-heading button:hover {background:var(--hover);}
 .wf-drawer-actions button:focus-visible {outline-offset:-2px;}
-.wf-action-glyph {display:grid; place-items:center; width:25px; height:25px; border-radius:4px; flex:none; color:var(--muted); background:var(--deep);}
+.wf-action-glyph {display:grid; place-items:center; width:25px; height:25px; border-radius:var(--studio-radius); border:1px solid var(--line); flex:none; color:var(--muted); background:var(--deep);}
 .wf-action-label {flex:1; min-width:0; font-size:12px; font-weight:550;}
 .wf-action-label small {display:block; color:var(--muted); font-size:11px; font-weight:400;}
 
@@ -109,7 +131,7 @@ dialog.wf-action-drawer[data-side="right"] {
 dialog.wf-finder {
   padding:0; position:fixed; margin:0 auto; inset:clamp(58px,12vh,140px) 0 auto;
   width:min(510px,90vw); max-height:75dvh; color:var(--ink); background:var(--panel);
-  border:1px solid var(--line); border-radius:7px; box-shadow:0 18px 64px var(--shadow); overflow:hidden;
+  border:1px solid var(--outline); border-radius:var(--studio-overlay-radius); box-shadow:0 18px 64px var(--shadow); overflow:hidden;
 }
 .wf-search-input {display:flex; align-items:center; gap:9px; padding:8px 11px; border-bottom:1px solid var(--line);}
 .wf-search-input > svg {color:var(--teal); flex:none;}

@@ -24,7 +24,7 @@ async function verify(){
         dialog.showOpenDialog=async()=>({canceled:false,filePaths:[target]});
         BrowserWindow.getAllWindows()[0].setContentSize(1440,860);
       },folder);
-      await button("Open project").click();await button("Rendering").click();
+      await button("Open project").click();await button("Lighting & Particles").click();
       await page.getByLabel("Rendering object").selectOption("emitters");await button("Add particle emitter").click();
     }
     await open(root);await field("Emission").selectOption("burst");await field("Particles in burst").fill("7");

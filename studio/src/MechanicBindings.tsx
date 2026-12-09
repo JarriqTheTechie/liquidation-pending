@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { invoke } from "./data";
 import { Icon } from "./Icon";
 import "./mechanic-bindings.css";
 
@@ -28,6 +29,61 @@ const devices = [
   {id:"gamepad",label:"Gamepad"},
 ] as const;
 
+function keyId(code:string) {
+  const aliases:Record<string,string>={Equal:"EQUALS",BracketLeft:"LEFT_BRACKET",BracketRight:"RIGHT_BRACKET",
+    Quote:"APOSTROPHE",Backquote:"GRAVE",NumpadAdd:"KP_PLUS",NumpadSubtract:"KP_MINUS",NumpadDecimal:"KP_PERIOD"};
+  return aliases[code]??code.replace(/^(Key|Arrow)/,"").replace(/^Digit/,"DIGIT_").replace(/^Numpad/,"KP_")
+    .replace(/^Page/,"PAGE_").replace(/^(Control|Shift|Alt)(Left|Right)$/,"$2_$1").replace("Control","Ctrl").toUpperCase();
+}
+
+function CaptureInput({action,catalog,pick,close}:{action:string;catalog:MechanicBindingCatalog;
+  pick:(device:"keys"|"gamepad",id:string)=>void;close:()=>void}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [message,setMessage]=useState("");
+  const [gamepad,setGamepad]=useState("");
+  const pickButton=useEffectEvent((id:string)=>pick("gamepad",id));
+  const dismiss=useEffectEvent(close);
+  useLayoutEffect(()=>{
+    const node=dialog.current!;
+    node.showModal();
+    return ()=>node.close();
+  },[]);
+  useEffect(()=>{
+    let active=true,timer:number|undefined;
+    let previous=new Map<number,string[]>();
+    async function poll() {
+      const result=await invoke<{devices:{instanceId:number;buttonIds:string[]}[];error?:string}>("controllerStatus")
+        .catch(()=>({devices:[],error:"Gamepad monitor unavailable."}));
+      if(!active)return;
+      setGamepad(result.error?"Gamepad unavailable.":result.devices.length?"Gamepad ready.":"Waiting for a gamepad.");
+      for(const device of result.devices) {
+        const held=previous.get(device.instanceId);
+        const pressed=held && device.buttonIds?.find(id=>!held.includes(id)&&catalog.gamepad.some(b=>b.id===id));
+        if(pressed){pickButton(pressed);return;}
+      }
+      previous=new Map(result.devices.map(d=>[d.instanceId,d.buttonIds??[]]));
+      timer=window.setTimeout(poll,100);
+    }
+    void poll();
+    window.addEventListener("studio-dismiss-overlay",dismiss);
+    return ()=>{active=false;window.clearTimeout(timer);window.removeEventListener("studio-dismiss-overlay",dismiss);};
+  },[catalog.gamepad]);
+  return <dialog ref={dialog} className="appearance-dialog binding-capture" aria-label={"Set primary input for "+action}
+    data-studio-overlay="binding" onCancel={e=>{e.preventDefault();close();}} onKeyDown={e=>{
+      e.preventDefault();e.stopPropagation();
+      if(e.repeat)return;
+      if(e.key==="Escape"){close();return;}
+      const id=keyId(e.code);
+      if(catalog.keys.some(k=>k.id===id))pick("keys",id);
+      else setMessage("This key is unavailable in game. Try another.");
+    }}>
+    <b>Set primary input for {action}</b>
+    <p>Press a key or gamepad button. This sets the first binding for that device.</p>
+    <p role="status">{message||gamepad}</p>
+    <button type="button" onClick={close}>Cancel</button>
+  </dialog>;
+}
+
 function effective(action:Action,device:Device,current:MechanicBindingsAccess["current"]) {
   return current[action.id]?.[device]??action[device];
 }
@@ -44,6 +100,7 @@ export function MechanicBindings({bindings,actionIds}: {bindings:MechanicBinding
   const {catalog,current,change}=bindings;
   const [query,setQuery]=useState("");
   const [name,setName]=useState("");
+  const [listening,setListening]=useState("");
   if(!catalog) return null;
   const custom=Object.keys(current).filter(id=>/^project\.[a-z][a-z0-9-]{0,63}$/.test(id))
     .map(id=>({id,label:id,keys:[],gamepad:[],mouse:[]}));
@@ -78,11 +135,18 @@ export function MechanicBindings({bindings,actionIds}: {bindings:MechanicBinding
     {visible.map(action=><section className="mechanic-binding-action" key={action.id} aria-label={action.label}>
       <div className="mechanic-binding-head">
         <b>{action.label}</b>
+        <button type="button" onClick={()=>setListening(action.id)}>Press a key or button</button>
         {action.id.startsWith("project.")?<button type="button" className="mechanic-binding-reset"
           onClick={()=>change(action.id,undefined)}>Remove action</button>:isCustom(current[action.id])&&<button type="button" className="mechanic-binding-reset"
           aria-label={"Reset "+action.label+" controls"} title="Restore default controls"
           onClick={()=>change(action.id,undefined)}><Icon name="rotate" size={13}/>Use defaults</button>}
       </div>
+      {listening===action.id&&<CaptureInput action={action.label} catalog={catalog} close={()=>setListening("")}
+        pick={(device,id)=>{
+          const others=effective(action,device,current).slice(1).filter(key=>key!==id);
+          update(action,device,[id,...others]);
+          setListening("");
+        }}/>}
       {action.id.startsWith("project.") && <div className="mechanic-binding-row"><span>Stick axis</span><div className="mechanic-binding-picks">
         <select aria-label={action.label+" stick axis"} value={current[action.id]?.axis?.source??""} onChange={event=>{
           const source=event.target.value as AxisBinding["source"]|"",overrides={...current[action.id]};

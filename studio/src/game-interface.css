@@ -1,0 +1,1541 @@
+/* Braun / OP-1 Field Daylight — Gameplay Interface Workspace (HUD, Menus & Screens, Fonts & Style) */
+
+.classic-task-surface.story-workspace.interface-workspace {
+  position: relative;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+}
+
+.classic-task-surface.story-workspace.interface-workspace > .story-history {
+  float: none;
+  position: absolute;
+  top: 5px;
+  right: 12px;
+  z-index: 4;
+  gap: 6px;
+}
+
+.classic-task-surface.story-workspace.interface-workspace > .story-history button {
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+}
+
+.gi-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  background: var(--deep);
+  color: var(--ink);
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: gi;
+}
+
+/* ── Top Sub-Tab Bar ─────────────────────────────────────────────────────── */
+.gi-subtabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 128px 0 16px;
+  min-height: 36px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.gi-subtabs-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  padding-bottom: 4px;
+}
+
+.gi-subtabs-meta strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.gi-body {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.gi-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--grid-dot, var(--line)) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* ── Control Bar (Presets & Room Scope) ──────────────────────────────────── */
+.gi-control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.gi-bar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gi-bar-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  margin-right: 2px;
+}
+
+.gi-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  min-height: 26px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.gi-pill:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--outline);
+  background: var(--hover);
+}
+
+.gi-pill.on,
+.gi-pill[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+  font-weight: 650;
+}
+
+.gi-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--deep);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+}
+
+.gi-segmented button {
+  min-height: 24px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 550;
+  border: 0;
+  border-radius: calc(var(--studio-radius) - 2px);
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.gi-segmented button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.gi-segmented button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 650;
+  box-shadow: 0 1px 2px var(--shadow), inset 0 -2px 0 var(--teal);
+}
+
+/* ── Room Scope States (Hidden / Custom) ─────────────────────────────────── */
+.gi-hidden-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 36px 20px;
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--grid-dot, var(--line)) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.gi-hidden-banner {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 20px 22px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--teal);
+  border-radius: var(--studio-overlay-radius);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  box-shadow: 0 2px 8px var(--shadow);
+}
+
+.gi-hidden-banner h3 {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gi-hidden-banner p {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.gi-custom-room-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--deep);
+}
+
+/* ── Split Workspace (Stage Left, Inspector Right) ───────────────────────── */
+.gi-split {
+  display: grid;
+  grid-template-columns: minmax(420px, 1.45fr) minmax(320px, 420px);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.gi-stage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 18px 22px;
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--grid-dot, var(--line)) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.gi-inspector-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+
+/* ── Live 16:9 Canvas Card & Viewport ────────────────────────────────────── */
+.gi-canvas-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius);
+  overflow: hidden;
+  box-shadow: 0 2px 8px var(--shadow);
+}
+
+.gi-stage-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 7px 10px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+}
+
+.gi-stage-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.gi-tool-btn {
+  min-height: 26px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 550;
+  gap: 5px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.gi-tool-btn[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+}
+
+.gi-tool-btn.primary {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.gi-tool-btn.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.gi-viewport-wrap {
+  padding: 12px;
+  background: var(--deep);
+}
+
+.gi-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 4px;
+  border: 1px solid var(--outline);
+  background-color: #16191f;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+  background-size: 5% 8.888%;
+  user-select: none;
+}
+
+.gi-backdrop-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.gi-safe-guides {
+  position: absolute;
+  inset: 5%;
+  border: 1px dashed rgb(255 255 255 / 0.42);
+  pointer-events: none;
+  z-index: 25;
+}
+
+.gi-safe-guides::after {
+  content: "5% SAFE";
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgb(255 255 255 / 0.65);
+  background: rgb(0 0 0 / 0.45);
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
+.gi-viewport-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--side);
+  border-top: 1px solid var(--line);
+}
+
+.gi-viewport-hint code {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--ink);
+  background: var(--control);
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+}
+
+/* ── Draggable HUD Widgets on Canvas ─────────────────────────────────────── */
+button.gi-widget {
+  position: absolute;
+  display: block;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  z-index: 5;
+}
+
+button.gi-widget:hover {
+  outline: 1px dashed rgb(255 255 255 / 0.8);
+  outline-offset: 2px;
+}
+
+button.gi-widget[aria-pressed="true"],
+button.gi-widget:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  z-index: 15;
+}
+
+button.gi-widget:active {
+  cursor: grabbing;
+}
+
+.gi-bar-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.gi-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  height: 100%;
+  transition: width 70ms linear;
+}
+
+.gi-bar-fill-img-clip {
+  position: absolute;
+  inset: 0 auto 0 0;
+  height: 100%;
+  overflow: hidden;
+  transition: width 70ms linear;
+}
+
+.gi-bar-fill-img-clip img {
+  display: block;
+  height: 100%;
+  max-width: none;
+  object-fit: fill;
+}
+
+.gi-bar-frame-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.gi-bar-readout {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding-inline: 4%;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1;
+}
+
+.gi-pips-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gi-pip-item {
+  flex: none;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.gi-pip-item img,
+.gi-pip-item svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+
+.gi-graphic-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.gi-missing-art {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: rgb(42 36 34 / 0.85);
+  border: 1px dashed rgb(255 210 160 / 0.65);
+  color: #ffd8a8;
+  font-size: 10px;
+}
+
+.gi-label-box {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  pointer-events: none;
+}
+
+/* ── Live Test Scrubbers Strip ───────────────────────────────────────────── */
+.gi-scrubbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px 18px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius);
+}
+
+.gi-scrubber {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.gi-scrubber-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 64px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.gi-scrubber-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.gi-scrubber output {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  min-width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Inspector Column: Layers & Properties ───────────────────────────────── */
+.gi-inspector-section {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gi-inspector-section:last-child {
+  border-bottom: 0;
+}
+
+.gi-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gi-section-head h3,
+.gi-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0;
+}
+
+.gi-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gi-icon-btn {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gi-icon-btn.danger:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.gi-layer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 196px;
+  overflow: auto;
+}
+
+.gi-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+  background: var(--side);
+  transition: border-color 90ms ease, background-color 90ms ease;
+}
+
+.gi-layer-row:hover {
+  border-color: var(--outline);
+}
+
+.gi-layer-row.selected {
+  background: var(--selected);
+  border-color: var(--selected-line);
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+
+.gi-layer-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 3px 4px;
+  min-height: 26px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  color: var(--ink);
+}
+
+.gi-layer-select:hover:not(:disabled) {
+  background: transparent;
+}
+
+.gi-layer-row.selected .gi-layer-select {
+  color: var(--selected-ink);
+}
+
+.gi-layer-badge {
+  flex: none;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: var(--control);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.gi-layer-row.selected .gi-layer-badge {
+  background: var(--panel);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+}
+
+.gi-layer-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gi-layer-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.gi-layer-tools .gi-icon-btn {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.gi-layer-tools .gi-icon-btn:hover:not(:disabled) {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* ── Capped-Width Inspector Forms ────────────────────────────────────────── */
+.gi-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 10px;
+  align-items: start;
+  width: 100%;
+  max-width: 400px;
+}
+
+.gi-field,
+.gi-form-grid .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+  min-width: 0;
+  margin: 0;
+}
+
+.gi-field > input,
+.gi-field > select,
+.gi-field > textarea,
+.gi-form-grid .field > input {
+  width: 100%;
+  min-height: 28px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.gi-field-wide {
+  grid-column: 1 / -1;
+}
+
+.gi-color-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gi-color-row input[type="color"] {
+  width: 34px;
+  min-width: 34px;
+  height: 28px;
+  padding: 2px;
+  flex: none;
+  cursor: pointer;
+}
+
+.gi-color-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 11.5px;
+  min-height: 28px;
+  padding: 4px 7px;
+}
+
+.gi-inline-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gi-inline-row > select,
+.gi-inline-row > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.gi-range-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.gi-range-row output {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 11px;
+  color: var(--ink);
+  min-width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 9-Point Visual Anchor Picker ────────────────────────────────────────── */
+.gi-anchor-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gi-anchor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 24px);
+  grid-template-rows: repeat(3, 22px);
+  gap: 3px;
+  padding: 4px;
+  background: var(--deep);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+  flex: none;
+}
+
+.gi-anchor-cell {
+  padding: 0;
+  min-height: 0;
+  border-radius: 3px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+}
+
+.gi-anchor-cell span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--outline);
+}
+
+.gi-anchor-cell:hover:not(:disabled) {
+  border-color: var(--outline);
+  background: var(--hover);
+}
+
+.gi-anchor-cell[aria-pressed="true"] {
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
+.gi-anchor-cell[aria-pressed="true"] span {
+  background: var(--on-accent);
+  width: 6px;
+  height: 6px;
+}
+
+.gi-anchor-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.gi-anchor-caption small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* ── Braun Toggle Switch ─────────────────────────────────────────────────── */
+.gi-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--ink);
+  user-select: none;
+}
+
+.gi-switch input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 32px;
+  height: 18px;
+  min-width: 32px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  background: var(--input);
+  cursor: pointer;
+  flex: none;
+  transition: background-color 110ms ease, border-color 110ms ease;
+}
+
+.gi-switch input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 110ms ease, background-color 110ms ease;
+}
+
+.gi-switch input[type="checkbox"]:checked {
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
+.gi-switch input[type="checkbox"]:checked::after {
+  transform: translateX(14px);
+  background: var(--on-accent);
+}
+
+/* ── Tab 2: Menus & Screens Flow Strip ───────────────────────────────────── */
+.gi-flow-section {
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.gi-flow-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: auto;
+  padding: 12px 16px;
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--grid-dot, var(--line)) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.gi-flow-node {
+  flex: 0 1 168px;
+  min-width: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 11px;
+  text-align: left;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--outline);
+  border-radius: var(--studio-overlay-radius);
+  box-shadow: 0 1px 2px var(--shadow);
+  cursor: pointer;
+  transition: border-color 110ms ease, background-color 110ms ease, box-shadow 110ms ease;
+}
+
+.gi-flow-node:hover:not(:disabled) {
+  border-color: var(--outline);
+  background: var(--hover);
+}
+
+.gi-flow-node.active {
+  border-color: var(--selected-line);
+  border-top-color: var(--teal);
+  background: var(--selected);
+  box-shadow: 0 2px 6px var(--shadow);
+}
+
+.gi-flow-node.gameplay-chip {
+  flex: 0 0 148px;
+  border-style: dashed;
+  border-top-style: solid;
+  border-top-color: var(--muted);
+  background: var(--side);
+  cursor: default;
+  box-shadow: none;
+}
+
+.gi-flow-tag {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.gi-flow-node.active .gi-flow-tag {
+  color: var(--selected-ink);
+}
+
+.gi-flow-title {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.gi-flow-status {
+  font-size: 10.5px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+}
+
+.gi-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--outline);
+}
+
+.gi-status-dot.on {
+  background: var(--teal);
+}
+
+.gi-flow-arrow {
+  flex: none;
+  width: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  user-select: none;
+}
+
+.gi-flow-branch {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+/* ── Live Menu Screen Preview Overlay ────────────────────────────────────── */
+.gi-menu-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6% 8%;
+  gap: 4%;
+}
+
+.gi-menu-overlay[data-align="left"] {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.gi-menu-overlay[data-align="center"] {
+  align-items: center;
+  text-align: center;
+}
+
+.gi-menu-overlay[data-align="right"] {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.gi-menu-header {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.8cqi, 6px);
+  max-width: 82%;
+}
+
+.gi-menu-logo {
+  max-height: clamp(32px, 16cqi, 110px);
+  max-width: 72%;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.gi-menu-title {
+  font-size: clamp(13px, 5.2cqi, 36px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.65);
+}
+
+.gi-menu-subtitle {
+  font-size: clamp(9px, 2.2cqi, 15px);
+  line-height: 1.3;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.65);
+}
+
+.gi-menu-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1.3cqi, 9px);
+  width: min(240px, 48%);
+}
+
+button.gi-menu-preview-btn {
+  position: relative;
+  width: 100%;
+  min-height: clamp(20px, 5cqi, 34px);
+  padding: clamp(3px, 0.9cqi, 7px) clamp(8px, 2cqi, 14px);
+  font-size: clamp(9.5px, 2.1cqi, 14px);
+  font-weight: 650;
+  border-radius: 5px;
+  box-shadow: none;
+  justify-content: center;
+  overflow: visible;
+  transition: transform 90ms ease, border-color 90ms ease, background-color 90ms ease;
+}
+
+.gi-menu-overlay[data-align="left"] button.gi-menu-preview-btn {
+  justify-content: flex-start;
+}
+
+.gi-menu-overlay[data-align="right"] button.gi-menu-preview-btn {
+  justify-content: flex-end;
+}
+
+.gi-menu-cursor-icon {
+  position: absolute;
+  left: -26px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.gi-menu-cursor-arrow {
+  position: absolute;
+  left: -20px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.gi-menu-disabled-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  background: rgb(16 18 22 / 0.62);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.gi-menu-disabled-pill {
+  padding: 8px 14px;
+  border-radius: var(--studio-overlay-radius);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ── Editable Menu Buttons List ──────────────────────────────────────────── */
+.gi-menu-btn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gi-menu-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+}
+
+.gi-menu-btn-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 26px;
+  padding: 3px 7px;
+  font-size: 12px;
+}
+
+.gi-menu-action-tag {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: var(--control);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+/* ── Tab 3: Fonts & Style ────────────────────────────────────────────────── */
+.gi-style-wrap {
+  width: 100%;
+  max-width: 1120px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gi-panel-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 1px 3px var(--shadow);
+}
+
+.gi-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gi-card-header h3 {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  margin: 0;
+}
+
+.gi-card-header p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 2px 0 0;
+}
+
+.gi-starter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 10px;
+}
+
+.gi-starter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+}
+
+.gi-starter-specimen {
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.gi-starter-card strong {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.gi-starter-card small {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.gi-starter-foot {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gi-font-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gi-font-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+}
+
+.gi-font-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gi-font-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gi-font-meta strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.gi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--control);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.gi-badge.accent {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+}
+
+.gi-font-preview-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: #171a20;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.gi-font-preview-sample {
+  color: #f7f3eb;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gi-font-atlas-thumb {
+  height: 36px;
+  max-width: 160px;
+  object-fit: contain;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.05);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  flex: none;
+}
+
+.gi-rebake-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px 10px;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+  align-items: end;
+}
+
+.gi-roles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px 14px;
+}
+
+.gi-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 10px 12px;
+}
+
+/* ── Dialogue Box Theme + Live Preview ───────────────────────────────────── */
+.gi-dialogue-split {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(320px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.gi-dialogue-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--studio-radius);
+  overflow: hidden;
+  border: 1px solid var(--outline);
+  background: linear-gradient(155deg, #242c37 0%, #151920 100%);
+  isolation: isolate;
+}
+
+.gi-dialogue-box-preview {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  overflow: hidden;
+}
+
+.gi-dialogue-speaker {
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.gi-dialogue-line {
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+
+.gi-dialogue-prompt {
+  align-self: flex-end;
+  font-size: 10px;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  opacity: 0.8;
+}
+
+.gi-error-note {
+  padding: 8px 10px;
+  border-radius: var(--studio-radius);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-line);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+/* ── Responsive Adjustments ──────────────────────────────────────────────── */
+@media (max-width: 1040px) {
+  .gi-split {
+    grid-template-columns: 1fr;
+    overflow: auto;
+  }
+  .gi-stage-col,
+  .gi-inspector-col {
+    overflow: visible;
+  }
+  .gi-inspector-col {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .gi-dialogue-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Container-Aware Split Stacking (Split View vs Full View) ────────────── */
+@container gi (max-width: 820px) {
+  .gi-split {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+  .gi-stage-col,
+  .gi-inspector-col {
+    overflow: visible;
+  }
+  .gi-inspector-col {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .gi-form-grid {
+    max-width: 560px;
+  }
+  .gi-subtabs-meta {
+    display: none;
+  }
+}

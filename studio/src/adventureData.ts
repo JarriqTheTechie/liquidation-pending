@@ -60,7 +60,9 @@ export function collections(data:RecordData,tab:AdventureTab) {
 export const fieldNames:Record<string,string>={id:"Stable ID",name:"Display name",art:"Artwork",seconds:"Release duration (seconds)",
   value:"Holding value",minRelationship:"Minimum relationship",source:"Mission giver",target:"Destination",requires:"Required missions",
   relationship:"Relationship contact",startCash:"Starting cash",daySeconds:"Day length (seconds)",interactionRadius:"Interaction radius",
-  escapeFare:"Escape fare",comfortable:"Comfortable ending threshold",millionaire:"Millionaire threshold",points:"Route points"};
+  escapeFare:"Escape fare",comfortable:"Comfortable ending threshold",millionaire:"Millionaire threshold",points:"Route points",
+  closeAtInvestigation:"Close when investigation reaches (%)",minSettled:"Holdings that must settle",sourceRegion:"Source image rectangle",
+  waterOverpass:"Crosses over water"};
 export function fieldLabel(section:string,key:string) {
   if(section==="rules"&&key==="source")return "Event source ID";
   if(section==="contacts"&&key==="relationship")return "Relationship change";
@@ -71,7 +73,7 @@ export function fieldLabel(section:string,key:string) {
 export const references:Record<string,string>={prefab:"prefabs",vehicle:"vehicles",contact:"contacts",instance:"instances",
   source:"instances",target:"instances",relationship:"contacts",requires:"missions",item:"items",route:"routes",
   district:"districts",mission:"missions",escapeMission:"missions",requiresHolding:"holdings",items:"items",encounter:"encounters",ending:"endings",screen:"screens"};
-export const optional:Record<string,string[]>={screens:["layout","visible"],prefabs:["art","interiorArt","interiorActor","sourceRegion","width","height","layer","solid","angle","items","vehicle","contact","openHour","closeHour","closeAtInvestigation","price","owned","interior"],
+export const optional:Record<string,string[]>={presentation:["rig","controller"],screens:["layout","visible"],prefabs:["art","interiorArt","interiorActor","sourceRegion","width","height","layer","solid","angle","items","vehicle","contact","openHour","closeHour","closeAtInvestigation","price","owned","interior"],
   instances:["overrides"],routes:["speed","vehicle","art","count"],missions:["requires","relationship","minRelationship","description","objective","requiresHolding","acceptText","completeText","advanceStage","requiresChoice","boss"],
   vehicles:["water","art"],contacts:["instance","dialogue","role","choices","schedule"],
   endings:["trigger","minWealth","maxWealth","minStage","minSettled","requiresChoice","priority","variations"],rules:["source","once","enabled"]};

@@ -1,0 +1,719 @@
+/* Braun / OP-1 Field Daylight — Gameplay Visual Graphs, Capability Deck & Storyboard */
+
+/* ── Shared Drafting-Paper Graph Canvas ─────────────────────────────────── */
+.gp-graph-wrap {
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius);
+  background: var(--panel);
+  overflow: hidden;
+  margin-block: 10px 14px;
+}
+.gp-graph-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+}
+.gp-graph-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.gp-graph-title strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.gp-graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.gp-graph-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.gp-legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  background: var(--outline);
+  border-radius: 1px;
+}
+.gp-legend-swatch.accent {
+  background: var(--teal);
+}
+.gp-legend-swatch.dashed {
+  background: transparent;
+  border-top: 2px dashed var(--muted);
+  height: 0;
+}
+.gp-graph-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gp-graph-actions button {
+  padding: 3px 9px;
+  min-height: 24px;
+  font-size: 11px;
+}
+.gp-graph-canvas {
+  position: relative;
+  overflow: auto;
+  max-height: 360px;
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.gp-graph-plane {
+  position: relative;
+  min-width: 100%;
+}
+.gp-graph-wires {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.gp-wire {
+  fill: none;
+  stroke: var(--outline);
+  stroke-width: 1.75;
+  transition: stroke 120ms ease, stroke-width 120ms ease, opacity 120ms ease;
+}
+.gp-wire.dashed {
+  stroke-dasharray: 5 4;
+}
+.gp-wire.related {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.gp-wire.active {
+  stroke: var(--teal);
+  stroke-width: 2.35;
+}
+.gp-wire-label {
+  font-family: "Inter", "Segoe UI", sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--ink);
+  text-anchor: middle;
+}
+.gp-wire-pill {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.gp-wire-pill.active {
+  stroke: var(--selected-line);
+  fill: var(--selected);
+}
+
+/* ── Shared Draggable Braun Hardware Node Cards ─────────────────────────── */
+.gp-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 9px 11px 9px 12px;
+  text-align: left;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--outline);
+  border-radius: var(--studio-overlay-radius);
+  box-shadow: 0 1px 2px rgba(20, 20, 18, 0.06);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: border-color 110ms ease, box-shadow 110ms ease, background-color 110ms ease;
+}
+.gp-node:hover {
+  border-color: var(--outline);
+  background: var(--hover);
+}
+.gp-node:active {
+  cursor: grabbing;
+}
+.gp-node.start {
+  border-left-color: var(--teal);
+}
+.gp-node.selected {
+  border-color: var(--selected-line);
+  border-left-color: var(--teal);
+  background: var(--selected);
+  box-shadow: 0 2px 6px rgba(20, 20, 18, 0.1);
+}
+.gp-node-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.gp-node-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gp-node.selected .gp-node-eyebrow {
+  color: var(--selected-ink);
+}
+.gp-node-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gp-node-body {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.gp-node-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+.gp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--control);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.gp-chip.accent {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+}
+.gp-chip.flag {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+}
+
+/* ── 1. Mechanics Modular Capability Deck ───────────────────────────────── */
+.mechanics-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 16px 8px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.mechanics-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  min-height: 26px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.mechanics-pill:hover {
+  color: var(--ink);
+  border-color: var(--outline);
+}
+.mechanics-pill.on {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+  font-weight: 650;
+}
+.mechanics-pill small {
+  font-size: 10px;
+  opacity: 0.78;
+}
+.rule-split.mechanics-split {
+  grid-template-columns: minmax(340px, 1.15fr) minmax(360px, 1fr);
+}
+.rule-list.mechanics-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  background: var(--deep);
+}
+.rule-list.mechanics-deck button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 10px 11px;
+  min-height: 0;
+  height: auto;
+  overflow: visible;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius);
+  box-shadow: 0 1px 2px rgba(20, 20, 18, 0.04);
+  transition: border-color 110ms ease, background-color 110ms ease, box-shadow 110ms ease;
+}
+.rule-list.mechanics-deck button:hover {
+  border-color: var(--outline);
+  background: var(--hover);
+}
+.rule-list.mechanics-deck button.on {
+  background: var(--selected);
+  border-color: var(--selected-line);
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+.rule-list.mechanics-deck button > span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+.rule-list.mechanics-deck button.on > span {
+  color: var(--selected-ink);
+}
+.rule-list.mechanics-deck button span.mechanics-card-top,
+.mechanics-card-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--muted);
+}
+.rule-list.mechanics-deck button.on .mechanics-card-top {
+  color: var(--selected-ink);
+}
+.rule-list.mechanics-deck button span.mechanics-led,
+.mechanics-led {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--selected-ink);
+}
+.mechanics-led::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--teal);
+}
+.mechanics-card-desc {
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rule-detail.mechanics-inspector {
+  background: var(--panel);
+  padding: 20px 24px;
+  align-items: flex-start;
+}
+.mechanics-inspector-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 580px;
+}
+.mechanics-inspector-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mechanics-bindings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 14px;
+  align-items: start;
+}
+.mechanics-bindings-grid > .mechanics-binding-wide {
+  grid-column: 1 / -1;
+}
+.mechanics-apply-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+.mechanics-apply-row > button.primary {
+  width: auto;
+  min-width: 170px;
+  padding: 9px 20px;
+  font-weight: 600;
+}
+
+/* ── 2. Conversations Node Graph & Highlighted Card ─────────────────────── */
+.story-card.gp-focused-card {
+  border-color: var(--selected-line);
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+.gp-node-choices-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+/* ── 3. Rules Visual When → If → Then / Else Flow Strip ─────────────────── */
+.gp-rule-flow-canvas {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: auto;
+  padding: 14px 16px;
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.gp-rule-node {
+  flex: 1 1 116px;
+  min-width: 110px;
+  max-width: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 9px 11px;
+  text-align: left;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--outline);
+  border-radius: var(--studio-overlay-radius);
+  cursor: pointer;
+  transition: border-color 110ms ease, background-color 110ms ease, box-shadow 110ms ease;
+}
+.gp-rule-node:hover {
+  border-color: var(--outline);
+  background: var(--hover);
+}
+.gp-rule-node[data-stage="when"] {
+  border-top-color: var(--teal);
+}
+.gp-rule-node[data-stage="else"] {
+  border-style: dashed;
+}
+.gp-rule-node.active {
+  border-color: var(--selected-line);
+  border-top-color: var(--teal);
+  background: var(--selected);
+  box-shadow: 0 2px 6px rgba(20, 20, 18, 0.08);
+}
+.gp-rule-node-tag {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+.gp-rule-node-main {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.gp-rule-node-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: auto;
+}
+.gp-rule-arrow {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  color: var(--muted);
+  user-select: none;
+}
+.gp-rule-arrow small {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.rule-sheet-body .rule-sheet-inspector {
+  max-width: 780px;
+}
+
+/* ── 4. Sequences Visual Storyboard Strip ───────────────────────────────── */
+.gp-storyboard {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: auto;
+  padding: 14px;
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.gp-cue-block {
+  flex: 0 0 auto;
+  min-width: 142px;
+  max-width: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 9px 11px;
+  text-align: left;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--outline);
+  border-radius: var(--studio-overlay-radius);
+  cursor: pointer;
+  transition: border-color 110ms ease, background-color 110ms ease, transform 110ms ease;
+}
+.gp-cue-block:hover {
+  border-color: var(--outline);
+  background: var(--hover);
+}
+.gp-cue-block.selected {
+  border-color: var(--selected-line);
+  background: var(--selected);
+  box-shadow: 0 2px 6px rgba(20, 20, 18, 0.08);
+}
+.gp-cue-block.drag-over {
+  outline: 2px dashed var(--teal);
+  outline-offset: 2px;
+}
+.gp-cue-block[data-kind="dialogue"] { border-top-color: #2f7d6e; }
+.gp-cue-block[data-kind="battle"] { border-top-color: var(--teal); }
+.gp-cue-block[data-kind="camera"],
+.gp-cue-block[data-kind="fade"],
+.gp-cue-block[data-kind="shake"] { border-top-color: #3f6d9e; }
+.gp-cue-block[data-kind="light"],
+.gp-cue-block[data-kind="weather"],
+.gp-cue-block[data-kind="gust"] { border-top-color: #9b6b23; }
+.gp-cue-block[data-kind="move"],
+.gp-cue-block[data-kind="animation"] { border-top-color: #6d5999; }
+.gp-cue-block[data-kind="sound"] { border-top-color: #8c4d6e; }
+.gp-cue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+.gp-cue-index {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.gp-cue-badge {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--control);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.gp-cue-title {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.gp-cue-target {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.gp-cue-connector {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 34px;
+  color: var(--muted);
+}
+.gp-cue-insert {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.gp-cue-insert:hover {
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+  background: var(--selected);
+}
+
+/* ── 5. Combat Combo Flow Graph & Versus Card ───────────────────────────── */
+.gp-move-phases {
+  display: flex;
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--control);
+  gap: 1px;
+  margin-top: 2px;
+}
+.gp-move-phases span[data-p="startup"] { background: var(--outline); }
+.gp-move-phases span[data-p="active"] { background: var(--teal); }
+.gp-move-phases span[data-p="recovery"] { background: var(--muted); opacity: 0.45; }
+
+.gp-versus-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  margin-block: 10px 14px;
+  max-width: 1120px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--teal);
+  border-radius: var(--studio-overlay-radius);
+}
+.gp-versus-side {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.gp-versus-side.rival {
+  text-align: right;
+  align-items: flex-end;
+}
+.gp-versus-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.gp-versus-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gp-versus-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+.gp-versus-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: var(--studio-overlay-radius);
+  background: var(--side);
+  border: 1px solid var(--line);
+}
+.gp-versus-badge strong {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--teal);
+  letter-spacing: 0.08em;
+}
+.gp-versus-badge small {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.gp-versus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+@media (max-width: 960px) {
+  .rule-split.mechanics-split {
+    grid-template-columns: minmax(250px, 0.9fr) minmax(300px, 1.1fr);
+  }
+  .gp-versus-card {
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .gp-versus-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}

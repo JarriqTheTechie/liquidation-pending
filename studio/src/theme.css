@@ -1,35 +1,39 @@
-/* Colors are shared by the editor, its dialogs and the project browser. */
+/* Braun / OP-1 Field Daylight design tokens (light-first) with a soft, low-glare Dim Slate dark mode. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   --studio-control-size: 30px;
   --studio-radius: 6px;
-  --studio-overlay-radius: 12px;
-  --studio-chrome: light-dark(#fafafb, #181a1e);
-  --deep: light-dark(#f2f3f5, #191b20);
-  --side: light-dark(#fafafb, #1d1f24);
-  --panel: light-dark(#ffffff, #23262c);
-  --input: light-dark(#ffffff, #1b1d22);
-  --control: light-dark(#eef0f2, #2b2e35);
-  --hover: light-dark(#e6e9ec, #343840);
-  --line: light-dark(#dce0e4, #353940);
-  --outline: light-dark(#9099a3, #737c88);
-  --ink: light-dark(#20252d, #f0f1f3);
-  --muted: light-dark(#59636d, #b9bec8);
-  --faint: light-dark(#64717c, #a7aeb9);
-  --teal: light-dark(#176957, #a0decf);
-  --on-accent: light-dark(#ffffff, #153129);
-  --accent-hover: light-dark(#125848, #b6e8dc);
-  --selected: light-dark(#e1eeeb, #2a403b);
-  --selected-ink: light-dark(#1b5c4e, #c9eee5);
-  --selected-line: light-dark(#8baea3, #668f83);
-  --warm: light-dark(#794a0d, #ebc58a);
-  --warning-bg: light-dark(#fff2da, #362e22);
-  --warning-line: light-dark(#bd9b65, #806844);
-  --danger: light-dark(#92352e, #ffb3a7);
-  --checker-a: light-dark(#e5e8ec, #2b2f36);
-  --checker-b: light-dark(#eff0f3, #25292f);
-  --shadow: light-dark(#1f263129, #0008);
-  --backdrop: light-dark(#262e455c, #0b0c12a8);
+  --studio-overlay-radius: 8px;
+  --studio-chrome: light-dark(#ebe8e0, #212327);
+  --deep: light-dark(#e5e2d9, #1b1d20);
+  --side: light-dark(#f3f1ec, #24262b);
+  --panel: light-dark(#f9f7f2, #2b2e34);
+  --input: light-dark(#fcfbf8, #1e2024);
+  --control: light-dark(#eae6dd, #32353c);
+  --hover: light-dark(#e1ddd3, #3a3e46);
+  --line: light-dark(#d3cec2, #3a3d45);
+  --outline: light-dark(#a6a092, #5c606b);
+  --ink: light-dark(#1a1b1f, #eceae4);
+  --muted: light-dark(#585651, #b0b3ba);
+  --faint: light-dark(#67655f, #989ca5);
+  --teal: light-dark(#c9330c, #f0673e);
+  --on-accent: light-dark(#ffffff, #140c09);
+  --accent-hover: light-dark(#b12b08, #ff7c54);
+  --selected: light-dark(#f7e6df, #3a2621);
+  --selected-ink: light-dark(#a62606, #ffa88c);
+  --selected-line: light-dark(#d97a60, #b9573b);
+  --warm: light-dark(#7a4906, #edc177);
+  --warning-bg: light-dark(#fdf1d6, #352b1d);
+  --warning-line: light-dark(#b88a3d, #8a6429);
+  --danger: light-dark(#a3251d, #ff9f94);
+  --checker-a: light-dark(#dcd9d0, #2c2f36);
+  --checker-b: light-dark(#eceae3, #24272d);
+  --shadow: light-dark(#1a1b1f1c, #0007);
+  --backdrop: light-dark(#1a1b1f48, #0e1014a8);
+  --hardware-sheen: light-dark(rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.05));
+  --input-inset: light-dark(inset 0 1px 2px rgb(26 27 31 / 0.04), inset 0 1px 2px rgb(0 0 0 / 0.25));
+  --grid-dot: light-dark(#d7d3c8, #272a30);
+  --grid-cross: light-dark(#b3ae9f, #40454f);
   color: var(--ink);
   background-color: var(--deep);
 }
@@ -41,36 +45,47 @@
 ::placeholder { color: var(--faint); opacity: 1; }
 a { color: var(--teal); }
 
-/* Reserve a solid accent for primary actions. Navigation uses a quieter tint. */
+/* Matte vermilion reserved for primary actions; navigation uses crisp keycaps and warm blush tints. */
 .art-entry button[aria-pressed="true"] {
   color: var(--selected-ink);
   background: var(--selected);
-  border-color: transparent;
+  border-color: var(--selected-line);
 }
-.wf-purpose-tabs > [role="tab"] {
+:where(.wf-purpose-tabs > [role="tab"]) {
   border: 0;
-  border-radius: 4px;
-  padding: 7px 10px;
+  border-radius: var(--studio-radius);
+  padding: 6px 9px;
 }
 .wf-purpose-tabs > [role="tab"][aria-selected="true"] {
-  background: transparent;
-  color: var(--teal);
-  box-shadow: inset 0 -2px var(--teal);
-  border-radius: 0;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--teal);
+  border-radius: var(--studio-radius) var(--studio-radius) 0 0;
 }
-.workflow-shell kbd { color: var(--faint); font-size: 10px; white-space: nowrap; }
+.workflow-shell kbd {
+  color: var(--faint);
+  font-size: 10px;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  white-space: nowrap;
+}
 .wf-purpose-tabs, .art-entry { gap: 4px; }
 
-/* Keep section labels readable and leave technical values in monospace. */
+/* Crisp industrial uppercase micro-headers for docks and sections; tabular numerals on metrics. */
 .section-head, .eyebrow, .save-state, .statusbar, .canvas-status {
   font-family: inherit;
 }
-.section-head, .eyebrow, .adv-pane-title h2, .adv-objects h3, .adv-inspector-head small {
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: 12px;
+.section-head, .eyebrow, .adv-pane-title h2, .adv-objects h3, .adv-inspector-head small,
+.scene-pane-heading b, .editor-assets > header h2, .floating-dock-heading, .editor-task-heading strong {
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-size: 11px;
+  font-weight: 650;
 }
 .section-head, .adv-pane-title h2, .adv-objects h3 { color: var(--muted); }
 .task-disclosure > summary::marker { color: var(--muted); }
 .task-disclosure > summary:hover, .adv-record-menu > summary:hover { color: var(--teal); }
-.adv-search:focus-within { outline: 2px solid var(--teal); outline-offset: 1px; }
+.adv-search:focus-within, .editor-assets-search:focus-within {
+  border-color: var(--teal);
+  outline: 1px solid var(--teal);
+  outline-offset: 0;
+}

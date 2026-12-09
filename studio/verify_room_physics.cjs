@@ -40,8 +40,8 @@ async function verify() {
     const page=await app.firstWindow(),errors=[];
     page.setDefaultTimeout(15000);
     page.on("pageerror",error=>errors.push(error.message));
-    const tree=page.getByRole("navigation",{name:"Scene tree"});
-    const inspector=page.getByRole("complementary",{name:"Scene inspector"});
+    const tree=page.getByRole("navigation",{name:"Room tree"});
+    const inspector=page.getByRole("complementary",{name:"Room inspector"});
     const canvas=field(page,"Room canvas");
     const select=async name=>{await button(tree,name).click();};
     const open=async()=>{await button(page,"Open project").click();await canvas.waitFor();};
@@ -79,13 +79,22 @@ async function verify() {
     await change("Width",16);await change("Collider X",3);
     await select("station-sign");await showCollision();await button(inspector,"Add trigger").click();
     await field(inspector,"Collision shape").selectOption("circle");await change("Radius",10);
-    await save(doc=>doc.world2d.colliders?.some(row=>row.sensor && row.shape.radius===10));
+    await inspector.getByText("Advanced collision settings",{exact:true}).click();
+    await change("Collision layer",2**40+2);await change("Collision mask",-1);
+    await inspector.getByRole("group",{name:"Object belongs to"}).getByLabel("Triggers").check();
+    await inspector.getByRole("group",{name:"Collides with"}).getByLabel("Triggers").uncheck();
+    await save(doc=>doc.world2d.colliders?.some(row=>row.sensor && row.shape.radius===10 && row.layer===2**40+6 && row.mask===-5));
     await reopen();await select("station-sign · Trigger 2");
     assert.equal(await field(inspector,"Radius").inputValue(),"10");
     await page.getByTitle("Fit room",{exact:true}).click();
     {
       const b=await canvas.boundingBox(), scale=Math.min(3,(b.width-38)/fixture.width,(b.height-48)/fixture.height);
       const x=b.x+b.width/2+(120-fixture.width/2)*scale, y=b.y+b.height/2+(44-fixture.height/2)*scale;
+      await page.mouse.move(x+10*scale,y+10*scale);await page.mouse.down();
+      await page.mouse.move(x+20*scale,y+20*scale,{steps:5});await page.mouse.up();
+      assert(Math.abs(Number(await field(inspector,"Radius").inputValue())-15)<1);
+      await button(page,"Undo").click();
+      assert.equal(await field(inspector,"Radius").inputValue(),"10");
       await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+8*scale,y,{steps:6});await page.mouse.up();
       await save(doc=>{
         const collider=doc.world2d.colliders.find(c=>c.sensor);
@@ -97,7 +106,7 @@ async function verify() {
       assert.ok(Math.abs(Number(await field(inspector,"Collider X").inputValue())-8)<.6);
     }
     await select("station-sign");await button(inspector,"Save branch as reusable scene").click();
-    const assetFile="scenes/station-sign.scene.json",asset=page.getByRole("region",{name:"Project assets"});
+    const assetFile="scenes/station-sign.scene.json",asset=page.getByRole("region",{name:"Files & Sprites"});
     await button(asset,assetFile).waitFor();
     const branch=readBranch();
     function readBranch(){return JSON.parse(fs.readFileSync(path.join(project,assetFile),"utf8"));}

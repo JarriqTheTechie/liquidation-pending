@@ -1,13 +1,10 @@
-import {byId,composeInstance,num,object,records,str,titleOf,type RecordData} from "./adventureData";
+import {composeInstance,num,object,records,str,titleOf,type RecordData} from "./adventureData";
 
-function Chart({data,x,y,width,height,full,sample}:{data:RecordData;x:number;y:number;width:number;height:number;full:boolean;sample:string}){
-  const ds=records(data,"districts"),settings=object(data.settings)?data.settings:{};
+type ChartLocation={x:number;y:number;goal?:RecordData};
+function Chart({data,x,y,width,height,full,location}:{data:RecordData;x:number;y:number;width:number;height:number;full:boolean;location:ChartLocation}){
+  const ds=records(data,"districts");
   if(!ds.length)return null;
-  const sx=num(settings.startX),sy=num(settings.startY);
-  const places=records(data,"instances"),goal=byId(data,"instances",str(records(data,"missions")[0]?.target));
-  const location=sample==="Pursuit"?places.find(r=>composeInstance(data,r).kind==="dock"):
-    sample==="After payout"?places.find(r=>composeInstance(data,r).kind==="safehouse"):null;
-  const px=num(location?.x,sx),py=num(location?.y,sy);
+  const places=records(data,"instances"),{x:px,y:py,goal}=location;
   const minX=Math.min(...ds.map(d=>num(d.x))),minY=Math.min(...ds.map(d=>num(d.y)));
   const maxX=Math.max(...ds.map(d=>num(d.x)+num(d.width))),maxY=Math.max(...ds.map(d=>num(d.y)+num(d.height)));
   const w=full?maxX-minX:740,h=full?maxY-minY:540,left=full?minX:px-w/2,top=full?minY:py-h/2;
@@ -29,7 +26,7 @@ function Chart({data,x,y,width,height,full,sample}:{data:RecordData;x:number;y:n
   </svg>;
 }
 
-export function AdventureHUD({row,data,sample,values,w,h}:{row:RecordData;data:RecordData;sample:string;values:Record<string,string>;w:number;h:number}){
+export function AdventureHUD({row,data,projectName,location,values,w,h}:{row:RecordData;data:RecordData;projectName:string;location:ChartLocation;values:Record<string,string>;w:number;h:number}){
   const layout=str(row.layout,"card"),accent=str(row.accent,"#F4CA79"),cream="#F7F0DA",muted="#B6C5B7";
   const fields=Array.isArray(row.fields)?row.fields.filter(object):[],read=(f:RecordData)=>values[str(f.binding)]||"—";
   function txt(key:string,x:number,y:number,size:number,fill:string,value:string){
@@ -37,12 +34,12 @@ export function AdventureHUD({row,data,sample,values,w,h}:{row:RecordData;data:R
   }
   let content;
   if(row.kind==="menu"){
-    content=<><rect width={w} height={4} fill={accent}/>{txt("page",22,13,17,accent,"LIQUIDATION PENDING")}
+    content=<><rect width={w} height={4} fill={accent}/>{txt("page",22,13,17,accent,projectName)}
       {txt("title",22,37,33,cream,titleOf(row))}{fields.map((f,i)=>{const x=22+i%2*(w-46)/2,y=86+Math.floor(i/2)*37;
         return <g key={i}>{txt("label",x,y,12,muted,str(f.label).toUpperCase())}{txt("value",x,y+13,18,cream,read(f))}</g>;})}
-      {row.id==="journal"&&<Chart data={data} sample={sample} x={22} y={95+Math.ceil(fields.length/2)*37} width={w-44} height={107} full/>}</>;
+      {row.id==="journal"&&<Chart data={data} location={location} x={22} y={95+Math.ceil(fields.length/2)*37} width={w-44} height={107} full/>}</>;
   }else if(layout==="map"){
-    content=<><Chart data={data} sample={sample} x={3} y={3} width={w-6} height={h-23} full={false}/>{txt("map",6,h-18,14,cream,"TAB  Map & journal")}</>;
+    content=<><Chart data={data} location={location} x={3} y={3} width={w-6} height={h-23} full={false}/>{txt("map",6,h-18,14,cream,titleOf(row))}</>;
   }else if(layout==="ledger"){
     content=fields.map((f,i)=>{const y=5+i*(h-10)/fields.length;
       return <g key={i}>{txt("label",11,y+4,15,accent,str(f.label).toUpperCase())}{txt("value",w*.46,y,24,cream,read(f))}</g>;});

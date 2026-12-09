@@ -137,7 +137,32 @@ async function verifyVector(directory,client) {
   assert.equal(art.state().active[target],next.id);
   console.log('Reference-based SVG generation, revision and adoption passed for',root);
 }
-if (!process.argv.includes('--real') || !app) {
+// --reuse-art=<Moonbase project> verifies adoption of archived artwork offline.
+function verifyReusedArt(directory, source) {
+  const template = path.resolve(__dirname, '../engine/example/depot');
+  const root = create(template, directory, 'Moonbase Courier');
+  for (const entry of ['revisions', 'sources', 'art.json']) {
+    fs.cpSync(path.join(source, '.studio', entry), path.join(root, '.studio', entry), {recursive:true});
+  }
+  const art = new Project(root, path.join(directory, 'library'), null, template).art;
+  const target = 'art/parcel.png';
+  const revision = art.state().versions.find(row => row.target === target && row.sourceFile);
+  assert.ok(revision, 'Expected a generated Moonbase parcel revision');
+  art.adopt({versionId:revision.id});
+  assert.deepEqual(fs.readFileSync(path.join(root, target)), fs.readFileSync(path.join(source, revision.file)));
+  assert.equal(art.state().active[target], revision.id);
+  console.log('Adopted archived Moonbase parcel artwork in', root);
+}
+
+const reuse = process.argv.find(arg => arg.startsWith('--reuse-art='));
+if (reuse && app) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'moonbase-art-'));
+  app.setPath('userData', path.join(directory, 'electron'));
+  app.whenReady().then(() => verifyReusedArt(directory, reuse.slice('--reuse-art='.length))).then(
+    () => app.exit(0),
+    error => { console.error(error); app.exit(1); }
+  );
+} else if (!process.argv.includes('--real') || !app) {
   console.error('Run in Electron with --real to use the signed-in account for two artwork requests.');
   if (app) app.exit(2);
   else process.exitCode = 2;

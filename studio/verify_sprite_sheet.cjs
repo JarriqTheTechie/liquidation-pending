@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { _electron } = require("playwright-core");
-const { tab } = require("./verify_navigation.cjs");
+const { tab, dragBy } = require("./verify_navigation.cjs");
 
 async function verify() {
   const work = fs.mkdtempSync(path.join(os.tmpdir(),"studio-sheet-"));
@@ -27,9 +27,9 @@ async function verify() {
     await button(page,"Create side-view adventure").click();
     await page.getByLabel("Project name",{exact:true}).fill("Filmstrip");
     await button(page,"Choose folder").click({timeout:90000});
-    const tree = page.getByRole("navigation",{name:"Scene tree"});
+    const tree = page.getByRole("navigation",{name:"Room tree"});
     await button(tree,"wind-tree").click();
-    await button(page.getByRole("complementary",{name:"Scene inspector"}),"Edit animation").click();
+    await button(page.getByRole("complementary",{name:"Room inspector"}),"Edit animation").click();
     for (const name of ["idle","walk"]) {
       await page.getByLabel("New clip name",{exact:true}).fill(name);
       await page.getByTitle("Create clip",{exact:true}).click();
@@ -87,11 +87,30 @@ async function verify() {
     await button(page,"Create and place rig").click();
     await page.getByLabel("Cutout rig preview").waitFor();
     assert.equal(await actor.locator("option:checked").innerText(),"lantern-1");
+    assert.equal(await tab(page,"Parts","Rig properties").getAttribute("aria-selected"),"true");
+    await tab(page,"Skeleton","Rig properties").click();
+    await page.getByLabel("Rotation (degrees)",{exact:true}).fill("90");
+    await page.getByLabel("Rotation (degrees)",{exact:true}).press("Tab");
+    await button(page,"Add child bone").click();
+    await page.getByLabel("Joint root",{exact:true}).click();
+    assert.equal(await page.getByLabel("Bone",{exact:true}).inputValue(),"root");
+    await dragBy(page,page.getByLabel("Joint bone-1",{exact:true}),20,0);
+    assert.equal(await page.getByLabel("Bone",{exact:true}).inputValue(),"bone-1");
+    const movedY=Number(await page.getByLabel("position y",{exact:true}).inputValue());
+    assert(movedY < -12);
+    await page.keyboard.press("Control+z");
+    assert.equal(Number(await page.getByLabel("position y",{exact:true}).inputValue()),-12);
+    await page.keyboard.press("Control+Shift+z");
+    await tab(page,"Motion","Rig properties").click();
+    await dragBy(page,page.getByLabel("Joint bone-1",{exact:true}),0,20);
+    await page.getByLabel("Bone",{exact:true}).selectOption("root");
     await button(page,"Add key").click();
     await button(page,"Save project").click();
     await page.getByTitle("Save project (Ctrl+S)",{exact:true}).waitFor();
     const rig=JSON.parse(fs.readFileSync(path.join(project,"rigs/lantern.json"),"utf8"));
     assert.deepEqual(rig.clips.idle.tracks.root.map(key=>key.time),[0]);
+    assert.equal(rig.bones[1].position.y,movedY);
+    assert(rig.clips.idle.tracks["bone-1"][0].position.x>0);
     const nav=page.getByRole("navigation",{name:"Studio workspaces"});
     await button(nav,"Gameplay").click();
     await tab(page,"Rules","Gameplay purposes").click();

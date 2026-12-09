@@ -43,7 +43,7 @@ export function BuildTutorial({guide, tutorialId, path, close, openWorkflow}: {
   return <section className="build-tutorial" aria-label="Build tutorial">
     <header>
       <h2>Build tutorial</h2>
-      <button type="button" className="iconbtn" aria-label="Close build tutorial" title="Show Scene Tree" onClick={close}>
+      <button type="button" className="iconbtn" aria-label="Close build tutorial" title="Close tutorial" onClick={close}>
         <Icon name="close" size={15}/>
       </button>
     </header>
@@ -64,7 +64,7 @@ export function BuildTutorial({guide, tutorialId, path, close, openWorkflow}: {
         {lesson.steps.map(step => <li key={step}>{step}</li>)}
       </ol>
       <button type="button" onClick={() => openWorkflow(lesson.workflow)}>
-        Open {lesson.workflow === "Build" ? "Scene" : lesson.workflow === "Art" ? "Assets" : lesson.workflow}
+        Open {lesson.workflow === "Build" ? (tutorialId === "hollowmere-ledger" ? "World" : "Room") : lesson.workflow}
       </button>
       <div className="build-tutorial-check">
         <h3>Check your work</h3>

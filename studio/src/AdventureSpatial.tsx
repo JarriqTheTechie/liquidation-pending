@@ -1,6 +1,6 @@
 import {Num} from "./Num";
 import {TaskDisclosure} from "./TaskDisclosure";
-import {InstanceOverrides,PolygonVertices} from "./SceneProperties";
+import {CollisionCategories,InstanceOverrides,PolygonVertices} from "./SceneProperties";
 import {branchLevel} from "./adventureBranches";
 import type {Project} from "./data";
 import {num,object,records,str,type RecordData,type Value} from "./adventureData";
@@ -35,8 +35,7 @@ export function AdventureSpatial({data,row,project,player,update,openSource}:{da
         change={n=>changePhysics("shape",{...shape,[k]:n})}/>)}
         {Array.isArray(shape.points)&&<PolygonVertices points={shape.points.filter(object).map(p=>({x:num(p.x),y:num(p.y)}))} convex={shape.kind==="convex"}
           change={points=>changePhysics("shape",{...shape,points:points.map(p=>({...p}))})}/>}
-        <Num label="Collision layer" min={0} value={num(physics.layer)} change={n=>changePhysics("layer",Math.round(n))}/>
-        <Num label="Collision mask" min={-1} value={num(physics.mask)} change={n=>changePhysics("mask",Math.round(n))}/>
+        <CollisionCategories layer={num(physics.layer,1)} mask={num(physics.mask,-1)} change={changePhysics}/>
         {!motion&&<label className="field">Body type<select value={physics.body?"dynamic":physics.sensor?"sensor":physics.one_way?"platform":"static"}
           onChange={e=>{const next={...physics};delete next.body;delete next.sensor;delete next.one_way;
             if(e.target.value==="dynamic")next.body={mass:1,gravity:{x:0,y:980},restitution:0,friction:.4};

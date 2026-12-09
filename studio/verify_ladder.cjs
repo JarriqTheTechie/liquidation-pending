@@ -5,7 +5,7 @@ const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { parseArgs } = require("node:util");
 const { _electron } = require("playwright-core");
-const { tab } = require("./verify_navigation.cjs");
+const { tab, workflow } = require("./verify_navigation.cjs");
 
 const { values } = parseArgs({ options: { exe: { type: "string" } } });
 const executablePath = path.resolve(values.exe ??
@@ -142,8 +142,8 @@ async function run() {
     assert.equal(config.starter, "bellhop");
     const roomFile = config.levels.find(level => level.id === config.startLevel).path;
 
-    await button(page, "Tools").click();
-    await page.getByRole("menuitem", { name: "Mechanics", exact: true }).click();
+    await workflow(page, "Gameplay");
+    await tab(page, "Mechanics", "Gameplay purposes").click();
     const picker = page.getByRole("region", { name: "Mechanics", exact: true });
     await field(picker, "Find mechanics").fill("Climbable ladder");
     await picker.locator(".rule-list").getByRole("button", { name: "Climbable ladder" }).click();
@@ -165,12 +165,12 @@ async function run() {
     await button(page, "Project browser").click();
     await button(page, "Open project").click();
     await canvas.waitFor();
-    await button(page, "Show scene tree").click();
-    const tree = page.getByRole("navigation", { name: "Scene tree", exact: true });
+    const tree = page.getByRole("navigation", { name: "Room tree", exact: true });
+    if (!await tree.isVisible()) await button(page, "Show room tree").click();
     await button(tree, ladder.label ?? ladder.id).click();
-    const inspector = page.getByRole("complementary", { name: "Scene inspector", exact: true });
+    const inspector = page.getByRole("complementary", { name: "Room inspector", exact: true });
     assert.equal(await verifyGraphic(inspector), pickerGraphic, "The placed ladder should preview the same built-in art.");
-    await button(inspector, "Close scene inspector").click();
+    await button(inspector, "Close room inspector").click();
     for (const [layer, enabled] of [["logic", false], ["collision", false], ["art", true]]) {
       const toggle = button(viewport, "Show " + layer + " layer");
       if (await toggle.getAttribute("aria-pressed") !== String(enabled)) await toggle.click();

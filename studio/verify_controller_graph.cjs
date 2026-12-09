@@ -86,7 +86,7 @@ async function verify(exe) {
     await editor.keyboard.press("Control+y");await button(editor,"State recovery").waitFor();
     await button(editor,"Dock back Animation").click();
     await workflow("Animation");await button(page,"State recovery").waitFor();
-    await button(page,"Return to Scene").click();await field(page,"Adventure world map").waitFor();
+    await button(page,"Return to map").click();await field(page,"Adventure world map").waitFor();
     assert.deepEqual(errors,[]);
     console.log("Campaign graph edits, priority, shared simulation, native preview controls, detached shortcuts and redocking passed.");
   } finally {

@@ -95,6 +95,7 @@ class StarterRulePlay:
         self.graphics: dict[str, TextureData | VectorArtwork] = {}
         self.on_action = on_action
         config = json.loads((root / "game.json").read_bytes())
+        self.top_down = starter == "depot" or (starter == "empty-2d" and config.get("movementFamily", "topdown") == "topdown")
         self.mechanic_bindings = MechanicBindings.read(config.get("mechanicBindings"), starter)
         rule_path = config.get("rules")
         self.active = rule_path is not None or os.environ.get("STUDIO_RULE_DEBUG") == "1"
@@ -393,6 +394,8 @@ class StarterRulePlay:
             if isinstance(sprite, engine.Sprite):
                 options = action.get("data", {})
                 self._fade_sprite(sprite, action["value"], options.get("seconds", .2), options.get("abovePlayer", False))
+        elif kind == "sequence.play" and self.on_action and self.room == action["room"]:
+            self.on_action({"kind": "sequence", "target": target, "source": action["source"]})
         elif self.on_action and (step := presentation_step(action)) is not None:
             self.on_action(step)
 
@@ -563,7 +566,7 @@ class StarterRulePlay:
         controller = self._animation
         if controller is None:
             return
-        speed = math.hypot(velocity.x, velocity.y) if self.starter in ("depot", "empty-2d") else abs(velocity.x)
+        speed = math.hypot(velocity.x, velocity.y) if self.top_down else abs(velocity.x)
         values = {"speed": speed, "verticalSpeed": velocity.y, "grounded": grounded}
         pulses = {"landed": landed, "jumped": jumped, "airBloom": air_bloom, "respawned": respawned}
         record = controller.step({name: value for name, value in values.items() if name in controller.inputs},
@@ -608,7 +611,7 @@ class StarterRulePlay:
         if room.combat is not None and actor is not None:
             room.combat.validate_scene(scene, self.actor_id)
             self.combat = RoomCombat(room.combat, scene, actor, self.actor_id, Vec2(room.width, room.height),
-                                     top_down=self.starter in ("depot", "empty-2d"), emit=self._combat_event,
+                                     top_down=self.top_down, emit=self._combat_event,
                                      saved=self._combat_rooms.get(room.id), visible=lambda key: self.visible(key)
                                      and (self.room_world is None or self.room_world.is_on_duty(key)),
                                      enabled=lambda key: self.runtime.is_enabled(room.id, key)
@@ -917,7 +920,7 @@ class StarterRulePlay:
     def _attach_routes(self, course: Course, scene: engine.Scene, body: engine.CharacterController2D, layer: int) -> None:
         if course.routes is not None:
             self.routes = RoomRoutes(course.routes, scene, body, layer, self._advanced_event,
-                top_down=self.starter in ("depot", "empty-2d"), graphics=self.graphics,
+                top_down=self.top_down, graphics=self.graphics,
                 enabled=lambda key: self.runtime.is_enabled(course.id, key) and self.in_scope(key),
                 saved=self._stage_progress.get(course.id, {}).get("routes"))
 

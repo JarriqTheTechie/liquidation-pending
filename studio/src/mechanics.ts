@@ -1,5 +1,5 @@
 import {clone, createObject, uid, type Config, type Level, type SceneName, type XY} from "./data";
-import {availableName, defaultMovement} from "./movement";
+import {availableName, defaultMovement, usesTopDownPresets} from "./movement";
 import type {Binding, RuleTemplate} from "./ruleData";
 import type {Story} from "./storyData";
 import {placedPresets, stageDefinitions, tacticsGrid, type PlacedStage} from "./placedMechanics";
@@ -200,7 +200,7 @@ export function nativeMechanics(config: Config, doc: Level, story?: Story): Nati
       apply: (draft, values) => change(draft, Object.fromEntries(bindings.map(field => [field.id, number(values, field)]))),
     });
   }
-  const topDown = config.starter === "depot";
+  const topDown = usesTopDownPresets(config);
   const basic = topDown ? {speed: 140, acceleration: 850, braking: 1050} : {...defaultMovement};
   const fields = topDown
     ? [numeric("speed", "Walk speed (px/s)", basic.speed, 1), numeric("acceleration", "Acceleration (px/s²)", basic.acceleration, 1)]

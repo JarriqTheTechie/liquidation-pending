@@ -31,21 +31,23 @@ async function verify() {
   const app = await _electron.launch({executablePath, env, args, timeout:45000});
   let passed = false;
   try {
-    await app.evaluate(({dialog}, locations) => {
+    await app.evaluate(({dialog,shell}, locations) => {
       dialog.showOpenDialog = async () => ({canceled:false, filePaths:[locations[0]]});
       dialog.showSaveDialog = async () => ({canceled:false, filePath:locations[1]});
+      shell.showItemInFolder = launcher => {global.revealedLauncher=launcher;};
     }, [work, destination]);
     const page = await app.firstWindow();
     page.setDefaultTimeout(15000);
     const errors=[];
-    page.on("pageerror", error=>errors.push(error.message));
+    page.on("pageerror", error=>{errors.push(error.message);console.error(error);});
     await tab(page,"New").click();
     await button(page, "Create action adventure").click();
+    await field(page,"Start with").selectOption("example");
     const projectName = "Workshop proof";
     await field(page, "Project name").fill(projectName);
     await button(page, "Choose folder").click();
     const canvas = field(page, "Room canvas");
-    await canvas.waitFor();
+    await canvas.waitFor({timeout:45000});
     const project = path.join(work, projectName);
     const storyFile = path.join(project, "story.json");
     const original = read(storyFile);
@@ -59,14 +61,14 @@ async function verify() {
     await page.getByTitle("Stop playtest", {exact:true}).waitFor();
     await button(page, "Stop").click();
     await workflow(page, "Build");
-    await tab(page, "Rooms", "Build purposes").click();
-    await page.getByRole("button", {name:/^Signal Workshop/}).click();
+    await tab(page, "Rooms", "Room purposes").click();
+    await page.getByRole("navigation",{name:"Room tree"}).getByRole("button", {name:"Signal Workshop",exact:true}).click();
     const roomPlay = page.getByRole("complementary",{name:"Room inspector"}).getByRole("button",{name:"Play Signal Workshop",exact:true});
     await roomPlay.click();
     await page.getByTitle("Stop playtest", {exact:true}).waitFor();
     assert(await roomPlay.isDisabled());
     await button(page, "Stop").click();
-    await tab(page, "Scene settings", "Build purposes").click();
+    await tab(page, "Room settings", "Room purposes").click();
     await expand(page, "Path crossings");
     await page.getByTitle("Fit room", {exact:true}).click();
     const box = await canvas.boundingBox();
@@ -117,8 +119,10 @@ async function verify() {
     await tab(page,"Run","Playtest purposes").click();
     await button(page,"Run checks").click();
     await page.getByText(/All \d+ checks passed/).waitFor();
-    await projectAction(page,"Export Windows game");
-    await page.getByText(/Game exported to/i).waitFor({timeout:120000});
+    await projectAction(page,"Check & Export");
+    await page.getByRole("button",{name:"Export Windows game",exact:true}).click();
+    await button(page,"Open exported folder").click({timeout:120000});
+    assert.equal(await app.evaluate(()=>global.revealedLauncher),path.join(destination,"Launch.cmd"));
     assert.deepEqual(read(path.join(destination,"game","story.json")), saved);
     const smoke = spawnSync(process.env.ComSpec || "cmd.exe", ["/d","/c","Launch.cmd","--smoke","--mute","--level",roomID],
       {cwd:destination,env,windowsHide:true,encoding:"utf8",timeout:45000});

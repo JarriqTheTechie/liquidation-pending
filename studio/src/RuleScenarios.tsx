@@ -214,6 +214,7 @@ export function Scenarios({
 }) {
   const scenarios = draft.scenarios,
     selected = scenarios.find((s) => s.id === selection) ?? scenarios[0];
+  const lastEvent=selected?.when.filter(step=>step.event).at(-1)?.event;
   const nameInput=useRef<HTMLInputElement>(null);
   const focusNewScenario=useRef("");
   useLayoutEffect(()=>{
@@ -378,6 +379,7 @@ export function Scenarios({
                   />
                   <ConditionEditor
                     ctx={ctx}
+                    event={lastEvent}
                     condition={c}
                     change={(v) =>
                       update({ ...selected, then: selected.then.map((old, j) => (i === j ? v : old)) })
@@ -385,7 +387,7 @@ export function Scenarios({
                   />
                 </div>
               ))}
-              <button onClick={() => update({ ...selected, then: [...selected.then, blankCondition()] })}>
+              <button onClick={() => update({ ...selected, then: [...selected.then, blankCondition(ctx.book,lastEvent)] })}>
                 Add assertion
               </button>
               </TaskDisclosure>

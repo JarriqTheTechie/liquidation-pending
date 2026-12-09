@@ -2,27 +2,45 @@ import { useEffect, useRef, useState } from "react";
 import { invoke, type Clip, type Project, type Region } from "./data";
 import "./shader-materials.css";
 import type {CameraEffectsDocument} from "./rendering2d";
-import {MaterialUniforms,type UniformField} from "./MaterialUniforms";
+import {MaterialUniforms,UniformValues,type UniformField,type ControlField} from "./MaterialUniforms";
 import {ShaderAIDraft} from "./ShaderAIDraft";
 import {MaterialUsage} from "./MaterialUsage";
 import {ShaderIncludes,type ShaderSource} from "./ShaderIncludes";
 import {Icon} from "./Icon";
 
+const slider = (name:string, min:number, max:number, step:number):ControlField => ({name,type:"float",min,max,step});
+const rgb = (name:string):ControlField => ({name,type:"vec3",rgb:true});
 const presets = {
-  Identity: { source: "return color;", parameters: [1, 1, 1, 1] },
-  Grayscale: { source: "float gray = dot(color.rgb, float3(0.2126, 0.7152, 0.0722));\nreturn float4(lerp(color.rgb, gray.xxx, saturate(params.x)), color.a);", parameters: [1, 0, 0, 0] },
-  Tint: { source: "return float4(lerp(color.rgb, color.rgb * params.rgb, saturate(params.w)), color.a);", parameters: [0.55, 0.8, 1, 1] },
-  Pulse: { source: "float glow = (0.5 + 0.5 * sin(time * params.w)) * 0.45;\nreturn float4(lerp(color.rgb, params.rgb, glow), color.a);", parameters: [1, 0.7, 0.25, 4] },
-  "Scan lines": { source: "float band = 0.5 + 0.5 * cos(uv.y * params.x * 6.28318);\nreturn float4(color.rgb * (1.0 - saturate(params.y) * band), color.a);", parameters: [12, 0.35, 0, 0] },
-  Pixelate: { source: "float2 cells = max(params.xy, 1);\nreturn sample_at((floor(uv * cells) + 0.5) / cells);", parameters: [40, 24, 0, 0] },
-  "Color separation": { source:"float2 offset = float2(params.x, 0);\nreturn float4(sample_at(uv + offset).r, color.g, sample_at(uv - offset).b, color.a);", parameters:[0.005,0,0,0] },
-  "Hit flash": {source: "return float4(lerp(color.rgb, params.rgb, saturate(params.w)), color.a);", parameters:[1, .92, .8, .8]},
-  Outline: {source: "float2 d = texel_size * max(1, params.w);\nfloat rim = max(max(sample_at(uv + float2(d.x,0)).a, sample_at(uv - float2(d.x,0)).a), max(sample_at(uv + float2(0,d.y)).a, sample_at(uv - float2(0,d.y)).a));\nreturn float4(lerp(params.rgb, color.rgb, color.a), max(color.a, rim));",parameters:[.15,.08,.25,1]},
-  Dissolve: {source: "float2 cell = floor(uv * max(params.y, 1));\nfloat noise = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);\nreturn float4(color.rgb, color.a * step(params.x, noise));",parameters:[.4,48,0,0]},
-  Water: {source: "float wave = sin(uv.y * params.y + time * params.z);\nreturn sample_at(uv + float2(wave * params.x, 0));",parameters:[.018,24,3,0]},
-  "Palette bands": {source: "float steps = max(1, round(params.x) - 1);\nreturn float4(round(saturate(color.rgb) * steps) / steps, color.a);",parameters:[4,0,0,0]},
-  Underwater: {source: "float2 offset = params.x * float2(sin(uv.y * 32 + time * params.y), cos(uv.x * 20 + time * params.y));\nfloat4 water = sample_at(uv + offset);\nreturn float4(lerp(water.rgb, water.rgb * float3(.45,.82,1) + float3(0,.08,.12), saturate(params.z)), water.a);",parameters:[.008,2,.8,0]},
+  Identity: { fields:[slider("opacity",0,1,.01)], source: "return float4(color.rgb, color.a * saturate(params.x));", parameters: [1, 1, 1, 1] },
+  Grayscale: { fields:[slider("gray_amount",0,1,.01)], source: "float gray = dot(color.rgb, float3(0.2126, 0.7152, 0.0722));\nreturn float4(lerp(color.rgb, gray.xxx, saturate(params.x)), color.a);", parameters: [1, 0, 0, 0] },
+  Tint: { fields:[rgb("tint_color"), slider("tint_strength",0,1,.01)], source: "return float4(lerp(color.rgb, color.rgb * params.rgb, saturate(params.w)), color.a);", parameters: [0.55, 0.8, 1, 1] },
+  Pulse: { fields:[rgb("glow_color"), slider("pulse_speed",0,25,.1)], source: "float glow = (0.5 + 0.5 * sin(time * params.w)) * 0.45;\nreturn float4(lerp(color.rgb, params.rgb, glow), color.a);", parameters: [1, 0.7, 0.25, 4] },
+  "Scan lines": { fields:[slider("line_count",1,256,1), slider("line_strength",0,1,.01)], source: "float band = 0.5 + 0.5 * cos(uv.y * params.x * 6.28318);\nreturn float4(color.rgb * (1.0 - saturate(params.y) * band), color.a);", parameters: [12, 0.35, 0, 0] },
+  Pixelate: { fields:[slider("columns",1,256,1), slider("rows",1,256,1)], source: "float2 cells = max(params.xy, 1);\nreturn sample_at((floor(uv * cells) + 0.5) / cells);", parameters: [40, 24, 0, 0] },
+  "Color separation": { fields:[slider("channel_offset",-.1,.1,.001)], source:"float2 offset = float2(params.x, 0);\nreturn float4(sample_at(uv + offset).r, color.g, sample_at(uv - offset).b, color.a);", parameters:[0.005,0,0,0] },
+  "Hit flash": { fields:[rgb("flash_color"), slider("flash_strength",0,1,.01)],source: "return float4(lerp(color.rgb, params.rgb, saturate(params.w)), color.a);", parameters:[1, .92, .8, .8]},
+  Outline: { fields:[rgb("outline_color"), slider("thickness_px",1,16,1)],source: "float2 d = texel_size * max(1, params.w);\nfloat rim = max(max(sample_at(uv + float2(d.x,0)).a, sample_at(uv - float2(d.x,0)).a), max(sample_at(uv + float2(0,d.y)).a, sample_at(uv - float2(0,d.y)).a));\nreturn float4(lerp(params.rgb, color.rgb, color.a), max(color.a, rim));",parameters:[.15,.08,.25,1]},
+  Dissolve: { fields:[slider("dissolve_amount",0,1,.01), slider("grain_density",1,256,1)],source: "float2 cell = floor(uv * max(params.y, 1));\nfloat noise = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);\nreturn float4(color.rgb, color.a * step(params.x, noise));",parameters:[.4,48,0,0]},
+  Water: { fields:[slider("wave_width",0,.1,.001), slider("wave_frequency",1,100,1), slider("wave_speed",0,20,.1)],source: "float wave = sin(uv.y * params.y + time * params.z);\nreturn sample_at(uv + float2(wave * params.x, 0));",parameters:[.018,24,3,0]},
+  "Palette bands": { fields:[slider("band_count",2,32,1)],source: "float steps = max(1, round(params.x) - 1);\nreturn float4(round(saturate(color.rgb) * steps) / steps, color.a);",parameters:[4,0,0,0]},
+  Underwater: { fields:[slider("ripple_width",0,.1,.001), slider("ripple_speed",0,20,.1), slider("blue_tint",0,1,.01)],source: "float2 offset = params.x * float2(sin(uv.y * 32 + time * params.y), cos(uv.x * 20 + time * params.y));\nfloat4 water = sample_at(uv + offset);\nreturn float4(lerp(water.rgb, water.rgb * float3(.45,.82,1) + float3(0,.08,.12), saturate(params.z)), water.a);",parameters:[.008,2,.8,0]},
 };
+function presetFor(source:string) {
+  return Object.values(presets).find(preset=>preset.source.trim()===source.trim());
+}
+function schema(fields:UniformField[]) {return fields.map(({name,type})=>({name,type}));}
+function storedFields(doc:Pick<Material,"source"|"uniforms">|null) {
+  return doc?.uniforms?.length ? doc.uniforms : schema(presetFor(doc?.source??"")?.fields??[]);
+}
+function channelNames(fields:UniformField[]) {
+  return fields.flatMap(field=>{
+    const components={float:"",int:"",bool:"",vec2:"XY",vec3:"XYZ",vec4:"XYZW",color:"RGBA"}[field.type];
+    return components?[...components].map(c=>field.name+" "+c):[field.name];
+  });
+}
+export function materialParameterNames(doc:Pick<Material,"source"|"uniforms">|null) {
+  return channelNames(storedFields(doc));
+}
 type Material = {file:string; source:string; sourceFile?:string; sourceRevision?:string|null; changedSources?:string[]; usedBy?:string[]; readOnly?:boolean;
   parameters:number[]; textures:(string|null)[];uniforms:UniformField[];revision:string};
 type Library = {files:string[]; sources:string[]; document:Material | null; undoId?:string};
@@ -66,7 +84,7 @@ export function ShaderMaterials({project, material, onAssign, texture, region,cl
   const [files,setFiles] = useState<string[]>([]);
   const [opened,setOpened] = useState<Material | null>(null);
   const [name,setName] = useState("my-material");
-  const [source,setSource] = useState(presets.Identity.source);
+  const [source,setSource] = useState("return color;");
   const [sources,setSources]=useState<string[]>([]);
   const [sourceFile,setSourceFile]=useState("");
   const [sourceRevision,setSourceRevision]=useState<string|null>(null);
@@ -82,10 +100,10 @@ export function ShaderMaterials({project, material, onAssign, texture, region,cl
   const projectPath = project.path;
   const setDocument = (doc:Material | null) => {
     setOpened(doc); setName(doc ? label(doc.file) : "my-material");
-    setSource(doc?.source ?? presets.Identity.source);
+    setSource(doc?.source ?? "return color;");
     setSourceFile(doc?.sourceFile??"");setSourceRevision(doc?.sourceRevision??null);
     setParameters((doc?.parameters ?? presets.Identity.parameters).map(String));
-    setTextures(doc?.textures??[null,null]);setUniforms(doc?.uniforms??[]);
+    setTextures(doc?.textures??[null,null]);setUniforms(storedFields(doc));
     setPreview("");
   };
   function open(file="", edit=false) {
@@ -106,9 +124,9 @@ export function ShaderMaterials({project, material, onAssign, texture, region,cl
     return ()=>{revision.current++;};
   },[projectPath]);
   useEffect(()=>{setUndo([]);setRedo([]);},[projectPath]);
-  const draftChanged = (!opened && name!=="my-material") || source !== (opened?.source ?? presets.Identity.source) || sourceFile!==(opened?.sourceFile??"") ||
+  const draftChanged = (!opened && name!=="my-material") || source !== (opened?.source ?? "return color;") || sourceFile!==(opened?.sourceFile??"") ||
     parameters.some((value,index)=>value.trim()==="" || Number(value) !== (opened?.parameters ?? presets.Identity.parameters)[index]) ||
-    JSON.stringify(textures)!==JSON.stringify(opened?.textures??[null,null]) || JSON.stringify(uniforms)!==JSON.stringify(opened?.uniforms??[]);
+    JSON.stringify(textures)!==JSON.stringify(opened?.textures??[null,null]) || JSON.stringify(uniforms)!==JSON.stringify(storedFields(opened));
   const dirty = draftChanged || !!opened?.changedSources?.length;
   const lockSelection = busy || (editing && draftChanged);
   const params = parameters.map(value=>value.trim() === "" ? NaN : Number(value));
@@ -144,7 +162,7 @@ export function ShaderMaterials({project, material, onAssign, texture, region,cl
         const frames=clip?.frames??[],duration=frames.reduce((total,f)=>total+f.seconds,0);
         let seconds=duration&&clip?.loop ? time%duration : time;
         const frame=frames.find(f=>{if(seconds<f.seconds)return true;seconds-=f.seconds;return false;})??frames.at(-1);
-        const effect=kind==="original"?{source:presets.Identity.source}:opened?.readOnly?
+        const effect=kind==="original"?{source:"return color;"}:opened?.readOnly?
           {compiledMaterial:opened.file}:{source,sourceFile:entryFile,parameters:params,textures,uniforms};
         const result = await invoke<{image:string;driver:string}>("materialPreview",{...effect,projectPath,
           texture:frame?.texture??texture,region:frame?.region??region,seconds:time});
@@ -171,10 +189,7 @@ export function ShaderMaterials({project, material, onAssign, texture, region,cl
     const stack = effects(view, stage);
     return stack.map((file, index) => ({view, stage, stack, file, index}));
   }));
-  const parameterNames = uniforms.flatMap(field => {
-    const components = {float: "", int: "", bool: "", vec2: "XY", vec3: "XYZ", vec4: "XYZW", color: "RGBA"}[field.type];
-    return components ? [...components].map(component => field.name + " " + component) : [field.name];
-  });
+  const parameterNames = channelNames(uniforms);
   const editorElement = useRef<HTMLElement>(null);
   const editorOpener = useRef<HTMLElement | null>(null);
   function showEditor(file = "") {
@@ -270,19 +285,20 @@ export function ShaderMaterials({project, material, onAssign, texture, region,cl
         </>}
         <label>Start from<select defaultValue="" onChange={e => {
           const preset = presets[e.target.value as keyof typeof presets];
-          if (preset) {setSource(preset.source); setParameters(preset.parameters.map(String)); setPreview("");}
+          if (preset) {setSource(preset.source); setParameters(preset.parameters.map(String)); setUniforms(schema(preset.fields)); setPreview("");}
           e.target.value="";
         }}><option value="">Choose a preset</option>
           {Object.keys(presets).filter(key => opened || (intent === "object"
             ? !["Underwater", "Scan lines"].includes(key) : !["Hit flash", "Dissolve", "Outline"].includes(key)))
             .map(key => <option key={key}>{key}</option>)}</select></label>
       </div>
-      <fieldset className="shader-parameter-grid" disabled={busy || opened?.readOnly}>
-        <legend>Parameters</legend>{["X","Y","Z","W"].map((axis,i) => <label key={axis}>{parameterNames[i] ?? axis}
-          <input type="number" step="any" value={parameters[i]} onChange={e => {
-            setParameters(parameters.map((v,j) => i === j ? e.target.value : v)); setPreview("");
-          }}/></label>)}
-      </fieldset>
+      {uniforms.length>0 && <fieldset disabled={busy || opened?.readOnly} className="shader-parameter-grid">
+        <legend>Effect settings</legend>
+        <UniformValues fields={uniforms} hints={presetFor(source)?.fields} values={parameters}
+          change={next=>{setParameters(next);setPreview("");}}/>
+      </fieldset>}
+      {!opened?.readOnly && <div inert={busy}><ShaderAIDraft projectPath={projectPath} sourceFile={entryFile} source={source}
+        uniforms={uniforms} onReview={code => {setSource(code);setPreview("");}}/></div>}
       <details className="shader-source">
         <summary>Shader source</summary>
         <div inert={busy || opened?.readOnly}>
@@ -295,10 +311,15 @@ export function ShaderMaterials({project, material, onAssign, texture, region,cl
           }}/></label>
           <small>Return RGBA using <code>color</code>, local <code>uv</code>, simulation <code>time</code> and <code>params</code>.
             Use <code>sample_at(uv)</code> for the source, <code>texel_size</code> for local pixel size and <code>source_bounds</code> for atlas UV bounds.</small>
-          <ShaderAIDraft projectPath={projectPath} sourceFile={entryFile} source={source} uniforms={uniforms} onReview={code => {setSource(code);setPreview("");}}/>
           <ShaderIncludes key={projectPath + helperVersion} files={sources.filter(f => !f.includes("/catalog-shared/"))}
             projectPath={projectPath} disabled={busy} onSave={saveHelper}/>
-          <MaterialUniforms fields={uniforms} change={setUniforms} values={parameters} changeValues={setParameters}/>
+          <MaterialUniforms fields={uniforms} change={next=>{setUniforms(next);setPreview("");}}/>
+          <fieldset className="shader-parameter-grid" disabled={busy || opened?.readOnly}>
+            <legend>Raw parameter channels</legend>{["X","Y","Z","W"].map((axis,i) => <label key={axis}>{parameterNames[i] ?? axis}
+              <input type="number" step="any" value={parameters[i]} onChange={e => {
+                setParameters(parameters.map((v,j) => i === j ? e.target.value : v)); setPreview("");
+              }}/></label>)}
+          </fieldset>
           <details><summary>Texture inputs</summary>{["A","B"].map((slot,i) => <label key={slot}>Texture {slot} · sample_{slot.toLowerCase()}(uv)
             <select value={textures[i]??""} onChange={e => setTextures(textures.map((t,j) => i === j ? e.target.value || null : t))}>
               <option value="">White</option>{project.assets.filter(f => /\.(png|svg)$/i.test(f)).map(f => <option key={f}>{f}</option>)}

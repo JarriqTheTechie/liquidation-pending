@@ -11,6 +11,36 @@ const { Authoring } = require('./desktop/authoring.cjs');
 const { json, read } = require('./desktop/files.cjs');
 const { commit, recover } = require('./desktop/edits.cjs');
 
+test('renaming a shared rig clip updates its linked rooms, graph, combat timeline, cues and rules together',t=>{
+  const {clipRenameEdits}=require('./desktop/clip-rename.cjs');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'studio-clip-rename-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const save=(file,data)=>json(path.join(root,file),data), get=file=>read(path.join(root,file));
+  const actor={kind:'rig',name:'hero',rig:'rigs/hero.json',animation_controller:'controllers/hero.json',initial_clip:'kick'};
+  const definition={duration:1}, scope=['arena','hall'];
+  const config={rules:'rules.json',levels:scope.map(id=>({id,path:'levels/'+id+'.json'}))};
+  for(const {id,path:file} of config.levels)save(file,{id,world2d:{entities:[actor]}});
+  save(actor.rig,{clips:{kick:definition,idle:definition}});
+  save(actor.animation_controller,{states:{attack:'kick'}});
+  save('rules.json',{rules:[{id:'hit',room:'arena',when:{event:'clip.finished',source:'arena/hero',filters:{clip:'kick'}},
+    then:[{type:'clip.play',target:'arena/hero',value:'kick'},{type:'sequence.play',target:'finish'}]}]});
+  save('.studio/rule-tests.json',[{id:'spar',room:'arena',when:[{event:'clip.started',source:'arena/hero',data:{clip:'kick'}}]}]);
+  save('story.json',{sequences:{finish:[{kind:'animation',target:'hero',clip:'kick'}]},combat:{
+    fighters:{boxer:{entity:'hero',moves:{jab:{clip:'kick',timeline:[{pose:0}]}}}},encounters:{duel:{room:'arena',player:'boxer',rival:'dummy'}}}});
+  const rename=()=>clipRenameEdits({root,config:()=>config},{level:'arena',index:0,actor:'hero',from:'kick',to:'strike'});
+  const edits=rename(), inverse=commit(root,edits);
+  assert.deepEqual(Object.keys(get(actor.rig).clips),['strike','idle']);
+  for(const row of config.levels)assert.equal(get(row.path).world2d.entities[0].initial_clip,'strike');
+  assert.equal(get(actor.animation_controller).states.attack,'strike');
+  assert.deepEqual(get('story.json').combat.fighters.boxer.moves.jab,{clip:'strike',timeline:[{pose:0}]});
+  assert.equal(get('story.json').sequences.finish[0].clip,'strike');
+  const rule=get('rules.json').rules[0];assert.equal(rule.when.filters.clip,'strike');assert.equal(rule.then[0].value,'strike');
+  assert.equal(get('.studio/rule-tests.json')[0].when[0].data.clip,'strike');
+  commit(root,inverse);assert.deepEqual(rename(),edits);
+  save('levels/hall.json',{id:'hall',world2d:{entities:[{...actor,kind:'sprite',rig:undefined,clips:{kick:definition}}]}});
+  assert.throws(rename,/another actor/);
+});
+
 test('shared scene source updates reach other catalog scenes and preserve placement overrides',t=>{
   const {synchronize}=require('./desktop/shared-scenes.cjs');
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'studio-shared-scenes-'));

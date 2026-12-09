@@ -41,7 +41,7 @@ export function RoomDeletion({ review, busy, close, follow, confirm }: {
           {use.kind === "only" ? use.label :
             <button disabled={busy} onClick={() => follow(use)}>{use.label}</button>}
         </li>)}</ul>
-      </> : <p>The room and its Scene settings will be removed. You can undo this edit while the project stays open.</p>}
+      </> : <p>The room and its room settings will be removed. You can undo this edit while the project stays open.</p>}
       <footer>
         <button ref={closeButton} disabled={busy} onClick={close}>{blocked ? "Close" : "Cancel"}</button>
         {!blocked && <button className="primary" disabled={busy} onClick={confirm}>Delete room</button>}

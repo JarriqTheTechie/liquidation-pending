@@ -1,4 +1,6 @@
 from pathlib import Path
+import json
+import shutil
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
@@ -68,6 +70,31 @@ class SideviewTests(TestCase):
             self.press(game, Key.ENTER)
             self.assertFalse(game.rules.runtime.state["variables"]["invite-ada"])
             self.assertFalse(game.rules.visible("notice"))
+
+    def test_zone_plays_sequence(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "game"
+            shutil.copytree(ROOT, root)
+            room_file = root / "levels/platform.json"
+            room = json.loads(room_file.read_bytes())
+            room["objects"].append({"id": "cue-zone", "kind": "zone", "x": 150, "y": 180, "width": 60, "height": 50})
+            room_file.write_text(json.dumps(room), encoding="utf-8")
+            rule_file = root / "rules.json"
+            rules = json.loads(rule_file.read_bytes())
+            start = {"id": "cue", "name": "Play the weather sequence", "when": {"event": "zone.entered", "source": "platform/cue-zone"},
+                     "then": [{"type": "sequence.play", "target": "weather-turn"}]}
+            rules["rules"].append(start)
+            rule_file.write_text(json.dumps(rules), encoding="utf-8")
+            game = Sideview(root, save_directory=Path(directory), resume=False)
+            self.tick(game, 64, Key.RIGHT)
+            self.assertTrue(game.story_player.blocked)
+            self.tick(game, 230)
+            self.assertFalse(game.story_player.blocked)
+            self.assertAlmostEqual(game.presentation["platform"]["weather"]["density"], .68)
+            start["then"][0]["target"] = "missing"
+            rule_file.write_text(json.dumps(rules), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Rule cue.*missing sequence"):
+                Sideview(root, save_directory=Path(directory), resume=False)
 
     def test_project_manifest_includes_story_and_assets(self) -> None:
         manifest = project_manifest(ROOT)

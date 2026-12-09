@@ -32,7 +32,7 @@ type Props = {
   openAnimationUse?:(use:AnimationUse)=>void;
 };
 export function RigPanel({ project, doc, index, select, change, art, preview, assetOnly=false,previewHost,stagePreview,workbench,initialClip,onClip,openAnimationUse }: Props) {
-  const [purpose,setPurpose]=useState<"Skeleton"|"Parts"|"Motion">("Motion");
+  const [purpose,setPurpose]=useState<"Parts"|"Skeleton"|"Motion">("Parts");
   const draggedKey=useRef<{bone:string; time:number} | null>(null);
   const [materials,setMaterials]=useState<string[]>([]);
   useEffect(()=>{let active=true;if(purpose==="Parts")invoke<{files:string[]}>("materialLibrary",{projectPath:project.path})
@@ -116,25 +116,26 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
     select(i);
     setSeconds(0);
   }
-  function writeKey(r: Rig, delta: Pose = {}) {
-    if (!bone) return;
-    const track = (r.clips[clipName].tracks[bone.id] ??= []),
-      at = existing?.time ?? Math.min(r.clips[clipName].duration, Math.round(time * 10000) / 10000);
-    const key: RigKey = { ...structuredClone(poseAt(bone, track, at)), time: at, ...delta };
-    r.clips[clipName].tracks[bone.id] = [...track.filter((k) => Math.abs(k.time - at) > 0.00001), key].sort(
+  function writeKey(r: Rig, delta: Pose = {}, target=bone) {
+    if (!target) return;
+    const track = (r.clips[clipName].tracks[target.id] ??= []),
+      at = track.find(k=>Math.abs(k.time-time)<.00001)?.time ?? Math.min(r.clips[clipName].duration, Math.round(time * 10000) / 10000);
+    const key: RigKey = { ...structuredClone(poseAt(target, track, at)), time: at, ...delta };
+    r.clips[clipName].tracks[target.id] = [...track.filter((k) => Math.abs(k.time - at) > 0.00001), key].sort(
       (a, b) => a.time - b.time,
     );
   }
   const pose = bone && (mode === "rest" || !clip ? poseAt(bone, [], 0) : poseAt(bone, keys, time));
-  const updatePose = (delta: Pose) => {
+  const updatePose = (delta: Pose,target=bone) => {
+    if(!target)return;
     setPlaying(false);
     edit((r) => {
       if (mode === "rest" || !clip)
         Object.assign(
-          r.bones.find((b) => b.id === bone!.id)!,
+          r.bones.find((b) => b.id === target.id)!,
           delta,
         );
-      else writeKey(r, delta);
+      else writeKey(r, delta,target);
     });
   };
   const sourceFile = files[source] ? source : Object.keys(files)[0];
@@ -145,7 +146,13 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
     clip={mode==="clip"?clipName:""} time={time} smooth={smooth(project.config.artProfile,node.sampling)}
     stage={workbench?true:stagePreview??true}
     flipX={node.flip_x} flipY={node.flip_y} part={purpose==="Parts"?part?.id:undefined}
-    setPivot={pivot=>{if(part)edit(r=>{r.parts.find(p=>p.id===part.id)!.pivot=pivot;});}}/>;
+    setPivot={pivot=>{if(part)edit(r=>{r.parts.find(p=>p.id===part.id)!.pivot=pivot;});}}
+    skeleton={purpose==="Parts"?undefined:{bone:bone?.id,select:id=>{setPlaying(false);setBone(id);},move:(id,delta)=>{
+      const target=rig.bones.find(b=>b.id===id);
+      if(!target)return;
+      const {position}=poseAt(target,mode==="clip"?clip?.tracks[id]??[]:[],time);
+      updatePose({position:{x:position.x+delta.x,y:position.y+delta.y}},target);
+    }}}/>;
   const rigLibrary = <>
       {!assetOnly && workbench?.actorTools==null && <label className="field">
         Room rig
@@ -243,7 +250,11 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
         selected={clipName} select={name=>{setClip(name);setMode("clip");}} initial={node.initial_clip} uses={uses} openUse={openAnimationUse}
         create={name=>{edit(r=>{r.clips[name]={duration:1,loop:false,tracks:{}};});setClip(name);setMode("clip");}}
         duplicate={()=>{const name=uid(clipName+"-copy",Object.keys(rig.clips));edit(r=>{r.clips[name]=structuredClone(clip);});setClip(name);}}
-        rename={name=>{edit(r=>{r.clips[name]=r.clips[clipName];delete r.clips[clipName];});setClip(name);}}
+        renameUses={workbench?.renameClip?uses.filter(u=>u.kind==="starter"):uses}
+        rename={name=>{
+          if(workbench?.renameClip && active)return workbench.renameClip(active.i,clipName,name);
+          edit(r=>{r.clips[name]=r.clips[clipName];delete r.clips[clipName];});setClip(name);
+        }}
         remove={()=>{edit(r=>{delete r.clips[clipName];});setClip(Object.keys(rig.clips).find(key=>key!==clipName)??"");}}/>
       {rigLibrary}
     </>}
@@ -289,7 +300,9 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
     </>}
     inspectorTitle="Pose properties"
     inspector={<>
-      <PurposeTabs label="Rig properties" items={["Motion","Skeleton","Parts"] as const} value={purpose} onChange={setPurpose}/>
+      <PurposeTabs label="Rig properties" items={["Parts","Skeleton","Motion"] as const} value={purpose} onChange={next=>{
+        setPurpose(next);setPlaying(false);setMode(next==="Motion"?"clip":"rest");
+      }}/>
       {existing && bone && purpose==="Motion" && <Num label="Key time (seconds)" value={existing.time} step={.001} min={0} max={duration}
         change={next=>moveKey(bone.id,existing.time,next)}/>}
           {(purpose==="Skeleton" || purpose==="Motion") && <>
@@ -309,7 +322,7 @@ export function RigPanel({ project, doc, index, select, change, art, preview, as
                 "bone",
                 rig.bones.map((b) => b.id),
               );
-              edit((r) => r.bones.push({ id, parent: bone?.id, position: { x: 0, y: 0 } }));
+              edit((r) => r.bones.push({ id, parent: bone?.id, position: { x: 0, y: -12 } }));
               setBone(id);
             }}
           >

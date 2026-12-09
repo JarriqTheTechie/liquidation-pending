@@ -5,7 +5,7 @@ const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { parseArgs } = require("node:util");
 const { _electron } = require("playwright-core");
-const { tab } = require("./verify_navigation.cjs");
+const { tab, workflow } = require("./verify_navigation.cjs");
 
 const { values } = parseArgs({ options: { exe: { type: "string" }, dev: { type: "boolean" } } });
 const executablePath = values.dev ? require("electron") : path.resolve(values.exe ??
@@ -39,8 +39,8 @@ async function saved(page, root, matches) {
 }
 
 async function createProp(page) {
-  await button(page, "Tools").click();
-  await page.getByRole("menuitem", { name: "Mechanics", exact: true }).click();
+  await workflow(page, "Gameplay");
+  await tab(page, "Mechanics", "Gameplay purposes").click();
   const picker = page.getByRole("region", { name: "Mechanics", exact: true });
   const name = "Push or pull an object";
   await field(picker, "Find mechanics").fill(name);
@@ -86,10 +86,10 @@ async function crateArtworkSignature(scope) {
 }
 
 async function propInspector(page, identity) {
-  const tree = page.getByRole("navigation", { name: "Scene tree", exact: true });
-  if (!await tree.isVisible()) await button(page, "Show scene tree").click();
+  const tree = page.getByRole("navigation", { name: "Room tree", exact: true });
+  if (!await tree.isVisible()) await button(page, "Show room tree").click();
   await button(tree, identity).click();
-  const inspector = page.getByRole("complementary", { name: "Scene inspector", exact: true });
+  const inspector = page.getByRole("complementary", { name: "Room inspector", exact: true });
   await field(inspector, "Graphic").waitFor();
   return inspector;
 }

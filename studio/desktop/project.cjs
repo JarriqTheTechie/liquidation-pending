@@ -9,6 +9,7 @@ const { ArtStore } = require('./art.cjs');
 const { normalizeMovement, legacyScripts, saveMovement } = require('./movement.cjs');
 const { readRuleFiles, revision, scenarioFile } = require('./rule-files.cjs');
 const { hasStory, storyFiles, storyEdits } = require('./story.cjs');
+const { fontPreviewURLs, listUiFonts, readGameUi, uiEdits } = require('./ui.cjs');
 const { createBlank } = require('./blank-starter.cjs');
 const {readTileSets,resolveTileSets,tileSetEdits}=require('./tilesets.cjs');
 
@@ -218,6 +219,11 @@ class Project {
     };
     visit('rigs');
     const sceneAssets=readSceneAssets(this.root);
+    const artworkSnap = this.artworkSnapshot();
+    const fontURLs = fontPreviewURLs(this.root, (f, v) => this.url(f, v));
+    const sounds = listSounds(this.root);
+    const hasSounds = hasStory(config.starter) || sounds.length > 0 ||
+      fs.existsSync(inside(this.root, 'sounds')) || fs.existsSync(inside(this.root, 'sound'));
     this.serial++;
     return {
       path: this.root,
@@ -225,7 +231,9 @@ class Project {
       definition: this.definition,
       ...ruleState, rigs, sceneAssets, tileSets, controllers:controllerFiles(this.root),
       ...storyFiles(this),
-      ...(hasStory(config.starter) ? { storySounds: listSounds(this.root) } : {}),
+      ...(hasSounds ? { storySounds: sounds } : {}),
+      gameUi: readGameUi(this.root),
+      uiFonts: listUiFonts(this.root),
       artRequests: read(inside(this.root, artRequestsFile), []),
       compatibilityNotice: legacyScripts(this.root, this.template, read(inside(this.root, 'game.json'))).custom
         ? 'This project has custom gameplay scripts. Its original five movement settings follow the active preset. Your scripts control support for doors and moving lifts.'
@@ -234,14 +242,15 @@ class Project {
       levels: config.levels.map((l) => l.id),
       activeLevel,
       document: ruleState.documents[activeLevel],
-      ...this.artworkSnapshot(),
+      ...artworkSnap,
+      assetURLs: { ...artworkSnap.assetURLs, ...fontURLs },
     };
   }
-  save({ level, document, config, rigChanges = [], controllerChanges = [], storyChanges, tileSetChanges }) {
+  save({ level, document, config, rigChanges = [], controllerChanges = [], storyChanges, tileSetChanges, uiChanges }) {
     const next = config ? normalizeMovement(config, this.template) : this.config();
     this.check(next);
     const changes = [...this.rigEdits(rigChanges), ...this.tileSetEdits(tileSetChanges), ...controllerEdits(this.root,controllerChanges),
-      ...adapterEdits(this,[document]), ...storyEdits(this, storyChanges)];
+      ...adapterEdits(this,[document]), ...storyEdits(this, storyChanges), ...uiEdits(this, uiChanges)];
     const add = (name, data) => {
       const before = contents(inside(this.root,name));
       changes.push({name, before, after:data === null ? null : JSON.stringify(data,null,2)+'\n'});
@@ -315,7 +324,7 @@ function copyTutorialKit(template, stage, starter) {
   fs.cpSync(kit, stage, { recursive: true, filter });
   return { ...config, blank: true };
 }
-function create(template, parent, name, profile = 'pixel-art', mode = 'example', tutorialStarter) {
+function create(template, parent, name, profile = 'pixel-art', mode = 'example', tutorialStarter, movementFamily = 'topdown') {
   if (!['pixel-art','hand-painted','vector'].includes(profile)) throw Error('Unknown art profile.');
   if (!['example', 'blank', 'empty'].includes(mode)) throw Error('Unknown project starting point.');
   const target = projectTarget(parent, name);
@@ -332,7 +341,15 @@ function create(template, parent, name, profile = 'pixel-art', mode = 'example',
         recursive: true,
         filter: (s) => !['__pycache__', '.studio', '.blank'].includes(path.basename(s)),
       });
-      if (mode === 'empty') fs.mkdirSync(inside(stage,'art'), {recursive:true});
+      if (mode === 'empty') {
+        if (!['platformer', 'topdown'].includes(movementFamily)) throw Error('Choose how the player moves.');
+        config.movementFamily = movementFamily;
+        if (movementFamily === 'platformer') {
+          const platformer = read(path.join(template, '../bellhop/game.json'));
+          config.movementPresets = {Default: platformer.movementPresets[platformer.movementPreset]};
+        }
+        fs.mkdirSync(inside(stage,'art'), {recursive:true});
+      }
       if (mode === 'blank') {
         config.blank = true;
         fs.copyFileSync(inside(template, '.blank/campaign.json'), inside(stage, 'campaign.json'));

@@ -88,7 +88,7 @@ async function verify() {
       BrowserWindow.getAllWindows()[0].setContentSize(1440,860);
     },project);
     await button(main,"Open project").click();
-    await main.getByRole("region",{name:"Project assets",exact:true}).waitFor();
+    await main.getByRole("region",{name:"Files & Sprites",exact:true}).waitFor();
     if(values["rules-only"]){
       await verifyRuleDocks(app,main,project);
       assert.deepEqual(errors,[]);
@@ -109,10 +109,9 @@ async function verify() {
     await nativeClose(app,preview);
     assert.equal(await anim.getByLabel("Scrub clip",{exact:true}).inputValue(),"3");
     console.log("Detached clip and independent artwork preview retain the selected clip and frame after native close.");
-    await workflow(main,"Scene");
-    const assets=main.getByRole("region",{name:"Project assets",exact:true});
-    await button(assets,"HUD").click();
-    const hud=await pop(app,main,"Pop out HUD");
+    await workflow(main,"Gameplay");
+    await button(main,"HUD (Game Interface)").click();
+    const hud=await pop(app,main,"Pop out HUD (Game Interface)");
     const editor=hud.getByRole("region",{name:"HUD editor",exact:true});
     await button(editor,"Select Parcel").click();
     await button(editor,"Duplicate element").click();
@@ -138,7 +137,7 @@ async function verify() {
     assert.equal(await main.getByLabel("Scrub clip",{exact:true}).inputValue(),"3");
     await nativeClose(app,hud);
     await workflow(main,"Scene");
-    const tree=await pop(app,main,"Pop out Scene tree");
+    const tree=await pop(app,main,"Pop out Room tree");
     const inspect=await pop(app,main,"Pop out Inspector");
     assert.ok(await tree.locator(".scene-tree").isVisible());
     assert.ok(await inspect.locator(".scene-inspector").isVisible());
@@ -159,7 +158,7 @@ async function verify() {
     }, clipboard);
     await tree.waitForFunction(before=>document.querySelectorAll(".scene-tree-row").length>before,count);
     await nativeClose(app,tree);await nativeClose(app,inspect);
-    await button(main,"Pop out Scene tree").waitFor();
+    await button(main,"Pop out Room tree").waitFor();
     await button(main,"Pop out Inspector").waitFor();
     assert.equal(app.windows().length,1);
     const again=await pop(app,main,"Pop out Inspector");
@@ -183,7 +182,7 @@ async function verify() {
     await button(main,"Pop out Inspector").waitFor();
     assert.deepEqual(await main.evaluate(()=>window.studio.invoke("getDockLayout")),[]);
     assert.deepEqual(errors,[]);
-    console.log("Scene tree and inspector detach and redock independently; the owner remains the sole editor session.");
+    console.log("Room tree and inspector detach and redock independently; the owner remains the sole editor session.");
   } finally {
     if(app) await app.close();
     fs.rmSync(temp,{recursive:true,force:true,maxRetries:5,retryDelay:150});

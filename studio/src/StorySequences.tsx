@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { uid, type Level } from "./data";
 import { Num } from "./Num";
-import { ChoiceField } from "./StoryRoom";
-import {interactionUses, RemoveStoryRecord} from "./StoryRemoval";
+import { ChoiceField } from "./StoryChoices";
+import {interactionUses, playsSequence, RemoveStoryRecord, roomUsesSequence, ruleUses} from "./StoryRemoval";
+import type {RuleDocument} from "./ruleData";
 import type { Cue, CueKind, Story } from "./storyData";
 
 const kinds:Record<CueKind,string> = {
@@ -11,19 +12,23 @@ const kinds:Record<CueKind,string> = {
 };
 const timed = new Set<CueKind>(["wait","camera","light","weather","gust","shake","fade","move"]);
 
-export function StorySequences({story,documents,sounds,importSound,change,sequenceRequest,openInteraction}:{
+export function StorySequences({story,documents,sounds,importSound,change,sequenceRequest,openInteraction,rules,openRule,openConversation,openEncounter}:{
   story:Story; documents:Record<string,Level>; sounds:string[]; importSound:()=>Promise<string|undefined>; change:(edit:(draft:Story)=>void)=>void;
   sequenceRequest?:{id:string;nonce:number};
   openInteraction?:(room:string,id:string)=>void;
+  rules?:RuleDocument; openRule?:(id:string)=>void; openConversation:(id:string)=>void; openEncounter:(id:string)=>void;
 }) {
   const [selected,setSelected] = useState("");
   useEffect(()=>{if(sequenceRequest)setSelected(sequenceRequest.id);},[sequenceRequest]);
   const [name,setName] = useState("");
   const [importing,setImporting] = useState(false);
+  const [focusedCue,setFocusedCue] = useState(0);
+  const [dragIndex,setDragIndex] = useState<number|null>(null);
+  const [dragOver,setDragOver] = useState<number|null>(null);
   const ids=Object.keys(story.sequences);
   const id=ids.includes(selected)?selected:ids[0]??"";
   const sequence=story.sequences[id];
-  const linkedRooms=Object.entries(story.rooms).filter(([,room])=>room.interactions?.some(item=>item.sequence===id)).map(([key])=>key);
+  const linkedRooms=Object.keys(documents).filter(room=>roomUsesSequence(story,id,room,rules));
   const relevant=linkedRooms.length?linkedRooms:Object.keys(documents);
   const actors=relevant.flatMap(key=>documents[key]?.world2d.entities.filter(entity=>entity.name&&["sprite","rig"].includes(entity.kind))??[]);
   const options:Partial<Record<CueKind,string[]>> = {
@@ -56,18 +61,124 @@ export function StorySequences({story,documents,sounds,importSound,change,sequen
       const cues=draft.sequences[id];
       [cues[index],cues[index+delta]]=[cues[index+delta],cues[index]];
     });
+    setFocusedCue(index + delta);
   }
+  function moveCue(from:number, to:number) {
+    if (from === to || from < 0 || to < 0) return;
+    change(draft => {
+      const cues = draft.sequences[id];
+      const [item] = cues.splice(from, 1);
+      cues.splice(to, 0, item);
+    });
+    setFocusedCue(to);
+  }
+  function insertCueAt(index:number) {
+    change(draft => { draft.sequences[id].splice(index, 0, cueOf("wait")); });
+    setFocusedCue(index);
+  }
+  function cueTargetLabel(cue: Cue): string {
+    if (cue.kind === "battle") return story.combat?.encounters[cue.target ?? ""]?.name || cue.target || "No encounter";
+    if (cue.kind === "dialogue") return cue.target || "No conversation";
+    if (cue.kind === "sound") return cue.target || "No WAV";
+    if (cue.kind === "move" || cue.kind === "animation") {
+      const actor = actors.find(a => a.name === cue.target);
+      const base = actor?.displayName || cue.target || "No actor";
+      return cue.kind === "animation" && cue.clip ? `${base} · ${cue.clip}` : base;
+    }
+    if (cue.kind === "camera") return cue.target || "Release camera";
+    if (cue.kind === "wait") return "Pause";
+    return cue.target || kinds[cue.kind];
+  }
+  function cueBadge(cue: Cue): string {
+    if (timed.has(cue.kind)) return `${Number(cue.seconds ?? 0).toFixed(cue.seconds && cue.seconds < 1 ? 2 : 1)}s`;
+    if (cue.kind === "dialogue") return "Dialogue";
+    if (cue.kind === "battle") return "Fight";
+    if (cue.kind === "animation") return "Anim";
+    if (cue.kind === "sound") return "SFX";
+    return cue.kind;
+  }
+  function focusCueCard(index:number) {
+    setFocusedCue(index);
+    const el = document.querySelector<HTMLElement>(
+      `.story-workspace:not([hidden]) section.story-card[aria-label="Cue ${index + 1}"]`,
+    );
+    el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  const totalSeconds = (sequence ?? []).reduce((sum, cue) => sum + (timed.has(cue.kind) ? Number(cue.seconds ?? 0) : 0), 0);
   return <>
     <h2>Sequences</h2>
     <div className="story-action-row">
-      <ChoiceField label="Sequence" value={id} options={ids} change={setSelected} empty={ids.length?undefined:"No sequences"}/>
+      <ChoiceField label="Sequence" value={id} options={ids} change={value=>{setSelected(value);setFocusedCue(0);}} empty={ids.length?undefined:"No sequences"}/>
       <label className="field">New sequence name<input value={name} onChange={event=>setName(event.target.value)}/></label>
       <button onClick={add}>Add sequence</button>
-      {sequence&&<RemoveStoryRecord label="Remove sequence" uses={interactionUses(story,"sequence",id,openInteraction)}
+      {sequence&&<RemoveStoryRecord label="Remove sequence" uses={[...interactionUses(story,"sequence",id,openInteraction),...ruleUses(rules,rule=>playsSequence(rule,id),openRule)]}
         remove={()=>change(draft=>{delete draft.sequences[id];})}/>}
     </div>
+    {sequence && <div className="gp-graph-wrap" role="region" aria-label="Sequence storyboard">
+      <div className="gp-graph-bar">
+        <div className="gp-graph-title">
+          <strong>Storyboard timeline</strong>
+          <span>{sequence.length} {sequence.length === 1 ? "cue" : "cues"}{totalSeconds > 0 ? ` · ${totalSeconds.toFixed(1)}s timed` : ""}</span>
+        </div>
+        <div className="gp-graph-actions">
+          <span className="quiet" style={{fontSize:"11px"}}>Drag blocks to reorder</span>
+        </div>
+      </div>
+      <div className="gp-storyboard">
+        {sequence.map((cue, index) => {
+          const active = Math.min(focusedCue, sequence.length - 1) === index;
+          return (
+            <div key={index} style={{ display: "flex", alignItems: "stretch" }}>
+              <button
+                type="button"
+                draggable
+                data-kind={cue.kind}
+                aria-pressed={active}
+                className={"gp-cue-block" + (active ? " selected" : "") + (dragOver === index ? " drag-over" : "")}
+                onClick={() => focusCueCard(index)}
+                onDragStart={e => {
+                  setDragIndex(index);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", String(index));
+                }}
+                onDragOver={e => {
+                  e.preventDefault();
+                  if (dragOver !== index) setDragOver(index);
+                }}
+                onDragLeave={() => { if (dragOver === index) setDragOver(null); }}
+                onDrop={e => {
+                  e.preventDefault();
+                  const from = dragIndex ?? Number(e.dataTransfer.getData("text/plain"));
+                  setDragIndex(null);
+                  setDragOver(null);
+                  if (Number.isInteger(from)) moveCue(from, index);
+                }}
+                onDragEnd={() => { setDragIndex(null); setDragOver(null); }}
+              >
+                <div className="gp-cue-head">
+                  <span className="gp-cue-index">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="gp-cue-badge">{cueBadge(cue)}</span>
+                </div>
+                <span className="gp-cue-title">{kinds[cue.kind]}</span>
+                <span className="gp-cue-target">{cueTargetLabel(cue)}</span>
+              </button>
+              <div className="gp-cue-connector">
+                <span aria-hidden="true">→</span>
+                <button
+                  type="button"
+                  className="gp-cue-insert"
+                  title={`Insert cue after Cue ${index + 1}`}
+                  aria-label={`Insert cue after Cue ${index + 1}`}
+                  onClick={() => insertCueAt(index + 1)}
+                >+</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>}
     {sequence && <div className="story-stack story-ordered">
-      <button onClick={()=>change(draft=>{draft.sequences[id].push(cueOf("wait"));})}>Add cue</button>
+      <button onClick={()=>{change(draft=>{draft.sequences[id].push(cueOf("wait"));});setFocusedCue(sequence.length);}}>Add cue</button>
       {sequence.map((cue,index)=>{
         const targets=options[cue.kind];
         const sprite=actors.find(actor=>actor.name===cue.target);
@@ -76,7 +187,8 @@ export function StorySequences({story,documents,sounds,importSound,change,sequen
         const valueType=cue.kind==="shake"?{label:"Shake (°)",min:0,max:90,step:1}:cue.kind==="gust"||weather==="wind"||weather==="slant"
           ?{label:"Amount",min:-4,max:4,step:0.05}:weather==="speed"?{label:"Rain speed (px/s)",min:1,max:5000,step:5}
           :{label:cue.kind==="fade"?"Fade opacity":"Intensity",min:0,max:1,step:0.05};
-        return <section className="story-card" key={index} aria-label={`Cue ${index+1}`}>
+        return <section className={"story-card" + (Math.min(focusedCue, sequence.length - 1) === index ? " gp-focused-card" : "")}
+          key={index} aria-label={`Cue ${index+1}`} onFocus={() => setFocusedCue(index)}>
           <div className="story-action-row"><h3>Cue {index+1}</h3>
             <button disabled={index===0} aria-label={`Move cue ${index+1} up`} onClick={()=>reorder(index,-1)}>Move up</button>
             <button disabled={index===sequence.length-1} aria-label={`Move cue ${index+1} down`} onClick={()=>reorder(index,1)}>Move down</button>
@@ -87,10 +199,13 @@ export function StorySequences({story,documents,sounds,importSound,change,sequen
             change(draft=>{draft.sequences[id][index]=cueOf(kind);});
           }}>{Object.entries(kinds).map(([type,title])=><option value={type} key={type}>{title}</option>)}</select></label>
           {targets&&<ChoiceField label={cue.kind==="sound"?"Sound file":cue.kind==="battle"?"Fight encounter":"Cue target"} value={cue.target??""} options={[...new Set(targets)]}
+            nameOf={key=>cue.kind==="sound"?key:cue.kind==="battle"?story.combat?.encounters[key]?.name:actors.find(actor=>actor.name===key)?.displayName}
             empty={cue.kind==="camera"?"Release camera override":"Choose a target"} change={target=>{
               const actor=actors.find(item=>item.name===target);
               edit(index,cue.kind==="animation"?{target,clip:Object.keys(actor?.clips??{})[0]??""}:{target});
             }}/>}
+          {cue.kind==="dialogue" && <button onClick={()=>openConversation(cue.target??"")}>{cue.target?"Edit conversation":"Create a conversation"}</button>}
+          {cue.kind==="battle" && <button onClick={()=>openEncounter(cue.target??"")}>{cue.target?"Edit fight encounter":"Set up a fight"}</button>}
           {cue.kind==="sound"&&<button disabled={importing} onClick={async()=>{
             setImporting(true);
             try {const target=await importSound();if(target)edit(index,{target});}

@@ -41,6 +41,7 @@ export function EventCatalog({ catalog, rules, rooms, editRule, deleteEvent, add
     [family, setFamily] = useState(""),
     [all, setAll] = useState(false),
     [selected, setSelected] = useState("");
+  const families = [...new Set(catalog.filter((e) => all || e.available).map((e) => e.family))].sort();
   const rows = catalog.filter(
     (e) =>
       (all || e.available) &&
@@ -56,8 +57,8 @@ export function EventCatalog({ catalog, rules, rooms, editRule, deleteEvent, add
     <div className="rule-wide">
       <div className="rule-toolbar">
         <h2>Event catalog</h2>
+        <span className="rs-badge">{rows.length} {rows.length === 1 ? "event" : "events"}</span>
         <span className="grow" />
-        <small>{rows.length} events</small>
         <button onClick={templates}>Start from a template</button>
       </div>
       <div className="rule-facet">
@@ -65,7 +66,7 @@ export function EventCatalog({ catalog, rules, rooms, editRule, deleteEvent, add
           <input
             type="search"
             aria-label="Find events"
-            placeholder="Search events and aliases"
+            placeholder="Search events, IDs, and aliases"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -82,106 +83,165 @@ export function EventCatalog({ catalog, rules, rooms, editRule, deleteEvent, add
           Include unavailable events
         </label>
       </div>
-      <div className="rule-split">
-        <div className="rule-list">
-          {rows.map((e) => (
-            <button
-              key={e.id}
-              aria-pressed={e.id === event?.id}
-              className={e.id === event?.id ? "on" : ""}
-              onClick={() => setSelected(e.id)}
-            >
-              <span>
-                {e.label}
-                <small>
-                  {e.family} · {e.available ? e.producer : e.unavailableReason || "Requires " + e.producer}
-                </small>
-              </span>
-            </button>
-          ))}
+      {families.length > 1 && (
+        <div className="ec-pills-bar" role="group" aria-label="Event family filters">
+          <button
+            type="button"
+            className={"rs-pill" + (!family ? " on" : "")}
+            aria-pressed={!family}
+            onClick={() => setFamily("")}
+          >
+            All <small>{catalog.filter((e) => all || e.available).length}</small>
+          </button>
+          {families.map((fam) => {
+            const count = catalog.filter((e) => (all || e.available) && e.family === fam).length;
+            return (
+              <button
+                key={fam}
+                type="button"
+                className={"rs-pill" + (family === fam ? " on" : "")}
+                aria-pressed={family === fam}
+                onClick={() => setFamily(fam)}
+              >
+                {fam} <small>{count}</small>
+              </button>
+            );
+          })}
         </div>
-        <section className="rule-detail">
+      )}
+      <div className="rule-split ec-split">
+        <div className="rule-list ec-deck">
+          {rows.map((e) => {
+            const ruleCount = rules.filter((r) => r.when.event === e.id).length;
+            return (
+              <button
+                key={e.id}
+                aria-pressed={e.id === event?.id}
+                className={(e.id === event?.id ? "on " : "") + (!e.available ? "ec-unavailable" : "")}
+                onClick={() => setSelected(e.id)}
+              >
+                <span className="ec-card-head">
+                  <strong>{e.label}</strong>
+                  {ruleCount > 0 ? (
+                    <span className="rs-badge accent">
+                      <span className="rs-dot" />
+                      {ruleCount} {ruleCount === 1 ? "rule" : "rules"}
+                    </span>
+                  ) : !e.available ? (
+                    <span className="rs-badge muted">Unavailable</span>
+                  ) : null}
+                </span>
+                <span className="ec-card-meta">
+                  <span className="rs-badge">{e.family}</span>
+                  <small>{e.id}</small>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <section className="rule-detail ec-inspector">
           {event ? (
-            <>
-              <div className="rule-toolbar">
-                <h2>{event.label}</h2>
-                <span className="grow" />
-                <button className="primary" disabled={!event.available} onClick={() => add(event.id)}>
-                  Create rule from event
-                </button>
+            <div className="ec-inspector-inner">
+              <div className="rs-card accent-top">
+                <div className="rs-inspector-header">
+                  <div className="rs-inspector-title">
+                    <span className="rs-eyebrow">{event.family} · {event.producer}</span>
+                    <h2>{event.label}</h2>
+                    <code className="rs-code-pill">{event.id}</code>
+                  </div>
+                  <button className="primary" disabled={!event.available} onClick={() => add(event.id)}>
+                    Create rule from event
+                  </button>
+                </div>
+                <p style={{ margin: 0, lineHeight: 1.5 }}>{event.description}</p>
+                {!event.available && (
+                  <div className="ec-callout">
+                    <strong>Requires setup</strong>
+                    {event.unavailableReason || "Requires " + event.producer}
+                  </div>
+                )}
               </div>
-              <p>{event.description}</p>
-              {existing.length > 0 && <section className="rule-catalog-existing" aria-label="Existing rules">
-                <h3>Existing rules</h3>
-                {existing.map(rule => {
-                  const name = rule.name || rule.id;
-                  const scope = rule.room ? rooms[rule.room]?.name ?? rule.room : "Any room";
-                  const detail = rule.enabled === false ? scope + " · Disabled" : scope;
-                  return <div className="rule-catalog-entry" key={rule.id} role="group" aria-label={name}>
-                    <button type="button" aria-label={"Edit " + name} aria-description={detail}
-                      onClick={() => editRule(rule.id)}>
-                      <span>{name}<small>{detail}</small></span><Icon name="arrow" size={14}/>
-                    </button>
-                    <button type="button" aria-description={name} onClick={() => deleteEvent(rule.id)}>
-                      <Icon name="trash" size={13}/>Delete event
-                    </button>
-                  </div>;
-                })}
-              </section>}
-              <TaskDisclosure scope="classic.gameplay.catalog" name="Event details">
-              <h3>Does not fire when</h3>
-              <p>{event.negative}</p>
-              <code>{event.id}</code>
-              <dl className="rule-meta">
-                {Object.entries({
-                  Producer: event.producer,
-                  Timing: event.phase,
-                  Capability: event.capability,
-                  Participants: Object.entries(event.participants ?? {})
-                    .map(([k, v]) => k + " ? " + v)
-                    .join(", "),
-                  Availability: event.available
-                    ? "Available in this project"
-                    : event.unavailableReason || "Requires " + event.producer,
-                  Aliases: (event.aliases ?? []).join(", "),
-                })
-                  .filter(([, v]) => v)
-                  .map(([k, v]) => (
-                    <div key={k}>
-                      <dt>{k}</dt>
-                      <dd>{v}</dd>
-                    </div>
-                  ))}
-              </dl>
-              <h3>Event payload</h3>
-              {Object.keys(event.payload ?? {}).length ? (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Field</th>
-                      <th>Type</th>
-                      <th>Required</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Object.entries(event.payload).map(([k, v]) => (
-                      <tr key={k}>
-                        <td>
-                          <code>{k}</code>
-                        </td>
-                        <td>{v}</td>
-                        <td>{event.required?.includes(k) ? "Yes" : "Optional"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <p className="quiet">This event supplies its room and source context.</p>
+
+              {existing.length > 0 && (
+                <section className="rs-card ec-existing-card rule-catalog-existing" aria-label="Existing rules">
+                  <div className="rs-card-head">
+                    <h3>Existing rules</h3>
+                    <span className="rs-badge accent">{existing.length} active</span>
+                  </div>
+                  {existing.map(rule => {
+                    const name = rule.name || rule.id;
+                    const scope = rule.room ? rooms[rule.room]?.name ?? rule.room : "Any room";
+                    const detail = rule.enabled === false ? scope + " · Disabled" : scope;
+                    return <div className="rule-catalog-entry" key={rule.id} role="group" aria-label={name}>
+                      <button type="button" aria-label={"Edit " + name} aria-description={detail}
+                        onClick={() => editRule(rule.id)}>
+                        <span>{name}<small>{detail}</small></span><Icon name="arrow" size={14}/>
+                      </button>
+                      <button type="button" aria-description={name} onClick={() => deleteEvent(rule.id)}>
+                        <Icon name="trash" size={13}/>Delete rule
+                      </button>
+                    </div>;
+                  })}
+                </section>
               )}
-              <h3>Example event</h3>
-              <pre className="rule-example">{JSON.stringify(event.example, null, 2)}</pre>
-              </TaskDisclosure>
-            </>
+
+              <div className="rs-card">
+                <TaskDisclosure scope="classic.gameplay.catalog" name="Event details" defaultOpen>
+                  <div className="ec-callout" style={{ marginTop: 8 }}>
+                    <strong>Does not fire when</strong>
+                    {event.negative}
+                  </div>
+                  <dl className="rule-meta" style={{ marginTop: 10 }}>
+                    {Object.entries({
+                      Producer: event.producer,
+                      Timing: event.phase,
+                      Capability: event.capability,
+                      Participants: Object.entries(event.participants ?? {})
+                        .map(([k, v]) => k + " → " + v)
+                        .join(", "),
+                      Availability: event.available
+                        ? "Available in this project"
+                        : event.unavailableReason || "Requires " + event.producer,
+                      Aliases: (event.aliases ?? []).join(", "),
+                    })
+                      .filter(([, v]) => v)
+                      .map(([k, v]) => (
+                        <div key={k}>
+                          <dt>{k}</dt>
+                          <dd>{v}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                  <h3>Event payload</h3>
+                  {Object.keys(event.payload ?? {}).length ? (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Field</th>
+                          <th>Type</th>
+                          <th>Required</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(event.payload).map(([k, v]) => (
+                          <tr key={k}>
+                            <td>
+                              <code>{k}</code>
+                            </td>
+                            <td>{v}</td>
+                            <td>{event.required?.includes(k) ? "Yes" : "Optional"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <p className="quiet">This event supplies its room and source context.</p>
+                  )}
+                  <h3>Example event</h3>
+                  <pre className="rule-example">{JSON.stringify(event.example, null, 2)}</pre>
+                </TaskDisclosure>
+              </div>
+            </div>
           ) : (
             <p className="empty">No events match this search.</p>
           )}
@@ -204,183 +264,443 @@ export function RuleState({
 }) {
   const b = ctx.book,
     [id, setId] = useState(b.variables[0]?.id ?? ""),
-    v = b.variables.find((v) => v.id === id) ?? b.variables[0];
+    v = b.variables.find((item) => item.id === id) ?? b.variables[0];
+  const [varQuery, setVarQuery] = useState(""),
+    [varTypeFilter, setVarTypeFilter] = useState<"all" | "bool" | "num" | "string">("all");
   const [flag, setFlag] = useState(""),
     [flagOn, setFlagOn] = useState(false),
     [hooks, setHooks] = useState(false);
+
   function upd(next: Variable) {
     change({ ...b, variables: b.variables.map((x) => (x.id === v?.id ? next : x)) });
   }
+  function addVar(type: Variable["type"] = "int", prefix = "variable") {
+    const nextId = uid(prefix, b.variables.map((x) => x.id));
+    const defaultVal = type === "bool" ? false : type === "string" ? "" : 0;
+    change({
+      ...b,
+      variables: [...b.variables, { id: nextId, name: nextId, type, scope: "project", default: defaultVal }],
+    });
+    setId(nextId);
+  }
+  function usesOf(varId: string): StoryUse[] {
+    return [
+      ...b.rules
+        .filter((rule) => namesUsed(rule).includes(varId))
+        .map((rule) => ({ label: "Rule · " + (rule.name || rule.id), open: () => select(rule.id) })),
+      ...variableUses(varId),
+    ];
+  }
+  const filteredVars = b.variables.filter((item) => {
+    const matchesType =
+      varTypeFilter === "all" ||
+      (varTypeFilter === "bool" && item.type === "bool") ||
+      (varTypeFilter === "num" && (item.type === "int" || item.type === "number")) ||
+      (varTypeFilter === "string" && item.type === "string");
+    const q = varQuery.trim().toLowerCase();
+    const matchesQuery = !q || [item.name ?? "", item.id, item.type, item.scope].join(" ").toLowerCase().includes(q);
+    return matchesType && matchesQuery;
+  });
+  const formatDefault = (item: Variable) => {
+    if (item.type === "bool") return item.default ? "Yes" : "No";
+    if (item.type === "string") return item.default ? `"${String(item.default)}"` : '""';
+    return String(item.default ?? 0);
+  };
+  const activeUses = v ? usesOf(v.id) : [];
+
   return (
     <div className="rule-wide">
-      <div className="rule-toolbar">
+      <div className="rs-state-bar">
         <PurposeTabs label="State properties" items={["Variables","Starting state","Hooks"] as const} value={purpose} onChange={setPurpose}/>
-        {purpose==="Variables" && <button
-          onClick={() => {
-            const id = uid(
-              "variable",
-              b.variables.map((x) => x.id),
-            );
-            change({
-              ...b,
-              variables: [...b.variables, { id, name: id, type: "int", scope: "project", default: 0 }],
-            });
-            setId(id);
-          }}
-        >
-          New variable
-        </button>}
+        {purpose==="Variables" && (
+          <div className="rs-state-bar-actions">
+            <button type="button" onClick={() => addVar("bool", "flag")}>+ Flag</button>
+            <button type="button" onClick={() => addVar("int", "counter")}>+ Counter</button>
+            <button type="button" className="primary" onClick={() => addVar("int", "variable")}>
+              New variable
+            </button>
+          </div>
+        )}
       </div>
-      <div className="classic-state-body">
-        {purpose==="Variables" && <section className="rule-scroll">
-          {b.variables.length > 0 ? (
-            <>
-              <Choice
-                name="Variable"
-                options={b.variables.map((x) => ({ value: x.id, label: x.name ?? x.id }))}
-                value={v.id}
-                choose={setId}
-              />
-              <code>{v.id}</code>
-              <Field name="Variable name">
-                <input value={v.name ?? v.id} onChange={(e) => upd({ ...v, name: e.target.value })} />
-              </Field>
-              <div className="rule-pair">
+      <div className="classic-state-body" style={{ display: "flex", flex: 1, minHeight: 0, overflow: "hidden" }}>
+        {purpose==="Variables" && (
+          <div className="rs-split">
+            <aside className="rs-list-pane" aria-label="Project variables">
+              <div className="rs-list-controls">
+                <div className="rule-sheet-search">
+                  <Icon name="search" size={14} />
+                  <input
+                    type="search"
+                    aria-label="Filter variables"
+                    placeholder="Filter variables"
+                    value={varQuery}
+                    onChange={(e) => setVarQuery(e.target.value)}
+                  />
+                </div>
+                <div className="rs-filter-pills" role="group" aria-label="Variable type filters">
+                  {([
+                    ["all", "All", b.variables.length],
+                    ["bool", "Flags", b.variables.filter((x) => x.type === "bool").length],
+                    ["num", "Numbers", b.variables.filter((x) => x.type === "int" || x.type === "number").length],
+                    ["string", "Text", b.variables.filter((x) => x.type === "string").length],
+                  ] as const).map(([key, label, count]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={"rs-pill" + (varTypeFilter === key ? " on" : "")}
+                      aria-pressed={varTypeFilter === key}
+                      onClick={() => setVarTypeFilter(key)}
+                    >
+                      {label} <small>{count}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="rs-var-list">
+                {filteredVars.map((item) => {
+                  const refCount = usesOf(item.id).length;
+                  const active = v?.id === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={"rs-var-card" + (active ? " on" : "")}
+                      aria-pressed={active}
+                      onClick={() => setId(item.id)}
+                    >
+                      <span className="rs-var-card-top">
+                        <strong>{item.name || item.id}</strong>
+                        <span className="rs-badge">{item.type}</span>
+                      </span>
+                      <span className="rs-var-card-meta">
+                        <span className="rs-badge muted">{item.scope || "project"}</span>
+                        <span className="rs-badge muted">Default: {formatDefault(item)}</span>
+                        {refCount > 0 && (
+                          <span className="rs-badge accent">
+                            <span className="rs-dot" />
+                            {refCount} {refCount === 1 ? "ref" : "refs"}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+                {!filteredVars.length && (
+                  <p className="empty">
+                    {b.variables.length ? "No variables match this filter." : "No variables yet. Create a Flag or Counter above."}
+                  </p>
+                )}
+              </div>
+            </aside>
+            <section className="rs-detail-pane">
+              {v ? (
+                <div className="rs-detail-stack">
+                  <div className="rs-card accent-top">
+                    <div className="rs-inspector-header">
+                      <div className="rs-inspector-title">
+                        <span className="rs-eyebrow">{v.scope || "project"} · {v.type}</span>
+                        <h3>{v.name || v.id}</h3>
+                        <code className="rs-code-pill">{v.id}</code>
+                      </div>
+                      <div style={{ minWidth: 180 }}>
+                        <Choice
+                          name="Variable"
+                          options={b.variables.map((x) => ({ value: x.id, label: x.name ?? x.id }))}
+                          value={v.id}
+                          choose={setId}
+                        />
+                      </div>
+                    </div>
+
+                    <Field name="Variable name">
+                      <input value={v.name ?? v.id} onChange={(e) => upd({ ...v, name: e.target.value })} />
+                    </Field>
+
+                    <div className="rule-pair">
+                      <Choice
+                        name="Value type"
+                        value={v.type}
+                        options={["bool", "int", "number", "string"]}
+                        choose={(type) =>
+                          upd({
+                            ...v,
+                            type: type as Variable["type"],
+                            default: type === "bool" ? false : type === "string" ? "" : 0,
+                          })
+                        }
+                      />
+                      <Choice
+                        name="Variable scope"
+                        value={v.scope}
+                        options={["project", "room"]}
+                        choose={(scope) => upd({ ...v, scope: scope as Variable["scope"] })}
+                      />
+                    </div>
+
+                    <Typed
+                      name="Default value"
+                      type={v.type}
+                      value={v.default}
+                      change={(value) => upd({ ...v, default: value })}
+                    />
+
+                    <div className="rs-delete-row">
+                      <RemoveStoryRecord
+                        label="Delete variable"
+                        uses={activeUses}
+                        remove={() => change({ ...b, variables: b.variables.filter((x) => x.id !== v.id) })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rs-card">
+                    <div className="rs-card-head">
+                      <div>
+                        <span className="rs-eyebrow">Connections</span>
+                        <h3>Where this variable is used</h3>
+                      </div>
+                      <span className={"rs-badge" + (activeUses.length ? " accent" : " muted")}>
+                        {activeUses.length} {activeUses.length === 1 ? "reference" : "references"}
+                      </span>
+                    </div>
+                    {activeUses.length > 0 ? (
+                      <div className="rs-ref-list">
+                        {activeUses.map((use, idx) =>
+                          use.open ? (
+                            <button key={idx} type="button" className="rs-ref-item" onClick={use.open}>
+                              <span>{use.label}</span>
+                              <Icon name="arrow" size={12} />
+                            </button>
+                          ) : (
+                            <div key={idx} className="rs-door-row">
+                              <span>{use.label}</span>
+                            </div>
+                          ),
+                        )}
+                      </div>
+                    ) : (
+                      <p className="quiet" style={{ margin: 0 }}>
+                        Not referenced yet. Use this variable in Rules, Conversation choices, Combat outcomes, or HUD counters.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="rs-card" style={{ maxWidth: 460 }}>
+                  <h3>No variables yet</h3>
+                  <p className="quiet" style={{ margin: 0 }}>
+                    Variables store story flags, counters, scores, and room states across your game.
+                  </p>
+                  <div className="rs-state-bar-actions">
+                    <button type="button" className="primary" onClick={() => addVar("bool", "flag")}>+ Create first flag</button>
+                    <button type="button" onClick={() => addVar("int", "counter")}>+ Create counter</button>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {purpose==="Starting state" && (
+          <section className="rs-surface">
+            <div className="rs-grid">
+              <div className="rs-card accent-top">
+                <div className="rs-card-head">
+                  <div>
+                    <span className="rs-eyebrow">Save model</span>
+                    <h3>Saved progress</h3>
+                  </div>
+                  <span className="rs-badge accent">{b.persistence === "checkpoint" ? "Checkpoint saves" : "Session only"}</span>
+                </div>
+                <div className="rs-mode-cards" role="group" aria-label="Persistence presets">
+                  <button
+                    type="button"
+                    className={"rs-mode-card" + (b.persistence === "session" ? " on" : "")}
+                    aria-pressed={b.persistence === "session"}
+                    onClick={() => change({ ...b, persistence: "session" })}
+                  >
+                    <strong>Session only</strong>
+                    <small>Resets flags and doors every time the game starts. Ideal for arcade runs and prototypes.</small>
+                  </button>
+                  <button
+                    type="button"
+                    className={"rs-mode-card" + (b.persistence === "checkpoint" ? " on" : "")}
+                    aria-pressed={b.persistence === "checkpoint"}
+                    onClick={() => change({ ...b, persistence: "checkpoint" })}
+                  >
+                    <strong>Checkpoint saves</strong>
+                    <small>Persists flags, doors, and progress across sessions. Ideal for metroidvanias and adventures.</small>
+                  </button>
+                </div>
                 <Choice
-                  name="Value type"
-                  value={v.type}
-                  options={["bool", "int", "number", "string"]}
-                  choose={(type) =>
-                    upd({
-                      ...v,
-                      type: type as Variable["type"],
-                      default: type === "bool" ? false : type === "string" ? "" : 0,
-                    })
+                  name="Persistence"
+                  value={b.persistence}
+                  choose={(persistence) =>
+                    change({ ...b, persistence: persistence as RuleDocument["persistence"] })
                   }
-                />
-                <Choice
-                  name="Variable scope"
-                  value={v.scope}
-                  options={["project", "room"]}
-                  choose={(scope) => upd({ ...v, scope: scope as Variable["scope"] })}
+                  options={[
+                    { value: "session", label: "Session only" },
+                    { value: "checkpoint", label: "Checkpoint saves" },
+                  ]}
                 />
               </div>
-              <Typed
-                name="Default value"
-                type={v.type}
-                value={v.default}
-                change={(value) => upd({ ...v, default: value })}
-              />
-              <RemoveStoryRecord label="Delete variable"
-                uses={[...b.rules.filter(rule=>namesUsed(rule).includes(v.id))
-                  .map(rule=>({label:"Rule "+(rule.name||rule.id),open:()=>select(rule.id)})),...variableUses(v.id)]}
-                remove={() => change({ ...b, variables: b.variables.filter((x) => x.id !== v.id) })}/>
-            </>
-          ) : (
-            <p className="quiet">Create a variable for a project or a single room.</p>
-          )}
-        </section>}
-        {purpose==="Starting state" && <section className="rule-scroll">
-          <h3>Saved progress</h3>
-          <Choice
-            name="Persistence"
-            value={b.persistence}
-            choose={(persistence) =>
-              change({ ...b, persistence: persistence as RuleDocument["persistence"] })
-            }
-            options={[
-              { value: "session", label: "Session only" },
-              { value: "checkpoint", label: "Checkpoint saves" },
-            ]}
-          />
-          <h3>Starting door states</h3>
-          {Object.entries(b.initial?.doors ?? {}).map(([k, val]) => (
-            <div className="rule-toolbar" key={k}>
-              <b>{k}</b>
-              <small>{val ? "Unlocked" : "Locked"}</small>
-              <button
-                title={"Remove starting state " + k}
-                onClick={() => {
-                  const doors = { ...b.initial.doors };
-                  delete doors[k];
-                  change({ ...b, initial: { ...b.initial, doors } });
-                }}
-              >
-                <Icon name="close" size={12} />
-              </button>
+
+              <div className="rs-card">
+                <div className="rs-card-head">
+                  <div>
+                    <span className="rs-eyebrow">Room gates</span>
+                    <h3>Starting door states</h3>
+                  </div>
+                  <span className="rs-badge">{Object.keys(b.initial?.doors ?? {}).length} overrides</span>
+                </div>
+                {Object.keys(b.initial?.doors ?? {}).length > 0 ? (
+                  <div className="rs-ref-list">
+                    {Object.entries(b.initial?.doors ?? {}).map(([k, val]) => (
+                      <div className="rs-door-row" key={k}>
+                        <div className="rs-door-row-info">
+                          <b>{k}</b>
+                          <span className={"rs-badge" + (val ? " accent" : " muted")}>
+                            {val ? "Unlocked" : "Locked"}
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              change({ ...b, initial: { ...b.initial, doors: { ...b.initial?.doors, [k]: !val } } })
+                            }
+                          >
+                            {val ? "Lock" : "Unlock"}
+                          </button>
+                          <button
+                            type="button"
+                            title={"Remove starting state " + k}
+                            onClick={() => {
+                              const doors = { ...b.initial.doors };
+                              delete doors[k];
+                              change({ ...b, initial: { ...b.initial, doors } });
+                            }}
+                          >
+                            <Icon name="close" size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="quiet" style={{ margin: 0 }}>
+                    All doors use their default room placement state. Add an override below to start specific gates locked or unlocked.
+                  </p>
+                )}
+
+                <div className="rs-door-add">
+                  <ObjectPicker
+                    name="Starting door"
+                    ctx={ctx}
+                    kind="door"
+                    values={flag ? [flag] : []}
+                    change={(ids) => setFlag(ids[0] ?? "")}
+                  />
+                  <div className="rs-door-add-footer">
+                    <label className="check">
+                      <input type="checkbox" checked={flagOn} onChange={(e) => setFlagOn(e.target.checked)} />
+                      Starts unlocked
+                    </label>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={!flag}
+                      onClick={() =>
+                        change({ ...b, initial: { ...b.initial, doors: { ...b.initial?.doors, [flag]: flagOn } } })
+                      }
+                    >
+                      Set starting state
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {ctx.actions?.some(action=>action.id==="ability.enable") && (
+                <div className="rs-card">
+                  <TaskDisclosure scope="classic.gameplay.state" name="Starting abilities" defaultOpen>
+                    <div className="rule-pair" style={{ marginTop: 8 }}>
+                      {movementAbilities.map(ability=>{
+                        const value=b.initial.abilities?.[ability.value];
+                        return <Choice key={ability.value} name={"Starting "+ability.label.toLowerCase()}
+                          value={typeof value==="boolean"?String(value):""}
+                          blank="Use movement settings" options={[{value:"false",label:"Locked"},{value:"true",label:"Unlocked"}]}
+                          choose={next=>{
+                            const abilities={...b.initial.abilities};
+                            if(next) abilities[ability.value]=next==="true";
+                            else delete abilities[ability.value];
+                            change({...b,initial:{...b.initial,abilities}});
+                          }}/>;
+                      })}
+                    </div>
+                  </TaskDisclosure>
+                </div>
+              )}
+
+              <div className="rs-card">
+                <details>
+                  <summary style={{ cursor: "pointer", fontWeight: 600 }}>Advanced initial state</summary>
+                  <div style={{ marginTop: 10 }}>
+                    <JsonObject
+                      name="Starting doors, object enablement and switches (JSON)"
+                      value={b.initial ?? {}}
+                      change={(initial) => change({ ...b, initial: initial as RuleDocument["initial"] })}
+                    />
+                  </div>
+                </details>
+              </div>
             </div>
-          ))}
-          <ObjectPicker
-            name="Starting door"
-            ctx={ctx}
-            kind="door"
-            values={flag ? [flag] : []}
-            change={(ids) => setFlag(ids[0] ?? "")}
-          />
-          <label className="check">
-            <input type="checkbox" checked={flagOn} onChange={(e) => setFlagOn(e.target.checked)} />
-            Starts unlocked
-          </label>
-          <button
-            disabled={!flag}
-            onClick={() =>
-              change({ ...b, initial: { ...b.initial, doors: { ...b.initial?.doors, [flag]: flagOn } } })
-            }
-          >
-            Set starting state
-          </button>
-          {ctx.actions?.some(action=>action.id==="ability.enable")&&<TaskDisclosure scope="classic.gameplay.state" name="Starting abilities">
-            {movementAbilities.map(ability=>{
-              const value=b.initial.abilities?.[ability.value];
-              return <Choice key={ability.value} name={"Starting "+ability.label.toLowerCase()}
-                value={typeof value==="boolean"?String(value):""}
-                blank="Use movement settings" options={[{value:"false",label:"Locked"},{value:"true",label:"Unlocked"}]}
-                choose={next=>{
-                  const abilities={...b.initial.abilities};
-                  if(next) abilities[ability.value]=next==="true";
-                  else delete abilities[ability.value];
-                  change({...b,initial:{...b.initial,abilities}});
-                }}/>;
-            })}
-          </TaskDisclosure>}
-          <details><summary>Advanced initial state</summary>
-          <JsonObject
-            name="Starting doors, object enablement and switches (JSON)"
-            value={b.initial ?? {}}
-            change={(initial) => change({ ...b, initial: initial as RuleDocument["initial"] })}
-          />
-          </details></section>}
-        {purpose==="Hooks" && <section className="rule-scroll"><RuleDeclarations ctx={ctx} change={change} select={select} />
-          <button onClick={() => setHooks(!hooks)}>
-            {hooks ? "Close hook declarations" : "Edit hook declarations"}
-          </button>
-          {hooks && (
-            <>
-              <p className="quiet">
-                Declare the events and actions your project’s Python code provides. Each hook has an ID, kind,
-                name and typed payload.
-              </p>
-              <JsonObject
-                name="Hook declarations"
-                value={{ hooks: b.hooks, capabilities: b.capabilities }}
-                change={(v) => {
-                  if (
-                    !Array.isArray(v.hooks) ||
-                    !Array.isArray(v.capabilities) ||
-                    !v.hooks.every((h) => h && typeof h.id === "string") ||
-                    !v.capabilities.every((c) => typeof c === "string")
-                  )
-                    throw Error("Provide hooks and capabilities arrays.");
-                  change({
-                    ...b,
-                    hooks: v.hooks as RuleDocument["hooks"],
-                    capabilities: v.capabilities as string[],
-                  });
-                }}
-              />
-            </>
-          )}
-        </section>}
+          </section>
+        )}
+
+        {purpose==="Hooks" && (
+          <section className="rs-surface">
+            <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 1080 }}>
+              <RuleDeclarations ctx={ctx} change={change} select={select} />
+              <div className="rs-card">
+                <div className="rs-card-head">
+                  <div>
+                    <span className="rs-eyebrow">Advanced JSON</span>
+                    <h3>Raw hook &amp; capability manifest</h3>
+                  </div>
+                  <button type="button" onClick={() => setHooks(!hooks)}>
+                    {hooks ? "Close hook declarations" : "Edit hook declarations"}
+                  </button>
+                </div>
+                {hooks && (
+                  <>
+                    <p className="quiet" style={{ margin: 0 }}>
+                      Declare the events and actions your project’s Python code provides. Each hook has an ID, kind,
+                      name and typed payload.
+                    </p>
+                    <JsonObject
+                      name="Hook declarations"
+                      value={{ hooks: b.hooks, capabilities: b.capabilities }}
+                      change={(v) => {
+                        if (
+                          !Array.isArray(v.hooks) ||
+                          !Array.isArray(v.capabilities) ||
+                          !v.hooks.every((h) => h && typeof h.id === "string") ||
+                          !v.capabilities.every((c) => typeof c === "string")
+                        )
+                          throw Error("Provide hooks and capabilities arrays.");
+                        change({
+                          ...b,
+                          hooks: v.hooks as RuleDocument["hooks"],
+                          capabilities: v.capabilities as string[],
+                        });
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );
@@ -520,6 +840,35 @@ export function RuleTemplates({
     (template?.id === id ? bindings[field.id] : undefined) ?? field.defaultValue]));
   const slots=native?graphicSlots(native.id):[];
   const roomDoc=art?ctx.docs[art.room]??art.project.document:undefined;
+  const projectConfig=art?.project.config;
+  function isMechanicActive(item: RuleTemplate): boolean {
+    if (!picker) return false;
+    if (draft.rules.groups.some(g => g.id === item.id || g.id.startsWith(item.id + "-"))) return true;
+    const key = item.nativePreset;
+    if (!key) return false;
+    const mech = roomDoc?.mechanics;
+    if (mech?.stages?.some(row => row.kind === key)) return true;
+    if (mech?.enemies?.some(e => key === "enemy-" + e.behavior)) return true;
+    if (key === "push-pull" && (mech?.props?.length ?? 0) > 0) return true;
+    if (key === "health-and-damage" && mech?.combat?.health !== undefined) return true;
+    if (key === "melee-hit" && mech?.combat?.meleeDamage !== undefined) return true;
+    if (key === "projectile" && mech?.combat?.projectileDamage !== undefined) return true;
+    if (key === "attack-cooldown" && mech?.combat?.cooldown !== undefined) return true;
+    if (key === "knockback" && mech?.combat?.knockback !== undefined) return true;
+    if (key === "respawn" && mech?.combat?.respawnDelay !== undefined) return true;
+    const settings = projectConfig?.settings;
+    const profile = projectConfig?.movementPreset ? projectConfig.movementPresets?.[projectConfig.movementPreset] : undefined;
+    if (key === "platformer-movement" && ((profile?.jump ?? 0) > 0 || (settings?.jump ?? 0) > 0)) return true;
+    if (key === "top-down-movement" && (profile?.speed ?? 0) > 0 && !(profile?.jump ?? 0)) return true;
+    if (key === "sprint" && (settings?.sprintMultiplier ?? 1) > 1) return true;
+    if (key === "dodge" && (settings?.dodgeSpeed ?? 0) > 0) return true;
+    if (key === "camera-follow" && (settings?.cameraFollow ?? 0) > 0) return true;
+    if (key === "camera-bounds" && (settings?.cameraBounds ?? 0) > 0) return true;
+    return false;
+  }
+  const availableGroups = picker
+    ? mechanicGroups.filter(g => all.some(item => (item.mechanicGroup ?? "My presets") === g))
+    : [];
   const stage=native&&roomDoc?.mechanics?.stages?.find(row=>row.kind===native.id);
   const artwork=Object.fromEntries(slots.map(slot=>{
     const key=graphicKey(slot,stage?stage.id:undefined);
@@ -664,12 +1013,27 @@ export function RuleTemplates({
           {issue}
         </p>
       )}
-      {picker&&!exporting&&<div className="rule-facet mechanics-search">
-        <Field name="Find mechanics"><input type="search" aria-label="Find mechanics" placeholder="Find a mechanic"
-          value={search} onChange={event=>{setSearch(event.target.value);setPresetName("");}}/></Field>
-        <Choice name="Mechanic group" value={group} choose={value=>{setGroup(value);setPresetName("");}}
-          options={[...mechanicGroups]} blank="All mechanics"/>
-      </div>}
+      {picker&&!exporting&&<>
+        <div className="rule-facet mechanics-search">
+          <Field name="Find mechanics"><input type="search" aria-label="Find mechanics" placeholder="Find a mechanic"
+            value={search} onChange={event=>{setSearch(event.target.value);setPresetName("");}}/></Field>
+          <Choice name="Mechanic group" value={group} choose={value=>{setGroup(value);setPresetName("");}}
+            options={[...mechanicGroups]} blank="All mechanics"/>
+        </div>
+        {availableGroups.length > 1 && <div className="mechanics-pills" role="group" aria-label="Mechanic categories">
+          <button type="button" className={"mechanics-pill" + (!group ? " on" : "")}
+            aria-pressed={!group} onClick={()=>{setGroup("");setPresetName("");}}>
+            All <small>{all.length}</small>
+          </button>
+          {availableGroups.map(g => {
+            const count = all.filter(item => (item.mechanicGroup ?? "My presets") === g).length;
+            return <button key={g} type="button" className={"mechanics-pill" + (group === g ? " on" : "")}
+              aria-pressed={group === g} onClick={()=>{setGroup(g);setPresetName("");}}>
+              {g} <small>{count}</small>
+            </button>;
+          })}
+        </div>}
+      </>}
       {exporting ? (
         <div className="rule-detail">
           <h3>{picker?"Save rules as preset":"Export template"}</h3>
@@ -699,23 +1063,49 @@ export function RuleTemplates({
           </div>
         </div>
       ) : (
-        <div className="rule-split">
-          <aside className="rule-list">
-            {visible.map((t, i) => (
-              <button key={t.id + i} className={template?.id === t.id ? "on" : ""} onClick={() => select(t)}>
-                <Icon name="layers" />
-                <span>
-                  {t.name}
-                  <small>{picker?t.mechanicGroup??"My presets":(t.bindings?.length??0)+" inputs"}</small>
-                </span>
-              </button>
-            ))}
+        <div className="rule-split mechanics-split">
+          <aside className={picker ? "rule-list mechanics-deck" : "rule-list tpl-deck"}>
+            {visible.map((t, i) => {
+              const active = isMechanicActive(t);
+              return (
+                <button key={t.id + i} className={template?.id === t.id ? "on" : ""} onClick={() => select(t)}>
+                  {picker ? (
+                    <>
+                      <span>
+                        <strong>{t.name}</strong>
+                        <span className="mechanics-card-top">
+                          <small>{t.mechanicGroup ?? "My presets"}</small>
+                          {active && <span className="mechanics-led">Active</span>}
+                        </span>
+                      </span>
+                      {t.description && <small className="mechanics-card-desc">{t.description}</small>}
+                    </>
+                  ) : (
+                    <>
+                      <span className="tpl-card-head">
+                        <strong>{t.name}</strong>
+                        <Icon name="layers" size={13} />
+                      </span>
+                      <span className="tpl-card-badges">
+                        <span className="rs-badge muted">{(t.bindings?.length ?? 0)} inputs</span>
+                        {!!t.rules?.length && <span className="rs-badge">{t.rules.length} {t.rules.length === 1 ? "rule" : "rules"}</span>}
+                      </span>
+                      {t.description && <small className="mechanics-card-desc">{t.description}</small>}
+                    </>
+                  )}
+                </button>
+              );
+            })}
           </aside>
-          <section className="rule-detail">
+          <section className="rule-detail mechanics-inspector">
             {template ? (
-              <>
-                <h2>{template.name}</h2>
-              {template.description&&<p className="quiet">{template.description}</p>}
+              <div className="mechanics-inspector-inner">
+                <div className="mechanics-inspector-head">
+                  <h2>{template.name}</h2>
+                  {picker && isMechanicActive(template) && <span className="mechanics-led">Active</span>}
+                  {!picker && <span className="rs-badge">{(template.rules?.length ?? 0)} rules</span>}
+                </div>
+                {template.description&&<p className="quiet">{template.description}</p>}
                 {(picker||template.mechanicGroup)&&<SetupChecklist rows={setupFor(template,native)} customControls={customControls}/>}
                 {controls&&!!controlIds.length&&<TaskDisclosure scope="mechanics" name="Controls"
                   summary={customControls?"Custom":undefined}>
@@ -729,85 +1119,99 @@ export function RuleTemplates({
                     onChange={(e) => setPrefix(e.target.value)}
                   />
                 </Field>}
-                {(template.bindings ?? []).map((b) => (
-                  <div key={b.id}>
-                    {b.kind === "room" ? (
-                      <Choice
-                        name={b.label}
-                        value={String(choices[b.id] ?? "")}
-                        choose={(v) => bind(b.id, v)}
-                        options={Object.values(ctx.docs).map((d) => ({ value: d.id, label: d.name }))}
-                        blank="Choose room…"
-                      />
-                    ) : b.kind === "decimal" ? (
-                      <Num label={b.label} value={Number(choices[b.id] ?? 0)} min={b.min} step={b.step}
-                        change={value=>bind(b.id,value)}/>
-                    ) : b.kind === "number" || b.kind === "text" ? (
-                      <Typed
-                        name={b.label}
-                        type={b.kind}
-                        value={(choices[b.id] as string | number) ?? ""}
-                        change={(v) => bind(b.id, v)}
-                      />
-                    ) : (
-                      <ObjectPicker
-                        ctx={ctx}
-                        name={b.label}
-                        multiple={b.kind === "objects"}
-                        kind={b.objectKind??(["object", "objects"].includes(b.kind) ? undefined : b.kind)}
-                        values={
-                          Array.isArray(choices[b.id])
-                            ? (choices[b.id] as string[])
-                            : choices[b.id]
-                              ? [String(choices[b.id])]
-                              : []
-                        }
-                        change={(v) => bind(b.id, b.kind === "objects" ? v : (v[0] ?? ""))}
-                      />
-                    )}
+                {!!(template.bindings?.length) && (
+                  <div className="mechanics-bindings-grid">
+                    {(template.bindings ?? []).map((b) => {
+                      const wide = !["room", "decimal", "number", "text"].includes(b.kind);
+                      return (
+                        <div key={b.id} className={wide ? "mechanics-binding-wide" : undefined}>
+                          {b.kind === "room" ? (
+                            <Choice
+                              name={b.label}
+                              value={String(choices[b.id] ?? "")}
+                              choose={(v) => bind(b.id, v)}
+                              options={Object.values(ctx.docs).map((d) => ({ value: d.id, label: d.name }))}
+                              blank="Choose room…"
+                            />
+                          ) : b.kind === "decimal" ? (
+                            <Num label={b.label} value={Number(choices[b.id] ?? 0)} min={b.min} step={b.step}
+                              change={value=>bind(b.id,value)}/>
+                          ) : b.kind === "number" || b.kind === "text" ? (
+                            <Typed
+                              name={b.label}
+                              type={b.kind}
+                              value={(choices[b.id] as string | number) ?? ""}
+                              change={(v) => bind(b.id, v)}
+                            />
+                          ) : (
+                            <ObjectPicker
+                              ctx={ctx}
+                              name={b.label}
+                              multiple={b.kind === "objects"}
+                              kind={b.objectKind??(["object", "objects"].includes(b.kind) ? undefined : b.kind)}
+                              values={
+                                Array.isArray(choices[b.id])
+                                  ? (choices[b.id] as string[])
+                                  : choices[b.id]
+                                    ? [String(choices[b.id])]
+                                    : []
+                              }
+                              change={(v) => bind(b.id, b.kind === "objects" ? v : (v[0] ?? ""))}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
+                )}
                 {art&&slots.map(slot=><MechanicGraphic key={template.id+"/"+slot.id} access={art} slot={slot}
                   name={template.name} value={artwork[slot.id]} footprint={choices}
                   builtIn={native?{kind:native.id,values:choices}:undefined}
                   choose={file=>chooseGraphic(slot.id,file)}/>)}
-                {!!template.rules?.length&&<h3>Included rules</h3>}
-                {template.rules?.map((r) => (
-                  <p key={r.id}>
-                    {r.name} · {ruleSummary(r)}
-                  </p>
-                ))}
-                <button
-                  className="primary"
-                  disabled={
-                    busy ||
-                    template.bindings?.some(
-                      (b) =>
-                        choices[b.id] === undefined ||
-                        choices[b.id] === "" ||
-                        (Array.isArray(choices[b.id]) && !(choices[b.id] as unknown[]).length),
-                    )
-                  }
-                  onClick={() =>
-                    task(() => runApply(async () => {
-                      if (native) {
-                        applyNative?.(native,choices,artwork);
-                        return;
-                      }
-                      const used = draft.rules.groups.map(group=>group.id);
-                      const instance = (template.id===id?prefix.trim():"") ||
-                        (picker && used.includes(template.id) ? uid(template.id,used) : template.id);
-                      const part = await invoke<Insert>("instantiateRuleTemplate", {
-                        template,
-                        bindings:choices,
-                        prefix: instance,
-                      });
-                      insert(part);
-                    }))
-                  }
-                >
-                  {picker?"Apply mechanic":"Insert template"}
-                </button>
+                {!!template.rules?.length && (
+                  <div className="tpl-rule-list">
+                    <span className="rs-eyebrow">Included rules ({template.rules.length})</span>
+                    {template.rules.map((r) => (
+                      <div key={r.id} className="tpl-rule-card">
+                        <strong>{r.name}</strong>
+                        <small>{ruleSummary(r)}</small>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="mechanics-apply-row">
+                  <button
+                    className="primary"
+                    disabled={
+                      busy ||
+                      template.bindings?.some(
+                        (b) =>
+                          choices[b.id] === undefined ||
+                          choices[b.id] === "" ||
+                          (Array.isArray(choices[b.id]) && !(choices[b.id] as unknown[]).length),
+                      )
+                    }
+                    onClick={() =>
+                      task(() => runApply(async () => {
+                        if (native) {
+                          applyNative?.(native,choices,artwork);
+                          return;
+                        }
+                        const used = draft.rules.groups.map(group=>group.id);
+                        const instance = (template.id===id?prefix.trim():"") ||
+                          (picker && used.includes(template.id) ? uid(template.id,used) : template.id);
+                        const part = await invoke<Insert>("instantiateRuleTemplate", {
+                          template,
+                          bindings:choices,
+                          prefix: instance,
+                        });
+                        insert(part);
+                      }))
+                    }
+                  >
+                    {picker?"Apply mechanic":"Insert template"}
+                  </button>
+                </div>
                 {picker&&native&&<TaskDisclosure scope="mechanics" name="Save settings as preset">
                   <Field name="Preset name"><input value={presetName} onChange={event=>setPresetName(event.target.value)}/></Field>
                   <button type="button" disabled={!presetName.trim()||busy} onClick={()=>void task(async()=>{
@@ -817,7 +1221,7 @@ export function RuleTemplates({
                       }))});
                   })}>Save preset</button>
                 </TaskDisclosure>}
-              </>
+              </div>
             ) : (
               <p className="empty">{picker?"No compatible mechanics match this search.":"Import a rule template to bind it to this project."}</p>
             )}

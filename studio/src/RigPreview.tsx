@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { loadImage, type Rig, type XY } from "./data";
 import { PreviewZoomControls, usePreviewZoom } from "./PreviewZoom";
-import { drawRig, posedParts } from "./rig";
+import { boneTransforms, drawRig, posedParts } from "./rig";
+import {useHandleDrag} from "./useHandleDrag";
 
 type Props = {
   rig: Rig;
@@ -13,21 +14,24 @@ type Props = {
   flipY?: boolean;
   part?: string;
   setPivot?: (pivot: XY) => void;
+  skeleton?: {bone?:string;select:(id:string)=>void;move:(id:string,delta:XY)=>void};
   stage?: boolean;
 };
 const compactSize = { width: 480, height: 290, density: 1 };
 
-export function RigPreview({ rig, urls, clip, time, smooth, flipX, flipY, part, setPivot, stage }: Props) {
+export function RigPreview({ rig, urls, clip, time, smooth, flipX, flipY, part, setPivot, skeleton, stage }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null),
     region = useRef<HTMLDivElement>(null),
     images = useRef(new Map<string, HTMLImageElement>()),
-    view = useRef(new DOMMatrix()),
     [rev, refresh] = useState(0),
     [stageSize, setStageSize] = useState(compactSize),
     [placing, setPlacing] = useState(false);
   const { width, height, density } = stage ? stageSize : compactSize;
   const zoom = usePreviewZoom(canvas, Boolean(stage), !placing);
   const {factor, x, y} = zoom.camera;
+  const handles=useHandleDrag<string>((id,delta)=>skeleton?.move(id,delta));
+  const showBones=!!skeleton;
+  useEffect(()=>setPlacing(false),[part]);
   useLayoutEffect(() => {
     const el = region.current;
     if (!stage || !el) return;
@@ -76,41 +80,44 @@ export function RigPreview({ rig, urls, clip, time, smooth, flipX, flipY, part, 
       right = -Infinity,
       top = Infinity,
       bottom = -Infinity;
-    for (const at of times)
+    function include(x:number,y:number){
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    for (const at of times) {
+      if(showBones){
+        const matrix=boneTransforms(rig,clip,at);
+        for(const bone of rig.bones){const point=matrix(bone.id);include(point.e,point.f);}
+      }
       for (const { part: p, m,positions } of posedParts(rig, clip, at)) {
         for(const v of positions??[{x:0,y:0},{x:0,y:1},{x:1,y:0},{x:1,y:1}]) {
             const q = m.transformPoint({ x: (v.x - p.pivot.x) * p.size.x, y: (v.y - p.pivot.y) * p.size.y });
-            left = Math.min(left, q.x);
-            right = Math.max(right, q.x);
-            top = Math.min(top, q.y);
-            bottom = Math.max(bottom, q.y);
+            include(q.x,q.y);
           }
       }
+    }
     return { left, right, top, bottom };
-  }, [rig, clip]);
+  }, [rig, clip,showBones]);
+  const view=useMemo(()=>{
+    const {left,right,top,bottom}=bounds;
+    if(!Number.isFinite(left))return new DOMMatrix();
+    const scale=Math.min(Math.max(1,width-28*density)/Math.max(1,right-left),
+      Math.max(1,height-28*density)/Math.max(1,bottom-top))*(stage?factor:1);
+    return new DOMMatrix().translate(width/2+(stage?x*density:0),height/2+(stage?y*density:0))
+      .scale(flipX?-scale:scale,flipY?-scale:scale).translate(-(left+right)/2,-(top+bottom)/2);
+  },[bounds,width,height,density,stage,factor,x,y,flipX,flipY]);
   useEffect(() => {
     const el = canvas.current,
       ctx = el?.getContext("2d");
     if (!el || !ctx) return;
-    const { left, right, top, bottom } = bounds;
     ctx.resetTransform();
     ctx.clearRect(0, 0, el.width, el.height);
-    if (!Number.isFinite(left)) return;
-    const scale = Math.min(
-      Math.max(1, el.width - 28 * density) / Math.max(1, right - left),
-      Math.max(1, el.height - 28 * density) / Math.max(1, bottom - top),
-    ) * (stage ? factor : 1);
-    view.current = new DOMMatrix()
-      .translate(el.width / 2 + (stage ? x * density : 0), el.height / 2 + (stage ? y * density : 0))
-      .scale(flipX ? -scale : scale,flipY ? -scale : scale)
-      .translate(-(left + right) / 2, -(top + bottom) / 2);
-    ctx.setTransform(view.current);
+    ctx.setTransform(view);
     ctx.imageSmoothingEnabled = smooth;
-    drawRig(ctx, rig, clip, time, images.current);
+    drawRig(ctx, rig, clip, time, images.current,handles.drag);
     if (placing) {
       const selected = posedParts(rig, clip, time).find((v) => v.part.id === part);
       if (selected) {
-        const center = view.current.transformPoint(selected.m.transformPoint({ x: 0, y: 0 }));
+        const center = view.transformPoint(selected.m.transformPoint({ x: 0, y: 0 }));
         ctx.resetTransform();
         ctx.beginPath();
         ctx.arc(center.x, center.y, 4 * density, 0, 2 * Math.PI);
@@ -119,7 +126,15 @@ export function RigPreview({ rig, urls, clip, time, smooth, flipX, flipY, part, 
         ctx.stroke();
       }
     }
-  }, [rig, clip, time, smooth, rev, placing, part, bounds, flipX, flipY, stage, width, height, density, factor, x, y]);
+  }, [rig, clip, time, smooth, rev, placing, part, view, density, handles.drag]);
+  const bones=boneTransforms(rig,clip,time,handles.drag);
+  const joints=skeleton&&<svg className="rig-joints" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-label="Rig skeleton">
+    {rig.bones.map(b=>{const m=view.multiply(bones(b.id)),p=b.parent&&view.multiply(bones(b.parent));
+      return p&&<line key={b.id} x1={p.e} y1={p.f} x2={m.e} y2={m.f}/>;})}
+    {rig.bones.map(b=>{const m=view.multiply(bones(b.id)),parent=b.parent?view.multiply(bones(b.parent)):view;
+      return <circle key={b.id} aria-label={"Joint "+b.id} cx={m.e} cy={m.f} r={6*density} data-selected={b.id===skeleton.bone}
+        {...handles.bind(b.id,()=>skeleton.select(b.id),parent)}><title>{b.id}</title></circle>;})}
+  </svg>;
   const previewCanvas = (
     <canvas
       ref={canvas}
@@ -137,7 +152,7 @@ export function RigPreview({ rig, urls, clip, time, smooth, flipX, flipY, part, 
         const item = posedParts(rig, clip, time).find((v) => v.part.id === part);
         if (!item) return;
         const rect = e.currentTarget.getBoundingClientRect(),
-          local = view.current
+          local = view
             .multiply(item.m)
             .inverse()
             .transformPoint({
@@ -158,8 +173,10 @@ export function RigPreview({ rig, urls, clip, time, smooth, flipX, flipY, part, 
   return (
     <div className={stage ? "rig-preview rig-preview-stage" : "rig-preview"}>
       {stage ? <div className="rig-preview-region" ref={region}>
-        {previewCanvas}<PreviewZoomControls zoom={zoom}/>
-      </div> : previewCanvas}
+        {previewCanvas}{joints}
+        {skeleton&&<span className="rig-edit-mode">Drag joints · {clip?`${clip} at ${time.toFixed(2)} s`:"Rest pose"}</span>}
+        <PreviewZoomControls zoom={zoom}/>
+      </div> : <div style={{position:"relative"}}>{previewCanvas}{joints}</div>}
       {part && (
         <button onClick={() => setPlacing(!placing)}>
           {placing ? "Cancel pivot placement" : "Place part pivot"}

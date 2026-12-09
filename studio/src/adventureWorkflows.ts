@@ -17,10 +17,10 @@ export function adventureWorkflow(tab:AdventureTab):Workflow{
 }
 export function workspaceLabel(tab:AdventureTab){
   const workflow=adventureWorkflow(tab);
-  return workflow==="Build"?"Scene":workflow==="Art"?"Assets":workflow;
+  return workflow==="Build"?"World":workflow;
 }
 export function gameplayCollections(data:RecordData):Record<string,string[]> {
-  const groups=Object.fromEntries(Object.entries(gameplayGroups).map(([purpose,keys])=>[purpose,keys.filter(k=>k in data || k==="projectInputs")]));
+  const groups=Object.fromEntries(Object.entries(gameplayGroups).map(([purpose,keys])=>[purpose,keys.filter(k=>k in data || k==="projectInputs" || k==="presentation")]));
   const known=new Set(["prefabs","routes","instances","districts","screens",...Object.values(gameplayGroups).flat()]);
   const extra=Object.keys(data).filter(k=>!known.has(k)&&(object(data[k])||Array.isArray(data[k])&&data[k].every(object)));
   groups.Settings.push(...extra);

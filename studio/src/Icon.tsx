@@ -67,7 +67,7 @@ export function Mark() {
     <span className="brandmark" aria-hidden="true">
       <svg viewBox="0 0 32 32" fill="none">
         <path fill="currentColor" d="M7 7h7v11h11v7H7z" />
-        <path fill="#faf1cc" d="M17 7h8v8h-8z" />
+        <path fill="var(--teal)" d="M17 7h8v8h-8z" />
       </svg>
     </span>
   );

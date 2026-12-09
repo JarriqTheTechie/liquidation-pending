@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { invoke, errorText, type Config, type MovementPreset } from "./data";
-import { availableName, defaultMovement, fieldsFor, usesTopDownPresets, validPreset } from "./movement";
+import { availableName, defaultMovement, fieldsFor, heldJumpHeight, usesTopDownPresets, validPreset } from "./movement";
 import { Num } from "./Num";
 import { TaskDisclosure } from "./TaskDisclosure";
 
@@ -91,11 +91,13 @@ type NameAction = "Create" | "Duplicate" | "Rename";
 export function MovementPanel({
   config,
   change,
+  tileHeight,
   compatibilityNotice,
   notify,
 }: {
   config: Config;
   change: (config: Config) => void;
+  tileHeight?: number;
   compatibilityNotice?: string;
   notify: (message: string) => void;
 }) {
@@ -108,6 +110,7 @@ export function MovementPanel({
     [waiting, setWaiting] = useState(false);
   const selected = Object.hasOwn(presets, selection) ? selection : active;
   const values = presets[selected];
+  const height=usesTopDownPresets(config)?undefined:heldJumpHeight(values);
   const fields = fieldsFor(config);
   const basics = usesTopDownPresets(config) ? fields : fields.filter(f => ["speed","jump","gravity"].includes(f.key));
   const fine = fields.filter(f => !basics.includes(f));
@@ -218,6 +221,9 @@ export function MovementPanel({
         </button>
       </div>
       {basics.map(fieldInput)}
+      {height!==undefined&&Number.isFinite(height)&&<output aria-label="Jump height">
+        Held jump height at normal gravity: {Math.round(height)} px{tileHeight? ` · ${(height/tileHeight).toFixed(1)} tiles`:""}
+      </output>}
       {fine.length>0 && <TaskDisclosure scope="classic.gameplay.movement" name="Fine movement settings">
         {fine.map(fieldInput)}
       </TaskDisclosure>}

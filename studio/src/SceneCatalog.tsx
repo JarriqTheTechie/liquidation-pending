@@ -24,7 +24,7 @@ export function SceneCatalog({project,open}:{project:Project;open:(folder:string
         if(method==="add"){setName("");setSelected(next.catalog.scenes.at(-1)!.id);}}
     }catch(e){setError(errorText(e));}finally{setBusy(false);}
   }
-  return <section className="scene-catalog" aria-label="Game scenes">
+  return <section className="scene-catalog" aria-label="Multi-Game Links">
     <label className="field">Game scene<select aria-label="Game scene" value={row?.id??""} onChange={e=>setSelected(e.target.value)}>
       {state?.catalog.scenes.map(s=><option key={s.id} value={s.id}>{s.name}{state.catalog.start===s.id?" (start)":""}</option>)}</select></label>
     <div className="inline"><button disabled={!row||row.id===state?.active||busy} onClick={()=>void change("open")}>Edit scene</button>

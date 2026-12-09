@@ -174,8 +174,10 @@ async function main() {
           assert(room);
           await workflow(page,"Build");
           await tab(page,"Rooms").click();
-          if (room.id !== config.startLevel)
-            await page.locator("aside.left .tree-row").filter({ hasText: room.id }).first().click();
+          if (room.id !== config.startLevel) {
+            const name=JSON.parse(fs.readFileSync(path.join(copy,room.path))).name;
+            await page.getByRole("navigation",{name:"Room tree"}).getByRole("button",{name,exact:true}).click();
+          }
           const rigActor=JSON.parse(fs.readFileSync(path.join(copy,room.path))).world2d.entities.find(n=>n.kind==="rig");
           await animationAsset(page,rigActor.displayName??rigActor.name);
           await field("Cutout rig preview").waitFor();
@@ -186,7 +188,8 @@ async function main() {
             () => Number(document.querySelector('[aria-label="Scrub rig"]').value) > 0,
           );
         }
-        await projectAction(page,"Export Windows game");
+        await projectAction(page,"Check & Export");
+        await page.getByRole("button",{name:"Export Windows game",exact:true}).click();
         await page.getByRole("status").getByText(/Game exported/).waitFor({timeout:120000});
         assert(fs.existsSync(path.join(destination,"Launch.cmd")));
         assert(!fs.existsSync(path.join(destination,"game",".studio")));

@@ -9,15 +9,7 @@ import type { Camera, Frame, Interaction, RGB, Scenery, Story, StoryRoom as Room
 import {namesUsed, type RuleDocument} from "./ruleData";
 import {RemoveStoryRecord, ruleUses, sequenceUses} from "./StoryRemoval";
 
-export function ChoiceField({label,value,options,change,empty}: {
-  label:string; value:string; options:string[]; change:(value:string)=>void; empty?:string;
-}) {
-  return <label className="field">{label}<select aria-label={label} value={value} onChange={event=>change(event.target.value)}>
-    {empty && <option value="">{empty}</option>}
-    {value && !options.includes(value) && <option value={value}>{value} (missing)</option>}
-    {options.map(id=><option key={id}>{id}</option>)}
-  </select></label>;
-}
+import { ChoiceField, FlagField, type FlagChoices } from "./StoryChoices";
 
 export function CheckField({label,value,change}: {label:string; value:boolean; change:(value:boolean)=>void}) {
   return <label className="story-checkbox"><input type="checkbox" checked={value} onChange={event=>change(event.target.checked)} />{label}</label>;
@@ -73,7 +65,7 @@ export function storyEntities(doc:Level, player?:string) {
 
 export function StoryRoom({doc,story,player,flags,change,placement,onPlace,starter,preview,onPreview,selected,onSelect,rules,openRule,openSequence}: {
   doc:Level; story:Story; player?:string; change:(action:(draft:Room)=>void)=>void;
-  flags:string[]; placement:Placement|null; onPlace:(mode:Placement|null)=>void;
+  flags:FlagChoices; placement:Placement|null; onPlace:(mode:Placement|null)=>void;
   starter?:string; preview:string; onPreview:(id:string)=>void;
   selected:SceneSelection;onSelect:(kind:keyof SceneSelection,id:string)=>void;
   rules?:RuleDocument; openRule?:(id:string)=>void; openSequence?:(id:string)=>void;
@@ -93,7 +85,7 @@ export function StoryRoom({doc,story,player,flags,change,placement,onPlace,start
   }
   function presentationUses(kind:"camera" | "light" | "shake", id:string) {
     const actionType = kind === "light" ? "light.set" : kind === "shake" ? "prop.shake" : undefined;
-    return [...sequenceUses(story,kind,id,{room:doc.id,openSequence}),...ruleUses(rules,rule=>!!actionType &&
+    return [...sequenceUses(story,kind,id,{room:doc.id,rules,openSequence}),...ruleUses(rules,rule=>!!actionType &&
       [...rule.then,...(rule.else??[])].some(action=>action.type===actionType&&action.target===doc.id+"/"+id),openRule)];
   }
   const markerUses = (id: string) => ruleUses(rules, rule => namesUsed(rule).includes(doc.id + "/" + id), openRule);
@@ -144,7 +136,7 @@ export function StoryRoom({doc,story,player,flags,change,placement,onPlace,start
     </TaskDisclosure>
     <TaskDisclosure scope="sideview.scene" name="Parallax and prop motion">
       <p className="quiet">Parallax 0 follows the room. At 1 the sprite stays fixed on screen.</p>
-      <ChoiceField label="Scenery sprite" value={entity} options={unused} change={setEntity} empty="Choose a sprite"/>
+      <ChoiceField label="Scenery sprite" value={entity} options={unused} nameOf={id=>doc.world2d.entities.find(item=>item.name===id)?.displayName} change={setEntity} empty="Choose a sprite"/>
       <button disabled={!entity} onClick={()=>change(draft=>{(draft.scenery??=[]).push({entity});})}>Add scenery motion</button>
       {room.scenery?.map((item,index)=><TaskDisclosure key={item.entity} scope="sideview.scenery" name={item.entity}>
         <div className="story-fields">{sceneryFields.map(({key,label,min,max,step})=><Num key={key} label={label}
@@ -160,7 +152,7 @@ export function StoryRoom({doc,story,player,flags,change,placement,onPlace,start
       </div>
       {interactions.map((item,index)=><TaskDisclosure key={item.id} scope="sideview.interaction" name={item.id} defaultOpen>
         <label className="field">Interaction label<input value={item.label??""} maxLength={100} onChange={event=>editInteraction(index,{label:event.target.value||undefined})}/></label>
-        <ChoiceField label="NPC sprite or rig" value={item.target??""} options={entities} empty="Inspection point" change={target=>editInteraction(index,{target:target||undefined})}/>
+        <ChoiceField label="NPC sprite or rig" value={item.target??""} options={entities} nameOf={id=>doc.world2d.entities.find(item=>item.name===id)?.displayName} empty="Inspection point" change={target=>editInteraction(index,{target:target||undefined})}/>
         <div className="story-fields">
           <Num label="Interaction X" value={item.x} min={0} max={doc.width} change={x=>editInteraction(index,{x})}/>
           <Num label="Interaction Y" value={item.y} min={0} max={doc.height} change={y=>editInteraction(index,{y})}/>
@@ -170,7 +162,7 @@ export function StoryRoom({doc,story,player,flags,change,placement,onPlace,start
           change={conversation=>editInteraction(index,conversation?{conversation,sequence:undefined}:{conversation:undefined})}/>
         <ChoiceField label="Sequence" value={item.sequence??""} options={Object.keys(story.sequences)} empty="None"
           change={sequence=>editInteraction(index,sequence?{sequence,conversation:undefined}:{sequence:undefined})}/>
-        <ChoiceField label="Required flag" value={item.flag??""} options={flags} empty="None"
+        <FlagField key={item.id} label="Required flag" value={item.flag??""} flags={flags} empty="None"
           change={flag=>editInteraction(index,flag?{flag}:{flag:undefined,value:undefined})}/>
         {item.flag && <CheckField label="Flag must be set" value={item.value??true} change={value=>editInteraction(index,{value})}/>}
         <div className="story-action-row">

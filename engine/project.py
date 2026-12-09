@@ -106,6 +106,16 @@ def discover(scenes: Iterable[Path], *, files: Iterable[Path] = (), project: Pat
             add_asset(AssetDirectory(owner),path.relative_to(owner),"project file")
         else:
             references.setdefault(path, set()).add("project file")
+    if project is not None and (project / "ui.json").is_file():
+        from .game_ui import GameUiConfig
+        ui_config = GameUiConfig.load(project)
+        if ui_config is not None:
+            ui_assets = AssetDirectory(project)
+            for rel in sorted(ui_config.dependencies(project)):
+                if rel == "ui.json":
+                    references.setdefault(project / "ui.json", set()).add("ui.json")
+                else:
+                    add_asset(ui_assets, Path(rel), "ui.json")
     for source in levels:
         label = source.relative_to(project).as_posix() if project else str(source)
         references.setdefault(source, set()).add("scene")

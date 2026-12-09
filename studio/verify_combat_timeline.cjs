@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { _electron } = require("playwright-core");
-const { tab, workflow } = require("./verify_navigation.cjs");
+const { tab, workflow, dragBy } = require("./verify_navigation.cjs");
 
 const dev = process.argv[2] === "--dev";
 const executablePath = dev ? require("electron") : process.argv[2] ? path.resolve(process.argv[2]) :
@@ -53,12 +53,17 @@ async function main() {
     await field(page,"Fighter").selectOption("tess");
     await field(page,"Move").selectOption("palm");
     await field(page,"Timeline segment").selectOption("1");
-    await field(page,"Hold ticks").fill("6");
+    await field(page,"Hold frames").fill("6");
     await button(page,"Face left").click();
     await page.getByRole("img",{name:/pose 2 facing left with combat boxes/}).waitFor();
+    const before=palm().timeline[1];
+    await dragBy(page,field(page,"Move Hitbox 1"),20,0);
+    await dragBy(page,field(page,"Resize Hurtbox 1"),-15,5);
     await button(page,"Save project").click();
     await page.getByTitle("Save project (Ctrl+S)",{exact:true}).waitFor();
     assert.equal(palm().timeline[1].ticks,6);
+    assert(palm().timeline[1].hitboxes[0].x<before.hitboxes[0].x);
+    assert(palm().timeline[1].hurtboxes[0].width>(before.hurtboxes?.[0].width??18));
     const authored = palm();
     await button(page,"Open animation clip").click();
     assert.equal(await field(page,"Scrub clip").inputValue(), "1");

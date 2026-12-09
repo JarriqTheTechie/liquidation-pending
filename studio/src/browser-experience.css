@@ -33,8 +33,10 @@
 .project-library-status { color: var(--muted); margin: 4px 0; }
 .library-list-title {
   margin: 0 0 7px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 .project-list {
@@ -160,8 +162,12 @@
 .starter-tile > svg { color: var(--faint); }
 .hollowmere-shelf-title {
   grid-column: 1 / -1;
-  margin: 9px 0 0;
-  font-size: 14px;
+  margin: 12px 0 0;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .home .browser-idea {
   grid-column: 1 / -1;

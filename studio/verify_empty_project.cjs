@@ -10,14 +10,17 @@ const {values} = parseArgs({options:{dev:{type:'boolean'},exe:{type:'string'}}})
 const button = (scope, name) => scope.getByRole('button', {name,exact:true});
 const field = (scope, name) => scope.getByLabel(name, {exact:true});
 
-async function verifyEmptyProject(page, work) {
+async function verifyEmptyProject(page, work, family) {
   await button(page, 'Create empty 2D project').click();
   const form = page.getByRole('dialog');
   await field(form, 'Project name').waitFor();
   assert.equal(await form.getByRole('combobox', {name:/starter|start with|fighter rules/i}).count(), 0);
   assert.equal(await field(form, 'Starter and art style').count(), 0);
-  assert.doesNotMatch(await form.innerText(), /depot|platformer|build kit|playable example|starter|fighter rules/i);
-  const name = 'Empty scene smoke';
+  assert.doesNotMatch(await form.innerText(), /depot|build kit|playable example|starter|fighter rules/i);
+  const movement = field(form, 'Player movement');
+  assert.equal(await movement.inputValue(), '');
+  await movement.selectOption(family);
+  const name = 'Empty ' + family;
   await field(form, 'Project name').fill(name);
   await button(form, 'Choose folder').click();
   await field(page, 'Room canvas').waitFor();
@@ -27,6 +30,8 @@ async function verifyEmptyProject(page, work) {
     assert.equal(config.title, expectedTitle);
     assert.equal(config.starter, 'empty-2d');
     assert.equal(config.workspace, '2d');
+    assert.equal(config.movementFamily, family);
+    assert.equal('jump' in config.movementPresets[config.movementPreset], family === 'platformer');
     assert.equal(config.levels.length, 1);
     const scene = JSON.parse(fs.readFileSync(path.join(folder, config.levels[0].path), 'utf8'));
     assert.deepEqual(scene.objects, []);
@@ -80,8 +85,8 @@ async function verify() {
       dialog.showOpenDialog = async () => ({canceled: false, filePaths: [parent]});
     }, work);
     await tab(page, 'New').click();
-    await verifyEmptyProject(page, work);
-    console.log('Empty 2D project created, edited, saved and reopened with an empty scene.');
+    for (const family of ['platformer', 'topdown']) await verifyEmptyProject(page, work, family);
+    console.log('Both empty movement styles created, saved and reopened with an empty room.');
 
     await button(page, 'Create from Depot').click();
     const dialog = page.getByRole('dialog', {name: 'Create project'});

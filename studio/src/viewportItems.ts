@@ -8,6 +8,7 @@ export type ViewportSelection =
   | { kind: "object"; id: string }
   | { kind: "entity"; index: number }
   | { kind: "collider"; index: number }
+  | { kind: "render-light"; index: number }
   | { kind: "camera" }
   | { kind: "shot" | "light" | "interaction" | "crossing" | "target" | "pickup"; id: string }
   | MechanicSelection;
@@ -45,8 +46,11 @@ function sceneItemRecord(level: Level, item: ViewportSelection, story?: StoryRoo
 }
 
 export function sceneItemDisplayName(level: Level, item: ViewportSelection, story?: StoryRoom) {
+  if(item.kind==="render-light")return level.world2d.rendering?.lights?.[item.index]?.name;
   return sceneItemRecord(level,item,story)?.displayName;
 }
+
+export const canRenameViewportItem=(item:ViewportSelection)=>item.kind!=="camera"&&item.kind!=="render-light";
 
 export function setSceneItemDisplayName(level: Level, item: ViewportSelection, name: string, story?: StoryRoom) {
   const row=sceneItemRecord(level,item,story);
@@ -124,6 +128,8 @@ export function viewportOverlays(level: Level, story: StoryRoom | undefined, lay
   function marker(item: ViewportSelection, center: XY, radius: number, color: string, label: string) {
     result.push({item, shape: {kind: "circle", center, radius, marker: true}, color, label});
   }
+  for(const [index,light] of (level.world2d.rendering?.lights??[]).entries())
+    marker({kind:"render-light",index},light.position,light.radius,"#ffdf97",light.name);
   for (const enemy of level.mechanics?.enemies ?? []) rectangle({kind:"enemy", id:enemy.id},
     {x:enemy.x-10,y:enemy.y-10,width:20,height:20}, enemy.behavior==="follow"||enemy.behavior==="escort"?"#88d9a8":"#e49184", enemy.displayName??enemy.id);
   for (const prop of level.mechanics?.props ?? []) rectangle({kind:"prop", id:prop.id},
@@ -137,7 +143,7 @@ export function viewportOverlays(level: Level, story: StoryRoom | undefined, lay
   if (!story) return result;
   const { camera, lighting, interactions, depth, shooting } = story;
   if (camera) rectangle({kind: "camera"}, {
-    x: camera.x ?? 0, y: camera.y ?? 0, width: camera.width ?? level.width, height: camera.height ?? level.height,
+    x: camera.x ?? 0, y: camera.y ?? 0, width: camera.width ?? level.width-(camera.x??0), height: camera.height ?? level.height-(camera.y??0),
   }, "#92c3ff", "Camera", true);
   for (const shot of camera?.shots ?? []) rectangle({kind: "shot", id: shot.id}, shot, "#93e0e2", shot.displayName??shot.id, true);
   for (const light of lighting?.lights ?? []) marker({kind: "light", id: light.id}, light, light.radius, "#f7cd73", light.displayName??light.id);

@@ -10,13 +10,14 @@ const legacyFields = fields.slice(0, 5);
 
 const topDown = ['speed', 'acceleration', 'braking'];
 
-function presetDocument(input, starter = 'bellhop') {
+function presetDocument(input, config = {}) {
   if (!input || typeof input.name !== 'string' || !input.name.trim() ||
       typeof input.values !== 'object' || !input.values || Array.isArray(input.values)) {
     throw new Error('Expected a movement preset with a name and numeric values.');
   }
   const values = {};
-  const family = ['depot','empty-2d'].includes(starter) ? 'topdown' : 'platformer';
+  const starter = typeof config === 'string' ? config : config.starter;
+  const family = starter === 'empty-2d' ? config.movementFamily ?? 'topdown' : starter === 'depot' ? 'topdown' : 'platformer';
   const sourceFamily = input.family ?? (Object.hasOwn(input.values, 'jump') ? 'platformer' : 'topdown');
   if (sourceFamily !== family) throw new Error('Choose a ' + family + ' movement preset for this starter.');
   for (const key of family === 'topdown' ? topDown : fields) {
@@ -41,7 +42,7 @@ function normalizeMovement(config, template) {
   if (!movementPresets || typeof movementPresets !== 'object' || Array.isArray(movementPresets) ||
       typeof movementPreset !== 'string' || !Object.hasOwn(movementPresets, movementPreset))
     throw new Error('Choose an active movement preset from the project.');
-  for (const [name, values] of Object.entries(movementPresets)) presetDocument({ name, values }, config.starter);
+  for (const [name, values] of Object.entries(movementPresets)) presetDocument({ name, values }, config);
   for (const key of legacyFields) delete settings[key];
   return { ...config, starter: config.starter ?? 'bellhop', settings, movementPresets, movementPreset };
 }

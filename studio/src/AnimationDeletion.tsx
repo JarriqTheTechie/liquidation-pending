@@ -1,5 +1,6 @@
 import {useState} from "react";
 import type {Level, Node2D, Project} from "./data";
+import {roomUsesSequence} from "./StoryRemoval";
 
 export type AnimationUse = {
   kind:"actor"|"controller"|"combat"|"sequence"|"rule"|"scenario"|"starter";
@@ -27,6 +28,8 @@ export function clipUses(project:Project, doc:Level, node:Node2D, clip:string, s
     if (actor.initial_clip===clip) uses.push({...target,label:room.name+" · Initial clip"+(name ? " for "+name : "")});
     if (project.definition?.player===name && project.definition?.clips.includes(clip))
       uses.push({kind:"starter",label:"Required "+project.definition.label+" player clip"});
+    if (name && !actor.animation_controller && ["idle","walk"].includes(clip) && room.mechanics?.enemies?.some(enemy=>enemy.entity===name))
+      uses.push({kind:"starter",label:"Enemy movement · "+clip+" (assign an animation controller to rename)"});
     const file = actor.animation_controller;
     if (file) for (const [state,value] of Object.entries(project.controllers?.[file]?.states??{})) {
       if (value===clip) uses.push({...target,kind:"controller",label:file+" · "+state});
@@ -34,13 +37,15 @@ export function clipUses(project:Project, doc:Level, node:Node2D, clip:string, s
     if (combat) for (const [id, fighter] of Object.entries(combat.fighters)) {
       if ((fighter.entity??"player")!==name || !Object.values(combat.encounters)
           .some(encounter=>encounter.room===room.id&&(encounter.player===id||encounter.rival===id))) continue;
+      if (["defeat","hit","evade","crouch-guard","guard","crouch","dash","jump","walk","idle"].includes(clip))
+        uses.push({kind:"starter",label:"Built-in "+clip+" pose for "+fighter.name});
       for (const [moveId,move] of Object.entries(fighter.moves))
-        if ((move.clip??moveId)===clip) uses.push({kind:"combat",id,label:fighter.name+" · "+(move.name??moveId)});
+        if ((move.clip||(move.kind==="projectile"?"throw":"attack"))===clip) uses.push({kind:"combat",id,label:fighter.name+" · "+(move.name??moveId)});
     }
     const qualified = (value?:string) => !!value && (value===name || value===ref);
     for (const [id, cues] of Object.entries(project.story?.sequences??{})) {
-      const linked = Object.entries(project.story?.rooms??{}).filter(([,settings])=>settings.interactions?.some(item=>item.sequence===id));
-      if (linked.length && !linked.some(([id])=>id===room.id)) continue;
+      const linked = Object.keys(rooms).filter(key=>roomUsesSequence(project.story!,id,key,project.rules));
+      if (linked.length && !linked.includes(room.id)) continue;
       if (cues.some(cue=>cue.kind==="animation"&&cue.clip===clip&&qualified(cue.target)))
         uses.push({kind:"sequence",id,label:"Sequence · "+id});
     }

@@ -1,4 +1,17 @@
-import type { Config, MovementField, MovementPreset } from "./data";
+import {transform, type Config, type Level, type MovementField, type MovementPreset} from "./data";
+
+export function roomTileHeight(room:Level, index:number|undefined) {
+  const layer=room.world2d.entities[index??-1];
+  if(!layer?.tileset) return;
+  const pose=transform(room,layer.transform);
+  return layer.tileset.tile_height*Math.hypot(pose.c,pose.d);
+}
+
+// PlatformerController2D adds gravity before moving on each 64 Hz tick.
+export function heldJumpHeight({jump,gravity}:MovementPreset) {
+  const ticks=Math.floor(jump*64/gravity);
+  return ticks*(jump/64-(ticks+1)*gravity/(2*64*64));
+}
 
 export const defaultMovement: MovementPreset = {
   speed: 194,
@@ -62,7 +75,7 @@ export function movementConfig(config: Config): Config {
   return { ...config, settings, movementPreset: "Bellhop", movementPresets: { Bellhop: values } };
 }
 export function usesTopDownPresets(config:Config){
-  return config.starter==="depot"||config.starter==="empty-2d";
+  return config.starter==="depot" || (config.starter==="empty-2d" && config.movementFamily!=="platformer");
 }
 const topDownKeys: MovementField[] = ["speed", "acceleration", "braking"];
 export function fieldsFor(config: Config) {

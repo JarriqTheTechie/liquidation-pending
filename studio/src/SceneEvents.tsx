@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState, type ReactNode} from "react";
-import {ActionEditor, Choice, ConditionEditor, FadeFields, Field, ItemTools, moved, TriggerEditor, type Context} from "./RuleFields";
+import {ActionEditor, Choice, ConditionEditor, FadeFields, Field, ItemTools, moved, SequenceField, TriggerEditor, type Context} from "./RuleFields";
 import {TaskDisclosure} from "./TaskDisclosure";
-import {blankCondition, describeAction, describeCondition, displayId, hasConditionalBranch, listObjects, newFadeAction, objectReferences, type RuleAction, type RuleRow} from "./ruleData";
+import {describeAction, describeCondition, displayId, hasConditionalBranch, listObjects, newFadeAction, objectReferences, type RuleAction, type RuleRow} from "./ruleData";
 import "./scene-events.css";
 
 export interface SceneEventView {
@@ -143,6 +143,7 @@ export function SceneEvents({ctx, room, view, locked, create, change, remove}: {
   const [event, setEvent] = useState("");
   const [action, setAction] = useState("");
   const [door, setDoor] = useState("");
+  const [sequence, setSequence] = useState("");
   const [message, setMessage] = useState("");
   const [fadeDraft, setFadeDraft] = useState<RuleAction | null>(null);
   const rule = rows.find(row => row.id === selected) ?? rows[0];
@@ -163,6 +164,7 @@ export function SceneEvents({ctx, room, view, locked, create, change, remove}: {
   const actions = [
     ...(doors.length ? [{value: "door.unlock", label: "Unlock door"}] : []),
     {value: "message.show", label: "Show message"},
+    ...(ctx.sequences ? [{value: "sequence.play", label: "Play sequence"}] : []),
     ...(sprites.length ? [{value: "sprite.fade", label: "Fade to opacity"}] : []),
   ].filter(option => !ctx.actions || ctx.actions.some(entry => entry.id === option.value));
   const nextEvent = choices.find(option => option.value === event) ?? choices[0];
@@ -170,9 +172,11 @@ export function SceneEvents({ctx, room, view, locked, create, change, remove}: {
   const nextAction = actions.find(option => option.value === (action || defaultAction)) ?? actions[0];
   const needsDoor = nextAction?.value === "door.unlock";
   const needsFade = nextAction?.value === "sprite.fade";
+  const sequenceId = ctx.sequences?.includes(sequence) ? sequence : ctx.sequences?.[0];
   const fade = fadeDraft ?? newFadeAction(owner, nextEvent?.value.endsWith(".exited") ? 1 : 0.7,
     Boolean(owner && nextEvent?.value === "trigger.entered"));
   function chosenEffect(): RuleAction | undefined {
+    if (nextAction?.value === "sequence.play" && sequenceId) return {type:"sequence.play",target:sequenceId};
     if (needsFade) return sprites.some(sprite => sprite.value === fade.target) ? fade : undefined;
     if (needsDoor) return doors.some(option => option.value === door) ? {type: "door.unlock", target: door} : undefined;
     if (nextAction?.value === "message.show" && message.trim()) return {type: "message.show", value: message.trim()};
@@ -204,13 +208,14 @@ export function SceneEvents({ctx, room, view, locked, create, change, remove}: {
         const index = rows.indexOf(rule);
         remove(rule.id);
         select((rows[index + 1] ?? rows[index - 1])?.id ?? "");
-      }}>Delete event</button>}
+      }}>Delete rule</button>}
     </div>
     {adding && <div className="scene-event-create">
       <Choice name="When" value={nextEvent?.value ?? ""} options={choices} choose={value => {setEvent(value); setFadeDraft(null);}}/>
       <Choice name="Then" value={nextAction?.value ?? ""} options={actions} choose={setAction}/>
       {needsFade ? <FadeFields action={fade} ctx={ctx} targetLabel="Fade target" change={setFadeDraft}/>
         : needsDoor ? <Choice name="Door" value={door} options={doors} blank="Choose a door" choose={setDoor}/>
+        : nextAction?.value==="sequence.play" ? <SequenceField ctx={ctx} value={sequenceId??""} choose={setSequence} edit={false}/>
         : <Field name="Message"><input aria-label="Message" value={message} onChange={e => setMessage(e.target.value)}/></Field>}
       <button type="button" disabled={!nextEvent || !effect} onClick={addEvent}>Create event</button>
     </div>}
@@ -218,6 +223,8 @@ export function SceneEvents({ctx, room, view, locked, create, change, remove}: {
       <Choice name="Scene event" value={rule.id} options={rows.map(row => ({value: row.id, label: row.name}))} choose={select}/>
       <EventOutline preview conditional={conditional} when={eventName} condition={conditionSummary} then={<ActionPreview rows={rule.then}/>}
         otherwise={rule.else?.length ? <ActionPreview rows={rule.else}/> : undefined}/>
+      {ctx.openSequence && [...new Set([...rule.then,...rule.else??[]].filter(a=>a.type==="sequence.play"&&a.target).map(a=>a.target!))]
+        .map(id=><button type="button" key={id} onClick={()=>ctx.openSequence!(id)}>Edit sequence {displayId(id)}</button>)}
       {view.showTarget && targets && <div className="scene-event-toolbar">{targets.split("\n").map(target => {
         const [targetRoom, id] = target.split("/");
         return <button type="button" key={target} onClick={() => void view.showTarget?.(targetRoom, id)}>Select {id}</button>;
@@ -235,7 +242,7 @@ export function SceneEvents({ctx, room, view, locked, create, change, remove}: {
             }}/>
           </TaskDisclosure>}
           condition={<TaskDisclosure scope="scene.events.details" name="Conditions" summary={conditionSummary}>
-            <ConditionEditor compact ctx={ctx} condition={rule.if ?? blankCondition()} event={rule.when.event} change={condition => change({...rule, if: condition})}/>
+            <ConditionEditor compact ctx={ctx} condition={rule.if ?? {op:"all",conditions:[]}} event={rule.when.event} change={condition => change({...rule, if: condition})}/>
           </TaskDisclosure>}
           then={<EventActions name="Actions" rows={rule.then} ctx={ctx} change={then => change({...rule, then})}/>}
           otherwise={<EventActions name="Otherwise" rows={rule.else ?? []} ctx={ctx} change={actions => change({...rule, else: actions})}/>}/>

@@ -20,6 +20,7 @@ from engine.rule_play import StarterRulePlay
 from engine.sideview_battle import Battle, FIGHTER_SIZE, add_stage, battle_input
 from engine.sideview_shooter import Shooter
 from engine.combat2d import CombatEvent
+from engine.game_ui import GameUiConfig, GameUiPauseMenu, MenuScreenOverlay, ProjectHudRuntime, parse_hex_color
 from engine.starters import RoomSession, StarterProject, SIDEVIEW_ADVENTURE_STARTERS
 from engine.story import Story, StoryPlayer, dialogue_text
 from engine.story_view import StoryView
@@ -55,25 +56,44 @@ class Sideview:
 
     def __init__(self, root: Path | None = None, *, level_id: str | None = None,
                  audio: engine.Audio | None = None, save_directory: Path | None = None,
-                 resume: bool = True, preset: dict[str, Any] | None = None) -> None:
+                 resume: bool = True, preset: dict[str, Any] | None = None,
+                 show_start_menu: bool = True) -> None:
         root = root or self.default_root
         if root is None:
             raise ValueError("Choose a side-view project directory.")
-        self.project = StarterProject.load(root)
+        self.root = Path(root).resolve()
+        self.project = StarterProject.load(self.root)
         if self.project.starter not in SIDEVIEW_ADVENTURE_STARTERS or not isinstance(self.project.movement, engine.PlatformerSettings2D):
             raise ValueError("Expected a Side-view Adventure project.")
         self.movement = self.project.movement
         self.session = RoomSession(self.project)
-        self.story = Story.load(root, self.session.courses)
+        self.story = Story.load(self.root, self.session.courses)
+        self.game_ui = GameUiConfig.load(self.root)
         self.controls = Controls()
         self.view: StoryView | None = None
         self.battle: Battle | None = None
         self._return_level: engine.SceneFile | None = None
-        self._return_menu: RulePauseMenu | None = None
-        self.rules = StarterRulePlay(self.session, root=root, starter=self.project.starter, audio=audio,
+        self._return_menu: RulePauseMenu | GameUiPauseMenu | None = None
+        self.hud_runtime: ProjectHudRuntime | None = None
+        self.start_menu: MenuScreenOverlay | None = None
+        self.result_menu: MenuScreenOverlay | None = None
+        self._start_menu_active = False
+        self._pending_restart = False
+        self._pending_title = False
+        self.rules = StarterRulePlay(self.session, root=self.root, starter=self.project.starter, audio=audio,
                                      save_directory=save_directory, resume=resume and level_id is None and preset is None,
                                      on_action=self._dispatch)
         self.rules.configure_controls(self.controls)
+        self._has_save = self.rules.saved_start is not None
+        if self.game_ui is not None:
+            if self.game_ui.screens.start.enabled and level_id is None and preset is None and show_start_menu:
+                self._start_menu_active = True
+            if self.game_ui.screens.pause.enabled:
+                self.rules.menu = GameUiPauseMenu(
+                    self.game_ui.screens.pause, self.game_ui, self.root, self.rules.simulation, self.rules.audio,
+                    can_open=lambda: not self._start_menu_active and self.result_menu is None,
+                    on_action=self._on_pause_menu_action,
+                )
         self.story_player = StoryPlayer(self.story, self.rules, self._dispatch, self._checkpoint)
         extra = self.rules.saved_extra
         self.presentation: dict[str, dict[str, Any]] = extra.get("presentation", {})
@@ -157,9 +177,23 @@ class Sideview:
             inset_x=12, inset_y=8, height=9, reference_height=300, tint=Color(1., .9, .73), fit=(.93, .03)))
         self.prompt = self._prompt_row.label
         self.story_player.open(room_id, scene)
+        self.hud_runtime = None
+        self.start_menu = None
+        self.result_menu = None
+        if self.game_ui is not None:
+            self._apply_dialogue_theme()
+            if self.game_ui.hud.enabled and self.game_ui.hud_mode_for_room(room_id) == "project":
+                self.hud_runtime = ProjectHudRuntime(self.game_ui, scene, self.root)
         self.rules.bind_world(self.room, scene)
         self.rules.open(self.room, scene, player, arrival=arrival_id, colliders=self.colliders,
                         controller=self.controller)
+        if self.game_ui is not None and not self.rules.active and isinstance(self.rules.menu, GameUiPauseMenu):
+            self.rules.menu.bind(scene)
+        if self.game_ui is not None and self._start_menu_active and self.game_ui.screens.start.enabled:
+            self.start_menu = MenuScreenOverlay(self.game_ui.screens.start, self.game_ui, scene, self.root,
+                                                audio=self.rules.audio)
+            self.start_menu.set_visible(True, has_save=self._has_save)
+        self._update_hud()
         self.shooter.open(room_id, scene, collider, layers=self.path_layers)
         self.rules.bindings = dict(self._exploration_bindings)
         if self.shooter.room is not None and self.shooter.weapon is not None:
@@ -171,6 +205,122 @@ class Sideview:
         self.view.update(0., snap=True)
         scene.on_update = self.update
         return level
+
+    def _apply_dialogue_theme(self) -> None:
+        if self.game_ui is None:
+            return
+        theme = self.game_ui.theme
+        font = self.game_ui.resolve_font(self.root, theme.dialogue_font or theme.ui_font)
+        sp = self.story_player
+        if font is not None:
+            sp._speaker.font = font
+            sp._body.font = font
+            for option in sp._options:
+                option.font = font
+            sp._guide.label.font = font
+        sp._panel.layout.tint = parse_hex_color(theme.panel_color, sp._panel.layout.tint)
+        sp._panel.layout.opacity = theme.panel_opacity
+        speaker_hex = theme.dialogue_box.speaker_color if (theme.dialogue_box and theme.dialogue_box.speaker_color) else theme.accent_color
+        sp._speaker.layout.tint = parse_hex_color(speaker_hex, sp._speaker.layout.tint)
+        text_color = parse_hex_color(theme.text_color)
+        sp._body.layout.tint = text_color
+        for option in sp._options:
+            option.layout.tint = text_color
+        sp._guide.label.layout.tint = parse_hex_color(theme.muted_color, sp._guide.label.layout.tint)
+
+    def _update_hud(self) -> None:
+        if self.hud_runtime is None:
+            return
+        should_show = (
+            not self._start_menu_active
+            and not self.rules.menu.opened
+            and self.battle is None
+            and self.result_menu is None
+        )
+        if self.hud_runtime.visible != should_show:
+            self.hud_runtime.set_visible(should_show)
+        state = self.rules.runtime.state
+        variables: dict[str, Any] = dict(state.get("inventory", {}))
+        variables.update(state.get("variables", {}))
+
+        def _num_var(*keys: str, default: float) -> float:
+            for k in keys:
+                val = variables.get(k)
+                if isinstance(val, (int, float)) and not isinstance(val, bool):
+                    return float(val)
+            return default
+
+        if self.rules.combat is not None:
+            health = self.rules.combat.health
+            max_health = self.rules.combat.spec.health
+        else:
+            health = _num_var("health", "hp", default=100.0)
+            max_health = _num_var("max_health", "maxHealth", "max_hp", default=100.0)
+
+        if (self.rules.combat is not None
+                and self.rules.combat.player_systems is not None
+                and self.rules.combat.player_systems.spec.stamina is not None):
+            energy = self.rules.combat.player_systems.stamina
+            max_energy = self.rules.combat.player_systems.spec.stamina.capacity
+        else:
+            energy = _num_var("energy", "stamina", "ashe", default=100.0)
+            max_energy = _num_var("max_energy", "maxEnergy", "max_stamina", "max_ashe", default=100.0)
+
+        self.hud_runtime.update(
+            health=health,
+            max_health=max_health,
+            energy=energy,
+            max_energy=max_energy,
+            variables=variables,
+            room_name=self.room.name or self.room.id,
+        )
+
+    def _restart_run(self) -> None:
+        self.rules.restart()
+        self.presentation.clear()
+        self.shooter.reset()
+        self.story_player = StoryPlayer(self.story, self.rules, self._dispatch, self._checkpoint)
+        self._has_save = False
+        self.manager.switch_to(self._open(self.initial, None))
+
+    def _on_start_menu_action(self, action: str) -> None:
+        if action in ("continue", "resume"):
+            self._start_menu_active = False
+            if self.start_menu is not None:
+                self.start_menu.set_visible(False)
+            self._update_hud()
+        elif action in ("new-game", "play", "start"):
+            self._start_menu_active = False
+            if self.start_menu is not None:
+                self.start_menu.set_visible(False)
+            if self._has_save:
+                self._restart_run()
+            else:
+                self._update_hud()
+        elif action in ("quit", "exit"):
+            engine.request_quit()
+
+    def _on_pause_menu_action(self, action: str) -> None:
+        if action == "restart":
+            self._pending_restart = True
+        elif action in ("title", "main-menu", "start-menu"):
+            self._pending_title = True
+
+    def _on_result_menu_action(self, action: str) -> None:
+        if action in ("restart", "new-game", "retry", "play-again"):
+            if self.result_menu is not None:
+                self.result_menu.set_visible(False)
+            self.result_menu = None
+            self._restart_run()
+        elif action in ("title", "main-menu", "start-menu"):
+            if self.result_menu is not None:
+                self.result_menu.set_visible(False)
+            self.result_menu = None
+            if self.game_ui is not None and self.game_ui.screens.start.enabled:
+                self._start_menu_active = True
+                self._restart_run()
+        elif action in ("quit", "exit"):
+            engine.request_quit()
 
     def _checkpoint(self) -> None:
         extra: dict[str, Any] = {"presentation": self.presentation}
@@ -245,7 +395,10 @@ class Sideview:
 
     def _dispatch(self, action: dict[str, Any]) -> None:
         kind = action["kind"]
-        if kind == "battle":
+        if kind == "sequence":
+            if self.battle is None:
+                self.story_player.play_sequence(action["target"], action["source"])
+        elif kind == "battle":
             self.start_battle(action["target"])
         elif kind == "sound":
             self.rules.sound(action["target"])
@@ -290,7 +443,15 @@ class Sideview:
                                       audio=self.rules.audio)
         self._return_level = self.manager.level
         self._return_menu = self.rules.menu
-        self.rules.menu = RulePauseMenu(self.rules.simulation, self.rules.audio)
+        if self.hud_runtime is not None:
+            self.hud_runtime.set_visible(False)
+        if self.game_ui is not None and self.game_ui.screens.pause.enabled:
+            self.rules.menu = GameUiPauseMenu(
+                self.game_ui.screens.pause, self.game_ui, self.root, self.rules.simulation, self.rules.audio,
+                on_action=self._on_pause_menu_action,
+            )
+        else:
+            self.rules.menu = RulePauseMenu(self.rules.simulation, self.rules.audio)
         self.rules.menu.bind(battle.scene)
         battle.scene.on_update = self._battle_tick
         self.manager.switch_to(battle.level)
@@ -343,11 +504,13 @@ class Sideview:
         result = {"player": "victory", "rival": "defeat", "draw": "draw", "retreat": "retreat"}[battle.result]
         self.rules.emit("battle.won" if won else "battle.lost", id=battle.spec.id, result=result)
         self._checkpoint()
+        self._update_hud()
 
     def update(self, seconds: float) -> None:
         try:
             self._tick(seconds)
         finally:
+            self._update_hud()
             if self.rules.debug:
                 self.rules.debug.tick_finished()
 
@@ -359,6 +522,23 @@ class Sideview:
                 self.player.play(clip)
 
     def _tick(self, seconds: float) -> None:
+        if self._pending_restart:
+            self._pending_restart = False
+            self._restart_run()
+            return
+        if self._pending_title:
+            self._pending_title = False
+            if self.game_ui is not None and self.game_ui.screens.start.enabled:
+                self._start_menu_active = True
+                if self.start_menu is None:
+                    self.start_menu = MenuScreenOverlay(self.game_ui.screens.start, self.game_ui, self.scene, self.root,
+                                                        audio=self.rules.audio)
+                self.start_menu.set_visible(True, has_save=self._has_save)
+                return
+        if self._start_menu_active:
+            if self.start_menu is not None:
+                self.start_menu.frame(self.controls, self._on_start_menu_action, has_save=self._has_save)
+            return
         if self.rules.menu.opened:
             return
         if self.controls.action_pressed("quit") and not self.story_player.blocked:
@@ -369,12 +549,19 @@ class Sideview:
                          input_context="crossing" if self.crossing is not None else self.story_player.input_context,
                          seconds=seconds)
         if self.rules.restart_requested(self.controls):
-            self.rules.restart()
-            self.presentation.clear()
-            self.shooter.reset()
-            self.story_player = StoryPlayer(self.story, self.rules, self._dispatch, self._checkpoint)
-            self.manager.switch_to(self._open(self.initial, None))
+            self._restart_run()
             return
+        run_result = self.rules.runtime.state.get("runResult") if self.rules.active else None
+        if run_result and self.game_ui is not None:
+            screen_cfg = (self.game_ui.screens.victory if run_result.get("outcome") == "won"
+                          else self.game_ui.screens.gameover)
+            if screen_cfg.enabled:
+                if self.result_menu is None:
+                    self.result_menu = MenuScreenOverlay(screen_cfg, self.game_ui, self.scene, self.root,
+                                                         audio=self.rules.audio)
+                    self.result_menu.set_visible(True)
+                self.result_menu.frame(self.controls, self._on_result_menu_action)
+                return
         if self.rules.present_run_result(self.scene):
             return
         if self.crossing is not None:
@@ -416,6 +603,9 @@ class Sideview:
         self.rules.observe(self.room, self.scene, self.controller, previous, PLAYER_SIZE * .5,
                            facing="left" if self.player.flip_x else "right", colliders=self.colliders,
                            jumped=self.controller.jumped, relocated_from=old_path, seconds=seconds)
+        if self.story_player.blocked:
+            self._prompt_row.text("")
+            return
         position = self.controller.position
         pressed = controls.action_pressed("interact")
         interaction = self.story_player.interaction_at(position)
@@ -492,7 +682,8 @@ def run_sideview(root: Path) -> None:
         preset = json.loads(preset_text) if preset_text else None
         if preset is not None and not isinstance(preset, dict):
             raise ValueError("Expected a playtest preset object.")
-        game = Sideview(root, level_id=args.level, audio=audio, resume=not args.new_game and args.battle is None, preset=preset)
+        game = Sideview(root, level_id=args.level, audio=audio, resume=not args.new_game and args.battle is None,
+                        preset=preset, show_start_menu=not args.new_game and args.battle is None)
         if args.new_game:
             game.rules.restart()
             game.presentation.clear()
@@ -512,6 +703,18 @@ def run_sideview(root: Path) -> None:
         if frames == 6:
             engine.request_quit()
 
+    base_on_frame = game.rules.run_frame(smoke if args.smoke else None, controls=game.controls)
+
+    def on_frame(seconds: float) -> None:
+        base_on_frame(seconds)
+        if not game.rules.active and isinstance(game.rules.menu, GameUiPauseMenu):
+            game.rules.menu.frame(game.controls, None, game.rules.abandon, game.rules.actor_id)
+        if game.hud_runtime is not None:
+            should_show = (not game._start_menu_active and not game.rules.menu.opened
+                           and game.battle is None and game.result_menu is None)
+            if game.hud_runtime.visible != should_show:
+                game.hud_runtime.set_visible(should_show)
+
     engine.run(game.project.title, scene=game.manager, controls=game.controls, audio=audio, asset_dir=root,
                fixed_step=engine.FixedStep(hz=64), window_size=WINDOW_SIZE, simulation=game.rules.simulation,
-               on_frame=game.rules.run_frame(smoke if args.smoke else None, controls=game.controls))
+               on_frame=on_frame)

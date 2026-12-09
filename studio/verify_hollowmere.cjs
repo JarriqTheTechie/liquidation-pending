@@ -88,6 +88,7 @@ async function verify() {
           await projectAction(page, 'Build tutorial');
         }
         await tutorial.waitFor();
+        await page.getByRole("navigation", {name: starter==="adventure" ? "World tree" : "Room tree", exact:true}).waitFor();
         await tutorial.getByText(title, {exact: true}).waitFor();
         const lesson = tutorial.getByRole('combobox', {name: /Lesson/});
         assert.equal(await lesson.inputValue(), '0');

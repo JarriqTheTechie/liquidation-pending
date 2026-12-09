@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {PointerEvent,ReactNode,RefObject} from "react";
 import {Icon} from "./Icon";
 import {drawNavigation,type NavigationData} from "./NavigationRegions";
+import {MapDrawingSurface} from "./MapDrawing";
 import {StudioViewport,ViewportTools,ViewportNavigation,beginViewportFrame,useViewportSize,viewportPoint,viewportZoom,type CanvasView} from "./StudioViewport";
 import {adventureScene,adventureHits,drawAdventure,routePoints,transformAdventureItems,type WorldItem} from "./adventureViewport";
 import {useViewportSelection,type GroupTransform,type ViewportSelectionAccess} from "./ViewportSelectionTools";
@@ -215,9 +216,15 @@ export function AdventureMap({data,urls,project,location,name,navigate,edit,noti
               case "h":e.preventDefault();changeView({tool:"pan"});break;
             }
           }
-          if(e.key==="Escape"&&drag.current){drag.current=null;setLive(null);e.preventDefault();e.stopPropagation();}
+          if(e.key==="Escape"){
+            if(drag.current){drag.current=null;setLive(null);}
+            else if(tool!=="select"&&tool!=="pan")changeView({tool:"select"});
+            else navigate(location.section,"");
+            e.preventDefault();e.stopPropagation();
+          }
         }}/>
       {selection.overlay}
+      <MapDrawingSurface view={projection}/>
       <ViewportNavigation zoom={z} changeZoom={zoom} frame={()=>setOffset(null)} selection={!!selected} frameSelection={frameSelection}/>
     </div>
   </div>;

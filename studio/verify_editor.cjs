@@ -54,7 +54,7 @@ async function editLevel(page, paths) {
   const tower = path.join(paths.project, 'levels/tower.json');
   await page.getByRole('button', {name: /^Clocktower Climb\s*02/}).click();
   await page.locator('.document-bar').getByText('Clocktower Climb').waitFor();
-  await tab(page,'Tiles').click();
+  await tab(page,'Edit tileset').click();
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox',{name:'Find a command'}).fill('Add tile layer');
   await page.keyboard.press('Enter');
@@ -155,11 +155,11 @@ async function editLevel(page, paths) {
 }
 
 async function editArt(page, paths) {
-  await workflow(page,'Build');
-  await tab(page,'Assets').click();
-  await page.getByTitle('Import PNG or SVG artwork').click();
-  await page.getByTitle('art/Delivery.png', {exact: true}).click();
-  await button(page, 'Open in Art').click();
+  await workflow(page,'Room');
+  const files = page.getByRole('region', {name:'Files & Sprites',exact:true});
+  await button(files,'Import').click();
+  await button(files,'art/Delivery.png').click();
+  await button(files,'Edit source').click();
   await tab(page, 'Adjust').click();
   await page.getByLabel('width', {exact: true}).fill('20');
   await page.getByLabel('height', {exact: true}).fill('16');
@@ -172,9 +172,10 @@ async function editArt(page, paths) {
   const cropped = fs.readFileSync(path.join(paths.project, 'art/Delivery.png'));
   assert.equal(cropped.readUInt32BE(16), 20);
   assert.equal(cropped.readUInt32BE(20), 16);
-  await workflow(page, 'Build');
-  await button(page, 'Place sprite').click();
-  await page.getByLabel('Sprite', {exact: true}).waitFor();
+  await workflow(page, 'Room');
+  await button(files,'art/Delivery.png').click();
+  await button(files,'Place').click();
+  await page.getByLabel('Room canvas', {exact:true}).click();
   await page.locator('.save-state:visible').filter({hasText: /^Unsaved changes$/}).waitFor();
   await save(page);
   assert(readJson(path.join(paths.project, 'levels/tower.json')).world2d.entities.some(e => e.texture === 'art/Delivery.png'));
@@ -183,8 +184,8 @@ async function editArt(page, paths) {
 
 async function validateAndExport(page, paths, cropped) {
   const status = page.locator('footer[role="status"]');
-  await projectAction(page,"Validate project");
-  await status.getByText('Project validated.').waitFor({timeout: 30000});
+  await projectAction(page,"Check & Export");
+  await page.getByText(/All \d+ checks passed/).waitFor({timeout: 30000});
   for (const level of [true, false]) {
     if (level) await button(page,'Play').click();
     else {
@@ -199,7 +200,8 @@ async function validateAndExport(page, paths, cropped) {
     assert(!(await status.innerText()).includes('Engine exited'));
     await button(page,'Stop').click();
   }
-  await projectAction(page,"Export Windows game");
+  await projectAction(page,"Check & Export");
+  await page.getByRole("button",{name:"Export Windows game",exact:true}).click();
   await status.getByText(/Game exported/).waitFor({timeout: 120000});
   assert(fs.readFileSync(path.join(paths.export, 'game/art/Delivery.png')).equals(cropped));
   const env = {SystemRoot: process.env.SystemRoot, WINDIR: process.env.WINDIR, TEMP: os.tmpdir(), TMP: os.tmpdir(),

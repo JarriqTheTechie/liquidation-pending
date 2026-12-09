@@ -11,7 +11,7 @@ function AddName({kind,used,add}:{kind:string;used:string[];add:(name:string)=>v
     <button type="submit" disabled={!trimmed || used.includes(trimmed) || trimmed==="*"}><Icon name="plus"/>Add {kind}</button>
   </form>;
 }
-export function AnimationBindings({graph,clips,edit}:{graph:Controller;clips:string[];edit:EditController}) {
+export function AnimationBindings({graph,clips,edit,adventure=false}:{graph:Controller;clips:string[];edit:EditController;adventure?:boolean}) {
   const states=Object.keys(graph.states), inputs=Object.keys(graph.inputs);
   function switchType(name:string,type:AnimationInput) {
     edit(g=>{
@@ -34,7 +34,8 @@ export function AnimationBindings({graph,clips,edit}:{graph:Controller;clips:str
       })}
       <AddName kind="state" used={states} add={name=>edit(g=>{g.states[name]=clips.includes(name)?name:clips[0];})}/>
     </section>
-    <section><h3>Gameplay inputs</h3><p className="quiet">Game code supplies these values every tick.</p>
+    <section><h3>Gameplay inputs</h3><p className="quiet">The player supplies <code>speed</code> (number){!adventure &&
+      <>, <code>verticalSpeed</code> (number) and <code>grounded</code> (boolean)</>} each tick.</p>
       {inputs.map(name=>{
         const used=graph.transitions.some(t=>t.conditions?.some(c=>c.input===name));
         return <div className="animation-binding" key={name}><code>{name}</code>
@@ -44,7 +45,9 @@ export function AnimationBindings({graph,clips,edit}:{graph:Controller;clips:str
             disabled={used} onClick={()=>edit(g=>{delete g.inputs[name];})}><Icon name="trash"/></button></div>;
       })}
       <AddName kind="input" used={inputs} add={name=>edit(g=>{g.inputs[name]="bool";})}/>
-      <h3>Gameplay events</h3><p className="quiet">Events are available for one tick.</p>
+      <h3>Gameplay events</h3><p className="quiet">Player events last one tick. Use {adventure ?
+        <><code>interact</code>, <code>dodge</code> or <code>strike</code></> :
+        <><code>landed</code>, <code>jumped</code>, <code>airBloom</code> or <code>respawned</code></>}.</p>
       {graph.events.map(name=><div className="animation-binding event" key={name}><code>{name}</code>
         <button aria-label={"Remove event "+name} disabled={graph.transitions.some(t=>t.event===name)}
           title={graph.transitions.some(t=>t.event===name)?"Used by a transition":"Remove event"}

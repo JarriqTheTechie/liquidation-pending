@@ -62,8 +62,11 @@ async function main() {
     assert.equal(await x(stage("then")), await x(stage("if")), "An unconditional Then should align with If.");
     await button("Edit conditions").click();
     await addCondition("if");
-    await condition("if.conditions.0").getByLabel("Condition operator", { exact: true }).selectOption("any");
-    await addCondition("if.conditions.0");
+    await condition("if.conditions.0").getByLabel("Check", { exact: true }).selectOption("any");
+    const itemCondition = condition("if.conditions.0.conditions.0");
+    await itemCondition.getByLabel("Check", { exact: true }).selectOption("inventory");
+    await itemCondition.getByLabel("Inventory item", { exact: true }).fill("keys");
+    await itemCondition.getByLabel("Quantity", { exact: true }).fill("3");
     await addCondition("if");
     const [groupX, nestedX, siblingX] = await Promise.all(
       ["if.conditions.0", "if.conditions.0.conditions.0", "if.conditions.1"].map(path => x(condition(path))),
@@ -74,13 +77,16 @@ async function main() {
     await button("Edit actions").click();
     await button("Add then action").click();
     const thenFields = flow.locator('[data-clause="then.0"]');
-    assert.equal(await x(thenFields.getByLabel("Action type", { exact: true })),
-      await x(thenFields.getByLabel("Action value", { exact: true })), "Action fields should align in the same column.");
-    await field("Action value").fill("Your parcel is ready");
+    await thenFields.getByLabel("Do", { exact: true }).selectOption("inventory.add");
+    assert.equal(await thenFields.getByLabel("Quantity").inputValue(), "1");
+    await thenFields.getByLabel("Do", { exact: true }).selectOption("message.show");
+    assert.equal(await x(thenFields.getByLabel("Do", { exact: true })),
+      await x(thenFields.getByLabel("Message", { exact: true })), "Action fields should align in the same column.");
+    await field("Message").fill("Your parcel is ready");
     await button("Undo rule edit").click();
-    assert.equal(await field("Action value").inputValue(), "Message");
+    assert.equal(await field("Message").inputValue(), "Message");
     await button("Redo rule edit").click();
-    assert.equal(await field("Action value").inputValue(), "Your parcel is ready");
+    assert.equal(await field("Message").inputValue(), "Your parcel is ready");
     await page.keyboard.press("Control+k");
     await field("Find a command").fill("Firing policy");
     await field("Find a command").press("Enter");
@@ -93,7 +99,7 @@ async function main() {
     await button("Add else action").waitFor();
     assert.equal(await stage("else").getAttribute("aria-expanded"), "true", "Finder should expand the Else branch.");
     await button("Add else action").click();
-    await flow.locator('[data-clause="else"]').getByLabel("Action value").fill("Come back later");
+    await flow.locator('[data-clause="else"]').getByLabel("Message").fill("Come back later");
     await button("Edit alternate actions").click();
     const [whenRow, ifRow, thenRow, elseRow] = await Promise.all(
       ["when", "if", "then", "else"].map(clause => stage(clause).boundingBox()),
@@ -118,8 +124,12 @@ async function main() {
     const authoredRule = readRules().rules.find(rule => rule.name === "Courier arrival message");
     assert(authoredRule, "The rule and its branches should be saved to disk.");
     assert.equal(authoredRule.if.conditions[0].op, "any");
-    assert.equal(authoredRule.if.conditions[0].conditions[0].op, "eq");
-    assert.equal(authoredRule.if.conditions[1].op, "eq");
+    assert.deepEqual(authoredRule.if.conditions[0].conditions[0], {
+      op:"gte",left:{kind:"inventory",key:"keys"},right:{kind:"literal",value:3},
+    });
+    assert.deepEqual(authoredRule.if.conditions[1], {
+      op:"gte",left:{kind:"collected"},right:{kind:"literal",value:1},
+    });
     assert.equal(authoredRule.then[0].value, "Your parcel is ready");
     assert.equal(authoredRule.else[0].value, "Come back later");
     if (values["sheet-only"]) {
@@ -141,7 +151,7 @@ async function main() {
       assert.equal(await tab(page, "Event sheet").getAttribute("aria-selected"), "true");
       assert.equal(await field("Rule name").inputValue(), authoredRule.name);
       await button("Edit actions").click();
-      const actionValue = thenFields.getByLabel("Action value", { exact: true });
+      const actionValue = thenFields.getByLabel("Message", { exact: true });
       assert.equal(await actionValue.inputValue(), authoredRule.then[0].value);
       const updatedMessage = "Your updated parcel is ready";
       await actionValue.fill(updatedMessage);
@@ -152,7 +162,7 @@ async function main() {
       assert.equal(afterEdit.find(rule => rule.id === authoredRule.id).then[0].value, updatedMessage);
       assert.deepEqual(afterEdit.find(rule => rule.id === otherRule.id), otherRule);
       await workflow(page, "Scene");
-      const inspector = page.getByRole("complementary", { name: "Scene inspector" });
+      const inspector = page.getByRole("complementary", { name: "Room inspector" });
       const events = inspector.locator('details[data-task-section="Events"]');
       if (await events.getAttribute("open") === null) await events.locator("summary").first().click();
       await field("Scene event").selectOption(authoredRule.id);
@@ -195,7 +205,7 @@ async function main() {
     await button("Map and references").click();
     await field("Referenced object").selectOption("dispatch/to-sorting");
     await button("Open in level").click();
-    const sceneInspector = page.getByRole("complementary", { name: "Scene inspector" });
+    const sceneInspector = page.getByRole("complementary", { name: "Room inspector" });
     await sceneInspector.getByText("Door destination", { exact: true }).waitFor();
     await workflow(page, "Gameplay");
     await tab(page, "State").click();
@@ -209,7 +219,7 @@ async function main() {
     await workflow(page, "Art");
     await tab(page, "Styles & References").click();
     await page.keyboard.press("Alt+ArrowLeft");
-    assert.equal(await tab(page,"Asset generation").getAttribute("aria-selected"),"true");
+    assert.equal(await tab(page,"Create & Revise").getAttribute("aria-selected"),"true");
     await page.evaluate(() => history.back());
     assert.equal(await ruleName.inputValue(), "Unsaved rule navigation");
     await button("Draft rule").click();
@@ -219,21 +229,21 @@ async function main() {
     await button("Draft rule").click();
     assert.equal(await field("Instructions").inputValue(), "Keep this draft through back navigation");
     await button("Back to Event sheet").click();
-    await page.getByRole("navigation",{name:"Studio workspaces"}).getByRole("button",{name:"Scene",exact:true}).click();
-    await sceneInspector.getByRole("button",{name:"Edit object",exact:true}).click();
+    await page.getByRole("navigation",{name:"Studio workspaces"}).getByRole("button",{name:"Room",exact:true}).click();
+    assert.equal(await sceneInspector.getByLabel("Selected object").inputValue(), "to-sorting");
     await page.keyboard.press("Control+k");
     await page.getByRole("combobox",{name:"Find a command"}).fill("Walk speed");
     await page.keyboard.press("Enter");
     const speed = field("Walk speed (px/s)");
     await speed.waitFor();
     assert(await speed.evaluate(el=>document.activeElement===el));
-    await button("Back to Objects").click();
+    await button("Back to Room").click();
     assert.equal(await field("Selected object").inputValue(), "to-sorting");
-    if(!await field("x").isVisible()) await page.locator('summary[aria-label="Precise placement"]').click();
+    if(!await field("x").isVisible()) await sceneInspector.locator('summary[aria-label="Placement"]').click();
     const coordinate = await field("x").inputValue();
     await field("x").fill(String(Number(coordinate) + 1));
     await page.getByTitle("Project browser").click();
-    await button("Back to Objects").click();
+    await button("Back to Room").click();
     assert.equal(await field("Selected object").inputValue(), "to-sorting");
     assert.equal(await field("x").inputValue(), String(Number(coordinate) + 1));
     await workflow(page, "Gameplay");

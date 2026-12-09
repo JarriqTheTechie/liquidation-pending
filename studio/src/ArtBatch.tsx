@@ -494,10 +494,10 @@ export function ArtBatch(p: Props) {
   function updateBrief<K extends keyof Brief>(field: K, value: Brief[K]) {
     setBrief(previous => previous && ({...previous, [field]: value}));
   }
-  return <section className="asset-queue" aria-label="Codex asset generation">
+  return <section className="asset-queue" aria-label="Batch Art Queue">
       <header className="asset-queue-heading">
         <Icon name="paintbox" size={20} />
-        <h2>Codex asset generation</h2>
+        <h2>Batch Art Queue</h2>
         <div className="asset-queue-actions">
           <button disabled={p.busy || p.importing || running} onClick={p.onImport}>
             <Icon name="upload" size={15} /> Import artwork

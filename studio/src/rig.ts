@@ -23,7 +23,8 @@ export function poseAt(rest: Pose, keys: RigKey[], time: number): Required<Pose>
     rotation_degrees: a.rotation_degrees + delta * t,
   };
 }
-function boneTransforms(rig: Rig, clip: string, seconds: number) {
+export type BoneOffset = {item:string;delta:XY};
+export function boneTransforms(rig: Rig, clip: string, seconds: number, offset?:BoneOffset|null) {
   const tracks = rig.clips[clip]?.tracks ?? {};
   const matrices = new Map<string, DOMMatrix>();
   const bones = new Map(rig.bones.map((b) => [b.id, b]));
@@ -34,8 +35,9 @@ function boneTransforms(rig: Rig, clip: string, seconds: number) {
     if (!bone || seen.has(id)) return new DOMMatrix();
     seen.add(id);
     const p = poseAt(bone, tracks[id] ?? [], seconds);
+    const delta=offset?.item===id?offset.delta:zero;
     const m = (bone.parent ? matrix(bone.parent, seen) : new DOMMatrix())
-      .translate(p.position.x, p.position.y)
+      .translate(p.position.x+delta.x, p.position.y+delta.y)
       .rotate(p.rotation_degrees)
       .scale(p.scale.x, p.scale.y);
     matrices.set(id, m);
@@ -43,8 +45,8 @@ function boneTransforms(rig: Rig, clip: string, seconds: number) {
   };
   return matrix;
 }
-export function posedParts(rig: Rig, clip: string, seconds: number) {
-  const posed=boneTransforms(rig,clip,seconds),rest=boneTransforms(rig,"",0);
+export function posedParts(rig: Rig, clip: string, seconds: number, offset?:BoneOffset|null) {
+  const posed=boneTransforms(rig,clip,seconds,offset),rest=boneTransforms(rig,"",0);
   return [...rig.parts].sort((a,b)=>a.layer-b.layer).map(part=>{
     const m=posed(part.bone);
     if(!part.polygon||!clip||!part.polygon.vertices.some(v=>v.weights))return {part,m,positions:part.polygon?.vertices};
@@ -69,8 +71,9 @@ export function drawRig(
   clip: string,
   seconds: number,
   images: Map<string, HTMLImageElement>,
+  offset?:BoneOffset|null,
 ) {
-  for (const { part: p, m,positions } of posedParts(rig, clip, seconds)) {
+  for (const { part: p, m,positions } of posedParts(rig, clip, seconds,offset)) {
     const im = images.get(p.texture);
     if (!im) continue;
     ctx.save();

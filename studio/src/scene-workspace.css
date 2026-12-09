@@ -36,8 +36,16 @@
 .scene-workspace[data-compact=false][data-tree=true] { --tree-width:clamp(185px,17vw,236px); }
 .scene-workspace[data-compact=false][data-inspector=true] { --inspector-width:clamp(260px,23vw,340px); }
 .scene-workspace[data-compact=false] > .scene-viewport { inset-inline:var(--tree-width) var(--inspector-width); }
-.scene-viewport .canvas-holder { position:relative; min-height:0; background-color:var(--deep); background-image:radial-gradient(var(--line) 1px,transparent 1px); }
-.viewport-object-menu { position:fixed; inset:auto; margin:0; padding:4px; border:1px solid var(--line); border-radius:6px; background:var(--deep); color:inherit; }
+.scene-viewport .canvas-holder {
+  position:relative; min-height:0; background-color:var(--deep);
+  background-image:
+    linear-gradient(to right, var(--grid-dot) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-dot) 1px, transparent 1px),
+    radial-gradient(circle, var(--grid-cross) 1px, transparent 1px);
+  background-size:24px 24px, 24px 24px, 96px 96px;
+  background-position:0 0, 0 0, -0.5px -0.5px;
+}
+.viewport-object-menu { position:fixed; inset:auto; margin:0; padding:4px; border:1px solid var(--outline); border-radius:var(--studio-overlay-radius); background:var(--panel); color:inherit; box-shadow:0 12px 32px var(--shadow); }
 .viewport-object-menu button { display:flex; align-items:center; gap:8px; padding:6px 10px; }
 .viewport-object-menu button[hidden] { display:none; }
 .scene-rename-dialog {margin:auto; color:var(--ink); max-width:calc(100vw - 32px);}
@@ -66,13 +74,13 @@
 }
 .scene-tool-group button, .scene-viewport .workspace-bar button, :is(.scene-viewport,.adv-mapboard) .canvas-status button,
 .scene-pane-heading button, .scene-assets-head button, .scene-action-search button {
-  border:0; border-radius:4px; min-width:26px; min-height:26px; width:26px; height:26px; padding:0;
-  background:transparent; color:var(--muted);
+  border:1px solid transparent; border-radius:var(--studio-radius); min-width:26px; min-height:26px; width:26px; height:26px; padding:0;
+  background:transparent; box-shadow:none; color:var(--muted);
 }
 .scene-tool-group button:hover, .scene-viewport .workspace-bar button:hover, :is(.scene-viewport,.adv-mapboard) .canvas-status button:hover,
-.scene-pane-heading button:hover, .scene-assets-head button:hover, .scene-action-search button:hover {background:var(--hover); color:var(--ink);}
+.scene-pane-heading button:hover, .scene-assets-head button:hover, .scene-action-search button:hover {background:var(--hover); border-color:var(--line); color:var(--ink);}
 .scene-tool-group button[aria-pressed=true], .scene-tool-group button[aria-expanded=true], .scene-viewport .workspace-bar button[aria-pressed=true] {
-  background:var(--selected); color:var(--selected-ink);
+  background:var(--selected); border-color:var(--selected-line); color:var(--selected-ink);
 }
 .scene-tool-group button.scene-room-button { width:auto; max-width:190px; padding-inline:6px; gap:5px; color:var(--ink); }
 .scene-room-button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -109,19 +117,30 @@
 .scene-pane-heading, .scene-assets-head { position:sticky; top:0; z-index:2; background:var(--panel); border-bottom:1px solid var(--line); }
 .scene-inspected-name {font-size:11px; color:var(--muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .scene-tree-row {
-  display:grid; grid-template-columns:14px minmax(0,1fr); align-items:center; justify-content:start; gap:7px;
-  width:100%; min-height:27px; padding:3px 4px; border:0; border-radius:4px; background:transparent; text-align:start;
+  display:grid; grid-template-columns:16px minmax(0,1fr); align-items:center; justify-content:start; gap:8px;
+  width:100%; min-height:29px; padding:4px 8px; border:1px solid transparent; border-radius:var(--studio-radius); background:transparent; box-shadow:none; text-align:start;
 }
-.scene-tree-row > :first-child { justify-self:center; margin-inline:0; }
-.scene-tree-row[aria-current="true"], .scene-asset-list button.selected {background:var(--selected);color:var(--selected-ink);}
+.scene-tree-row:hover:not([aria-current="true"]) { background:var(--hover); }
+.scene-tree-row > :first-child { justify-self:center; margin-inline:0; color:var(--muted); }
+.scene-tree-row[aria-current="true"], .scene-asset-list button.selected {
+  background:var(--selected); color:var(--selected-ink); border-color:var(--selected-line); font-weight:600;
+}
+.scene-tree-row[aria-current="true"] > :first-child { color:var(--teal); }
 .scene-tree-row span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.scene-tree > .scene-tree-row { width:calc(100% - 10px); margin-inline:5px; }
-.scene-tree details, .scene-inspector details { margin:5px; }
-.scene-tree details .scene-tree-row { padding-inline-start:14px; }
+.scene-tree > .scene-tree-row { width:calc(100% - 14px); margin:6px 7px 2px; }
+.scene-tree details { margin:6px 7px; padding-left:10px; border-left:1px solid var(--line); }
+.scene-tree details > summary { margin-left:-10px; padding-left:6px; font-size:12px; font-weight:600; color:var(--ink); }
+.scene-inspector details { margin:5px; }
+.scene-tree details .scene-tree-row { padding-inline-start:8px; min-height:26px; font-size:12px; }
 .scene-inspector-body { padding:7px; }
 .scene-inspector-body > button { margin:4px; min-height:26px; }
 .scene-inspector .field {display:grid;grid-template-columns:minmax(75px,.92fr) minmax(0,1.08fr);align-items:center;gap:6px;margin:5px;}
 .scene-inspector .field input:not([type=checkbox]), .scene-inspector .field select { min-width:0; width:100%; min-height:25px; padding:2px 5px; }
+.scene-inspector :is(.story-fields, .two-col) { gap:6px 8px; }
+.scene-inspector :is(.story-fields, .two-col) .field { display:flex; flex-direction:column; align-items:stretch; gap:3px; margin:0; }
+.scene-inspector :is(.story-fields, .two-col) .field input[type=number] { font-variant-numeric:tabular-nums; }
+.scene-inspector :is(.story-fields, .two-col) .field input[type=number]::-webkit-inner-spin-button { visibility:hidden; }
+.scene-inspector :is(.story-fields, .two-col) .field input[type=number]:is(:hover, :focus)::-webkit-inner-spin-button { visibility:visible; }
 .scene-inspector .section-head { min-height:24px; padding:2px 6px; }
 .scene-inspector .quiet, .scene-inspector .warning { margin:5px; font-size:12px; }
 .scene-assets { inset:auto 12px 60px 12px; max-height:150px; }

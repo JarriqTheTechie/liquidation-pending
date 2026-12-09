@@ -9,18 +9,18 @@
   padding: 22px;
   color: var(--ink);
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--studio-overlay-radius);
   box-shadow: 0 15px 55px var(--shadow);
 }
 .appearance-dialog::backdrop { background: var(--backdrop); }
-.appearance-dialog h2 { font-size: 20px; letter-spacing: -.03em; }
-.appearance-dialog fieldset { margin: 20px 0 0; padding: 0; border: 0; }
-.appearance-dialog legend { margin-bottom: 8px; font-weight: 600; }
+.appearance-dialog h2 { font-size: 16px; letter-spacing: 0.05em; text-transform: uppercase; }
+.appearance-dialog fieldset { margin: 18px 0 0; padding: 0; border: 0; }
+.appearance-dialog legend { margin-bottom: 8px; font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .appearance-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 .appearance-choices label {
   display: flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 0;
-  border: 1px solid var(--line); border-radius: 5px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: var(--studio-radius); background: var(--input); cursor: pointer;
 }
 .appearance-choices label:has(:checked) { color: var(--selected-ink); background: var(--selected); border-color: var(--teal); }
 .appearance-choices label:has(:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }

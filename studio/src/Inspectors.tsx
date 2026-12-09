@@ -4,7 +4,7 @@ import {clipUses,type AnimationUse} from "./AnimationDeletion";
 import {ClipLibrary,ClipWorkbench,secondsLabel,type WorkbenchOptions} from "./ClipWorkbench";
 import { ProfileField, SamplingField } from "./ArtProfile";
 import type { AnimationPreview } from "./RigPanel";
-import { invoke, smooth } from "./data";
+import { invoke, smooth, transform } from "./data";
 import { Icon } from "./Icon";
 import {TaskDisclosure} from "./TaskDisclosure";
 import { Num } from "./Num";
@@ -129,7 +129,8 @@ export function TilePanel({
         </fieldset>}
         <label><input type="checkbox" checked={terrainBrush} onChange={e=>setTerrainBrush(e.target.checked)}/>Connect terrain while painting</label>
       </TaskDisclosure>}
-      {n.rows&&<StampTools set={ts} rows={n.rows} stamp={stamp} choose={chooseStamp} save={saveStamps}/>}
+      {n.rows&&<StampTools set={ts} rows={n.rows} grid={transform(doc,n.transform).scale(ts.tile_width,ts.tile_height)}
+        stamp={stamp} choose={chooseStamp} save={saveStamps}/>}
       <TaskDisclosure scope="classic.build.tiles" name="Reusable TileSet" summary={n.tileset_source?.split("/").pop()??"Local to layer"}>
         {record&&ts.tiles.length>1&&<div className="actions">
           <button disabled={record===ts.tiles[0]} onClick={()=>reorder(-1)}>Move tile earlier</button>
@@ -151,23 +152,6 @@ export function TilePanel({
           onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();}}
         />
       </label>
-      <Num
-        label="Draw order"
-        value={n.layer ?? 0}
-        change={(v) =>
-          edit((d) => {
-            d.world2d.entities[layer].layer = Math.round(v);
-          })
-        }
-      />
-      <SamplingField
-        value={n.sampling}
-        change={(v) =>
-          edit((d) => {
-            d.world2d.entities[layer].sampling = v;
-          })
-        }
-      />
       <p className="quiet file-label">{ts.texture}</p>
       </TaskDisclosure>
     </>
@@ -263,7 +247,7 @@ export function ObjectPanel({
   const o = doc.objects.find((o) => o.id === id);
   return (
     <>
-      <div className="section-head">Add an object</div>
+      <TaskDisclosure scope="scene.objects" name="Place an object" defaultOpen={!o}>
       <label className="field">
         Object type to place
         <select
@@ -283,6 +267,7 @@ export function ObjectPanel({
         <Icon name="place" />
         Place on canvas
       </button>
+      </TaskDisclosure>
       <div className="section-head">
         Edit a placed object <span>{doc.objects.length}</span>
       </div>
@@ -326,7 +311,7 @@ export function ObjectPanel({
             Rules using this object
           </button>
           </TaskDisclosure>
-          <TaskDisclosure scope="classic.build.objects" name="Precise placement" summary={o.x+", "+o.y}>
+          <TaskDisclosure scope="classic.build.objects" name="Placement" defaultOpen summary={o.x+", "+o.y}>
           <div className="two-col">
             {(["x", "y", "width", "height"] as const).map((k) =>
               o[k] != null ? (
@@ -388,19 +373,6 @@ export function ObjectPanel({
               )}
             </>
           )}
-          <button
-            className="danger wide"
-            disabled={o.kind === "spawn" || o.kind === "goal"}
-            onClick={() => {
-              edit((d) => {
-                d.objects = d.objects.filter((a) => a.id !== id);
-              });
-              select("");
-            }}
-          >
-            <Icon name="trash" />
-            Delete object
-          </button>
         </>
       )}
     </>
@@ -648,6 +620,7 @@ export function ClipsPanel({
     setSelected(name);
   }
   function renameClip(name:string) {
+    if(workbench?.renameClip)return workbench.renameClip(index,id,name);
     edit(d=>{
       const n=target(d);
       n.clips![name]=n.clips![id];
@@ -909,7 +882,7 @@ export function ClipsPanel({
       {workbench?.actorTools==null && selector}
       <ClipLibrary key={doc.id+":"+index} items={Object.entries(clips).map(([name,entry])=>({name,detail:String(entry.frames.length)}))}
         selected={id} initial={node.initial_clip} select={setSelected} uses={uses} openUse={openAnimationUse}
-        renameUses={uses.filter(use=>use.kind!=="actor")}
+        renameUses={uses.filter(use=>workbench?.renameClip ? use.kind==="starter" : use.kind!=="actor")}
         create={createClip} duplicate={duplicateClip} rename={renameClip}
         remove={()=>{edit(d=>{delete target(d).clips![id];});setSelected(Object.keys(clips).find(key=>key!==id)??"");}}/>
       <TaskDisclosure scope="animation.sprite" name="Import drawn frames">
@@ -1042,13 +1015,14 @@ export function ClipsPanel({
     </>}/>;
 }
 export function Settings({
-  config, purpose,
+  config, purpose, tileHeight,
   change,
   project,
   notify,
 }: {
   config: Config;
   purpose: import("./studioNavigation").StudioLocation["settingsPurpose"];
+  tileHeight?: number;
   change: (c: Config) => void;
   project: Project;
   notify: (message: string) => void;
@@ -1082,6 +1056,7 @@ export function Settings({
       </>}
       {purpose==="Movement" && <MovementPanel
         config={config}
+        tileHeight={tileHeight}
         change={change}
         compatibilityNotice={project.compatibilityNotice}
         notify={notify}

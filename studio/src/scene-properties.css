@@ -24,11 +24,27 @@
 .scene-inspector-toggle {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   min-height: 26px;
+  cursor: pointer;
 }
-.scene-inspector-toggle input {
-  margin: 0;
+.scene-inspector-toggle input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  position: relative; width: 32px; height: 18px; min-width: 32px; padding: 0; margin: 0;
+  border: 1px solid var(--outline); border-radius: 999px;
+  background: var(--input); cursor: pointer; flex: none;
+  transition: background-color 110ms ease, border-color 110ms ease;
+}
+.scene-inspector-toggle input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
+  border-radius: 50%; background: var(--muted);
+  transition: transform 110ms ease, background-color 110ms ease;
+}
+.scene-inspector-toggle input[type="checkbox"]:checked {
+  background: var(--teal); border-color: var(--teal);
+}
+.scene-inspector-toggle input[type="checkbox"]:checked::after {
+  transform: translateX(14px); background: var(--on-accent);
 }
 .scene-inspector-actions {
   display: flex;
@@ -99,6 +115,18 @@
   align-items: center;
   min-width: 0;
 }
+.collision-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.collision-groups label { display: inline-flex; align-items: center; gap: 4px; }
+.collision-groups input { margin: 0; }
+.collision-groups small { width: 100%; color: var(--muted); }
 .scene-property-cell {
   display: flex;
   flex: 1 1 0;
@@ -143,3 +171,4 @@
 .scene-properties button > svg {
   flex: none;
 }
+.scene-inspector-body > .wf-purpose-tabs { flex-wrap:wrap; }

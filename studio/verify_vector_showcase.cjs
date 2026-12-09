@@ -77,7 +77,8 @@ async function verify(exe, original) {
     await hoodLayer();
     assert.equal(await field("Fill").inputValue(),"#ff00ff");
     await workflow(page, "Build");
-    await projectAction(page,"Export Windows game");
+    await projectAction(page,"Check & Export");
+    await page.getByRole("button",{name:"Export Windows game",exact:true}).click();
     await page.getByRole("status").getByText(/Game exported/).waitFor({timeout:120000});
     assert(fs.existsSync(path.join(output,"Launch.cmd")) && !fs.existsSync(path.join(output,"game",".studio")));
     const runtime=path.join(output,"runtime","python.exe"), cwd=path.join(output,"game");

@@ -20,7 +20,8 @@ function editFile(root, name, encoding) {
     name !== 'game.json' &&
     name !== 'project.toml' &&
     name !== 'campaign.json' &&
-    name !== 'story.json' && name !== '.studio/story-presets.json' && name !== '.studio/art.json' &&
+    name !== 'story.json' && name !== 'ui.json' && name !== '.studio/story-presets.json' && name !== '.studio/art.json' &&
+    !/^fonts\/[a-z0-9][a-z0-9_.-]{0,59}\.font\.json$/i.test(name) &&
     name !== artRequestsFile &&
     name !== ruleFile && name !== scenarioFile &&
     !migrationFiles.has(name) &&

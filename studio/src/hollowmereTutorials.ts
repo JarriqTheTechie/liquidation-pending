@@ -21,17 +21,17 @@ const guides: Record<HollowmereStarter, BuildGuide> = {
     intro: "Build a hilltop delivery route. Use the Finished game to compare the climb and its timing.",
     lessons: [
       { title: "Compose the hill at night", workflow: "Art", steps: [
-        "Set the room to 1280 × 512. Place backdrop.png from Project Assets and keep its draw order below the player and floor.",
+        "Set the room to 1280 × 512. Place backdrop.png from Files & Sprites and keep its draw order below the player and floor.",
         "Place foreground.png at an edge of the room. Keep the distant wash and foreground reeds on separate canvas layers.",
-      ], check: "The courier and ground remain readable against the wash.", exercise: "Open Rendering and compare a stationary background layer with one that scrolls more slowly than the camera." },
+      ], check: "The courier and ground remain readable against the wash.", exercise: "Open Lighting & Particles and compare a stationary background layer with one that scrolls more slowly than the camera." },
       { title: "Build the climb", workflow: "Build", steps: [
-        "Use Scene → Add to place the wind-step one-way platform. Set X 295, Y 391, width 216, and height 18 in the Inspector.",
+        "Use Room → Add to place the wind-step one-way platform. Set X 295, Y 391, width 216, and height 18 in the Inspector.",
         "Place bell-lift at (680, 376), 123 × 16, with 104 units of upward travel and speed 54. Set ledges near the lower and upper stops.",
         "Place the reed-shrine checkpoint at (385, 391) and a floodwash hazard beneath missed jumps.",
       ], check: "Jump up through the platform, ride the lift, then land on the checkpoint before testing a fall." },
       { title: "Animate and bind the courier", workflow: "Animation", steps: [
         "Select the courier and open its Idle, Walk, and Jump clips. Preview the 2 × 2 hero atlas. Each cell is 627 × 627 pixels.",
-        "In Gameplay → Settings, inspect the keyboard and controller bindings for movement and jump.",
+        "In Project Settings, inspect the keyboard and controller bindings for movement and jump.",
       ], check: "Walk with the arrows or A and D, then jump with Space. Watch the courier’s feet on landing." },
       { title: "Deliver the lantern", workflow: "Gameplay", steps: [
         "Place the hill-lantern pickup at (399, 375) and the bell goal at (1200, 270). In Rules, enable the bell when pickup.collected fires for bell-post/hill-lantern.",
@@ -114,8 +114,8 @@ const guides: Record<HollowmereStarter, BuildGuide> = {
     intro: "Build an investigation in a continuous top-down world with two connected districts.",
     lessons: [
       { title: "Lay out a continuous map", workflow: "Build", steps: [
-        "Use the Scene Tree to add two 576 × 384 districts. Set Witness Yard at X 0 and Drowned Bank at X 576. Use one painted ground plate per district.",
-        "Place props from Project Assets as instances. Use the Inspector to give them footprints and mark solid props.",
+        "Use the World tree to add two 576 × 384 districts. Set Witness Yard at X 0 and Drowned Bank at X 576. Use one painted ground plate per district.",
+        "Place props from Files & Sprites as instances. Use the Inspector to give them footprints and mark solid props.",
         "Draw Bone Path between the districts. Follow it with WASD and check the camera while crossing the boundary.",
       ], check: "The player can follow the route, with solid props blocking only their intended footprints.",
       exercise: "Add a second instance of a prop and change that instance’s size without changing the source prefab." },

@@ -127,7 +127,7 @@ function applyOperation(base, config, docs, op, sceneryArtwork) {
     requireThat(op.settings.length > 0, 'Specify at least one movement setting.');
     const values = { ...prev };
     for (const s of op.settings) values[s.field] = s.value;
-    config.movementPresets[name] = presetDocument({ name, values }, config.starter).values;
+    config.movementPresets[name] = presetDocument({ name, values }, config).values;
     config.movementPreset = name;
     return (
       'Activate ' + name + ' movement (' + op.settings.map((s) => s.field + ' ' + s.value).join(', ') + ')'

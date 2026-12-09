@@ -102,6 +102,9 @@ def starter_catalog(*, include_empty: bool = False) -> list[dict[str, object]]:
             modes=["blank", "example"], idea=identity in ("bellhop", "depot"), story=identity in STORY_STARTERS,
             matches=identity == "platformfighter",
         )
+        if identity == "adventure":
+            from .adventure_ui import BINDINGS
+            entry["screenBindings"] = sorted(BINDINGS)
         if identity == "platformfighter":
             entry["fighterRules"] = [
                 dict(id="platform", label="Platform", defaultName=default_name, defaultProfile=profile,
@@ -163,8 +166,12 @@ def _relative(root: Path, name: str) -> str:
 
 def _movement_presets(doc: dict[str, object], settings: dict[str, object], starter: Starter
                       ) -> tuple[str, dict[str, Movement]]:
+    family = doc.get("movementFamily", starter.family) if starter.id == "empty-2d" else starter.family
+    if family not in ("topdown", "platformer"):
+        raise ValueError("Choose topdown or platformer for movementFamily")
+
     def read(row: dict[str, object]) -> Movement:
-        if starter.family == "topdown":
+        if family == "topdown":
             if "jump" in row:
                 raise ValueError("a platformer movement preset cannot be used by a top-down starter")
             return engine.TopDownSettings2D(speed=_number(row, "speed"), acceleration=_number(row, "acceleration"),

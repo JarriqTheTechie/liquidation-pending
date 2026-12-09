@@ -49,10 +49,11 @@ async function verify(){
     const page=await app.firstWindow(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     const button=name=>page.getByRole('button',{name,exact:true}), field=name=>page.getByLabel(name,{exact:true});
     await tab(page,'New').click();
-    await button('Create empty 2D project').click();await field('Project name').fill('Mixed Game');await button('Choose folder').click();
+    await button('Create empty 2D project').click();await field('Project name').fill('Mixed Game');
+    await field('Player movement').selectOption('topdown');await button('Choose folder').click();
     await field('Room canvas').waitFor();
     const surface=await page.locator('canvas[data-studio-viewport="2d"]').elementHandle();
-    await button('Game scenes').click();
+    await button('Multi-Game Links').click();
     await page.getByText('Add scene',{exact:true}).click();
     for(const [name,type] of [['City','adventure'],['Bridge','sideview'],['Arena','platformfighter']]){
       await field('Scene name').fill(name);await field('Scene type').selectOption(type);await button('Create scene').click();
@@ -66,7 +67,7 @@ async function verify(){
     await button('Remove portal').waitFor();await button('Edit scene').click();
     await field('Adventure world map').waitFor();
     assert(await surface.evaluate(el=>el.isConnected&&el.getAttribute('aria-label')==='Adventure world map'),'The original canvas must host the campaign adapter.');
-    await button('Game scenes').click();await field('Game scene').selectOption('bridge');await button('Edit scene').click();
+    await button('Multi-Game Links').click();await field('Game scene').selectOption('bridge');await button('Edit scene').click();
     await field('Room canvas').waitFor();assert(await surface.evaluate(el=>el.isConnected&&el.getAttribute('aria-label')==='Room canvas'));
     const root=path.join(work,'Mixed Game'),python=dev?path.join(repo,'.venv/Scripts/python.exe'):path.join(path.dirname(exe),'resources/runtime/python.exe');
     const result=spawnSync(python,['-B','-c',[

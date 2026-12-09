@@ -115,10 +115,10 @@ async function verify() {
       for (const mode of ['Light', 'Dark']) {
         await projectAction(page, 'Appearance');
         await chooseTheme(app, page, mode);
-        for (const flow of ['Build', 'Gameplay', 'Art', 'Animation', 'Playtest']) {
+        for (const flow of [format === 'classic' ? 'Room' : 'World', 'Gameplay', 'Art', 'Animation', 'Playtest']) {
           await workflow(page, flow);
           await checkText(page, '.workflow-shell button,.wf-purpose-tabs [role=tab],.task-disclosure > summary,.art-submit .primary');
-          if (values.screenshots && flow === 'Build') {
+          if (values.screenshots && (flow === 'Room' || flow === 'World')) {
             if (format === 'classic') await page.getByLabel('Room canvas', { exact: true }).waitFor();
             await shot(page, format + '-' + mode.toLowerCase());
           }

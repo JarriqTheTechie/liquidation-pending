@@ -24,8 +24,8 @@ import { TaskDisclosure, revealAfterNavigation } from "./TaskDisclosure";
 import "./art-workflow.css";
 
 export const artPurposeLabels = {
-  queue: "Asset generation",
   generate: "Create & Revise",
+  queue: "Batch Art Queue",
   crop: "Adjust",
   styles: "Styles & References",
   history: "History",
@@ -48,7 +48,7 @@ export function artFieldCommands(openCreate:()=>void) {
     openCreate();revealAfterNavigation(()=>document.querySelector<HTMLElement>(".art-workflows "+selector));
   }}));
 }
-const artPurposes: ArtPurpose[] = ["queue", "generate", "crop", "styles", "history"];
+const artPurposes: ArtPurpose[] = ["generate", "queue", "crop", "styles", "history"];
 const generatedSource = "generated-source";
 
 function dimensions(size: { width: number; height: number }) {
@@ -131,7 +131,7 @@ export function Art({
   ownBusy: boolean;
   onBusy: (value: boolean) => void;
   tab?: ArtPurpose;
-  onTab?: (tab: ArtPurpose) => void;
+  onTab?: (tab: ArtPurpose, file?: string) => void;
   onDraftReady?: (target: string, id: string) => void;
   onDraftUsed?: (id: string) => void;
   onPlaceDraft?: (draft: Version, placement: ArtPlacement, snapshot?: Project) => Promise<void>;
@@ -178,8 +178,8 @@ export function Art({
       return { width: side, height: side };
     }),
     [alpha, setAlpha] = useState(true),
-    [kind, setKind] = useState("sprite"),
-    [crop, setCrop] = useState<Region>({ x: 0, y: 0, width: 32, height: 32 });
+    [kind, setKind] = useState("sprite");
+  const [cropSelection,setCropSelection]=useState<{source:string;rect:Region}>();
   const [resizeOutput, setResizeOutput] = useState(false);
   const [assetDimensions, setAssetDimensions] = useState<{ width: number; height: number; url: string }>();
   const [cropTarget, setCropTarget] = useState("");
@@ -277,6 +277,11 @@ export function Art({
   const currentModel = store?.models.find((m) => m.id === model);
   const targetURL = project.assetURLs[target];
   const draftDimensions = selected ?? (assetDimensions?.url === targetURL ? assetDimensions : undefined);
+  const fullImage={x:0,y:0,width:draftDimensions?.width??0,height:draftDimensions?.height??0};
+  const crop=source && source===cropSelection?.source ? cropSelection.rect : fullImage;
+  function setCrop(rect:Region) {
+    if(source)setCropSelection({source,rect});
+  }
   const sourceDimensions = selected?.sourceWidth && selected?.sourceHeight
     ? { width: selected.sourceWidth, height: selected.sourceHeight } : undefined;
   const footprint = cameraFootprint(project, target);
@@ -455,7 +460,7 @@ export function Art({
     if (next === "crop" && vector) setVersion("");
     setTab(next);
   }
-  function pickTarget(file: string) {
+  function pickTarget(file: string, nextTab?: ArtPurpose) {
     const next = file || (project.config.artProfile === "vector" ? "art/generated.svg" : "art/generated.png");
     setTarget(next);
     setVersion("");
@@ -463,6 +468,7 @@ export function Art({
     setCompare(false);
     setResizeOutput(false);
     onAsset(file);
+    if (nextTab) setTab(nextTab, file);
   }
   const newArtwork = !targets.includes(target);
   const placement = selected ? selected.placement :
@@ -523,11 +529,10 @@ export function Art({
           importing={importing} onImport={importArtwork}
           asset={target} onAsset={pickTarget} recentImports={recentImports}
           onPlaceAsset={onPlaceAsset} placementLabel={placementLabel}
-          onEditAsset={file=>{changePurpose("generate");pickTarget(file);}}
+          onEditAsset={file=>pickTarget(file, "generate")}
           onRequests={onQueueRequests} onDraft={onDraftReady}
           review={(file, id) => {
-            changePurpose("history");
-            pickTarget(file);
+            pickTarget(file, "history");
             setVersion(id);
             void load();
           }} notify={notice}/>
@@ -884,14 +889,20 @@ export function Art({
             {tab === "crop" && !vector && (
               <>
                 <div className="section-head">Crop rectangle</div>
+                <p className="quiet">Drag across the image to crop. Move the box or drag a corner to adjust it. Shift-drag to pan.</p>
                 <div className="two-col">
                   {(["x", "y", "width", "height"] as const).map((k) => (
                     <Num
                       key={k}
                       label={k}
                       min={k === "x" || k === "y" ? 0 : 1}
+                      max={{x:fullImage.width-1,y:fullImage.height-1,width:fullImage.width-crop.x,height:fullImage.height-crop.y}[k]}
                       value={crop[k]}
-                      change={(v) => setCrop({ ...crop, [k]: Math.round(v) })}
+                      change={v=>{
+                        const next={...crop,[k]:Math.round(v)};
+                        setCrop({...next,width:Math.min(next.width,fullImage.width-next.x),
+                          height:Math.min(next.height,fullImage.height-next.y)});
+                      }}
                     />
                   ))}
                 </div>
@@ -904,7 +915,7 @@ export function Art({
                   />
                 </label>
                 <button
-                  disabled={!source}
+                  disabled={!source || !crop.width || !crop.height}
                   className="primary wide"
                   onClick={() =>
                     action(async () => {
@@ -919,7 +930,7 @@ export function Art({
                       setVersion(v.id);
                       setCropTarget("");
                       await load();
-                      setTab("history");
+                      setTab("history", v.target);
                       notice("Crop saved as a new revision.");
                     })
                   }
@@ -1201,6 +1212,7 @@ export function Art({
                       )}
                     </figcaption>
                     <ArtImageViewport key={JSON.stringify([project.path, target, selected?.id])} alt={target}
+                      crop={tab==="crop" && !vector && fullImage.width>0 && fullImage.height>0 ? {rect:crop,change:setCrop} : undefined}
                       src={source && vector && tab === "crop" && vectorPreview ? vectorPreview : source}>
                       <span className="art-empty">
                         <Icon name="paintbox" size={36} />

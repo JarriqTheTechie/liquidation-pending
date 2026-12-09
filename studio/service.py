@@ -1,7 +1,10 @@
 """Studio's data-only bridge to engine validation, asset discovery, and export."""
 
+from collections.abc import Mapping
+import inspect
 import json
 from pathlib import Path
+import re
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 import tomllib
@@ -30,7 +33,11 @@ def rule_service(command: str, root: Path, config: dict[str, Any], body: dict[st
     rooms = load_rule_rooms(root, config, body.get("documents"), body.get("rigs"))
     if command == "rule-template":
         return instantiate_template(body["template"], body.get("bindings", {}), body["prefix"])
-    problems = diagnose(document, rooms=rooms, starter=starter)
+    sequences = None
+    if starter in ("sideview", "sideview-action"):
+        story = body.get("story") or json.loads((root / "story.json").read_bytes())
+        sequences = story.get("sequences", {})
+    problems = diagnose(document, rooms=rooms, starter=starter, sequences=sequences)
     if command == "rule-scenarios":
         results = []
         for i, scenario in enumerate(body.get("scenarios", [])):
@@ -57,8 +64,217 @@ def rule_service(command: str, root: Path, config: dict[str, Any], body: dict[st
             "problems": problems, "sounds": sorted(sounds)}
 
 
+def _ui_field(item: Any, *keys: str, default: Any = None) -> Any:
+    for key in keys:
+        if isinstance(item, Mapping):
+            if key in item and item[key] is not None:
+                return item[key]
+        else:
+            value = getattr(item, key, None)
+            if value is not None:
+                return value
+    return default
+
+
+def _starter_fonts_list() -> list[dict[str, Any]]:
+    try:
+        from engine.game_ui import discover_starter_system_fonts
+    except ImportError:
+        return []
+    result: list[dict[str, Any]] = []
+    for item in discover_starter_system_fonts():
+        font_id = str(_ui_field(item, "id", default="")).strip()
+        if not font_id:
+            continue
+        source_path = _ui_field(item, "path", "ttfPath", "ttf_path", "file")
+        result.append({
+            "id": font_id,
+            "name": str(_ui_field(item, "name", default=font_id)),
+            "description": str(_ui_field(item, "description", default="")),
+            "defaultSize": int(_ui_field(item, "defaultSize", "default_size", default=32)),
+            "defaultOutline": int(_ui_field(item, "defaultOutline", "default_outline", default=0)),
+            "defaultShadow": bool(_ui_field(item, "defaultShadow", "default_shadow", default=False)),
+            "available": bool(_ui_field(item, "available", default=bool(source_path))),
+        })
+    return result
+
+
+def _bake_font_service(root: Path, body: dict[str, Any]) -> dict[str, Any]:
+    try:
+        from engine import game_ui
+    except ImportError as error:
+        raise RuntimeError("Font baking requires engine.game_ui.") from error
+    bake_font_atlas = getattr(game_ui, "bake_font_atlas", None)
+    if bake_font_atlas is None:
+        raise RuntimeError("engine.game_ui.bake_font_atlas is not available.")
+
+    font_id = str(body.get("fontId") or body.get("id") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,59}", font_id):
+        raise ValueError("Choose a valid font identifier (letters, digits, hyphen, underscore).")
+
+    starter_id = body.get("starterId") or body.get("starter_id")
+    starter_entry = None
+    ttf_raw = body.get("ttfPath") or body.get("ttf_path")
+    if not ttf_raw and starter_id:
+        discover = getattr(game_ui, "discover_starter_system_fonts", None)
+        if discover is not None:
+            for item in discover():
+                if str(_ui_field(item, "id", default="")) == str(starter_id):
+                    starter_entry = item
+                    ttf_raw = _ui_field(item, "path", "ttfPath", "ttf_path", "file")
+                    break
+        if not ttf_raw:
+            resolver = getattr(game_ui, "resolve_starter_font", None)
+            if resolver is not None:
+                ttf_raw = resolver(str(starter_id))
+    if not ttf_raw:
+        raise ValueError("Choose a TrueType or OpenType font file to bake.")
+    ttf_path = Path(str(ttf_raw)).expanduser()
+    if not ttf_path.is_file():
+        find_system = getattr(game_ui, "_find_system_font", None)
+        search_dirs = getattr(game_ui, "_font_search_dirs", None)
+        if find_system is not None and search_dirs is not None:
+            found = find_system((ttf_path.name,), search_dirs())
+            if found is not None:
+                ttf_path = Path(found)
+    if not ttf_path.is_file():
+        raise ValueError(f"Font file not found: {ttf_path}")
+
+    default_name = str(_ui_field(starter_entry, "name", default=font_id)) if starter_entry is not None else font_id
+    default_size = int(_ui_field(starter_entry, "defaultSize", "default_size", default=32)) if starter_entry is not None else 32
+    default_outline = int(_ui_field(starter_entry, "defaultOutline", "default_outline", default=0)) if starter_entry is not None else 0
+    default_shadow = bool(_ui_field(starter_entry, "defaultShadow", "default_shadow", default=False)) if starter_entry is not None else False
+
+    name = str(body.get("name") or default_name).strip() or font_id
+    size = int(body.get("size", default_size))
+    outline = int(body.get("outline", default_outline))
+    outline_color = str(body.get("outlineColor") or body.get("outline_color") or "#000000")
+    shadow = bool(body.get("shadow", default_shadow))
+    if size < 8 or size > 256:
+        raise ValueError("Font size must be between 8 and 256 pixels.")
+    if outline < 0 or outline > 32:
+        raise ValueError("Font outline must be between 0 and 32 pixels.")
+
+    fonts_dir = root / "fonts"
+    fonts_dir.mkdir(parents=True, exist_ok=True)
+    png_path = fonts_dir / f"{font_id}.png"
+    json_path = fonts_dir / f"{font_id}.font.json"
+
+    sig = inspect.signature(bake_font_atlas)
+    params = list(sig.parameters.values())
+    has_var_kw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params)
+    kwargs: dict[str, Any] = {}
+    value_map: dict[str, Any] = {
+        "ttf_path": ttf_path,
+        "font_path": ttf_path,
+        "source_path": ttf_path,
+        "source": ttf_path,
+        "ttf": ttf_path,
+        "project_root": root,
+        "root": root,
+        "out_dir": fonts_dir,
+        "output_dir": fonts_dir,
+        "fonts_dir": fonts_dir,
+        "dest_dir": fonts_dir,
+        "png_path": png_path,
+        "texture_path": png_path,
+        "atlas_path": png_path,
+        "json_path": json_path,
+        "meta_path": json_path,
+        "out_stem": fonts_dir / font_id,
+        "output_prefix": fonts_dir / font_id,
+        "output_path": fonts_dir / font_id,
+        "font_id": font_id,
+        "id": font_id,
+        "name": name,
+        "size": size,
+        "pixel_size": size,
+        "outline": outline,
+        "outline_px": outline,
+        "outline_width": outline,
+        "outline_color": outline_color,
+        "outlineColor": outline_color,
+        "shadow": shadow,
+        "starter_id": starter_id,
+        "starterId": starter_id,
+    }
+    for param in params:
+        if param.kind in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD):
+            continue
+        if param.name in value_map:
+            kwargs[param.name] = value_map[param.name]
+    if not kwargs and has_var_kw:
+        kwargs = {
+            "ttf_path": ttf_path,
+            "out_dir": fonts_dir,
+            "font_id": font_id,
+            "name": name,
+            "size": size,
+            "outline": outline,
+            "outline_color": outline_color,
+            "shadow": shadow,
+        }
+
+    baked = bake_font_atlas(**kwargs)
+
+    def _rel(value: Any, fallback: Path) -> str:
+        if isinstance(value, (str, Path)) and str(value):
+            candidate = Path(str(value))
+            if candidate.is_absolute():
+                return candidate.resolve().relative_to(root).as_posix()
+            return candidate.as_posix()
+        return fallback.relative_to(root).as_posix()
+
+    rel_file = _rel(_ui_field(baked, "file", "json_path", "meta_path"), json_path)
+    rel_texture = _rel(_ui_field(baked, "texture", "png_path", "atlas"), png_path)
+
+    meta_file = root / rel_file
+    if meta_file.is_file():
+        try:
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = None
+        if isinstance(meta, dict):
+            changed = False
+            defaults: dict[str, Any] = {
+                "id": font_id,
+                "name": name,
+                "size": size,
+                "outline": outline,
+                "outlineColor": outline_color,
+                "shadow": shadow,
+            }
+            if "source" not in meta:
+                defaults["source"] = ttf_path.name
+            if starter_id:
+                defaults["starterId"] = str(starter_id)
+            else:
+                defaults["sourcePath"] = str(ttf_path)
+            for key, val in defaults.items():
+                if meta.get(key) != val and (key in ("id", "name", "starterId", "sourcePath", "outlineColor") or key not in meta):
+                    meta[key] = val
+                    changed = True
+            if changed:
+                meta_file.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+
+    return {
+        "id": font_id,
+        "name": name,
+        "file": rel_file,
+        "texture": rel_texture,
+        "size": size,
+        "outline": outline,
+        "outlineColor": outline_color,
+        "shadow": shadow,
+    }
+
+
 def run(command: str, root: Path, args: list[str], body: dict[str, Any] | None = None) -> object:
     root = root.resolve()
+    if command == "starter-fonts":
+        return _starter_fonts_list()
+    if command == "bake-font":
+        return _bake_font_service(root, body or {})
     if command == "material-compile":
         from material_compiler import compile_material
         return compile_material(root, body or {})
@@ -254,7 +470,7 @@ def run(command: str, root: Path, args: list[str], body: dict[str, Any] | None =
 
 if __name__ == "__main__":
     try:
-        body = json.load(sys.stdin) if sys.argv[1].startswith(("rule-", "animation-","adventure-","material-")) or sys.argv[1] in ("vector-inspect", "mechanic-preview", "scene-asset-inspect","emitter-inspect") else None
+        body = json.load(sys.stdin) if sys.argv[1].startswith(("rule-", "animation-","adventure-","material-")) or sys.argv[1] in ("vector-inspect", "mechanic-preview", "scene-asset-inspect","emitter-inspect", "bake-font") else None
         result = run(sys.argv[1], Path(sys.argv[2]).resolve(), sys.argv[3:], body)
         print(json.dumps(result))
     except (ValueError, RuntimeError, OSError, KeyError, TypeError, IndexError) as error:

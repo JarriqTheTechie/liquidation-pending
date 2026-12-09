@@ -680,6 +680,8 @@ _actions("ability.enable ability.disable", "ability", "", "Enable or disable the
 _actions("player.heal player.restore_stamina player.restore_shield", "", "number")
 _actions("player.effect", "effect", "", "Apply a named status effect with its authored duration.")
 _actions("clip.play", "sprite", "string")
+_ACTION_ROWS.append(dict(id="sequence.play", label="Play sequence", target="sequence", value="",
+                         description="Start a cutscene in the current room when the player is free."))
 _ACTION_ROWS.append(dict(id="sprite.fade", label="Fade to opacity", target="sprite", value="number",
                          description="Fade the sprite from its current opacity over the chosen duration."))
 _actions("sound.play sound.stop", "sound")
@@ -696,6 +698,7 @@ def action_catalog(hooks: Iterable[Mapping[str, Any]] = (), *, starter: str = ""
     return deepcopy([
         row for row in _ACTION_ROWS
         if (starter in STORY_STARTERS or row["id"] not in ("light.set", "weather.rain", "wind.gust", "prop.shake"))
+        and (row["id"] != "sequence.play" or starter in SIDEVIEW_ADVENTURE_STARTERS)
         and (not row["id"].startswith(("run.", "ability.", "hud.", "player.", "sprite."))
              or starter in ("bellhop", "depot", "empty-2d", "sideview", "sideview-action"))
     ])

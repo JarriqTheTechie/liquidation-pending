@@ -26,7 +26,10 @@
   align-items: center;
   justify-content: space-between;
   min-height: 23px;
+  flex-wrap: wrap;
+  gap: 4px;
 }
+.binding-capture { max-width: 330px; }
 .mechanic-binding-reset {
   display: flex;
   align-items: center;

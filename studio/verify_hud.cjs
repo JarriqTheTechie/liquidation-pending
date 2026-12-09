@@ -54,9 +54,8 @@ async function openProject(folder, profile, errors) {
       BrowserWindow.getAllWindows()[0].setContentSize(1440, 840);
     }, folder);
     await button(page, "Open project").click();
-    const assets = page.getByRole("region", {name: "Project assets", exact: true});
-    await button(assets, "Shaders").waitFor();
-    await button(assets, "HUD").click();
+    await button(page, "Gameplay").click();
+    await button(page, "HUD (Game Interface)").click();
     const editor = page.getByRole("region", {name: "HUD editor", exact: true});
     await editor.waitFor();
     return {app, editor, page};
@@ -93,7 +92,8 @@ async function previewImage(page) {
 
 async function changeSize(app, page, width, height) {
   await app.evaluate(({BrowserWindow}, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height]);
-  await page.waitForFunction(size => innerWidth === size.width && innerHeight === size.height, {width, height});
+  // Windows can round a requested size by a CSS pixel at fractional display scale.
+  await page.waitForFunction(([w,h]) => Math.abs(innerWidth-w)<=1 && Math.abs(innerHeight-h)<=1, [width,height]);
 }
 
 async function checkLayout(app, page, editor) {
@@ -131,11 +131,11 @@ async function verify() {
     let session = await openProject(folder, path.join(work, "first-profile"), errors);
     app = session.app;
     const {page, editor} = session;
-    const assets = page.getByRole("region", {name: "Project assets", exact: true});
-    const tree = page.getByRole("navigation", {name: "Scene tree", exact: true});
+    const tree = page.getByRole("navigation", {name: "Room tree", exact: true});
     await button(tree, "station-sign").click();
     const sceneRows = await tree.getByRole("button").count();
-    await button(assets, "Rendering").click();
+    await button(page, "Room").click();
+    await button(page, "Lighting & Particles").click();
     await select(page, "Rendering object").selectOption("hud");
     await editor.waitFor();
     await button(editor, "Select Original").click();

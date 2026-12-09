@@ -60,6 +60,11 @@
 }
 .animation-stage-sprite { position: relative; }
 .rig-preview-stage > button { margin: 6px auto; }
+.rig-joints { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.rig-joints line,.rig-joints circle { stroke:#e5ffff; stroke-width:2; vector-effect:non-scaling-stroke; filter:drop-shadow(0 1px 1px #16222e); }
+.rig-joints circle { fill:#246278; pointer-events:all; cursor:move; touch-action:none; }
+.rig-joints circle[data-selected=true] { fill:#ffab42; stroke:#432602; }
+.rig-edit-mode { position:absolute; top:5px; left:5px; padding:2px 5px; background:var(--panel); pointer-events:none; }
 .animation-preview-zoom {
   position: absolute;
   z-index: 1;
@@ -153,6 +158,9 @@
 .animation-diff { padding-left: 28px; line-height: 1.6; }
 .animation-draft .animation-columns { height: auto; margin-top: 12px; }
 .animation-empty, .animation-warning { margin: 12px 18px; }
+.property-track {display:grid;grid-template-columns:minmax(8em,1fr) minmax(4em,2fr) auto;align-items:center;gap:8px;width:100%;text-align:left;}
+.property-track[aria-pressed=true] {border-color:var(--teal);}
+.property-scene-frame img {width:100%;max-width:640px;display:block;}
 @media (max-width: 900px) {
   .animation-columns > section { padding: 12px; }
   .appbar nav button { padding-inline: 6px; }

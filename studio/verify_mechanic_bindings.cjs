@@ -97,7 +97,12 @@ async function checkBindings() {
     const grapple = await openMechanic(page, "Grappling swing", "Grapple");
     assert.equal(await keyboard(grapple).inputValue(), "Q");
     assert.equal(await gamepad(grapple).inputValue(), defaults.gamepad[0] ?? "");
-    await keyboard(grapple).selectOption("H");
+    await button(grapple, "Press a key or button").click();
+    await page.keyboard.press("Escape");
+    assert.equal(await keyboard(grapple).inputValue(), "Q");
+    await button(grapple, "Press a key or button").click();
+    await page.keyboard.press("h");
+    assert.equal(await keyboard(grapple).inputValue(), "H");
     await gamepad(grapple).selectOption("EAST");
     const shared = catalog.actions.filter(action => action.id !== "grapple" && action.keys.includes("H"));
     if (shared.length) await grapple.getByText(/Also used by/).first().waitFor();
@@ -126,6 +131,10 @@ async function checkBindings() {
     assert.equal(await keyboard(reopened).inputValue(), "Q");
     assert.equal(await gamepad(reopened).inputValue(), defaults.gamepad[0] ?? "");
     await persist(page, project, "grapple", undefined);
+
+    await settings(page, "Movement");
+    await input(page,"Jump speed (px/s)").fill("480");
+    assert.match(await input(page,"Jump height").innerText(),/124 px · 7\.8 tiles/);
 
     assert.deepEqual(errors, []);
     passed = true;

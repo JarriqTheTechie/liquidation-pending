@@ -1,4 +1,4 @@
-import type {RuleDocument} from "./ruleData";
+import type {RuleDocument, RuleRow} from "./ruleData";
 import type {CueKind, Story} from "./storyData";
 
 export type StoryUse = {label: string; open?: () => void};
@@ -25,10 +25,22 @@ export function interactionUses(story: Story, field: "sequence" | "conversation"
         open: openInteraction && (() => openInteraction(roomId, item.id))})));
 }
 
+export const playsSequence = (rule:RuleRow, id:string) =>
+  [...rule.then,...rule.else??[]].some(action=>action.type==="sequence.play" && action.target===id);
+
+export function roomUsesSequence(story:Story, id:string, room:string, rules?:RuleDocument) {
+  return !!story.rooms[room]?.interactions?.some(item=>item.sequence===id) || !!rules?.rules.some(rule=>{
+    if (!playsSequence(rule,id)) return false;
+    if (rule.room) return room===rule.room;
+    const sources=rule.when.source?[rule.when.source]:rule.when.sources??[];
+    return !sources.length || sources.some(source=>source.startsWith(room+"/"));
+  });
+}
+
 export function sequenceUses(story: Story, kind: CueKind, target: string,
-                             {room, openSequence}: {room?: string; openSequence?: (id: string) => void} = {}): StoryUse[] {
+                             {room, rules, openSequence}: {room?: string; rules?:RuleDocument; openSequence?: (id: string) => void} = {}): StoryUse[] {
   return Object.entries(story.sequences).flatMap(([id, cues]) => {
-    if (room && !story.rooms[room]?.interactions?.some(item => item.sequence === id)) return [];
+    if (room && !roomUsesSequence(story,id,room,rules)) return [];
     return cues.flatMap((cue, index) => cue.kind === kind && cue.target === target
       ? [{label: "Sequence " + id + " · cue " + (index + 1), open: openSequence && (() => openSequence(id))}] : []);
   });

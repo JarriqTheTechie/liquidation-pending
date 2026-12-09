@@ -52,9 +52,9 @@ async function verify(){
     const tab=name=>page.getByRole('tab',{name,exact:true});
     async function workflow(name){
       if(name==='Screens'){
-        await button('Tools').click();await page.getByRole('menuitem',{name,exact:true}).click();return;
+        await workflow('Build');await button('Screens').click();return;
       }
-      await page.getByRole('navigation',{name:'Studio workspaces'}).getByRole('button',{name:({Build:'Scene',Art:'Assets'})[name]??name,exact:true}).click();
+      await page.getByRole('navigation',{name:'Studio workspaces'}).getByRole('button',{name:({Build:'World'})[name]??name,exact:true}).click();
     }
     async function projectAction(name){
       await button('Project').click();
@@ -86,13 +86,13 @@ async function verify(){
     }
     await toolbarFits();
     assert.equal(await map.evaluate(node=>node.matches('canvas[data-studio-viewport="2d"]')),true);
-    const tree=page.getByRole('navigation',{name:'Scene tree'});
-    const projectFiles=page.getByRole('region',{name:'Project assets'});
-    assert(await tree.isVisible() && await projectFiles.isVisible() && await field('Scene inspector').isVisible());
-    const mapBounds=await map.boundingBox(),treeBounds=await tree.boundingBox(),inspectorBounds=await field('Scene inspector').boundingBox();
+    const tree=page.getByRole('navigation',{name:'World tree'});
+    const projectFiles=page.getByRole('region',{name:'Files & Sprites'});
+    assert(await tree.isVisible() && await projectFiles.isVisible() && await field('World inspector').isVisible());
+    const mapBounds=await map.boundingBox(),treeBounds=await tree.boundingBox(),inspectorBounds=await field('World inspector').boundingBox();
     assert(treeBounds.x+treeBounds.width<=mapBounds.x+1 && mapBounds.x+mapBounds.width<=inspectorBounds.x+1);
     assert.deepEqual(await page.getByRole('navigation',{name:'Studio workspaces'}).getByRole('button').allTextContents(),
-      ['Scene','Assets','Animation','Gameplay','Playtest']);
+      ['World','Art','Animation','Gameplay','Playtest']);
     const cityCenter=[['x','width'],['y','height']].map(([axis,size])=>
       (Math.min(...original.districts.map(d=>d[axis]))+Math.max(...original.districts.map(d=>d[axis]+d[size])))/2);
     async function camera(){
@@ -248,7 +248,7 @@ async function verify(){
     await page.locator('.adv-object-list button').first().click();
     await tab('Appearance').click();
     const interior=page.locator('details.adv-nested').filter({has:page.locator('summary').filter({hasText:/^interior actor$/i})});
-    await interior.locator('summary').click();await interior.getByLabel('Scale',{exact:true}).fill('1.75');
+    await interior.locator(':scope > summary').click();await interior.getByLabel('Scale',{exact:true}).fill('1.75');
     await interior.getByLabel('Scale',{exact:true}).press('Enter');
     await workflow('Gameplay');await tab('Story').click();
     const recordIds=page.locator('.adv-record-table tbody td small');
@@ -304,13 +304,14 @@ async function verify(){
     await page.getByLabel('Precise placement',{exact:true}).click();
     await field('X').fill('27');await button('Save project').click();
     await page.getByText('Campaign saved.',{exact:true}).waitFor();assert.equal(data().screens[0].x,27);
-    await field('Screen preview state').selectOption('Pursuit');
+    const encounter='encounters/'+original.encounters[0].id;
+    await field('Screen preview state').selectOption(encounter);
     await tab('Bindings').click();await field('Selected Fields entry').waitFor();
     await field('Selected Fields entry').selectOption({index:1});
     await workflow('Gameplay');await page.keyboard.press('Alt+ArrowLeft');
     assert.equal(await field('Selected Fields entry').inputValue(),'1');
     await page.keyboard.press('Alt+ArrowLeft');
-    await field('X').waitFor();assert.equal(await field('Screen preview state').inputValue(),'Pursuit');
+    await field('X').waitFor();assert.equal(await field('Screen preview state').inputValue(),encounter);
     await tab('Bindings').click();
     await button('Draft screen').click();
     await page.getByRole('dialog',{name:'AI campaign draft'}).getByLabel('Generation settings',{exact:true}).click();
@@ -351,11 +352,12 @@ async function verify(){
     for(const name of fs.readdirSync(path.join(copy,refs)))
       assert(fs.readFileSync(path.join(copy,refs,name)).equals(fs.readFileSync(path.join(project,refs,name))));
     if(!fixture){
-      await workflow('Playtest');await tab('Issues').click();await button('Validate campaign').click();
-      await page.getByText('Campaign validated.',{exact:true}).waitFor();
+      await workflow('Playtest');await tab('Issues').click();await button('Run checks').click();
+      await page.getByText(/All \d+ checks passed/).waitFor();
       await tab('Live Trace').click();await button('Start inspected playtest').click();
       await page.locator('.adv-trace-row').first().waitFor({timeout:60000});await button('Stop').click();
-      await projectAction('Export Windows game');
+      await projectAction('Check & Export');
+      await page.getByRole("button",{name:"Export Windows game",exact:true}).click();
       await page.getByTitle('Game exported to '+path.join(windows,'Launch.cmd'),{exact:true}).waitFor({timeout:180000});
       assert(fs.existsSync(path.join(windows,'Launch.cmd')));assert(!fs.existsSync(path.join(windows,'game/.studio')));
       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(windows,'game/campaign.json'))),archive);
@@ -364,7 +366,7 @@ async function verify(){
     await workflow('Build');
     assert(await map.isVisible());
     assert(!await field('Filter world records').isVisible());
-    await button('Tree & Assets').click();
+    await button('Tree & Files').click();
     await collection('Routes').click();
     await page.getByRole('group',{name:'Editor docks'}).getByRole('button',{name:'Inspector'}).click();await field('Route speed').waitFor();
     await page.keyboard.press('Escape');assert(!await field('Route speed').isVisible());

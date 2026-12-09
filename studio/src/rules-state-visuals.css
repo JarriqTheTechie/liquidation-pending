@@ -1,0 +1,708 @@
+/* Braun / OP-1 Field Daylight — Rules State, Event Catalog & Templates Overhaul */
+
+/* ── Shared Drafting Surface & Card Primitives ───────────────────────────── */
+.rs-surface {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 28px;
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--grid-dot, var(--line)) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.rs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 14px;
+  max-width: 1080px;
+  align-items: start;
+}
+
+.rs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius);
+  box-shadow: 0 1px 3px rgba(20, 20, 18, 0.04);
+  min-width: 0;
+}
+
+.rs-card.accent-top {
+  border-top: 3px solid var(--teal);
+}
+
+.rs-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rs-card-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.rs-eyebrow {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--control);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.rs-badge.accent {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+}
+
+.rs-badge.muted {
+  color: var(--muted);
+  background: var(--side);
+}
+
+.rs-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--teal);
+  flex: none;
+}
+
+.rs-dot.off {
+  background: var(--outline);
+}
+
+.rs-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 11px;
+  background: var(--side);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* ── Rules → State: Toolbar & Variables Split Workspace ──────────────────── */
+.rs-state-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 16px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+}
+
+.rs-state-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rs-split {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.92fr) minmax(340px, 1.35fr);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: rs;
+}
+
+.rs-list-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--deep);
+  border-right: 1px solid var(--line);
+}
+
+.rs-list-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 10px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+}
+
+.rs-filter-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.rs-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  min-height: 24px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 550;
+  white-space: nowrap;
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.rs-pill:hover {
+  color: var(--ink);
+  border-color: var(--outline);
+}
+
+.rs-pill.on {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+  font-weight: 650;
+}
+
+.rs-pill small {
+  font-size: 10px;
+  opacity: 0.78;
+}
+
+.rs-var-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+button.rs-var-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius);
+  box-shadow: 0 1px 2px rgba(20, 20, 18, 0.04);
+  cursor: pointer;
+  transition: border-color 110ms ease, background-color 110ms ease;
+}
+
+button.rs-var-card:hover {
+  border-color: var(--outline);
+  background: var(--hover);
+}
+
+button.rs-var-card.on {
+  background: var(--selected);
+  border-color: var(--selected-line);
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+
+.rs-var-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rs-var-card-top strong {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.rs-var-card.on .rs-var-card-top strong {
+  color: var(--selected-ink);
+}
+
+.rs-var-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.rs-detail-pane {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding: 18px 22px 32px;
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--grid-dot, var(--line)) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.rs-detail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 600px;
+}
+
+.rs-inspector-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rs-inspector-title {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rs-inspector-title h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.rs-delete-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.rs-delete-row button {
+  width: auto;
+}
+
+.rs-ref-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+button.rs-ref-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  text-align: left;
+  font-size: 12px;
+  background: var(--side);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+}
+
+button.rs-ref-item:hover {
+  border-color: var(--selected-line);
+  background: var(--selected);
+  color: var(--selected-ink);
+}
+
+/* ── Starting State: Persistence Cards & Door Matrix ─────────────────────── */
+.rs-mode-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+button.rs-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  text-align: left;
+  background: var(--side);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius);
+  cursor: pointer;
+}
+
+button.rs-mode-card:hover {
+  border-color: var(--outline);
+  background: var(--hover);
+}
+
+button.rs-mode-card.on {
+  background: var(--selected);
+  border-color: var(--selected-line);
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+
+button.rs-mode-card strong {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+button.rs-mode-card.on strong {
+  color: var(--selected-ink);
+}
+
+button.rs-mode-card small {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.rs-door-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+}
+
+.rs-door-row-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rs-door-row-info b {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rs-door-add {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  background: var(--side);
+  border: 1px dashed var(--outline);
+  border-radius: var(--studio-radius);
+}
+
+.rs-door-add-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* ── Hooks Cards & Payload Chips ─────────────────────────────────────────── */
+.rs-hook-item {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 13px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--outline);
+  border-radius: var(--studio-radius);
+}
+
+.rs-hook-item[data-kind="event"] {
+  border-left-color: var(--teal);
+}
+
+.rs-payload-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rs-payload-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.rs-payload-chip code {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rs-payload-chip small {
+  color: var(--muted);
+}
+
+/* ── Event Catalog & Templates Card Decks ────────────────────────────────── */
+.ec-pills-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 16px 8px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.rule-split.ec-split {
+  grid-template-columns: minmax(320px, 1.05fr) minmax(360px, 1.2fr);
+}
+
+.rule-list.ec-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px;
+  background: var(--deep);
+}
+
+.rule-list.ec-deck button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius);
+  box-shadow: 0 1px 2px rgba(20, 20, 18, 0.04);
+}
+
+.rule-list.ec-deck button:hover {
+  border-color: var(--outline);
+  background: var(--hover);
+}
+
+.rule-list.ec-deck button.on {
+  background: var(--selected);
+  border-color: var(--selected-line);
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+
+.rule-list.ec-deck button.ec-unavailable {
+  opacity: 0.72;
+}
+
+.rule-list.ec-deck button span.ec-card-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.rule-list.ec-deck button span.ec-card-head strong {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.rule-list.ec-deck button.on span.ec-card-head strong {
+  color: var(--selected-ink);
+}
+
+.rule-list.ec-deck button span.ec-card-meta {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.rule-detail.ec-inspector {
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--grid-dot, var(--line)) 1px, transparent 1px);
+  background-size: 18px 18px;
+  padding: 18px 22px 28px;
+  align-items: flex-start;
+}
+
+.ec-inspector-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 640px;
+}
+
+.ec-existing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ec-existing-card .rule-catalog-entry {
+  padding: 4px 6px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius);
+}
+
+.ec-callout {
+  padding: 9px 11px;
+  border-radius: var(--studio-radius);
+  background: var(--side);
+  border-left: 3px solid var(--outline);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ec-callout strong {
+  display: block;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+
+/* ── Templates Card Deck & Included Rules Cards ──────────────────────────── */
+.rule-list.tpl-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  background: var(--deep);
+}
+
+.rule-list.tpl-deck button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 11px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius);
+  box-shadow: 0 1px 2px rgba(20, 20, 18, 0.04);
+}
+
+.rule-list.tpl-deck button:hover {
+  border-color: var(--outline);
+  background: var(--hover);
+}
+
+.rule-list.tpl-deck button.on {
+  background: var(--selected);
+  border-color: var(--selected-line);
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+
+.rule-list.tpl-deck button span.tpl-card-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.rule-list.tpl-deck button span.tpl-card-badges {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tpl-rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tpl-rule-card {
+  padding: 9px 11px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--teal);
+  border-radius: var(--studio-radius);
+  font-size: 12px;
+}
+
+.tpl-rule-card strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.tpl-rule-card small {
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* ── Responsive Stacking in Split View ───────────────────────────────────── */
+@media (max-width: 1180px) {
+  .rs-split,
+  .rule-split.ec-split {
+    grid-template-columns: minmax(230px, 0.85fr) minmax(290px, 1.15fr);
+  }
+}
+
+@container rs (max-width: 680px) {
+  .rs-split {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+  .rs-list-pane {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    max-height: 260px;
+  }
+}

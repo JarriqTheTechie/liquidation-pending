@@ -36,6 +36,7 @@ async function verify() {
     const doc = () => JSON.parse(fs.readFileSync(path.join(project, "levels", "kiln-yard.json"), "utf8"));
     const image = "art/kiln-yard.png";
     const background = page.getByRole("combobox", { name: "Room background image" });
+    await page.locator('details[data-task-section="Background"] > summary').click();
     await background.waitFor();
     assert.equal(await background.inputValue(), image);
     await button("Remove background").click();
@@ -47,16 +48,17 @@ async function verify() {
     assert(!doc().world2d.entities.some(entity => entity.texture === image));
     assert(fs.existsSync(path.join(project, image)));
 
-    await workflow(page, "Build");
-    await tab(page, "Assets", "Build purposes").click();
-    await page.getByTitle(image, { exact: true }).click();
-    await button("Place sprite").click();
-    const sprite = page.getByRole("combobox", { name: "Sprite", exact: true });
-    await sprite.waitFor();
+    await workflow(page, "Room");
+    const files = page.getByRole("region", {name:"Files & Sprites", exact:true});
+    await files.getByRole("button", {name:image, exact:true}).click();
+    await files.getByRole("button", {name:"Place", exact:true}).click();
+    await page.getByLabel("Room canvas", {exact:true}).click();
     await button("Delete sprite").click();
     await save();
     assert(!doc().world2d.entities.some(entity => entity.texture === image));
-    await sprite.selectOption({ label: "player" });
+    const roomTree=page.getByRole("navigation",{name:"Room tree",exact:true});
+    if(!await roomTree.isVisible())await button("Show room tree").click();
+    await roomTree.getByRole("button",{name:"Player",exact:true}).click();
     assert(await button("Delete sprite").isDisabled());
     await page.getByText("Player artwork", { exact: true }).waitFor();
     await animationAsset(page,"player");
@@ -77,7 +79,8 @@ async function verify() {
     await page.getByLabel("Project name", { exact: true }).fill("Tile test");
     await button("Choose folder").click();
     await page.getByLabel("Room canvas").waitFor();
-    await tab(page, "Tiles", "Build purposes").click();
+    await workflow(page, "Build");
+    await tab(page, "Edit tileset", "Room purposes").click();
     const tileDoc = path.join(work, "Tile test", "levels", "rooftops.json");
     const countLayers = () => JSON.parse(fs.readFileSync(tileDoc, "utf8")).world2d.entities
       .filter(entity => entity.kind === "tile_layer").length;
@@ -100,18 +103,21 @@ async function verify() {
       if (window.isMaximized()) window.unmaximize();
       window.setSize(1000, 720);
     });
-    await button("Browse").click();
+    const tree = page.getByRole("navigation", { name:"World tree" });
+    await page.locator(".editor-dock-controls:visible").waitFor();
+    if (!await tree.isVisible()) await button("Tree & Files").click();
+    await tree.waitFor();
     await page.getByRole("navigation", { name: "World collections" })
       .getByRole("button", { name: /^Prefabs/ }).click();
-    await button("Browse").click();
+    if (!await tree.isVisible()) await button("Tree & Files").click();
     await button("Dispatcher").click();
-    const inspector = page.getByRole("complementary", { name: "Record inspector" });
+    const inspector = page.getByRole("complementary", { name: "World inspector" });
     await inspector.getByText("Record options", { exact: true }).click();
     await inspector.getByRole("button", { name: "Remove", exact: true }).click();
     const prefabReview = page.getByRole("dialog", { name: "Remove Dispatcher?" });
     assert(await prefabReview.getByRole("button", { name: "Remove record", exact: true }).isDisabled());
     await prefabReview.getByRole("button", { name: /Rowan.*Prefab/i }).click();
-    await inspector.getByRole("heading", { name: "Rowan", exact: true }).waitFor();
+    await inspector.getByText("Rowan",{exact:true}).waitFor();
     passed = true;
     console.log("Verified scenery removal and Undo/Redo, linked animation and Gameplay blockers, and compact Adventure reference navigation.");
   } finally {

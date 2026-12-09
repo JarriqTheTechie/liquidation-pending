@@ -172,7 +172,7 @@ button.shader-library-item[aria-pressed=true], button.shader-library-item[aria-c
 .shader-source :is(input, select), .shader-source fieldset:not(.shader-parameter-grid) { max-width:500px; }
 .shader-source textarea { min-height:70px; }
 .shader-source details[open] > :not(summary) { margin-bottom:6px; }
-.shader-source pre { overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+.shader-editor pre { overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
 .shader-editor-footer { margin-block:10px; align-items:end; gap:8px 12px; }
 .shader-materials > .shader-actions { margin-top:12px; }
 .shader-editor-footer input[type=number] { max-width:80px; }

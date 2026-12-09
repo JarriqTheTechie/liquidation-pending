@@ -14,11 +14,12 @@ export function campaignTimelineTargets(data:RecordData,library:Project["sceneAs
   const player=object(data.presentation)?data.presentation:{};
   const placements:[string,RecordData][]=[["player",player],...records(data,"instances").map((row):[string,RecordData]=>[str(row.id),composeInstance(data,row)])];
   if(player.hudScene)placements.push(["@hud",{scene_asset:player.hudScene}]);
-  return placements.flatMap(([name,row])=>{
-    if(!row.scene_asset)return [{name,kind:name==="player"&&row.rig?"rig":"sprite",rig:name==="player"?str(row.rig):undefined}];
+  return placements.flatMap<Pick<Node2D,"name"|"kind"|"displayName"|"material"|"rig">>(([name,row])=>{
+    if(!row.scene_asset)return [{name,displayName:str(row.name),kind:name==="player"&&row.rig?"rig":"sprite",
+      material:str(row.material),rig:name==="player"?str(row.rig):undefined}];
     const level=branchLevel(row);
     level.world2d.entities[0].name=name;
-    return previewSceneBranches(level,library).level.world2d.entities.map(node=>({name:node.name??name,kind:node.kind,rig:node.rig}));
+    return previewSceneBranches(level,library).level.world2d.entities;
   });
 }
 export function drawCampaignBranch(ctx:CanvasRenderingContext2D,row:RecordData,project:Pick<Project,"sceneAssets"|"rigs">,images:Map<string,HTMLImageElement>){

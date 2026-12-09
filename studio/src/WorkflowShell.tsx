@@ -4,11 +4,11 @@ import {Icon, Mark} from "./Icon";
 import {useAppearance} from "./Appearance";
 import {useControllerSettings} from "./ControllerSettings";
 import {taskCommands} from "./TaskDisclosure";
+import type {MapName} from "./editorDestinations";
 import "./workflows.css";
 
-export const workflows = ["Build", "Gameplay", "Art", "Animation", "Playtest"] as const;
+const workflows = ["Build", "Art", "Animation", "Gameplay", "Playtest"] as const;
 export type Workflow = typeof workflows[number];
-const icons: Record<Workflow, string> = {Build:"map", Gameplay:"rules", Art:"art", Animation:"film", Playtest:"play"};
 const purposes: Record<Workflow, string> = {
   Build: "Lay out rooms and place objects",
   Gameplay: "Define rules and game behavior",
@@ -165,7 +165,7 @@ function CommandFinder({commands, currentLabel, dismiss, choose}: {
     <div id={id} role="listbox" aria-label="Matching commands" className="wf-results">
       {results.map((c,i)=><div role="option" id={id+"-"+i} key={c.id} aria-selected={i===active}
         onMouseDown={e=>e.preventDefault()} onClick={()=>choose(c)}>
-        <span>{c.label}</span><small>{c.group==="Workflows" ? c.keywords : c.group}</small>
+        <span>{c.label}</span><small>{c.group==="Workflows" ? purposes[c.id.slice(9) as Workflow] : c.group}</small>
       </div>)}
     </div>
     {!results.length && <p role="status">No matching commands</p>}
@@ -178,14 +178,14 @@ interface HeaderProps {
   playTarget?: string; playDescription?: string; firstPlayLabel?: string;
   locked?: boolean; navigationLocked?: boolean; saveDisabled?: boolean; playDisabled?: boolean; projectsDisabled?: boolean;
   projectActions: Action[]; commands: StudioCommand[];
-  sceneTools?: Action[];
+  mapName: MapName; onSettings: () => void;
 }
 export function WorkflowShell(props: HeaderProps) {
   const appearance = useAppearance();
   const controllers = useControllerSettings();
   const {workflow, onWorkflow, projectName, back, projectActions, commands, playing, dirty} = props;
   const playLabel = props.firstPlayLabel ?? "Play " + (props.playTarget ?? "game").toLowerCase();
-  const [open, setOpen] = useState<"project"|"workflow"|"finder"|null>(null);
+  const [open, setOpen] = useState<"project"|"finder"|null>(null);
   const [localCommands, setLocalCommands] = useState<StudioCommand[]>([]);
   const header = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLElement|null>(null);
@@ -194,10 +194,11 @@ export function WorkflowShell(props: HeaderProps) {
     flushSync(()=>setOpen(null));
     if(trigger.current?.isConnected) trigger.current.focus({preventScroll:true});
   }
+  const workspaceName = (name:Workflow) => name==="Build" ? props.mapName : name;
   function toggle(kind: NonNullable<typeof open>, button: HTMLElement | null) {
     if (open===kind) { close(); return; }
     if (kind==="finder" && header.current?.parentElement)
-      setLocalCommands(taskCommands(header.current.parentElement, workflow));
+      setLocalCommands(taskCommands(header.current.parentElement, workspaceName(workflow)));
     trigger.current=button;
     setOpen(kind);
   }
@@ -229,27 +230,22 @@ export function WorkflowShell(props: HeaderProps) {
       window.removeEventListener("studio-dismiss-overlay",dismiss);
     };
   },[open,props.locked,workflow]);
-  const workspaceName = (name:Workflow) => name==="Build" ? "Scene" : name==="Art" ? "Assets" : name;
   const currentLabel = workspaceName(workflow);
-  const ordered = ["Build","Art","Animation","Gameplay","Playtest"] as const;
-  const workflowActions = ordered.map(w=>({id:"workflow-"+w,label:workspaceName(w),group:"Workflows",keywords:purposes[w],run:()=>onWorkflow(w),disabled:disabledNav}));
+  const workflowActions = workflows.map(w=>({id:"workflow-"+w,label:workspaceName(w),group:"Workflows",keywords:purposes[w]+" "+(w==="Build"?"build scene":w==="Art"?"assets":"tools"),run:()=>onWorkflow(w),disabled:disabledNav}));
   const projects = {id:"shell-projects",label:"Project browser",run:props.onProjects,disabled:props.projectsDisabled??props.locked};
   const actions = [projects,...projectActions,
-    {id:"studio-controllers",label:"Controllers",keywords:"settings gamepad detect test xbox playstation nintendo glyphs player assignment",run:controllers},
+    {id:"studio-controllers",label:"Gamepads & Input",keywords:"controllers settings gamepad detect test xbox playstation nintendo glyphs player assignment",run:controllers},
     {id:"studio-appearance",label:"Appearance",keywords:"settings preferences light dark mode theme system colors",run:appearance}];
   const findCommands: StudioCommand[] = [
-    ...workflowActions,...commands,...localCommands.filter(local=>!commands.some(c=>
-      !c.disabled && c.label===local.label && c.group.startsWith(workflow))),...actions.map(a=>({...a,group:"Project"})),
+    ...workflowActions,{id:"project-settings",label:"Project Settings",group:"Project",run:props.onSettings,disabled:disabledNav},...commands,...localCommands.filter(local=>!commands.some(c=>
+      !c.disabled && c.label===local.label && c.group.startsWith(currentLabel))),...actions.map(a=>({...a,group:"Project"})),
     {id:"shell-save",label:"Save project",group:"Project",run:props.onSave,disabled:props.saveDisabled??props.locked},
     {id:"shell-play",label:playing?"Stop playtest":playLabel,group:"Playtest",
       keywords:props.playDescription,run:props.onPlay,disabled:props.playDisabled??props.locked},
   ];
   const projectIcons: Record<string,string>={"shell-projects":"folder","build-tutorial":"rules","import-artwork":"upload","art-requests":"asset",validate:"check",export:"export",
     "export-game":"export","export-editable":"folder",undo:"undo",redo:"redo",reload:"rotate",
-    "studio-controllers":"rig","studio-appearance":"paintbox"};
-  const toolIcons: Record<string,string>={...icons,Rules:"rules","Room tools":"map",
-    "Gameplay tools":"settings","Playtest tools":"play"};
-  const toolActions = props.sceneTools ?? workflowActions.filter(action => action.id !== "workflow-Build");
+    "studio-controllers":"controls","studio-appearance":"paintbox"};
   return <header ref={header} className="appbar workflow-shell">
     <button className="wf-home" aria-label="Project browser" title="Project browser" onClick={props.onProjects}
       disabled={projects.disabled}><Mark/></button>
@@ -260,13 +256,13 @@ export function WorkflowShell(props: HeaderProps) {
       onClick={e=>toggle("project",e.currentTarget)}><span>{projectName}</span><Icon name="chev" size={12}/></button>
     <span className="wf-separator" aria-hidden="true"/>
     <nav className="wf-workspaces" aria-label="Studio workspaces">
-      {workflowActions.map((item,index)=><button type="button" key={item.id} disabled={item.disabled} title={item.keywords}
-        aria-current={ordered[index]===workflow?"page":undefined}
+      {workflowActions.map((item,index)=><button type="button" key={item.id} disabled={item.disabled} title={purposes[workflows[index]]}
+        aria-current={workflows[index]===workflow?"page":undefined}
         onFocus={event=>event.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"})}
         onClick={item.run}>{item.label}</button>)}
     </nav>
-    <button className="wf-icon wf-tools" aria-label="Tools" title="Tools" aria-haspopup="dialog" aria-expanded={open==="workflow"}
-      aria-controls={open==="workflow"?listId:undefined} disabled={disabledNav} onClick={e=>toggle("workflow",e.currentTarget)}>
+    <button className="wf-icon wf-tools" aria-label="Project Settings" title="Project Settings"
+      disabled={disabledNav} onClick={props.onSettings}>
       <Icon name="settings" size={16}/>
     </button>
     <span className="grow wf-spacer"/>
@@ -283,9 +279,6 @@ export function WorkflowShell(props: HeaderProps) {
         {props.playDescription ?? props.playTarget}</span>}</button>
     {open==="project" && <ActionDrawer id={listId} title="Project actions" project={projectName} side="left"
       items={actions.map(item=>({...item,icon:projectIcons[item.id]}))} choose={choose} dismiss={()=>close()}/>}
-    {open==="workflow" && <ActionDrawer id={listId} title="Studio tools" side="right"
-      items={toolActions.map(item=>({...item,disabled:item.disabled||disabledNav,icon:toolIcons[item.label],active:item.label===workflow}))}
-      choose={choose} dismiss={()=>close()}/>}
     {open==="finder" && <CommandFinder commands={findCommands} currentLabel={currentLabel} choose={choose} dismiss={()=>close()}/>}
   </header>;
 }

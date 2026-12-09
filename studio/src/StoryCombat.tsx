@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { PointerEvent } from "react";
 import { type Level, type Project, type Rig, uid } from "./data";
 import {
   type Combat, type CombatEncounter, type CombatFighter, type CombatMatch, type CombatMove,
   type ComboInput, type MatchMode, type MoveKind, type TrainingDummy, type CombatMoveOrigin,
   emptyCombat, COMBAT_TICKS_PER_SECOND, phaseTicks,
 } from "./combatData";
-import { CombatTimeline } from "./CombatTimeline";
+import { CombatBox, CombatTimeline, combatTime } from "./CombatTimeline";
 import {StoryWeapons} from "./StoryWeapons";
 import { Num } from "./Num";
-import { ChoiceField } from "./StoryRoom";
+import { ChoiceField, FlagField, type FlagChoices } from "./StoryChoices";
 import { revealAfterNavigation, TaskDisclosure } from "./TaskDisclosure";
 import { PurposeTabs } from "./WorkflowShell";
 import type { Story } from "./storyData";
@@ -63,7 +64,7 @@ function NumericFields<T>({record,fields,change}:{
     <Num key={String(key)} {...field} value={Number(record[key]??initial)} change={value=>change(key,value)}/>)}</div>;
 }
 
-function MovePreview({move}:{move:CombatMove}) {
+function MovePreview({move,disabled,change}:{move:CombatMove;disabled:boolean;change:(apply:(draft:CombatMove)=>void)=>void}) {
   const range = move.reach??48, height = move.height??32;
   const x = move.offset??7, y = move.offsetY??0;
   const left = Math.min(-26,x-height), top = Math.min(-34,y-height);
@@ -77,12 +78,13 @@ function MovePreview({move}:{move:CombatMove}) {
       <path className="combat-guide" d={`M${left} 0H${right}M0 ${top}V${bottom}`}/>
       <rect className="combat-fighter-outline" x={-9} y={-24} width={18} height={48} rx={3}/>
       {move.kind!=="projectile" ?
-        <rect className="combat-hitbox" x={x} y={y-height/2} width={range} height={height}/> :
+        <CombatBox label="Hitbox" box={{x,y:y-height/2,width:range,height}} disabled={disabled}
+          change={box=>change(draft=>{Object.assign(draft,{offset:box.x,offsetY:box.y+box.height/2,reach:box.width,height:box.height});})}/> :
         <circle className="combat-hitbox" cx={x} cy={y} r={height/2}/>}
     </svg>
     <div className="combat-timing" aria-label="Attack phases">{phases.map(([label,duration],index)=>
       <div key={label} data-phase={index} style={{flexGrow:Math.max(.05,duration)}}>
-        <span>{label}</span><strong>{duration.toFixed(2)} s</strong>
+        <span>{label}</span><strong>{combatTime(Math.ceil(duration*COMBAT_TICKS_PER_SECOND),duration)}</strong>
       </div>)}</div>
   </div>;
 }
@@ -138,7 +140,7 @@ function ComboPreview({fighter,grounded}:{fighter:CombatFighter;grounded:boolean
 }
 
 function GroundedMove({move,allMoves,change}:{
-  move:CombatMove; allMoves:string[]; change:(apply:(draft:CombatMove)=>void)=>void;
+  move:CombatMove; allMoves:Record<string,CombatMove>; change:(apply:(draft:CombatMove)=>void)=>void;
 }) {
   const timingFor=(phase:"startup"|"active"|"recovery",otherwise:number)=>
     move.timeline?phaseTicks(move.timeline,phase)/COMBAT_TICKS_PER_SECOND:move[phase]??otherwise;
@@ -160,7 +162,7 @@ function GroundedMove({move,allMoves,change}:{
       onChange={event=>change(draft=>{draft.carryMomentum=event.target.checked;})}/>Carry dash momentum</label>
     <div className="story-fields">
       {(["light","heavy","special"] as const).map(input=><ChoiceField key={input}
-        label={`Cancel into ${input}`} value={move.cancels?.[input]??""} empty="None" options={allMoves}
+        label={`Cancel into ${input}`} value={move.cancels?.[input]??""} empty="None" options={Object.keys(allMoves)} nameOf={key=>allMoves[key]?.name}
         change={value=>change(draft=>{
           if(value)(draft.cancels??={})[input]=value;
           else if(draft.cancels)delete draft.cancels[input];
@@ -179,6 +181,299 @@ function GroundedMove({move,allMoves,change}:{
     </div>}
     <p className="quiet">Cancels become available after a hit or block.</p>
   </TaskDisclosure>;
+}
+
+type GraphPoint = { x: number; y: number };
+type GraphPositions = Record<string, GraphPoint>;
+const MOVE_W = 186;
+const MOVE_H = 86;
+
+function loadCombatPositions(key: string): GraphPositions {
+  try {
+    const entries = Object.entries(JSON.parse(localStorage.getItem(key) ?? "{}") as GraphPositions);
+    return Object.fromEntries(entries.filter(([, p]) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.y >= 0));
+  } catch {
+    return {};
+  }
+}
+
+function autoCombatLayout(fighter: CombatFighter): GraphPositions {
+  const keys = Object.keys(fighter.moves);
+  const placed = new Set<string>();
+  const out: GraphPositions = {};
+  let col = 0;
+  for (const id of fighter.combo) {
+    if (fighter.moves[id] && !placed.has(id)) {
+      out[id] = { x: 24 + col * (MOVE_W + 64), y: 24 };
+      placed.add(id);
+      col++;
+    }
+  }
+  const rest = keys.filter(k => !placed.has(k));
+  const rowCols = Math.max(3, Math.max(col, Math.ceil(Math.sqrt(rest.length))));
+  rest.forEach((id, i) => {
+    const r = (col > 0 ? 1 : 0) + Math.floor(i / rowCols);
+    const c = i % rowCols;
+    out[id] = { x: 24 + c * (MOVE_W + 64), y: 24 + r * (MOVE_H + 38) };
+  });
+  return out;
+}
+
+function combatWire(a: GraphPoint, b: GraphPoint, lane: number): { d: string; lx: number; ly: number } {
+  if (a.x === b.x && a.y === b.y) {
+    const cx = a.x + MOVE_W / 2;
+    const top = Math.max(8, a.y - 34 - lane * 14);
+    return {
+      d: `M ${cx - 20} ${a.y} C ${cx - 52} ${top}, ${cx + 52} ${top}, ${cx + 20} ${a.y}`,
+      lx: cx,
+      ly: top + 10,
+    };
+  }
+  const forward = b.x >= a.x + MOVE_W - 10;
+  const sx = forward ? a.x + MOVE_W : a.x + MOVE_W / 2;
+  const sy = forward ? a.y + MOVE_H / 2 + lane * 12 : a.y + MOVE_H;
+  const tx = forward ? b.x - 4 : b.x + MOVE_W / 2;
+  const ty = forward ? b.y + MOVE_H / 2 : b.y - 4;
+  if (forward) {
+    const dx = Math.max(38, (tx - sx) * 0.5);
+    return {
+      d: `M ${sx} ${sy} C ${sx + dx} ${sy}, ${tx - dx} ${ty}, ${tx} ${ty}`,
+      lx: (sx + tx) / 2,
+      ly: (sy + ty) / 2 - 6 + lane * 12,
+    };
+  }
+  const drop = Math.max(36, Math.abs(ty - sy) * 0.35 + 22 + lane * 14);
+  return {
+    d: `M ${sx} ${sy} C ${sx} ${sy + drop}, ${tx} ${ty - drop}, ${tx} ${ty}`,
+    lx: (sx + tx) / 2,
+    ly: (sy + ty) / 2 + lane * 12,
+  };
+}
+
+function CombatComboGraph({
+  fighterId,
+  fighter,
+  selectedMove,
+  grounded,
+  onSelectMove,
+}: {
+  fighterId: string;
+  fighter: CombatFighter;
+  selectedMove: string;
+  grounded: boolean;
+  onSelectMove: (id: string) => void;
+}) {
+  const key = "studio:combat-layout:" + fighterId;
+  const arrowId = useId().replace(/[^a-z0-9_-]/gi, "");
+  const [saved, setSaved] = useState<GraphPositions>(() => loadCombatPositions(key));
+  const drag = useRef<{ id: string; start: GraphPoint; origin: GraphPoint; pos: GraphPoint; moved: boolean } | null>(null);
+  const skipClick = useRef(false);
+  const moveIds = Object.keys(fighter.moves);
+  const defaults = autoCombatLayout(fighter);
+  const positions: GraphPositions = Object.fromEntries(
+    moveIds.map(id => [id, Object.hasOwn(saved, id) ? saved[id] : defaults[id] ?? { x: 24, y: 24 }]),
+  );
+
+  function rolesFor(id: string): string[] {
+    const roles: string[] = [];
+    fighter.combo.forEach((m, i) => { if (m === id) roles.push(`Combo ${i + 1}`); });
+    if (fighter.heavy === id) roles.push("Heavy");
+    if (fighter.air === id) roles.push("Air");
+    if (fighter.airHeavy === id) roles.push("Air Hvy");
+    if (fighter.projectile === id) roles.push("Ranged");
+    if (fighter.special === id) roles.push("Special");
+    if (grounded && fighter.low === id) roles.push("Low");
+    if (grounded && fighter.throw === id) roles.push("Throw");
+    return roles;
+  }
+
+  type Edge = { id: string; from: string; to: string; label: string; dashed: boolean; active: boolean; related: boolean };
+  const rawEdges: Edge[] = [];
+  for (let i = 0; i < fighter.combo.length - 1; i++) {
+    const from = fighter.combo[i];
+    const to = fighter.combo[i + 1];
+    if (fighter.moves[from] && fighter.moves[to]) {
+      rawEdges.push({
+        id: `combo:${i}:${from}:${to}`,
+        from,
+        to,
+        label: "Combo",
+        dashed: false,
+        active: from === selectedMove,
+        related: from === selectedMove || to === selectedMove,
+      });
+    }
+  }
+  for (const [from, move] of Object.entries(fighter.moves)) {
+    for (const [input, to] of Object.entries(move.links ?? {})) {
+      if (to && fighter.moves[to]) {
+        rawEdges.push({
+          id: `link:${from}:${input}:${to}`,
+          from,
+          to,
+          label: input === "light" ? "Light link" : "Heavy link",
+          dashed: false,
+          active: from === selectedMove,
+          related: from === selectedMove || to === selectedMove,
+        });
+      }
+    }
+    if (grounded) {
+      for (const [input, to] of Object.entries(move.cancels ?? {})) {
+        if (to && fighter.moves[to]) {
+          rawEdges.push({
+            id: `cancel:${from}:${input}:${to}`,
+            from,
+            to,
+            label: `Cancel: ${input}`,
+            dashed: true,
+            active: from === selectedMove,
+            related: from === selectedMove || to === selectedMove,
+          });
+        }
+      }
+    }
+  }
+
+  const pairCounts = new Map<string, number>();
+  const edges = rawEdges.map(edge => {
+    const pair = `${edge.from}->${edge.to}`;
+    const idx = pairCounts.get(pair) ?? 0;
+    pairCounts.set(pair, idx + 1);
+    return { ...edge, ...combatWire(positions[edge.from], positions[edge.to], idx) };
+  });
+
+  function store(next: GraphPositions) {
+    setSaved(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* ignore */ }
+  }
+
+  function onPointerMove(e: PointerEvent<HTMLButtonElement>) {
+    const d = drag.current;
+    if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const dx = e.clientX - d.start.x;
+    const dy = e.clientY - d.start.y;
+    if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    d.moved = true;
+    d.pos = { x: Math.max(8, Math.round(d.origin.x + dx)), y: Math.max(8, Math.round(d.origin.y + dy)) };
+    setSaved(old => ({ ...old, [d.id]: d.pos }));
+  }
+
+  function onPointerDrop() {
+    const d = drag.current;
+    if (d?.moved) {
+      store({ ...saved, [d.id]: d.pos });
+      skipClick.current = true;
+    }
+    drag.current = null;
+  }
+
+  if (!moveIds.length) return null;
+  const maxX = Math.max(540, ...moveIds.map(id => (positions[id]?.x ?? 0) + MOVE_W + 40));
+  const maxY = Math.max(150, ...moveIds.map(id => (positions[id]?.y ?? 0) + MOVE_H + 34));
+
+  return (
+    <div className="gp-graph-wrap" style={{ maxWidth: 1120 }} role="region" aria-label="Combo flow graph">
+      <div className="gp-graph-bar">
+        <div className="gp-graph-title">
+          <strong>Combo &amp; link graph</strong>
+          <span>{moveIds.length} {moveIds.length === 1 ? "move" : "moves"} · {edges.length} {edges.length === 1 ? "route" : "routes"}</span>
+        </div>
+        <div className="gp-graph-legend">
+          <span><i className="gp-legend-swatch" />Combo / link</span>
+          {grounded && <span><i className="gp-legend-swatch dashed" />Cancel</span>}
+          <span><i className="gp-legend-swatch accent" />Selected move</span>
+        </div>
+        <div className="gp-graph-actions">
+          {Object.keys(saved).length > 0 && (
+            <button type="button" onClick={() => { store({}); try { localStorage.removeItem(key); } catch { /* ignore */ } }}>
+              Reset layout
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="gp-graph-canvas">
+        <div className="gp-graph-plane" style={{ width: maxX, height: maxY }}>
+          <svg className="gp-graph-wires" width={maxX} height={maxY} aria-hidden="true">
+            <defs>
+              <marker id={`${arrowId}-n`} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0 0 L7 3.5 L0 7 Z" fill="var(--outline)" />
+              </marker>
+              <marker id={`${arrowId}-a`} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0 0 L7 3.5 L0 7 Z" fill="var(--teal)" />
+              </marker>
+            </defs>
+            {edges
+              .slice()
+              .sort((a, b) => Number(a.active) - Number(b.active))
+              .map(edge => {
+                const pillW = Math.min(116, Math.max(46, edge.label.length * 6.2 + 12));
+                return (
+                  <g key={edge.id}>
+                    <path
+                      className={"gp-wire" + (edge.dashed ? " dashed" : "") + (edge.active ? " active" : edge.related ? " related" : "")}
+                      d={edge.d}
+                      markerEnd={`url(#${arrowId}-${edge.active ? "a" : "n"})`}
+                    />
+                    <g transform={`translate(${edge.lx}, ${edge.ly})`}>
+                      <rect className={"gp-wire-pill" + (edge.active ? " active" : "")} x={-pillW / 2} y={-9} width={pillW} height={17} rx={4} />
+                      <text className="gp-wire-label" y={3}>{edge.label}</text>
+                    </g>
+                  </g>
+                );
+              })}
+          </svg>
+          {moveIds.map(id => {
+            const move = fighter.moves[id];
+            const pos = positions[id];
+            const roles = rolesFor(id);
+            const isSelected = selectedMove === id;
+            const isOpener = fighter.combo[0] === id;
+            const startup = move.timeline ? phaseTicks(move.timeline, "startup") / COMBAT_TICKS_PER_SECOND : (move.startup ?? 0.11);
+            const active = move.timeline ? phaseTicks(move.timeline, "active") / COMBAT_TICKS_PER_SECOND : (move.active ?? 0.09);
+            const recovery = move.timeline ? phaseTicks(move.timeline, "recovery") / COMBAT_TICKS_PER_SECOND : (move.recovery ?? 0.23);
+            return (
+              <button
+                key={id}
+                type="button"
+                className={"gp-node" + (isOpener ? " start" : "") + (isSelected ? " selected" : "")}
+                style={{ left: pos.x, top: pos.y, width: MOVE_W, minHeight: MOVE_H }}
+                aria-pressed={isSelected}
+                onPointerDown={e => {
+                  skipClick.current = false;
+                  if (e.button !== 0) return;
+                  drag.current = { id, start: { x: e.clientX, y: e.clientY }, origin: pos, pos, moved: false };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerDrop}
+                onPointerCancel={onPointerDrop}
+                onClick={() => {
+                  if (!skipClick.current) onSelectMove(id);
+                  skipClick.current = false;
+                }}
+              >
+                <div className="gp-node-head">
+                  <span className="gp-node-eyebrow">{move.kind ?? "melee"}</span>
+                  <span className="gp-chip accent">{move.damage ?? 12} dmg</span>
+                </div>
+                <div className="gp-node-title">{moveLabel(move, id)}</div>
+                <div className="gp-move-phases" aria-hidden="true">
+                  <span data-p="startup" style={{ flexGrow: Math.max(0.04, startup) }} />
+                  <span data-p="active" style={{ flexGrow: Math.max(0.04, active) }} />
+                  <span data-p="recovery" style={{ flexGrow: Math.max(0.04, recovery) }} />
+                </div>
+                <div className="gp-node-chips">
+                  {roles.slice(0, 2).map(role => <span key={role} className="gp-chip">{role}</span>)}
+                  {!roles.length && <span className="gp-chip">Unbound</span>}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 type EditMoveArt = (room: string, index: number, clip: string, origin: CombatMoveOrigin, pose?: number) => void;
@@ -273,12 +568,13 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
   }
   return <>
     <div className="story-action-row">
-      <ChoiceField label="Fighter" value={id} options={keys} change={value=>{setSelected(value);setSelectedMove("");}} empty={keys.length?undefined:"No fighters yet"}/>
+      <ChoiceField label="Fighter" value={id} options={keys} nameOf={key=>combat.fighters[key].name} change={value=>{setSelected(value);setSelectedMove("");}} empty={keys.length?undefined:"No fighters yet"}/>
       <label className="field">New fighter name<input value={name} maxLength={64} onChange={event=>setName(event.target.value)}/></label>
       <button onClick={add}>Add fighter</button>
       {fighter&&<RemoveStoryRecord label="Remove fighter" uses={linked} disabled={disabled}
         remove={()=>edit(draft=>{delete draft.fighters[id];})}/>}
     </div>
+    {fighter&&<CombatComboGraph key={id} fighterId={id} fighter={fighter} selectedMove={moveId} grounded={grounded} onSelectMove={setSelectedMove}/>}
     {fighter&&<div className="story-columns combat-columns">
       <div className="story-stack">
         <section className="story-card">
@@ -289,7 +585,7 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
             onChange={event=>setSelectedArena(event.target.value)}>
             {Object.values(documents).map(room=><option key={room.id} value={room.id}>{room.name}</option>)}
           </select></label>
-          <ChoiceField label="Fighter artwork" value={fighter.entity??""} options={actors} empty="Use player sprite"
+          <ChoiceField label="Fighter artwork" value={fighter.entity??""} options={actors} nameOf={key=>entities.find(e=>e.name===key)?.displayName} empty="Use player sprite"
             change={value=>editFighter(draft=>{draft.entity=value||undefined;})}/>
           <NumericFields record={fighter} fields={stats.map(field=>field.key==="evadeCooldown"?{...field,min:fighter.evadeTime??.15}:field)}
             change={(key,value)=>editFighter(draft=>{
@@ -309,7 +605,7 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
           <h3>Move bindings</h3>
           <div className="story-stack">
             {fighter.combo.map((key,index)=><div className="story-action-row" key={index}>
-              <ChoiceField label={`Combo step ${index+1}`} value={key} options={melee}
+              <ChoiceField label={`Combo step ${index+1}`} value={key} options={melee} nameOf={key=>fighter.moves[key]?.name}
                 change={value=>editFighter(draft=>{draft.combo[index]=value;})}/>
               <button aria-label={`Remove combo step ${index+1}`}
                 onClick={()=>editFighter(draft=>{draft.combo.splice(index,1);})}>Remove</button>
@@ -320,11 +616,11 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
             ["heavy","Heavy attack",melee],["air","Air attack",melee],["airHeavy","Air heavy attack",melee],["projectile","Projectile attack",ranged],
             ["special","Special attack",moves],
           ] as const).map(([slot,label,options])=><ChoiceField key={slot} label={label} value={fighter[slot]??""}
-            options={options} empty="None" change={value=>editFighter(draft=>{draft[slot]=value||undefined;})}/>)}
+            options={options} nameOf={key=>fighter.moves[key]?.name} empty="None" change={value=>editFighter(draft=>{draft[slot]=value||undefined;})}/>)}
           {grounded&&<>
-            <ChoiceField label="Crouching light attack" value={fighter.low??""} options={melee} empty="Standard light attack"
+            <ChoiceField label="Crouching light attack" value={fighter.low??""} options={melee} nameOf={key=>fighter.moves[key]?.name} empty="Standard light attack"
               change={value=>editFighter(draft=>{draft.low=value||undefined;})}/>
-            <ChoiceField label="Close throw" value={fighter.throw??""} options={throws} empty="None"
+            <ChoiceField label="Close throw" value={fighter.throw??""} options={throws} nameOf={key=>fighter.moves[key]?.name} empty="None"
               change={value=>editFighter(draft=>{draft.throw=value||undefined;})}/>
           </>}
         </section>
@@ -353,9 +649,9 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
               title={moveOrigin.training ? "Train " + moveOrigin.label : "Add this fighter to an encounter to train the move."}
               onClick={()=>trainMove(moveOrigin)}>Train this move</button>}
           </div>
-          {!move.timeline&&<MovePreview move={move}/>}
+          {!move.timeline&&<MovePreview move={move} change={editMove} disabled={disabled}/>}
           <CombatTimeline key={id+"/"+moveId+"/"+(arena?.id??"")} move={move} arena={arena} node={artwork}
-            textureURL={project.assetURLs[artwork?.texture??""]} profile={project.config.artProfile} sounds={project.storySounds??[]}
+            assetURLs={project.assetURLs} profile={project.config.artProfile} sounds={project.storySounds??[]}
             disabled={disabled} change={editMove} importSound={importSound}
             editArt={openMoveClip}/>
           <TaskDisclosure scope="combat.move" name="Timing and impact" defaultOpen>
@@ -367,11 +663,11 @@ function Fighters({combat,documents,activeRoom,rigs,project,edit,disabled,ground
             <NumericFields record={move} fields={move.kind==="projectile"?projectile:hitbox}
               change={(key,value)=>editMove(draft=>{draft[key]=value;})}/>
           </TaskDisclosure>}
-          {grounded&&<GroundedMove move={move} allMoves={moves} change={editMove}/>}
+          {grounded&&<GroundedMove move={move} allMoves={fighter.moves} change={editMove}/>}
           {(move.kind??"melee")==="melee"&&<TaskDisclosure scope="combat.move" name="Attack links" defaultOpen>
             {(["light","heavy"] as const).map(input=><ChoiceField key={input}
               label={input==="light"?"Light follow-up":"Heavy follow-up"} value={move.links?.[input]??""}
-              options={melee} empty="None" change={value=>editMove(draft=>{
+              options={melee} nameOf={key=>fighter.moves[key]?.name} empty="None" change={value=>editMove(draft=>{
                 if(value) (draft.links??={})[input]=value;
                 else if(draft.links) delete draft.links[input];
               })}/>)}
@@ -402,7 +698,7 @@ function ArenaLayout({room,encounter}:{room:Level; encounter:CombatEncounter}) {
 
 type EncounterRequest = { id: string; nonce: number };
 function Encounters({story,combat,documents,activeRoom,flags,edit,openRoom,disabled,play,toMatches,grounded,encounterRequest,rules,openRule,openSequence}:{
-  story:Story; combat:Combat; documents:Record<string,Level>; activeRoom:string; flags:string[];
+  story:Story; combat:Combat; documents:Record<string,Level>; activeRoom:string; flags:FlagChoices;
   edit:CombatEdit; openRoom:(id:string)=>void; disabled:boolean; play?: (id:string)=>void; toMatches?:(id?:string)=>void;
   grounded:boolean; encounterRequest?: EncounterRequest;
   rules?: RuleDocument; openRule?:(id:string)=>void; openSequence?:(id:string)=>void;
@@ -435,19 +731,45 @@ function Encounters({story,combat,documents,activeRoom,flags,edit,openRoom,disab
   }
   return <>
     <div className="story-action-row">
-      <ChoiceField label="Encounter" value={id} options={keys} change={setSelected} empty={keys.length?undefined:"No encounters yet"}/>
+      <ChoiceField label="Encounter" value={id} options={keys} nameOf={key=>combat.encounters[key].name} change={setSelected} empty={keys.length?undefined:"No encounters yet"}/>
       <label className="field">New encounter name<input value={name} maxLength={64} onChange={event=>setName(event.target.value)}/></label>
       <button onClick={add} disabled={fighters.length<2||!Object.keys(documents).length}>Add encounter</button>
       {encounter&&<RemoveStoryRecord label="Remove encounter" uses={linked} disabled={disabled}
         remove={()=>edit(draft=>{delete draft.encounters[id];})}/>}
     </div>
     {fighters.length<2&&!encounter&&<p className="quiet">Add two fighters before setting up an encounter.</p>}
+    {encounter&&<div className="gp-versus-card" role="region" aria-label="Encounter matchup">
+      <div className="gp-versus-side">
+        <span className="gp-versus-eyebrow">Player fighter</span>
+        <span className="gp-versus-name">{combat.fighters[encounter.player]?.name || encounter.player || "Unassigned"}</span>
+        <span className="gp-versus-meta">
+          {combat.fighters[encounter.player] ? `${combat.fighters[encounter.player].health ?? 100} HP · ${Object.keys(combat.fighters[encounter.player].moves).length} moves` : "Choose a fighter"}
+        </span>
+      </div>
+      <div className="gp-versus-badge">
+        <strong>VS</strong>
+        <small>{room?.name || "No arena"}</small>
+      </div>
+      <div className="gp-versus-side rival">
+        <span className="gp-versus-eyebrow">AI rival</span>
+        <span className="gp-versus-name">{combat.fighters[encounter.rival]?.name || encounter.rival || "Unassigned"}</span>
+        <span className="gp-versus-meta">
+          {combat.fighters[encounter.rival] ? `${combat.fighters[encounter.rival].health ?? 100} HP · ${Object.keys(combat.fighters[encounter.rival].moves).length} moves` : "Choose a rival"}
+        </span>
+      </div>
+      <div className="gp-versus-actions">
+        {play&&<button className="primary" disabled={disabled||!room||!arrivals.includes(encounter.rivalSpawn)
+          ||!fighters.includes(encounter.player)||!fighters.includes(encounter.rival)}
+          onClick={()=>play(id)}>Playtest fight</button>}
+        {toMatches&&<button onClick={()=>toMatches()}>Open match presets</button>}
+      </div>
+    </div>}
     {encounter&&<div className="story-columns combat-columns">
       <section className="story-card">
         <h3>Arena room</h3>
         <label className="field">Encounter name<input value={encounter.name??""} maxLength={64}
           onChange={event=>update({name:event.target.value||undefined})}/></label>
-        <ChoiceField label="Arena room" value={encounter.room} options={Object.keys(documents)}
+        <ChoiceField label="Arena room" value={encounter.room} options={Object.keys(documents)} nameOf={key=>documents[key].name}
           change={value=>update({room:value,playerSpawn:undefined,rivalSpawn:""})}/>
         {toMatches&&<ChoiceField label="Arena rules" value={encounter.style??"platform"} options={["platform","grounded"]}
           change={value=>update({style:value as CombatEncounter["style"]})}/>}
@@ -458,24 +780,20 @@ function Encounters({story,combat,documents,activeRoom,flags,edit,openRoom,disab
       <section className="story-card">
         <h3>Fighters and outcome</h3>
         <div className="story-fields">
-          <ChoiceField label="Player fighter" value={encounter.player} options={fighters.filter(key=>key!==encounter.rival)}
+          <ChoiceField label="Player fighter" value={encounter.player} options={fighters.filter(key=>key!==encounter.rival)} nameOf={key=>combat.fighters[key].name}
             change={value=>update({player:value})}/>
-          <ChoiceField label="AI rival" value={encounter.rival} options={fighters.filter(key=>key!==encounter.player)}
+          <ChoiceField label="AI rival" value={encounter.rival} options={fighters.filter(key=>key!==encounter.player)} nameOf={key=>combat.fighters[key].name}
             change={value=>update({rival:value})}/>
-          <ChoiceField label="Player start" value={encounter.playerSpawn??""} options={arrivals.filter(key=>key!==encounter.rivalSpawn)}
+          <ChoiceField label="Player start" value={encounter.playerSpawn??""} options={arrivals.filter(key=>key!==encounter.rivalSpawn)} nameOf={key=>room?.objects.find(o=>o.id===key)?.displayName}
             empty="Room spawn" change={value=>update({playerSpawn:value||undefined})}/>
-          <ChoiceField label="Rival start" value={encounter.rivalSpawn} options={arrivals.filter(key=>key!==encounter.playerSpawn)}
+          <ChoiceField label="Rival start" value={encounter.rivalSpawn} options={arrivals.filter(key=>key!==encounter.playerSpawn)} nameOf={key=>room?.objects.find(o=>o.id===key)?.displayName}
             empty="Choose an arrival" change={value=>update({rivalSpawn:value})}/>
-          <ChoiceField label="Set flag on win" value={encounter.winFlag??""} options={flags}
+          <FlagField key={id+"/win"} label="Set flag on win" value={encounter.winFlag??""} flags={flags}
             empty="None" change={value=>update({winFlag:value||undefined})}/>
-          <ChoiceField label="Set flag on loss" value={encounter.lossFlag??""} options={flags}
+          <FlagField key={id+"/loss"} label="Set flag on loss" value={encounter.lossFlag??""} flags={flags}
             empty="None" change={value=>update({lossFlag:value||undefined})}/>
         </div>
-        {play&&<><p className="quiet">Choose this encounter in a sequence's Start fight cue to run it during the story.</p>
-        <button className="primary" disabled={disabled||!room||!arrivals.includes(encounter.rivalSpawn)
-          ||!fighters.includes(encounter.player)||!fighters.includes(encounter.rival)}
-          onClick={()=>play(id)}>Playtest fight</button></>}
-        {toMatches&&<button onClick={()=>toMatches()}>Open match presets</button>}
+        {play&&<p className="quiet">Choose this encounter in a sequence's Start fight cue to run it during the story.</p>}
       </section>
     </div>}
   </>;
@@ -528,7 +846,7 @@ function Matches({combat,documents,edit,disabled,play,request}:{
       <section className="story-card">
         <h3>Match rules</h3>
         <label className="field">Match name<input value={match.name??""} maxLength={64} onChange={event=>update({name:event.target.value||undefined})}/></label>
-        <ChoiceField label="Match encounter" value={match.encounter} options={encounters} change={encounter=>update({encounter})}/>
+        <ChoiceField label="Match encounter" value={match.encounter} options={encounters} nameOf={key=>combat.encounters[key].name} change={encounter=>update({encounter})}/>
         <Num label="Match time limit (s)" value={match.seconds??0} min={0} change={seconds=>update({seconds})} help="Use 0 for unlimited time."/>
         <Num label="Rounds to win" value={match.roundsToWin??1} min={1} max={5}
           change={roundsToWin=>{if(Number.isInteger(roundsToWin))update({roundsToWin});}}/>
@@ -554,7 +872,7 @@ function Matches({combat,documents,edit,disabled,play,request}:{
 }
 
 export function StoryCombat({story,documents,activeRoom,flags,rigs,project,change,openRoom,disabled,play,playMatch,editArt,trainMove,importSound,encounterRequest,fighterRequest,rules,openRule,openSequence}:{
-  story:Story; documents:Record<string,Level>; activeRoom:string; flags:string[]; rigs:Record<string,Rig>;
+  story:Story; documents:Record<string,Level>; activeRoom:string; flags:FlagChoices; rigs:Record<string,Rig>;
   project:Project; change:(edit:(draft:Story)=>void)=>void; openRoom:(id:string)=>void; disabled:boolean; play?: (id:string)=>void;
   playMatch?: (id:string,mode?:MatchMode)=>void; editArt?:EditMoveArt; trainMove?:TrainMove;
   importSound?:()=>Promise<string | undefined>;

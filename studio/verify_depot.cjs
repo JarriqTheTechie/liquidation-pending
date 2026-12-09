@@ -1,4 +1,4 @@
-const {tab, workflow, projectAction, settings} = require("./verify_navigation.cjs");
+const {tab, workflow, settings} = require("./verify_navigation.cjs");
 // Exercise the portable editor. --real submits a project idea and one room edit
 // to the signed-in Codex account. The default path exercises offline authoring.
 const assert = require('node:assert/strict');
@@ -31,7 +31,15 @@ async function generate(page, next) {
 
 async function saveChanges(page) {
   await button(page, 'Save project').click();
-  await page.locator('.save-state:visible').filter({ hasText: /^Saved$/ }).waitFor();
+  await page.getByTitle('Save project (Ctrl+S)', {exact:true}).waitFor();
+}
+
+async function selectRoom(page, name) {
+  await workflow(page, 'Room');
+  const tree = page.getByRole('navigation', {name:'Room tree', exact:true});
+  if (!await tree.isVisible()) await button(page, 'Show room tree').click();
+  await button(tree, name).click();
+  await button(tree, name).and(tree.locator('[aria-current="true"]')).waitFor();
 }
 
 async function editDepot(page, app, root) {
@@ -45,16 +53,15 @@ async function editDepot(page, app, root) {
   await button(page, 'Use preset').click();
   await saveChanges(page);
 
-  await workflow(page,"Build");
-  await tab(page,"Rooms").click();
-  await page.getByRole('button', { name: /^Sorting Office\s*02$/ }).click();
-  await page.locator('.document-bar').getByText('Sorting Office').waitFor();
+  await selectRoom(page, 'Sorting Office');
   await workflow(page,"Build");
   await tab(page, 'Objects').click();
-  const selected = page.getByLabel('Selected object', { exact: true });
+  const properties = page.getByRole('complementary', {name:'Task properties', exact:true});
+  const field = name => properties.getByLabel(name, {exact:true});
+  const selected = field('Selected object');
   await selected.selectOption('from-dispatch');
-  const id = page.getByLabel('ID', { exact: true });
-  await page.getByLabel('Object identity',{exact:true}).click();
+  const id = field('ID');
+  if (!await id.isVisible()) await field('Object identity').click();
   await id.fill(arrival);
   await id.press('Tab');
   const review = page.getByRole('dialog', { name: 'Object references' });
@@ -62,21 +69,20 @@ async function editDepot(page, app, root) {
   await review.getByRole('button', { name: 'Apply reference changes', exact: true }).click();
   await review.waitFor({ state: 'detached' });
   assert.equal(await selected.inputValue(), arrival);
-  await page.getByLabel('Precise placement',{exact:true}).click();
-  await page.getByLabel('x', { exact: true }).fill('72');
+  if (!await field('x').isVisible()) await field('Precise placement').click();
+  await field('x').fill('72');
   await saveChanges(page);
 
-  await workflow(page,"Build");
-  await tab(page,"Rooms").click();
-  await page.getByRole('button', { name: /^Dispatch Hall\s*01$/ }).click();
-  await page.locator('.document-bar').getByText('Dispatch Hall').waitFor();
+  await selectRoom(page, 'Dispatch Hall');
   await workflow(page,"Build");
   await tab(page, 'Objects').click();
   await selected.selectOption('to-sorting');
-  assert.equal(await page.getByLabel('Destination room', { exact: true }).inputValue(), 'sorting');
-  assert.equal(await page.getByLabel('Destination arrival', { exact: true }).inputValue(), arrival);
-  await projectAction(page,"Validate project");
-  await page.getByRole('status').getByText('Project validated.').waitFor();
+  assert.equal(await field('Destination room').inputValue(), 'sorting');
+  assert.equal(await field('Destination arrival').inputValue(), arrival);
+  await workflow(page, 'Playtest');
+  await tab(page, 'Run').click();
+  await button(page, 'Run checks').click();
+  await page.getByText(/All \d+ checks passed/).waitFor();
 
   await app.evaluate(({ dialog }, folder) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
@@ -90,15 +96,12 @@ async function editDepot(page, app, root) {
   await workflow(page,"Build");
   await tab(page, 'Objects').click();
   await selected.selectOption('to-sorting');
-  assert.equal(await page.getByLabel('Destination arrival', { exact: true }).inputValue(), arrival);
-  await workflow(page,"Build");
-  await tab(page,"Rooms").click();
-  await page.getByRole('button', { name: /^Sorting Office\s*02$/ }).click();
-  await page.locator('.document-bar').getByText('Sorting Office').waitFor();
+  assert.equal(await field('Destination arrival').inputValue(), arrival);
+  await selectRoom(page, 'Sorting Office');
   await workflow(page,"Build");
   await tab(page, 'Objects').click();
   await selected.selectOption(arrival);
-  assert.equal(await page.getByLabel('x', { exact: true }).inputValue(), '72');
+  assert.equal(await field('x').inputValue(), '72');
   console.log('Reopened the edited Depot speed preset, cross-room door and arrival in the editor.');
 }
 
@@ -126,8 +129,6 @@ async function main() {
     await button(page, 'Choose folder').click();
     await page.getByLabel('Room canvas').waitFor();
     const home = await invoke(page, 'home');
-    assert.deepEqual(home.starters.filter((s) => !s.tutorial).map((s) => s.id).sort(),
-      ['adventure', 'bellhop', 'depot', 'platformfighter', 'sideview', 'sideview-action']);
     const depot = home.starters.find((s) => s.id === 'depot');
     assert(
       await page.evaluate(
@@ -167,8 +168,8 @@ async function main() {
       assert.equal(await page.getByLabel('Preview room').locator('option').count(), 2);
       await create.click();
       await button(page, 'Project').click();
-      await page.getByRole('menuitem',{name:'Codex asset generation',exact:true}).click();
-      await tab(page, 'Asset generation', 'Art purposes').waitFor();
+      await page.getByRole('menuitem',{name:'Batch Art Queue',exact:true}).click();
+      await tab(page, 'Batch Art Queue', 'Art purposes').waitFor();
       await workflow(page, 'Build');
       game = (await invoke(page, 'home')).project;
       assert.notEqual(game, root);

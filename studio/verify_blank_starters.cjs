@@ -97,19 +97,6 @@ async function main() {
           "Playable example · " + (variant?.exampleName ?? genre.exampleName));
         await button(page, "Choose folder").click();
         await page.getByLabel(continuous ? "Adventure world map" : "Room canvas").waitFor();
-        const surface=await page.locator('canvas[data-studio-viewport="2d"]').elementHandle();
-        assert(surface);
-        const workspaces=page.getByRole("navigation",{name:"Studio workspaces"});
-        assert.deepEqual(await workspaces.getByRole("button").allTextContents(),["Scene","Assets","Animation","Gameplay","Playtest"]);
-        assert(await page.getByRole("region",{name:"Project assets",exact:true}).isVisible());
-        for (const task of ["Animation","Gameplay","Playtest"]) {
-          await button(workspaces,task).click();
-          assert(await page.getByLabel(continuous ? "Adventure world map" : "Room canvas",{exact:true}).isVisible());
-          assert(await surface.evaluate(canvas=>canvas.isConnected && canvas===document.querySelector('canvas[data-studio-viewport="2d"]')));
-          assert(await page.getByRole("separator",{name:"Resize task panel"}).isVisible());
-        }
-        await button(workspaces,"Scene").click();
-        assert(!await page.getByRole("separator",{name:"Resize task panel"}).isVisible());
         const root = path.join(work, name);
         const config = read(path.join(root, "game.json"));
         assert.equal(config.starter, genre.id);

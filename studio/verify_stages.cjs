@@ -5,7 +5,7 @@ const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { parseArgs } = require("node:util");
 const { _electron } = require("playwright-core");
-const { tab } = require("./verify_navigation.cjs");
+const { tab, workflow } = require("./verify_navigation.cjs");
 
 const { values } = parseArgs({ options: { exe: { type: "string" }, dev: { type: "boolean" } } });
 const executablePath = values.dev ? require("electron") : path.resolve(values.exe ??
@@ -63,10 +63,10 @@ async function saved(page, root, matches) {
 }
 
 async function createStages(page) {
-  await button(page, "Tools").click();
-  await page.getByRole("menuitem", { name: "Mechanics", exact: true }).click();
-  const picker = page.getByRole("region", { name: "Mechanics", exact: true });
-  const search = field(picker, "Find mechanics");
+  await workflow(page, "Gameplay");
+  await tab(page, "Mechanics", "Gameplay purposes").click();
+  const search = field(page, "Find mechanics");
+  const picker=page.locator(".rule-wide").filter({has:search});
   await search.waitFor();
   for (const definition of definitions) {
     await search.fill(definition.name);
@@ -123,12 +123,12 @@ async function run() {
     await button(page, "Project browser").click();
     await button(page, "Open project").click();
     await field(page, "Room canvas").waitFor();
-    const tree = page.getByRole("navigation", { name: "Scene tree", exact: true });
-    if (!await tree.isVisible()) await button(page, "Show scene tree").click();
-    const inspector = page.getByRole("complementary", { name: "Scene inspector", exact: true });
+    const tree = page.getByRole("navigation", { name: "Room tree", exact: true });
+    if (!await tree.isVisible()) await button(page, "Show room tree").click();
+    const inspector = page.getByRole("complementary", { name: "Room inspector", exact: true });
     async function pick(kind) {
       const row = byKind.get(kind);
-      if (!await tree.isVisible()) await button(page, "Show scene tree").click();
+      if (!await tree.isVisible()) await button(page, "Show room tree").click();
       await button(tree, row.label ?? row.id).click();
       await inspector.waitFor();
     }
@@ -144,12 +144,25 @@ async function run() {
       assert.equal(await field(inspector, label).inputValue(), expected);
     }
     await pick("waypoint-route");
+    const route=byKind.get("waypoint-route");
+    const stop=await field(page,"Room canvas").evaluate((el,row)=>{
+      const rect=el.getBoundingClientRect(),z=Number(el.dataset.viewZoom);
+      return {x:rect.x+Number(el.dataset.viewX)+(row.x+row.width/2+72)*z,
+        y:rect.y+Number(el.dataset.viewY)+(row.y+row.height/2)*z,z};
+    },route);
+    await page.mouse.move(stop.x,stop.y);await page.mouse.down();
+    await page.mouse.move(stop.x+14*stop.z,stop.y+12*stop.z,{steps:4});await page.mouse.up();
+    const moved=(await field(inspector,"Waypoints").inputValue()).split(";");
+    assert.equal(moved[0],"0,0,.25,2/3");assert.equal(moved[2],"0,36,.2");
+    const [x,y,wait]=moved[1].split(",");
+    assert(Math.abs(Number(x)-86)<=1 && Math.abs(Number(y)-12)<=1);assert.equal(wait,".4");
     const speed = field(inspector, "Travel speed");
     await speed.fill("103");
     await speed.press("Tab");
     await button(page, "Save project").click();
     const edited = await saved(page, project, stages => stages.some(row => row.kind === "waypoint-route" && row.speed === 103));
     assert.deepEqual(edited.map(row => row.id), rows.map(row => row.id));
+    assert.equal(edited.find(row=>row.id===route.id).waypoints,moved.join(";"));
     assert.deepEqual(errors, []);
     passed = true;
     console.log("Placed route, puzzle, tactics, world, economy, and co-op presets survived save, reopen, and inspector edit.");

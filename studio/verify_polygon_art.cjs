@@ -23,7 +23,7 @@ async function verify(){
     await app.evaluate(({dialog,BrowserWindow},dir)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[dir]});
       const win=BrowserWindow.getAllWindows()[0];win.unmaximize();win.setContentSize(1520,1060);},root);
     const page=await app.firstWindow();page.setDefaultTimeout(12000);
-    const button=(name,root=page)=>root.getByRole('button',{name,exact:true}),tree=page.getByRole('navigation',{name:'Scene tree',exact:true});
+    const button=(name,root=page)=>root.getByRole('button',{name,exact:true}),tree=page.getByRole('navigation',{name:'Room tree',exact:true});
     const save=async()=>{await button('Save project').click();await page.getByTitle('Save project (Ctrl+S)',{exact:true}).waitFor();};
     const expand=async name=>{const d=page.locator('details[data-task-section="'+name+'"]:visible');
       if(!await d.evaluate(el=>el.open))await d.locator('summary').click();return d;};

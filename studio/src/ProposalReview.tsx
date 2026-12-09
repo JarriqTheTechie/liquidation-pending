@@ -1,9 +1,28 @@
 import { useMemo, useState } from "react";
 import { type Level, type Config, type Project, type Proposal } from "./data";
-import { ruleSummary, describeAction, describeCondition } from "./ruleData";
+import { displayId, describeAction, describeCondition, type RuleTrigger } from "./ruleData";
 import { ScenarioResults } from "./RuleScenarios";
 
 import { MiniMap } from "./StudioMap";
+
+function describeFields(data?:object):string {
+  return Object.entries(data ?? {}).map(([key,value])=>{
+    const label=displayId(key.replace(/([a-z])([A-Z])/g,"$1 $2"));
+    if(value && typeof value==="object") return label+" ("+(describeFields(value) || "empty")+")";
+    return label+" is "+(typeof value==="string"?JSON.stringify(value):String(value));
+  }).join(", ");
+}
+
+function describeTrigger(trigger:RuleTrigger) {
+  return [displayId(trigger.event), trigger.source && "from "+displayId(trigger.source),
+    trigger.sources?.length && "from "+trigger.sources.map(displayId).join(" or "),
+    trigger.tag && "tagged "+trigger.tag, trigger.ticks!==undefined && "every "+trigger.ticks+" ticks",
+    describeFields(trigger.filters)].filter(Boolean).join(", ");
+}
+
+function TechnicalDetails({value}:{value:unknown}) {
+  return <details><summary>Advanced details</summary><pre>{JSON.stringify(value,null,2)}</pre></details>;
+}
 
 export function ProposalReview({
   proposal,
@@ -71,11 +90,11 @@ export function ProposalReview({
                         <small>{String(label)}</small>
                         {r ? (
                           <>
-                            <p>{ruleSummary(r)}</p>
-                            <p>{JSON.stringify(r.when)}</p>
+                            <p>When {describeTrigger(r.when)}</p>
                             <p>If {describeCondition(r.if)}</p>
                             <p>Then {r.then.map(describeAction).join(", ") || "—"}</p>
                             {!!r.else?.length && <p>Else {r.else.map(describeAction).join(", ")}</p>}
+                            <TechnicalDetails value={r}/>
                           </>
                         ) : (
                           <p>—</p>
@@ -107,25 +126,25 @@ export function ProposalReview({
                     <b>{label}</b>
                     {s ? (
                       <>
-                        <p>
-                          Given {s.room}{" "}
-                          {s.given && Object.keys(s.given).length ? JSON.stringify(s.given) : ""}
-                        </p>
+                        <p>Start in {documents[s.room]?.name || displayId(s.room)}</p>
+                        {!!Object.keys(s.given??{}).length && <p>Starting state · {describeFields(s.given)}</p>}
                         {s.when.map((step, i) => (
                           <p key={i}>
                             When{" "}
                             {step.ticks !== undefined
                               ? step.ticks + " ticks elapse"
                               : step.enterRoom
-                                ? "enter " + step.enterRoom
-                                : [step.event, step.source, step.data ? JSON.stringify(step.data) : ""]
+                                ? "enter " + (documents[step.enterRoom]?.name || displayId(step.enterRoom))
+                                : [displayId(step.event ?? "Event"), step.source && "from "+displayId(step.source),
+                                   step.room && "in "+(documents[step.room]?.name || displayId(step.room)), describeFields(step.data)]
                                     .filter(Boolean)
-                                    .join(" ")}
+                                    .join(", ")}
                           </p>
                         ))}
                         {s.then.map((condition, i) => (
                           <p key={i}>Then {describeCondition(condition)}</p>
                         ))}
+                        <TechnicalDetails value={s}/>
                       </>
                     ) : (
                       <p>Absent</p>

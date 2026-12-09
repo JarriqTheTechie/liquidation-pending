@@ -5,7 +5,7 @@ const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { parseArgs } = require("node:util");
 const { _electron } = require("playwright-core");
-const { tab } = require("./verify_navigation.cjs");
+const { tab, workflow } = require("./verify_navigation.cjs");
 
 const { values } = parseArgs({ options: { exe: { type: "string" } } });
 const executablePath = path.resolve(values.exe ??
@@ -53,8 +53,8 @@ async function checkRope() {
     await field(page, "Project name").fill(path.basename(project));
     await button(page, "Choose folder").click();
     await field(page, "Room canvas").waitFor();
-    await button(page, "Tools").click();
-    await page.getByRole("menuitem", { name: "Mechanics", exact: true }).click();
+    await workflow(page, "Gameplay");
+    await tab(page, "Mechanics", "Gameplay purposes").click();
     const picker = page.getByRole("region", { name: "Mechanics", exact: true });
     await field(picker, "Find mechanics").fill("Grappling swing");
     await picker.locator(".rule-list").getByRole("button", { name: "Grappling swing" }).click();
@@ -87,10 +87,10 @@ async function checkRope() {
     await button(page, "Project browser").click();
     await button(page, "Open project").click();
     await field(page, "Room canvas").waitFor();
-    const tree = page.getByRole("navigation", { name: "Scene tree", exact: true });
-    if (!await tree.isVisible()) await button(page, "Show scene tree").click();
+    const tree = page.getByRole("navigation", { name: "Room tree", exact: true });
+    if (!await tree.isVisible()) await button(page, "Show room tree").click();
     await button(tree, grapple.label ?? grapple.id).click();
-    const inspector = page.getByRole("complementary", { name: "Scene inspector", exact: true });
+    const inspector = page.getByRole("complementary", { name: "Room inspector", exact: true });
     assert.equal(await field(inspector, "Anchor graphic").inputValue(), "art/chime.png");
     assert.equal(await field(inspector, "Rope graphic").inputValue(), "art/custom-rope.svg");
     await field(inspector, "Rope graphic").selectOption("");

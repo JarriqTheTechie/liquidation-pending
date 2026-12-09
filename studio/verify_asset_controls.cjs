@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { parseArgs } = require('node:util');
+const {workflow} = require('./verify_navigation.cjs');
 const { _electron } = require('playwright-core');
 const { values } = parseArgs({
   options: { exe: { type: 'string' }, dev: { type: 'boolean' }, real: { type: 'boolean' } },
@@ -59,15 +60,7 @@ async function verify() {
       btn = (name) => page.getByRole('button', { name, exact: true });
     const purpose = (name) => page.getByRole('tablist', { name: 'Art purposes' }).getByRole('tab', { name, exact: true });
     const disclosure = (label) => page.locator('.art-workflows summary').filter({ hasText: label });
-    async function workflow(name) {
-      const switcher = btn('Workflow');
-      if (await switcher.isVisible()) {
-        await switcher.click();
-        await page.getByRole('menuitem', { name, exact: true }).click();
-      } else {
-        await page.getByRole('navigation', { name: 'Studio workflows' }).getByRole('button', { name, exact: true }).click();
-      }
-    }
+
     const issues = [];
     page.on('pageerror', (err) => issues.push(err.message));
     await page.getByRole('tab', {name: 'New', exact: true}).click();
@@ -75,7 +68,7 @@ async function verify() {
     await page.getByLabel('Project name').fill('Art proof');
     await btn('Choose folder').click();
     await page.getByLabel('Room canvas').waitFor();
-    await workflow('Animation');
+    await workflow(page, 'Animation');
     await page.getByLabel('Animation clip',{exact:true}).selectOption('walk');
     assert.equal(await page.locator('summary[aria-label="Controller simulation"]').count(),0);
     await btn('Play clip').click();
@@ -83,7 +76,7 @@ async function verify() {
     await btn('Pause clip').click();
     await btn('Edit clips').click();
     assert.equal(await page.getByRole('button',{name:'walk',exact:true}).getAttribute('class'),'on');
-    await workflow('Art');
+    await workflow(page, 'Art');
     await purpose('Create & Revise').waitFor();
     assert.equal(await page.getByLabel('Reasoning effort', {exact:true}).isVisible(), false);
     assert.equal(await page.getByLabel('Artwork format', {exact:true}).isVisible(), false);
@@ -160,9 +153,9 @@ async function verify() {
       });
       await btn('Generate image').click();
       await page.getByRole('progressbar', { name: 'Asset generation progress', exact: true }).waitFor();
-      await workflow('Build');
+      await workflow(page, 'Room');
       await page.getByRole('progressbar', { name: 'Current asset progress', exact: true }).waitFor();
-      await workflow('Art');
+      await workflow(page, 'Art');
       if (!values.real) {
         await purpose('Styles & References').click();
         await page.getByRole('progressbar', {name:'Asset generation progress'}).waitFor();
@@ -180,7 +173,7 @@ async function verify() {
       assert.equal(v.requestReferences[0].id, library[0].id);
       assert(!fs.existsSync(path.join(work, 'Art proof/art/test-vault.png')));
       if (!values.real) assert.equal(await purpose('Styles & References').getAttribute('aria-selected'), 'true');
-      await workflow('Build');
+      await workflow(page, 'Room');
       await btn('Review draft').click();
       assert.equal(await purpose('History').getAttribute('aria-selected'),'true');
       await btn('Use in game').click();
@@ -207,7 +200,7 @@ async function verify() {
     await purpose('Create & Revise').click();
     const format=page.getByLabel('Artwork format',{exact:true});
     if(await format.isVisible())await disclosure('Output settings').click();
-    await workflow('Build');
+    await workflow(page, 'Room');
     await page.keyboard.press('Control+k');
     const search=page.getByRole('combobox',{name:'Find a command'});
     await search.fill('Artwork format');await search.press('Enter');

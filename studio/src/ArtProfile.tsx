@@ -16,12 +16,12 @@ export function ProfileField({ value, change }: { value?: ArtProfile; change: (v
     </label>
   );
 }
-export function SamplingField({ value, change }: { value?: Sampling; change: (v: Sampling) => void }) {
+export function SamplingField({ value, change, label="Texture sampling" }: { label?:string; value?: Sampling; change: (v: Sampling) => void }) {
   return (
     <label className="field">
-      Texture sampling
+      {label}
       <select
-        aria-label="Texture sampling"
+        aria-label={label}
         value={value ?? "inherit"}
         onChange={(e) => change(e.target.value as Sampling)}
       >

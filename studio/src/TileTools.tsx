@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {loadImage,type Region,type Tile,type TileSet} from "./data";
 import {Num} from "./Num";
 import {TaskDisclosure} from "./TaskDisclosure";
+import {useMapDrawing} from "./MapDrawing";
 
 type Point=[number,number];
 
@@ -48,10 +49,11 @@ export function TileCollisionPolygon({tile,set,url,change}:{tile:Tile;set:TileSe
   </div>;
 }
 
-export function StampTools({set,rows,stamp,choose,save}:{set:TileSet;rows:number[][];stamp:string;
+export function StampTools({set,rows,grid,stamp,choose,save}:{set:TileSet;rows:number[][];grid:DOMMatrix;stamp:string;
   choose:(name:string)=>void;save:(stamps:Record<string,number[][]>)=>void}){
   const [name,setName]=useState(""),[x,setX]=useState(0),[y,setY]=useState(0),[w,setWidth]=useState(2),[h,setHeight]=useState(2);
   const stamps=set.stamps??{},label=name.trim(),width=rows[0]?.length??0,height=rows.length;
+  const draw=useMapDrawing(rows);
   const canSave=label&&!Object.hasOwn(stamps,label)&&x+w<=width&&y+h<=height;
   return <TaskDisclosure scope="classic.build.tiles" name="Tile stamps" summary={stamp||undefined}>
     <label className="field">Paint brush<select value={stamp} onChange={e=>choose(e.target.value)}>
@@ -60,6 +62,8 @@ export function StampTools({set,rows,stamp,choose,save}:{set:TileSet;rows:number
     {stamp&&<button onClick={()=>{const next={...stamps};delete next[stamp];save(next);choose("");}}>Remove stamp</button>}
     <p className="quiet">Capture a rectangle of painted cells. Click the viewport with the stamp selected to place its top-left cell.</p>
     <label className="field">Stamp name<input value={name} onChange={e=>setName(e.target.value)}/></label>
+    <button disabled={!width||!height||!Number.isFinite(grid.inverse().a)} onClick={()=>draw({kind:"stamp",grid,columns:width,rows:height,
+      apply:rect=>{setX(rect.x);setY(rect.y);setWidth(rect.width);setHeight(rect.height);}})}>Select tiles on map</button>
     <div className="two-col">
       <Num label="Start column" value={x} min={0} change={v=>setX(Math.max(0,Math.round(v)))}/>
       <Num label="Start row" value={y} min={0} change={v=>setY(Math.max(0,Math.round(v)))}/>

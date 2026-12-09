@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import {SamplingField} from "./ArtProfile";
 import {PolygonEditor} from "./PolygonEditor";
 import {meshFromOutline} from "./polygonArt";
 import { invoke, loadImage, transform, type Level, type Project, type RoomCollider, type XY } from "./data";
@@ -19,6 +20,8 @@ type Props = {
   editStory: (change: (draft: StoryRoom) => void) => void;
   openArtwork?: (index: number) => void;
   openAnimation?: (index: number) => void;
+  aspectLocked:boolean;
+  setAspectLocked:(value:boolean)=>void;
   openDetails: (selection: ViewportSelection) => void;
 };
 
@@ -67,6 +70,28 @@ function Scalar(props: NumberProps) {
   return <Row label={props.label}><NumberCell {...props}/></Row>;
 }
 
+const collisionGroups = [[1n,"Characters"],[2n,"Ground & obstacles"],[4n,"Triggers"]] as const;
+
+export function CollisionCategories({layer=1,mask=-1,change}: {
+  layer?:number; mask?:number; change:(key:"layer"|"mask",value:number)=>void;
+}) {
+  return <>{(["layer","mask"] as const).map(key=>{
+    const value=key==="layer"?layer:mask;
+    const bits=BigInt(Number.isInteger(value)?value:0);
+    return <fieldset className="collision-groups" key={key}><legend>{key==="layer"?"Object belongs to":"Collides with"}</legend>
+      {collisionGroups.map(([bit,name])=><label key={name}><input type="checkbox"
+        checked={Boolean(bits & bit)} disabled={!Number.isSafeInteger(value)}
+        onChange={()=>change(key,Number(bits ^ bit))}/>{name}</label>)}
+      {Boolean(bits & ~7n)&&<small>Also includes custom groups.</small>}
+    </fieldset>;
+  })}
+    <details><summary>Advanced collision settings</summary>
+      <Scalar label="Collision layer" min={0} integer value={layer} set={v=>change("layer",v)}/>
+      <Scalar label="Collision mask" integer value={mask} set={v=>change("mask",v)}/>
+      <small>A mask of −1 includes every group.</small>
+    </details></>;
+}
+
 function Pair({label,value,set,axes=["X","Y"],names=[label+" X",label+" Y"],min,max,nonzero,step}: {
   label:string;value:XY;set:(axis:keyof XY,value:number)=>void;axes?:[string,string];names?:[string,string];
   min?:number;max?:Partial<XY>;nonzero?:boolean;step?:number;
@@ -91,7 +116,51 @@ function Bounds({value,update,doc}: {value:Frame;update:(patch:Partial<Frame>)=>
   </>;
 }
 
-function EntityProperties({doc,project,edit,openArtwork,openAnimation,index}: Pick<Props,"doc"|"project"|"edit"|"openArtwork"|"openAnimation"> & {index:number}) {
+export function RoomSize({doc,resize}:{doc:Level;resize:(w:number,h:number)=>void}){
+  const [width,setWidth]=useState(String(doc.width)),[height,setHeight]=useState(String(doc.height));
+  return <form onSubmit={event=>{event.preventDefault();resize(Number(width),Number(height));}}>
+    <div className="two-col">
+      <label className="field">Room width (px)<input required type="number" min={Math.min(128,doc.width)} max={Math.max(8192,doc.width)} value={width} onChange={e=>setWidth(e.target.value)}/></label>
+      <label className="field">Room height (px)<input required type="number" min={Math.min(96,doc.height)} max={Math.max(8192,doc.height)} value={height} onChange={e=>setHeight(e.target.value)}/></label>
+    </div>
+    <button disabled={Number(width)===doc.width && Number(height)===doc.height}>Apply room size</button>
+  </form>;
+}
+
+function Appearance({doc,project,edit,index}:Pick<Props,"doc"|"project"|"edit"> & {index:number}){
+  const node=doc.world2d.entities[index];
+  const [materials,setMaterials]=useState<string[]>([]);
+  useEffect(()=>{
+    let active=true;
+    void invoke<{files:string[]}>("materialLibrary",{projectPath:project.path}).then(r=>{if(active)setMaterials(r.files);},()=>{});
+    return ()=>{active=false;};
+  },[project.path]);
+  const refresh=()=>invoke<{files:string[]}>("materialLibrary",{projectPath:project.path}).then(r=>setMaterials(r.files),()=>{});
+  function choice(label:string,key:"texture"|"normal_map"|"material"|"canvas_layer",options:string[],fallback:string){
+    const value=node[key]??"";
+    return <label className="field">{label}<select value={value} onFocus={key==="material"?refresh:undefined}
+      onChange={e=>edit(d=>{const target=d.world2d.entities[index];if(e.target.value)target[key]=e.target.value;else delete target[key];})}>
+      <option value="" disabled={key==="texture"}>{fallback}</option>
+      {[...new Set([...options,...(value?[value]:[])])].map(file=><option key={file} value={file}>{file}</option>)}
+    </select></label>;
+  }
+  return <TaskDisclosure scope="scene.appearance" name="Appearance">
+    {node.kind==="sprite" && choice("Image","texture",project.assets,"Choose image")}
+    <SamplingField label="Image sharpness" value={node.sampling} change={value=>edit(d=>{d.world2d.entities[index].sampling=value;})}/>
+    {choice("Material","material",materials,"Default material")}
+    {choice("Normal map","normal_map",project.assets.filter(f=>/\.(png|svg)$/i.test(f)),"Flat surface")}
+    {choice("Canvas layer","canvas_layer",doc.world2d.rendering?.layers?.map(l=>l.name)??[],"Default layer")}
+    {node.kind==="sprite" && <>
+      <Pair label="Pivot" names={["Pivot x","Pivot y"]} value={node.pivot??{x:.5,y:.5}} step={.05}
+        set={(axis,value)=>edit(d=>{(d.world2d.entities[index].pivot??={x:.5,y:.5})[axis]=value;})}/>
+      <div className="inline">{(["flip_x","flip_y"] as const).map((key,i)=><label className="check" key={key}>
+        <input type="checkbox" checked={!!node[key]} onChange={e=>edit(d=>{d.world2d.entities[index][key]=e.target.checked;})}/>
+        {i?"Flip Y":"Flip X"}</label>)}</div>
+    </>}
+  </TaskDisclosure>;
+}
+
+function EntityProperties({doc,project,edit,openArtwork,openAnimation,index,aspectLocked,setAspectLocked}: Props & {index:number}) {
   const node = doc.world2d.entities[index];
   const pose = doc.world2d.transforms[node.transform];
   const source = node.texture ?? node.rig ?? node.tileset?.texture;
@@ -127,12 +196,18 @@ function EntityProperties({doc,project,edit,openArtwork,openAnimation,index}: Pi
       {node.kind==="sprite" && size && <Pair label="World size" axes={["W","H"]} names={["World width","World height"]}
         value={size} min={.001} step={.5} set={(axis,next)=>edit(draft=>{
           const entity=draft.world2d.entities[index];
-          if(entity) entity.size={...size,...entity.size,[axis]:next};
+          if(entity){
+            const other=axis==="x"?"y":"x";
+            entity.size={...size,[axis]:next,[other]:aspectLocked?size[other]*next/size[axis]:size[other]};
+          }
         })}/>}
+      {node.kind==="sprite" && <label className="check"><input type="checkbox" checked={aspectLocked}
+        onChange={event=>setAspectLocked(event.target.checked)}/>Lock aspect ratio</label>}
       <Scalar label="Draw order" value={node.layer??0} integer set={next=>edit(draft=>{
         const entity=draft.world2d.entities[index]; if(entity) entity.layer=next;
       })}/>
     </TaskDisclosure>
+    {(node.kind==="sprite" || node.kind==="tile_layer") && <Appearance doc={doc} project={project} edit={edit} index={index}/>}
     {source && <Row label={artworkLabel}>
       <button type="button" className="scene-property-source" title={source} onClick={openSource}
         aria-label={node.kind==="rig"?"Open rig":"Open artwork"} disabled={node.kind==="rig"?!openAnimation:!openArtwork}>
@@ -147,6 +222,13 @@ function EntityProperties({doc,project,edit,openArtwork,openAnimation,index}: Pi
         <Icon name="film" size={13}/>Edit animation
       </button>
     </Row>}
+    {(node.kind==="sprite" || node.kind==="rig") && project.config.starter==="empty-2d" &&
+      !doc.world2d.entities.some(actor=>actor.motion?.input==="player") &&
+      <button type="button" onClick={()=>edit(draft=>{
+        const config = project.config;
+        draft.world2d.entities[index].motion = {mode:config.movementFamily==="platformer"?"platformer":"top-down",
+          input:"player", speed:config.movementPresets[config.movementPreset].speed, cell:32, target:""};
+      })}>Make this the player</button>}
     {(node.kind==="sprite" || node.kind==="rig") && <TaskDisclosure scope="scene.motion" name="Movement controller">
       <label className="field">Movement<select value={node.motion?.mode??""} onChange={event=>edit(d=>{
         const actor=d.world2d.entities[index],mode=event.target.value;
@@ -282,8 +364,7 @@ function ColliderProperties({doc,index,edit,project}:Pick<Props,"doc"|"project"|
     <Pair label={collider.transform===owner?.transform || local.parent===owner?.transform?"Offset":"Local position"}
       names={["Collider X","Collider Y"]} value={local.position??{x:0,y:0}}
       set={(axis,value)=>edit(draft=>{const pose=editableColliderPose(draft,index);pose.position={x:0,y:0,...pose.position,[axis]:value};})}/>
-    <Scalar label="Collision layer" min={0} integer value={collider.layer??1} set={value=>set(row=>{row.layer=value;})}/>
-    <Scalar label="Collision mask" min={-1} integer value={collider.mask??-1} set={value=>set(row=>{row.mask=value;})}/>
+    <CollisionCategories layer={collider.layer} mask={collider.mask} change={(key,value)=>set(row=>{row[key]=value;})}/>
     {collider.role!=="character" && !collider.sensor && !collider.one_way &&
       <Row label="Dynamic body"><input aria-label="Dynamic body" type="checkbox" checked={!!collider.body}
         disabled={!collider.body&&(!!character || world.colliders!.some(row=>row!==collider&&row.entity===collider.entity&&(!!row.body||row.role==="character")))}
@@ -323,6 +404,8 @@ function StoryProperties({doc,selection,room,edit}: {doc:Level;selection:Viewpor
     const x=camera.x??0,y=camera.y??0;
     const patch=(values:Partial<Camera>)=>edit(draft=>{draft.camera={...draft.camera??{mode:"follow"},...values};});
     return <>
+      <label className="field">Camera mode<select value={camera.mode} onChange={e=>patch({mode:e.target.value as Camera["mode"]})}>
+        <option value="fixed">Fixed shot</option><option value="follow">Bounded follow</option></select></label>
       <Bounds value={{x,y,width:camera.width??doc.width-x,height:camera.height??doc.height-y}} doc={doc} update={patch}/>
       <Scalar label="Zoom" min={1} step={.05} value={camera.zoom??1} set={zoom=>patch({zoom})}/>
       {camera.mode==="follow"&&<Scalar label="View height" min={.001} value={camera.viewHeight??360} set={viewHeight=>patch({viewHeight})}/>}
@@ -391,11 +474,11 @@ export function SceneProperties(props:Props) {
   if (!selection) return null;
   const chosen=selection;
   let fields:ReactNode;
-  let detailsLabel="Scene settings";
+  let detailsLabel="Room settings";
   if (chosen.kind==="entity") {
     const entity=doc.world2d.entities[chosen.index];
     if (!entity) return null;
-    detailsLabel=["rig","scene_instance","transform"].includes(entity.kind)?"":entity.kind==="tile_layer"?"Edit tileset":"Edit scenery";
+    detailsLabel="";
     fields=<><EntityProperties {...props} index={chosen.index}/>
       {entity.kind==="scene_instance"&&<InstanceOverrides {...props} index={chosen.index}/>}</>;
   } else if (chosen.kind==="collider") {
@@ -403,15 +486,14 @@ export function SceneProperties(props:Props) {
     detailsLabel="";
     fields=<ColliderProperties doc={doc} edit={edit} project={props.project} index={chosen.index}/>;
   } else if (chosen.kind==="object") {
-    const object=doc.objects.find(item=>item.id===chosen.id);
-    if(!object)return null;
-    detailsLabel="Edit object";
-    const update=(key:"x"|"y"|"width"|"height",value:number)=>edit(draft=>{
-      const item=draft.objects.find(row=>row.id===chosen.id);if(item)item[key]=value;
-    });
-    fields=<TaskDisclosure scope={`scene.object.${object.kind}`} name="Placement" defaultOpen>
-      <Pair label="Position" value={object} set={update}/>
-      {object.width!==undefined && object.height!==undefined && <Size width={object.width} height={object.height} update={update} min={.001}/>}
+    return null;
+  } else if(chosen.kind==="render-light"){
+    const light=doc.world2d.rendering?.lights?.[chosen.index];
+    if(!light)return null;
+    detailsLabel="";
+    fields=<TaskDisclosure scope="scene.render-light" name="Point light" defaultOpen>
+      <Pair label="Position" value={light.position} set={(axis,n)=>edit(d=>{d.world2d.rendering!.lights![chosen.index].position[axis]=n;})}/>
+      <Scalar label="Radius" min={.01} value={light.radius} set={n=>edit(d=>{d.world2d.rendering!.lights![chosen.index].radius=n;})}/>
     </TaskDisclosure>;
   } else if (storyRoom) {
     fields=<TaskDisclosure scope={`scene.story.${chosen.kind}`} name="Properties" defaultOpen>

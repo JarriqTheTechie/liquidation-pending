@@ -18,6 +18,7 @@ import { Icon } from "./Icon";
 import { MiniMap } from "./StudioMap";
 import {
   ActionEditor,
+  actionFieldLabel,
   Choice,
   ConditionEditor,
   Field,
@@ -36,6 +37,7 @@ import {isPlayerAreaEvent, SceneEvents, type SceneEventView} from "./SceneEvents
 import type {NativeMechanic} from "./mechanics";
 import type {StoryUse} from "./StoryRemoval";
 import {
+  blankCondition,
   describeAction,
   describeCondition,
   displayId,
@@ -64,7 +66,7 @@ export interface RulesHandle {
   save: () => Promise<void>;
   step: (back: boolean) => Promise<void>;
   currentDraft: () => RuleDraft | null;
-  createHudVariable: (name: string) => Promise<Variable>;
+  createProjectVariable: (name: string, type: "int" | "bool") => Promise<Variable>;
   hasDraftHistory: (back: boolean) => boolean;
   roomSaved: (previous: string, next: string) => void;
 }
@@ -74,10 +76,12 @@ interface Props {
   location: RuleLocation;
   openSection: (section:RuleSection) => void;
   openIssues: () => void;
+  createSequence:()=>string;
+  openSequence:(id:string)=>void;
   setPlaying: (value:boolean)=>void;
   setLocation: Dispatch<SetStateAction<RuleLocation>>;
   levelDraft?: { document: Project["document"]; config: Project["config"];tileSetChanges?:ReturnType<typeof import("./data").resourceChanges<import("./data").TileSet>>;rigChanges:ReturnType<typeof import("./data").rigChanges>;
-    controllerChanges:ReturnType<typeof import("./animation").controllerChanges> };
+    controllerChanges:ReturnType<typeof import("./animation").controllerChanges>; storyChanges?:import("./storyData").StoryChanges };
   room: string;
   gameplayHost: HTMLElement | null;
   playtestHost: HTMLElement | null;
@@ -204,8 +208,9 @@ function Sheet({
     const names:Record<string,string>={name:"Rule name",room:"Rule scope",group:"Rule group",policy:"Firing policy",
       "when.event":"Trigger event","when.ticks":"Interval in ticks","when.source":"Event sources","when.sources":"Event sources",
       "when.tag":"Source tag","when.filters":"Add event filter"};
-    const actionField=target.match(/^(then|else)\.\d+\.(type|target|value)$/);
-    const name=names[target]??(actionField?"Action "+actionField[2]:target.split(/\.filters\.|\.data\./)[1]);
+    const actionField=target.match(/^(then|else)\.(\d+)\.(type|target|value)$/);
+    const action=actionField&&r?.[actionField[1] as "then"|"else"]?.[Number(actionField[2])];
+    const name=names[target]??(action&&actionField?actionFieldLabel(action.type,actionField[3],ctx):target.split(/\.filters\.|\.data\./)[1]);
     const scope=node??scroller.current;
     const field=name&&Array.from(scope?.querySelectorAll<HTMLElement>("[aria-label]")??[]).find(el=>el.getAttribute("aria-label")===name);
     revealControl(field||node?.querySelector<HTMLElement>("select,input,textarea,button:not(:disabled)"));
@@ -489,7 +494,84 @@ function Sheet({
               <Field name="Rule name"><input aria-label="Rule name" value={r.name} onChange={e=>edit({...r,name:e.target.value})}/></Field>
               <label className="check"><input type="checkbox" checked={r.enabled!==false}
                 onChange={e=>edit({...r,enabled:e.target.checked})}/>Enabled</label>
-              <button type="button" onClick={() => deleteEvent(r.id)}><Icon name="trash" size={13}/>Delete event</button>
+              <button type="button" onClick={() => deleteEvent(r.id)}><Icon name="trash" size={13}/>Delete rule</button>
+            </div>
+            <div className="gp-graph-wrap" role="region" aria-label="Rule logic flow">
+              <div className="gp-graph-bar">
+                <div className="gp-graph-title">
+                  <strong>Logic flow</strong>
+                  <span>Click any stage to edit below</span>
+                </div>
+              </div>
+              <div className="gp-rule-flow-canvas">
+                <button
+                  type="button"
+                  className={"gp-rule-node" + (clause === "Trigger" ? " active" : "")}
+                  data-stage="when"
+                  aria-pressed={clause === "Trigger"}
+                  onClick={() => setClause("Trigger")}
+                >
+                  <span className="gp-rule-node-tag">When</span>
+                  <span className="gp-rule-node-main">{eventSummary || "Choose trigger"}</span>
+                  <span className="gp-rule-node-sub">{r.room ? rooms.find(rm => rm.value === r.room)?.label ?? r.room : "Any room"}</span>
+                </button>
+                <div className="gp-rule-arrow" aria-hidden="true">→</div>
+                <button
+                  type="button"
+                  className={"gp-rule-node" + (clause === "Conditions" ? " active" : "")}
+                  data-stage="if"
+                  aria-pressed={clause === "Conditions"}
+                  onClick={() => setClause("Conditions")}
+                >
+                  <span className="gp-rule-node-tag">If</span>
+                  <span className="gp-rule-node-main">{r.if ? conditionSummary : "Always run"}</span>
+                  <span className="gp-rule-node-sub">
+                    {conditions.length ? `${conditions.length} ${conditions.length === 1 ? "check" : "checks"}` : "No gate"}
+                  </span>
+                </button>
+                <div className="gp-rule-arrow" aria-hidden="true">
+                  <span>→</span>
+                  {conditional && <small>True</small>}
+                </div>
+                <button
+                  type="button"
+                  className={"gp-rule-node" + (clause === "Actions" ? " active" : "")}
+                  data-stage="then"
+                  aria-pressed={clause === "Actions"}
+                  onClick={() => setClause("Actions")}
+                >
+                  <span className="gp-rule-node-tag">Then</span>
+                  <span className="gp-rule-node-main">
+                    {r.then.length ? describeAction(r.then[0]) : "Add action"}
+                  </span>
+                  <span className="gp-rule-node-sub">
+                    {r.then.length} {r.then.length === 1 ? "action" : "actions"}
+                  </span>
+                </button>
+                {(conditional || (r.else?.length ?? 0) > 0) && (
+                  <>
+                    <div className="gp-rule-arrow" aria-hidden="true">
+                      <span>→</span>
+                      <small>Else</small>
+                    </div>
+                    <button
+                      type="button"
+                      className={"gp-rule-node" + (clause === "Alternate actions" ? " active" : "")}
+                      data-stage="else"
+                      aria-pressed={clause === "Alternate actions"}
+                      onClick={() => setClause("Alternate actions")}
+                    >
+                      <span className="gp-rule-node-tag">Else</span>
+                      <span className="gp-rule-node-main">
+                        {r.else?.length ? describeAction(r.else[0]) : "No fallback"}
+                      </span>
+                      <span className="gp-rule-node-sub">
+                        {r.else?.length ?? 0} {(r.else?.length ?? 0) === 1 ? "action" : "actions"}
+                      </span>
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
             <section className="rule-flow" aria-label="Rule flow">
               {flowRow("Trigger","when","When",eventSummary)}
@@ -505,7 +587,7 @@ function Sheet({
                     {clause==="Conditions" ? <div className="rule-flow-fields" data-clause="if">
                       {r.if ? <><ConditionEditor compact ctx={ctx} event={r.when.event} condition={r.if} change={c=>edit({...r,if:c})}/>
                         <button className="rule-flow-add" onClick={()=>edit({...r,if:undefined})}>Clear conditions</button></> :
-                        <button className="rule-flow-add" onClick={()=>edit({...r,if:{op:"all",conditions:[]}})}>Add condition group</button>}
+                        <button className="rule-flow-add" onClick={()=>edit({...r,if:blankCondition(ctx.book,r.when.event)})}>Add condition</button>}
                     </div> : conditions.length > 0 && <ConditionOutline conditions={conditions}/>}
                   </div>
                   {conditional && <div className="rule-flow-branch">{actionBranch("then","Actions","Then")}</div>}
@@ -671,7 +753,7 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
     setInspecting(true);
     try {
       const r = await invoke<RulesWorkspaceData>("inspectRules", {
-        ...live.current,rigs:p.project.rigs,
+        ...live.current,rigs:p.project.rigs,story:p.project.story,
         ...(p.levelDraft ? { documents: { ...p.project.documents, [p.room]: p.levelDraft.document } } : {}),
       });
       if (n !== request.current) return;
@@ -706,7 +788,8 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
           level: p.room,
           ...(p.levelDraft
             ? { documents: { [p.room]: p.levelDraft.document }, config: p.levelDraft.config,rigChanges:p.levelDraft.rigChanges,rigs:p.project.rigs,
-                controllerChanges:p.levelDraft.controllerChanges,controllers:p.project.controllers }
+                controllerChanges:p.levelDraft.controllerChanges,controllers:p.project.controllers,
+                storyChanges:p.levelDraft.storyChanges,tileSetChanges:p.levelDraft.tileSetChanges }
             : {}),
         },
       );
@@ -737,14 +820,14 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
       persistLocal(v);
     } else await p.history(back);
   }
-  async function createHudVariable(name: string): Promise<Variable> {
+  async function createProjectVariable(name: string, type: "int" | "bool"): Promise<Variable> {
     const label = name.trim();
-    if (!label) throw Error("Give the counter variable a name.");
+    if (!label) throw Error("Enter a name for the variable.");
     if (applying.current) await applying.current;
     if (saving.current) await saving.current;
     const checkProject = () => {
       if (mountedProject.current !== p.project.path)
-        throw Error("The project changed while the HUD variable was being created.");
+        throw Error("The project changed while the variable was being created.");
     };
     checkProject();
     const outOfDate = () => !!currentRevision.current && revision.current !== currentRevision.current;
@@ -752,31 +835,31 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
       const workspace = await invoke<RulesWorkspaceData>("rulesWorkspace", {projectPath: p.project.path});
       checkProject();
       if (currentRevision.current && workspace.revision !== currentRevision.current)
-        throw Error("Project rules changed while loading the HUD variable. Open Rules to refresh the project.");
-      // An event edit or another HUD counter may have initialized the draft during the request.
+        throw Error("Project rules changed while loading the variable. Open Rules to refresh the project.");
+      // An event edit or another variable may have initialized the draft during the request.
       if (!live.current || outOfDate()) {
         if (live.current && JSON.stringify(live.current) !== base.current)
-          throw Error("The project rules changed on disk. Review your unsaved Rules draft before adding a counter.");
+          throw Error("The project rules changed on disk. Review your unsaved Rules draft before adding a variable.");
         reset(workspace, true);
       }
     }
     if (pendingRecovery.current)
-      throw Error("Open Gameplay → Rules to restore or discard the recovered Rules draft before adding a counter.");
+      throw Error("Open Gameplay → Rules to restore or discard the recovered Rules draft before adding a variable.");
     const draft = live.current;
     if (!draft) throw Error("Could not load the project rules.");
     const folded = label.toLowerCase();
     const matches = draft.rules.variables.filter(v =>
       v.id.toLowerCase() === folded || (v.name ?? "").trim().toLowerCase() === folded);
-    if (matches.length === 1 && matches[0].type === "int" && matches[0].scope === "project") return matches[0];
+    if (matches.length === 1 && matches[0].type === type && matches[0].scope === "project") return matches[0];
     if (matches.length) throw Error("A variable already uses that name. Choose it from the variable list or enter another name.");
     const variable: Variable = {
-      id: uid("variable", draft.rules.variables.map(v => v.id)), name: label, type: "int", default: 0, scope: "project",
+      id: uid("variable", draft.rules.variables.map(v => v.id)), name: label, type, default: type === "bool" ? false : 0, scope: "project",
     };
     edit({...draft, rules: {...draft.rules, variables: [...draft.rules.variables, variable]}});
     return variable;
   }
   useImperativeHandle(ref, () => ({
-    save, step: undo, currentDraft: () => live.current, createHudVariable,
+    save, step: undo, currentDraft: () => live.current, createProjectVariable,
     hasDraftHistory: back => !!history.current[back ? "past" : "future"].length,
     roomSaved(previous,next) {
       if (revision.current !== previous) return;
@@ -792,6 +875,8 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
     },
     ctx: Context = {
       docs,rigs:p.project.rigs,profile:p.project.config.artProfile,
+      sequences: ["sideview","sideview-action"].includes(p.project.config.starter??"") ? Object.keys(p.project.story?.sequences ?? {}) : undefined,
+      createSequence:p.createSequence,openSequence:p.openSequence,
       inputActions:Object.keys(p.levelDraft?.config?.mechanicBindings??p.project.config.mechanicBindings??{}).filter(id=>id.startsWith("project.")),
       actor: p.project.definition?.player ?? (p.project.config.starter === "bellhop" ? "courier" : "player"),
       assets: [...p.project.assets, ...(workspace?.sounds ?? [])],
@@ -945,10 +1030,10 @@ export const RulesWorkspace = forwardRef<RulesHandle, Props>(function RulesWorks
       className="rules-workspace"
       aria-label="Rules workspace"
     >
-      <div className="document-bar">
+      <div className="document-bar" data-compact={issuesOpen || section==="Scenarios" || section==="Debugger" || section==="Mechanics" || undefined}>
         {!issuesOpen && section!=="Scenarios" && section!=="Debugger" && section!=="Mechanics" ? <PurposeTabs label="Rules purposes"
           items={["Event sheet","State","Event catalog","Templates"] as const} value={section} onChange={setSection}/>
-          : <b>{issuesOpen?"Rules":section}</b>}
+          : null}
         <span className="grow" />
         <span className={"save-state " + (dirty ? "dirty" : "")}>{dirty ? "Unsaved changes" : "Saved"}</span>
         <button

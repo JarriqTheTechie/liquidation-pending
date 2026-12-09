@@ -68,9 +68,10 @@ def _valid_id(key: Any) -> bool:
 
 
 class _Check:
-    def __init__(self, document: Record, rooms: Mapping[str, Any] | None, starter: str) -> None:
+    def __init__(self, document: Record, rooms: Mapping[str, Any] | None, starter: str, sequences=None) -> None:
         self.doc = document
         self.rooms = rooms
+        self.sequences = sequences
         self.objects = room_objects(rooms, starter)
         self.trigger_owners: set[str] = set()
         for room, level in (rooms or {}).items():
@@ -253,6 +254,8 @@ class _Check:
                 and act.get("value") not in self.objects[target].get("clips", {})
             ):
                 self.problem(path + ".value", "Clip does not exist on the target animation.")
+        elif target_type == "sequence" and self.sequences is not None and target not in self.sequences:
+            self.problem(path + ".target", f"Missing sequence {target!r}.")
         elif target_type == "sound":
             p = PurePosixPath(target.replace("\\", "/"))
             if (
@@ -470,11 +473,11 @@ def payload_problem(data: Any, fields: Mapping[str, str], required: list[str]) -
     return ""
 
 
-def diagnose(document: Any, rooms: Mapping[str, Any] | None = None, starter: str = "depot") -> list[Record]:
+def diagnose(document: Any, rooms: Mapping[str, Any] | None = None, starter: str = "depot", *, sequences=None) -> list[Record]:
     if not isinstance(document, dict):
         return [dict(severity="error", path="", ruleId="", message="Expected a rule document.")]
     try:
-        return _Check(document, rooms, starter).run()
+        return _Check(document, rooms, starter, sequences).run()
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         return [dict(severity="error", path="", ruleId="", message=f"Malformed rule data: {exc}")]
 

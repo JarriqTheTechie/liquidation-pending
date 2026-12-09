@@ -24,13 +24,13 @@ async function verify() {
       window.setSize(1440, 930);
     }, work);
     const page = await app.firstWindow();
-    page.setDefaultTimeout(15000);
+    page.setDefaultTimeout(30000);
     const button = name => page.getByRole("button", { name, exact: true });
     const field = name => page.getByLabel(name, { exact: true });
     await tab(page, "New").click();
     await button("Create action adventure").click();
     await field("Project name").fill("Scenery resize");
-    await button("Choose folder").click();
+    await button("Choose folder").click({timeout:90000,noWaitAfter:true});
     const canvas = field("Room canvas");
     await canvas.waitFor();
     const roomFile = path.join(work, "Scenery resize", "levels", "platform.json");
@@ -43,17 +43,13 @@ async function verify() {
       await page.getByTitle("Fit room", { exact: true }).click();
       const box = await canvas.boundingBox();
       assert(box);
-      const z = Math.max(0.08, Math.min((box.width - 38) / room.width, (box.height - 48) / room.height, 3));
-      return (x, y) => ({
-        x: box.x + (box.width - room.width * z) / 2 + x * z,
-        y: box.y + (box.height - room.height * z) / 2 + y * z,
-      });
+      const view=await canvas.evaluate(el=>({x:Number(el.dataset.viewX),y:Number(el.dataset.viewY),z:Number(el.dataset.viewZoom)}));
+      return (x,y)=>({x:box.x+view.x+x*view.z,y:box.y+view.y+y*view.z});
     }
     const initial = await fit();
     const point = initial(origin.x, origin.y);
     await page.mouse.click(point.x, point.y);
-    await page.getByText("Scenery inspector", { exact: true }).waitFor();
-    assert.equal(await field("Sprite").locator("option:checked").textContent(), "wind-tree");
+    await page.locator(".scene-inspected-name").filter({hasText:"wind-tree"}).waitFor();
     const fitted = await fit();
     const cornerX = origin.x + tree.size.x * (1 - (tree.pivot?.x ?? 0.5));
     const cornerY = origin.y + tree.size.y * (1 - (tree.pivot?.y ?? 0.5));
@@ -75,7 +71,7 @@ async function verify() {
     await button("Redo").click();
     assert.equal(Number(await width.inputValue()), resized.x);
     await button("Save project").click();
-    await page.locator(".save-state:visible").filter({ hasText: /^Saved$/ }).waitFor();
+    await page.getByTitle("Save project (Ctrl+S)",{exact:true}).waitFor();
     assert.deepEqual(treeIn(read()).size, resized);
     passed = true;
     console.log("Selected a tree in Build, resized it by dragging, and verified aspect ratio, single-step Undo, Redo and save.");

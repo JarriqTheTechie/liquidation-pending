@@ -66,7 +66,12 @@ async function electronFixture() {
     const placement = {kind:'sprite',room:'sorting'};
     const request = {target:'art/collectible.png',prompt:'Draw a test pickup',styleId:style.id,placement,
       requestReferenceIds:[refs[1].id,refs[2].id],width:16,height:16};
-    const first = await art.generate(request,nativeImage,e=>stages.push(e));
+    const batch = await art.generateBatch([{...request, transparent:true}], nativeImage,
+      (_index, _total, _target, event) => { if (event) stages.push(event); });
+    assert.equal(batch.length, 1);
+    const [first] = batch;
+    assert.equal(first.transparent, true);
+    assert.deepEqual([first.width, first.height], [16, 16]);
     assert.deepEqual(stages.map(e=>e.stage),['preparing','generating','processing','saving']);
     assert(stages.every(e=>e.elapsedMs>=0 && !Object.hasOwn(e,'percent')));
     assert.deepEqual(first.requestReferences.map(r=>r.name),['composition.JPG','palette.webp']);

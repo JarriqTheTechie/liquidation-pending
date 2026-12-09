@@ -105,17 +105,17 @@ async function verifyToolbarSpacing(toolbar, canvas) {
     return label.left >= box.left + 3 && label.right <= box.right - 3 &&
       label.top >= box.top && label.bottom <= box.bottom;
   }), 'The hovered Snap text needs padding inside its own button.');
-  await verifyButtonHover(button(toolbar, 'Show scene tree'));
+  await verifyButtonHover(button(toolbar, 'Show room tree'));
   await verifyButtonHover(button(toolbar, 'Toggle tile grid'));
   await verifyButtonGaps(controls, 5, 'Hovered viewport toolbar');
 }
 
 async function verifyInspectorSpacing(inspector) {
-  const names = ['Edit scenery', 'Open registered hooks', 'Add collider', 'Add trigger',
+  const names = ['Open artwork', 'Open registered hooks', 'Add collider', 'Add trigger',
     'Play with contact overlay', 'Save branch as reusable scene', 'Scenery motion for harbor', 'Delete sprite'];
   for (const name of names) await button(inspector, name).waitFor();
   const controls = names.map(name => button(inspector, name)).reduce((group, control) => group.or(control));
-  await verifyButtonGaps(controls, 6, 'Scene inspector');
+  await verifyButtonGaps(controls, 6, 'Room inspector');
   const panel = await inspector.boundingBox();
   const play = await button(inspector, 'Play with contact overlay').boundingBox();
   const add = await button(inspector, 'Add trigger').boundingBox();
@@ -158,8 +158,8 @@ async function verifyTreeGeometry(tree, longName, longAsset) {
         controlGap: control && control.left - label.getBoundingClientRect().right,
       };
     });
-    const actions = heading.querySelectorAll('button');
-    return {rows, headingMargin: bounds.right - actions[actions.length - 1].getBoundingClientRect().right,
+    const actions = nav.closest('[data-floating-dock]').querySelectorAll(':scope > .floating-dock-header .floating-dock-actions button');
+    return {rows, headingMargin: dockRight - actions[actions.length - 1].getBoundingClientRect().right,
       rightEdges: [nav, heading, assets, assets.querySelector('header')].map(pane => dockRight - pane.getBoundingClientRect().right),
       assetOverflow: assetList.scrollWidth - assetList.clientWidth,
       assetTruncated: !!assetLabel && assetLabel.scrollWidth > assetLabel.clientWidth && getComputedStyle(assetLabel).textOverflow === 'ellipsis',
@@ -278,7 +278,7 @@ async function verifyObjectClipboard(page, app, work, project, levelFile, tree, 
   await button(tree, source.name).click();
   await clipboard('copy');
   const oldPosition = original.world2d.transforms[source.transform].position;
-  const position = field(page.getByRole('complementary', {name: 'Scene inspector'}), 'Position X');
+  const position = field(page.getByRole('complementary', {name: 'Room inspector'}), 'Position X');
   await reveal(position);
   await position.fill(String(oldPosition.x + 75));
   await position.press('Tab');
@@ -380,12 +380,12 @@ async function verify() {
     const project = path.join(work, name);
     const levelFile = 'levels/platform.json';
     const viewport = page.getByRole('region', {name: 'Scene viewport'});
-    const inspector = page.getByRole('complementary', {name: 'Scene inspector'});
-    const tree = page.getByRole('navigation', {name: 'Scene tree'}).or(page.getByLabel('Scene tree', {exact: true}));
+    const inspector = page.getByRole('complementary', {name: 'Room inspector'});
+    const tree = page.getByRole('navigation', {name: 'Room tree'}).or(page.getByLabel('Room tree', {exact: true}));
     const canvas = field(viewport, 'Room canvas');
     await canvas.waitFor({timeout: 60000});
     assert.equal(await inspector.isVisible(), true, 'Inspector is docked by default.');
-    assert.equal(await tree.isVisible(), true, 'Scene tree is docked by default.');
+    assert.equal(await tree.isVisible(), true, 'Room tree is docked by default.');
     if (values['trigger-fade-only']) {
       const events = inspector.locator('.scene-event-editor');
       const add = events.getByText('Add event', {exact: true});
@@ -431,7 +431,7 @@ async function verify() {
       assert.equal(ruleFor(created, 'trigger.exited').then[0].value, 1);
 
       await event.selectOption(enterId);
-      await button(events, 'Delete event').click();
+      await button(events, 'Delete rule').click();
       assert.equal(await event.inputValue(), exitId);
       await button(page, 'Undo').click();
       await event.selectOption(enterId);
@@ -442,7 +442,7 @@ async function verify() {
       await percent.press('Tab');
       await button(page, 'Save project').click();
       await persisted(() => ruleFor(savedRules(), 'trigger.entered')?.then[0].value === 0.65, 'The edited fade should save.');
-      await button(page.getByRole('region', {name: 'Gameplay task'}), 'Delete event').click();
+      await button(page.getByRole('region', {name: 'Gameplay task'}), 'Delete rule').click();
       await button(page, 'Save project').click();
       await persisted(() => !ruleFor(savedRules(), 'trigger.entered'), 'Deleting a rule in the event sheet should save.');
       assert(ruleFor(savedRules(), 'trigger.exited'));
@@ -479,7 +479,7 @@ async function verify() {
         dialog.showOpenDialog = async () => ({canceled: false, filePaths: [folder]});
       }, project);
       await button(page, 'Open project').click();
-      const dock = page.getByRole('region', {name: 'Project assets', exact: true});
+      const dock = page.getByRole('region', {name: 'Files & Sprites', exact: true});
       const folders = button(dock, 'Folders'), art = button(dock, 'art');
       const item = file => button(dock, file);
       const search = dock.getByRole('searchbox');
@@ -519,10 +519,10 @@ async function verify() {
       return;
     }
     const workspaces=page.getByRole('navigation',{name:'Studio workspaces'});
-    assert.deepEqual(await workspaces.getByRole('button').allTextContents(),['Scene','Assets','Animation','Gameplay','Playtest']);
+    assert.deepEqual(await workspaces.getByRole('button').allTextContents(),['Room','Art','Animation','Gameplay','Playtest']);
     assert.deepEqual((await viewport.getByRole('toolbar',{name:'Viewport tools'}).getByRole('button').allTextContents()).slice(0,3),['Select','Pan','Add']);
     const openTree = async () => {
-      if (!await tree.isVisible()) await button(page, 'Show scene tree').click();
+      if (!await tree.isVisible()) await button(page, 'Show room tree').click();
       await tree.waitFor();
     };
     const assertTreeSelection = async name => {
@@ -793,7 +793,7 @@ async function verify() {
         assert.equal(await selectedName(field(animation,'Actor')), actorName);
       }
       async function returnToSelection(name) {
-        await button(page, 'Return to Scene').click();
+        await button(page, 'Return to map').click();
         await canvas.waitFor();
         await assertTreeSelection(name);
       }
@@ -932,14 +932,14 @@ async function verify() {
       return;
     }
     const initialCanvas = await canvas.boundingBox();
-    await button(page, 'Close scene tree').click();
+    await button(page, 'Close room tree').click();
     await page.waitForFunction(width=>document.querySelector('.scene-viewport canvas').getBoundingClientRect().width>width,initialCanvas.width);
-    await button(page, 'Scene assets').click();
-    const projectAssets=page.getByRole('region',{name:'Project assets',exact:false});
+    await button(page, 'Room files').click();
+    const projectAssets=page.getByRole('region',{name:'Files & Sprites',exact:false});
     await projectAssets.waitFor();
     assert(await tree.isVisible(), 'The scene tree and project files share the left dock.');
     assert.deepEqual(await canvas.boundingBox(), initialCanvas, 'Opening project assets restores the left dock.');
-    await button(page, 'Close scene tree').click();
+    await button(page, 'Close room tree').click();
     const dimensions = read(project, levelFile);
     const doorId = 'door-1';
     const zoneId = 'zone-1';
@@ -1102,10 +1102,11 @@ async function verify() {
     assertCentered(resizedPan.point, panned.point, 'Resizing should preserve the world point at the center of a manual view.');
     assert.equal(resizedPan.zoom, panned.zoom);
     await resize(1460, 875);
-    await button(inspector, 'Edit scenery').click();
-    await page.getByText('Scenery inspector', {exact: true}).waitFor();
+    const appearance=inspector.locator('details[data-task-section="Appearance"]');
+    if(!await appearance.evaluate(el=>el.open))await appearance.locator('summary').click();
+    await appearance.getByRole('combobox',{name:/^Material/}).waitFor();
     assert(await canvas.isVisible() && await inspector.isVisible(), 'Task details preserve the viewport and Inspector.');
-    await button(page, 'Collapse task panel').click();
+    await inspector.locator('details[data-task-section="Appearance"] > summary').click();
     await canvas.waitFor();
     assert.equal(await zoom.textContent(), zoomed);
     await assertTreeSelection(copyName);

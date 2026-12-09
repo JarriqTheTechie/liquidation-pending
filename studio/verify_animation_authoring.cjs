@@ -111,7 +111,8 @@ async function main(exe, originals) {
       await page.waitForFunction(async()=> (await window.studio.invoke('controllerTrace')).entries.some(
         row=>row.actor==='courier' && row.room==='intake' && row.reason && row.to==='idle'),{},{timeout:45000});
       await page.evaluate(()=>window.studio.invoke('stopPlay'));
-      await projectAction(page,"Export Windows game");
+      await projectAction(page,"Check & Export");
+      await page.getByRole("button",{name:"Export Windows game",exact:true}).click();
       await page.locator('.studio-status-text').filter({hasText:/Game exported/}).waitFor({timeout:120000});
     }
     const results=[];

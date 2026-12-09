@@ -1,6 +1,8 @@
 import type { Level, Node2D } from "./data";
 import type { Story } from "./storyData";
 import {sceneSlot} from "./roomPhysics";
+import {playsSequence, roomUsesSequence} from "./StoryRemoval";
+import type {RuleDocument} from "./ruleData";
 
 export type SceneryUse = {
   label: string;
@@ -9,7 +11,7 @@ export type SceneryUse = {
   record?: string;
 };
 
-export function sceneryUses(room: Level, node: Node2D, story?: Story, player?: string): SceneryUse[] {
+export function sceneryUses(room: Level, node: Node2D, story?: Story, player?: string, rules?:RuleDocument): SceneryUse[] {
   const name = node.name;
   if (!name) return [];
   const uses: SceneryUse[] = [];
@@ -28,9 +30,9 @@ export function sceneryUses(room: Level, node: Node2D, story?: Story, player?: s
       uses.push({label: "Shooting marker " + item.id, editor: "Scene", section: "Targets and pickups"});
   }
   for (const [id, cues] of Object.entries(story?.sequences ?? {})) {
-    const linkedRooms = Object.entries(story?.rooms ?? {})
-      .filter(([, entry]) => entry.interactions?.some(item => item.sequence === id));
-    if (linkedRooms.length && !linkedRooms.some(([id]) => id === room.id)) continue;
+    const linked = Object.values(story!.rooms).some(entry=>entry.interactions?.some(item=>item.sequence===id)) ||
+      rules?.rules.some(rule=>playsSequence(rule,id));
+    if (linked && !roomUsesSequence(story!,id,room.id,rules)) continue;
     if (cues.some(cue => ["move", "animation", "shake"].includes(cue.kind) && cue.target === name))
       uses.push({label: "Sequence " + id, editor: "Sequences", record: id});
   }

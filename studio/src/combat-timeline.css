@@ -1,6 +1,13 @@
 .combat-timeline-fields { display: grid; gap: .65rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 .combat-pose { display: grid; gap: .35rem; }
-.combat-pose canvas { display: block; width: 100%; height: auto; border: 1px solid #405265; border-radius: .35rem; background: #1d2937; }
+.combat-pose-stage { position:relative; border:1px solid #405265; border-radius:.35rem; background:#1d2937; }
+.combat-pose canvas { display:block; width:100%; height:auto; }
+.combat-pose-stage > svg { position:absolute; inset:0; width:100%; height:100%; }
+.combat-box-handle { --box-color:#ffb169; }
+.combat-box-handle[data-kind=hurt] { --box-color:#70e4d6; }
+.combat-box-handle rect,.combat-box-handle circle { fill:var(--box-color); stroke:var(--box-color); vector-effect:non-scaling-stroke; touch-action:none; }
+.combat-box-handle rect { fill-opacity:.25; cursor:move; }
+.combat-box-handle circle { cursor:nwse-resize; }
 .combat-pose-key { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .78rem; }
 .combat-pose-key span[data-box]::before { display: inline-block; content: ""; width: .65em; height: .65em; margin-right: .4em; border: 1px solid; }
 .combat-pose-key span[data-box="hurt"]::before { background: #58d0be38; border-color: #30867d; }

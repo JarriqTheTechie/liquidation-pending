@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type SetStateAction } from "react";
 import {drawNavigation} from "./NavigationRegions";
+import {MapDrawingSurface} from "./MapDrawing";
 import {
   clone, smooth, uid,
   createObject,
@@ -16,6 +17,7 @@ import type {AnimationPreview} from "./RigPanel";
 import {drawRegion} from "./atlas";
 import {drawPolygon} from "./polygonArt";
 import {editableColliderPose,editableEntityPose} from "./roomPhysics";
+import {colliderFrame,gameCameraFrame,resizeCollider,resizeMechanic,storyMarker} from "./roomCanvasGeometry";
 import {previewSceneBranches} from "./sceneBranches";
 import {drawRig, posedParts} from "./rig";
 import {connectTerrain} from "./terrain";
@@ -29,7 +31,7 @@ import { drawLadderPreview, mechanicPreviewCorners, mechanicPreviewHit, mechanic
 import type { Frame, StoryRoom } from "./storyData";
 import {playerLayer, type Placement} from "./scenePaths";
 import {
-  containsFrame, isMechanicItem, mechanicTarget, objectFrame, objectLayer, overlayCorners, overlayHit, sameViewportItem, sceneItemDisplayName, viewportOverlays,
+  canRenameViewportItem, containsFrame, isMechanicItem, mechanicTarget, objectFrame, objectLayer, overlayCorners, overlayHit, sameViewportItem, sceneItemDisplayName, viewportOverlays,
   type ViewportCamera, type ViewportLayers, type ViewportOverlay, type ViewportSelection,
   type ViewportTransform, type MechanicSelection,
 } from "./viewportItems";
@@ -192,6 +194,7 @@ type Props = {
   onTool: (t: Tool) => void;
   message: (s: string) => void;
   storyRoom?: StoryRoom;
+  onStoryCommit?: (room:StoryRoom)=>void;
   sceneIds?:string[];
   storyPlacement?:Placement|null;
   crossingPreview?:string;
@@ -213,6 +216,9 @@ type Drag = {
   placed?: ViewportSelection;
   mechanic?: MechanicSelection;
   collider?: {index:number;origin:XY};
+  resizeCorner?: XY;
+  marker?: {origin:XY;point:XY;max?:XY};
+  story?: {base:StoryRoom;draft:StoryRoom};
   stageHandle?: StageHandle;
 };
 export function MapCanvas(p: Props) {
@@ -245,6 +251,7 @@ export function MapCanvas(p: Props) {
   const dim=useViewportSize(canvas);
   const [localView, setLocalView] = useState<CanvasView>({ x: 12, y: 12, z: 1 }),
     [grid, setGrid] = useState(true),
+    [cameraFrame,setCameraFrame]=useState(true),
     [guides, setGuides] = useState(true),
     [cursor, setCursor] = useState<XY>({ x: 0, y: 0 });
   const { scene } = p;
@@ -264,7 +271,8 @@ export function MapCanvas(p: Props) {
   const showDial = !!scene && p.tool === "select" && !p.storyPlacement && !p.onStoryPlace && (rotateMode || rotating);
   const selectedObject = scene ? (scene.selection?.kind === "object" ? scene.selection.id : "") : p.selected;
   const selectedSprite = scene ? (scene.selection?.kind === "entity" ? scene.selection.index : -1) : p.selectedSprite;
-  const overlays = scene ? viewportOverlays(drag.current?.draft ?? p.doc, p.storyRoom, scene.layers) : [];
+  const story=drag.current?.story?.draft??p.storyRoom;
+  const overlays = scene ? viewportOverlays(drag.current?.draft ?? p.doc, story, scene.layers) : [];
   const mechanicArt=useMemo(()=>sceneActive?mechanicPreviews(p.doc,p.project.config.starter):[],
     [p.doc,p.project.config.starter,sceneActive]);
   const stageLinks = useMemo(() => scene?.layers.logic ? stageGraph(p.doc,scene.selection) : undefined,
@@ -426,6 +434,22 @@ export function MapCanvas(p: Props) {
     if (!scene || !object?.width || !object.height || !objectSelectable(level,object)) return undefined;
     return cornerAt(displayedCorners(objectFrame(object),new DOMMatrix()),at);
   }
+  function overlayHandles(level:Level) {
+    const item=scene?.selection;
+    if(item?.kind==="collider" && scene?.layers.collision){
+      const collider=level.world2d.colliders?.[item.index];
+      if(collider)return displayedCorners(colliderFrame(collider.shape),transform(level,collider.transform));
+    }
+    if(isMechanicItem(item)&&scene?.layers.logic){
+      const row=mechanicTarget(level,item);
+      if(row&&"width" in row)return displayedCorners(row,new DOMMatrix());
+      if(row&&item.kind==="power-up"){
+        const radius=Number("radius" in row?row.radius??20:20);
+        return displayedCorners({x:row.x-radius,y:row.y-radius,width:2*radius,height:2*radius},new DOMMatrix());
+      }
+    }
+    return [];
+  }
   function objectOverlay(object: Obj) {
     return !!scene && (scene.layers[objectLayer(object)] || object.kind === "door" && scene.layers.collision);
   }
@@ -441,6 +465,8 @@ export function MapCanvas(p: Props) {
     return objectOverlay(object) || artShown && !!fallbackArt(level,object);
   }
   function pickScene(level: Level, at: XY): ViewportSelection | null {
+    const selected=overlays.find(row=>sameViewportItem(scene?.selection,row.item)&&overlayHit(row,at,view.z));
+    if(selected && (selected.item.kind==="render-light" || p.storyRoom && storyMarker(p.storyRoom,selected.item)))return selected.item;
     const overlay = [...overlays].reverse().find(item=>overlayHit(item,at,view.z));
     if (overlay && overlay.item.kind !== "camera" && overlay.item.kind !== "shot" && overlay.item.kind !== "entity") return overlay.item;
     const objects = [...level.objects].reverse().filter(item=>containsFrame(objectFrame(item),at));
@@ -506,7 +532,7 @@ export function MapCanvas(p: Props) {
     const clone = menu.querySelector<HTMLButtonElement>("[data-clone-object]");
     if (clone) clone.hidden = !scene.canDuplicate?.(item);
     const rename = menu.querySelector<HTMLButtonElement>("[data-rename-object]");
-    if (rename) rename.hidden = !scene.onRename || item.kind === "camera";
+    if (rename) rename.hidden = !scene.onRename || !canRenameViewportItem(item);
     event.currentTarget.focus();
     const anchor = event.currentTarget.getBoundingClientRect();
     const keyboard = event.clientX === 0 && event.clientY === 0;
@@ -531,7 +557,7 @@ export function MapCanvas(p: Props) {
     },toWorld:point,view,transform:scene?.transform??"move",snapshot:p.doc,
     canCapture:(at,e)=>!(stageLinks && (pickStageHandle(stageLinks,at,view.z)||e.shiftKey&&stageLinks.hint)) &&
       !(selectedSprite!==undefined&&(hitCorner(p.doc,selectedSprite,at)||hitRotation(p.doc,selectedSprite,at))) &&
-      !hitObjectCorner(p.doc,at),
+      !hitObjectCorner(p.doc,at) && !cornerAt(overlayHandles(p.doc),at),
     commit:(items,change)=>{
       const next=clone(p.doc);
       try {transformRoomSelection(next,items,change);}
@@ -848,7 +874,6 @@ export function MapCanvas(p: Props) {
         }
       }
     }
-    const story=p.storyRoom;
     if(story||p.storyPlacement) {
       ctx.lineWidth=1.5/view.z;
       ctx.font=`${12/view.z}px sans-serif`;
@@ -889,7 +914,7 @@ export function MapCanvas(p: Props) {
     }
     const graph = stageLinks && (level===p.doc ? stageLinks : stageGraph(level,scene?.selection));
     if(graph) drawStageLinks(ctx,graph,view.z);
-    if (scene) for (const entry of (level === p.doc ? overlays : viewportOverlays(level,story,scene.layers))) {
+    if (scene) for (const entry of overlays) {
       const id = "id" in entry.item ? entry.item.id : entry.item.kind === "entity" ? level.world2d.entities[entry.item.index]?.name : undefined;
       drawOverlay(ctx,entry,view.z,sameViewportItem(scene.selection,entry.item),isLinked(id));
     }
@@ -915,6 +940,19 @@ export function MapCanvas(p: Props) {
       ctx.restore();
     });
     ctx.restore();
+    if(scene&&cameraFrame){
+      const frame=gameCameraFrame(level,p.project,story,scene.selection);
+      ctx.save();
+      ctx.strokeStyle="#c9330c";ctx.lineWidth=2/view.z;ctx.setLineDash([8/view.z,4/view.z]);
+      ctx.strokeRect(frame.x,frame.y,frame.width,frame.height);
+      ctx.font=`650 ${10/view.z}px "IBM Plex Mono", Consolas, monospace`;
+      const label=scene.selection?.kind==="shot"?"SHOT CAMERA VIEW":"STARTING CAMERA VIEW";
+      const tagW=ctx.measureText(label).width+10/view.z, tagH=16/view.z;
+      const tagY=frame.y-tagH-3/view.z;
+      ctx.fillStyle="#f9f7f2e6";ctx.fillRect(frame.x,tagY,tagW,tagH);
+      ctx.fillStyle="#b12b08";ctx.fillText(label,frame.x+5/view.z,tagY+11.5/view.z);
+      ctx.restore();
+    }
     if (p.tool === "select" && selectedSprite !== undefined && !p.storyPlacement) {
       const geometry = spriteGeometry(level, selectedSprite);
       if (geometry) {
@@ -949,10 +987,12 @@ export function MapCanvas(p: Props) {
       }
     }
     const selectedPlacement = scene && p.tool === "select" && level.objects.find(object=>object.id===selectedObject);
-    if (selectedPlacement && selectedPlacement.width && selectedPlacement.height && !p.storyPlacement && objectSelectable(level,selectedPlacement)) {
+    if (scene && p.tool==="select" && !p.storyPlacement) {
       const radius = 4/view.z;
       ctx.lineWidth = 1.5/view.z;
-      for (const corner of displayedCorners(objectFrame(selectedPlacement),new DOMMatrix())) {
+      const corners=selectedPlacement && selectedPlacement.width && selectedPlacement.height && objectSelectable(level,selectedPlacement)
+        ? displayedCorners(objectFrame(selectedPlacement),new DOMMatrix()):overlayHandles(level);
+      for (const corner of corners) {
         ctx.fillStyle = "#fff4b6";
         ctx.fillRect(corner.x-radius,corner.y-radius,2*radius,2*radius);
         ctx.strokeStyle = "#213c4a";
@@ -973,7 +1013,7 @@ export function MapCanvas(p: Props) {
     view,
     rev,
     imageTick,
-    grid,
+    grid,cameraFrame,
     guides,
     artShown, scene?.selection, scene?.layers, scene?.highlights, showDial,
     previewSeconds,
@@ -1062,8 +1102,9 @@ export function MapCanvas(p: Props) {
     const rotation = !!scene && selectingSprite && hitRotation(p.doc,selectedSprite!,at);
     const corner = selectingSprite && !rotation && !rotateMode ? hitCorner(p.doc, selectedSprite!, at) : undefined;
     const objectCorner = tool === "select" && !corner && !rotation ? hitObjectCorner(p.doc,at) : undefined;
+    const resizeCorner=tool==="select"&&!rotateMode?cornerAt(overlayHandles(p.doc),at):undefined;
     const stageHandle = tool==="select" && stageLinks ? pickStageHandle(stageLinks,at,view.z) : undefined;
-    if (tool !== "pan" && !corner && !rotation && !objectCorner && !stageHandle &&
+    if (tool !== "pan" && !corner && !rotation && !objectCorner && !resizeCorner && !stageHandle &&
       (at.x < 0 || at.y < 0 || at.x >= p.doc.width || at.y >= p.doc.height)) return;
     const d: Drag = { base: p.doc, draft: clone(p.doc), start: at, last: at, type: tool, changed: false };
     drag.current = d;
@@ -1106,7 +1147,8 @@ export function MapCanvas(p: Props) {
         return;
       }
       const picked: ViewportSelection | null = corner || rotation ? {kind:"entity",index:selectedSprite!} :
-        objectCorner ? {kind:"object",id:selectedObject} : pickScene(p.doc,at);
+        objectCorner ? {kind:"object",id:selectedObject} : resizeCorner?scene.selection:pickScene(p.doc,at);
+      d.resizeCorner=resizeCorner;
       if(e.shiftKey && stageLinks && (toggleStageLink(d.draft,scene.selection,picked)||addStageStop(d.draft,scene.selection,at))){
         d.changed=true;
         refresh((r)=>r+1);
@@ -1128,15 +1170,25 @@ export function MapCanvas(p: Props) {
             e.currentTarget.style.cursor = "crosshair";
           }
         }
-      } else if (picked?.kind === "collider" && (scene.transform ?? "move")==="move") {
+      } else if (picked?.kind === "collider" && (resizeCorner || (scene.transform ?? "move")==="move")) {
         const shape=p.doc.world2d.colliders![picked.index];
         const matrix=transform(p.doc,shape.transform);
         d.collider={index:picked.index,origin:{x:matrix.e,y:matrix.f}};
       } else if (picked?.kind === "object" && ((scene.transform ?? "move") === "move" || objectCorner)) {
         d.id = picked.id;
         d.objectCorner = objectCorner;
-      } else if (isMechanicItem(picked) && (scene.transform ?? "move") === "move") {
+      } else if (isMechanicItem(picked) && (resizeCorner || (scene.transform ?? "move") === "move")) {
         d.mechanic = picked;
+      } else if(picked && (scene.transform??"move")==="move"){
+        if(picked.kind==="render-light"){
+          const point=d.draft.world2d.rendering?.lights?.[picked.index]?.position;
+          if(point)d.marker={origin:{...point},point};
+        }else if(p.storyRoom && p.onStoryCommit && storyMarker(p.storyRoom,picked)){
+          d.story={base:p.storyRoom,draft:clone(p.storyRoom)};
+          const point=storyMarker(d.story.draft,picked)!;
+          const width=picked.kind==="shot"&&"width" in point?point.width:0,height=picked.kind==="shot"&&"height" in point?point.height:0;
+          d.marker={origin:{x:point.x,y:point.y},point,max:picked.kind==="light"?undefined:{x:p.doc.width-width,y:p.doc.height-height}};
+        }
       }
     } else if (tool === "select") {
       const spriteMode = p.selectedSprite !== undefined && !!p.onSelectSprite;
@@ -1169,7 +1221,7 @@ export function MapCanvas(p: Props) {
     if (!d) {
       if (p.tool === "select" && scene && !p.storyPlacement && !scene.assetPlacement) {
         const rotation = selectedSprite !== undefined && hitRotation(p.doc,selectedSprite,at);
-        const corner = rotation ? undefined : (selectedSprite === undefined || rotateMode ? undefined : hitCorner(p.doc,selectedSprite,at)) ?? hitObjectCorner(p.doc,at);
+        const corner = rotation || rotateMode ? undefined : (selectedSprite===undefined?undefined:hitCorner(p.doc,selectedSprite,at)) ?? hitObjectCorner(p.doc,at) ?? cornerAt(overlayHandles(p.doc),at);
         const handle=stageLinks&&pickStageHandle(stageLinks,at,view.z);
         e.currentTarget.style.cursor = handle ? "move" : rotation ? "crosshair" : corner ? (corner.x*corner.y>0?"nwse-resize":"nesw-resize") :
           pickScene(p.doc,at) ? "pointer" : "";
@@ -1207,6 +1259,14 @@ export function MapCanvas(p: Props) {
         zone.width = Math.max(1,Math.abs(x-d.zone.x));
         zone.height = Math.max(1,Math.abs(y-d.zone.y));
       }
+    } else if(d.marker){
+      const {origin,point,max}=d.marker;
+      const snapped=selectionTools.snapPoint({x:origin.x+at.x-d.start.x,y:origin.y+at.y-d.start.y});
+      point.x=max?Math.max(0,Math.min(max.x,snapped.x)):snapped.x;
+      point.y=max?Math.max(0,Math.min(max.y,snapped.y)):snapped.y;
+      d.changed=point.x!==origin.x||point.y!==origin.y;
+    } else if(d.collider && d.resizeCorner){
+      d.changed=resizeCollider(d.draft,d.base,d.collider.index,d.resizeCorner,d.start,at);
     } else if(d.collider){
       const {index,origin}=d.collider;
       const world=selectionTools.snapPoint({x:origin.x+at.x-d.start.x,y:origin.y+at.y-d.start.y});
@@ -1219,6 +1279,8 @@ export function MapCanvas(p: Props) {
     } else if (d.stageHandle) {
       const point={x:d.stageHandle.point.x+at.x-d.start.x,y:d.stageHandle.point.y+at.y-d.start.y};
       d.changed=moveStageHandle(d.draft,d.stageHandle,point)||d.changed;
+    } else if(d.mechanic&&d.resizeCorner){
+      d.changed=resizeMechanic(d.draft,d.base,d.mechanic,d.resizeCorner,{x:at.x-d.start.x,y:at.y-d.start.y});
     } else if (d.mechanic) {
       moveMechanic(d, d.mechanic, at);
     } else if (d.type === "select" && d.id) {
@@ -1261,7 +1323,8 @@ export function MapCanvas(p: Props) {
     const d = drag.current;
     drag.current = null;
     if (d?.changed && !cancel && ((!scene && !d.sprite) || d.base === p.doc)) {
-      p.onCommit(d.draft);
+      if(d.story){if(d.story.base===p.storyRoom)p.onStoryCommit?.(d.story.draft);}
+      else p.onCommit(d.draft);
       if (d.placed) scene?.onSelect(d.placed);
     }
     refresh((r) => r + 1);
@@ -1310,6 +1373,8 @@ export function MapCanvas(p: Props) {
             title={label+" layer"} aria-label={"Show "+id+" layer"} aria-pressed={scene.layers[id]}
             onClick={()=>scene.onLayersChange?.({...scene.layers,[id]:!scene.layers[id]})}><Icon name={icon}/></button>)}
           {gridToggle}
+          <button type="button" className={"iconbtn "+(cameraFrame?"on":"")} aria-label="Show game camera frame"
+            aria-pressed={cameraFrame} title="Show game camera frame at spawn or for the selected shot" onClick={()=>setCameraFrame(!cameraFrame)}><Icon name="fit"/></button>
         </div> : <>
           <span className="grow" />
           {gridToggle}
@@ -1323,7 +1388,7 @@ export function MapCanvas(p: Props) {
       </div> : (p.build || scene) && !["pan","select"].includes(p.tool) && <div className="canvas-instruction">
         <span>{p.tool==="place" ? scene && p.kind==="zone" ? "Draw a trigger zone in the room." : "Click the room to place a "+p.kind+"."
           :p.tool==="erase"?"Drag to erase tiles.":p.tool==="fill"?"Click a tile to fill its connected area.":p.tool==="rectangle"?"Drag to paint a rectangle.":p.stamp?"Click the room to place the stamp.":"Choose a tile, then drag to paint."}</span>
-        <button onClick={()=>{finish(true);p.onTool("pan");}}>Cancel</button>
+        <button onClick={()=>{finish(true);p.onTool("select");}}>Cancel</button>
       </div>}
       <div className="canvas-holder">
         <StudioViewport independent={p.independent} view={view} onView={setView} shouldPan={()=>p.tool==="pan" && !scene?.assetPlacement && !p.onStoryPlace}
@@ -1353,6 +1418,7 @@ export function MapCanvas(p: Props) {
           }}
           onContextMenu={event => openObjectMenu(event, scene ? pickScene(p.doc, point(event)) : null)}
         />
+        {scene && <MapDrawingSurface view={view}/>}
         {scene?.onDuplicate && <div className="viewport-object-menu" ref={objectMenu} popover="auto"
           role="group" aria-label="Object actions"
           onKeyDown={event => {

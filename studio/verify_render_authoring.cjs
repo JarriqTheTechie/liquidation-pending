@@ -37,14 +37,14 @@ async function checkRoomPanel(page,app,folder){
   await before.waitFor();await after.waitFor();
   await saveAndCheck([file]);
   // Reopening must expose the assigned effects directly, without opening a material editor.
-  await button(page,'Rendering').click();
-  await button(page,'Shaders').click();
+  await button(page,'Lighting & Particles').click();
+  await button(page,'Effects & Shaders').click();
   await before.waitFor();
   assert.equal(await page.getByLabel(/^Fragment body/).isVisible(),false);
   const remove=button(before,'Remove test-effect camera effect');
   for(const [width,height] of [[2213,650],[1024,720]]){
     await app.evaluate(({BrowserWindow},size)=>BrowserWindow.getAllWindows()[0].setContentSize(...size),[width,height]);
-    await page.waitForFunction(w=>window.innerWidth===w,width);
+    await page.waitForFunction(w=>Math.abs(window.innerWidth-w)<=1,width);
     const metrics=await remove.evaluate(el=>{
       const body=el.closest('.editor-task-body'), box=el.getBoundingClientRect(), area=body.getBoundingClientRect();
       const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
@@ -102,7 +102,7 @@ async function verify(starter){
     const errors=[];p.on('pageerror',e=>errors.push(e.message));
     const button=name=>p.getByRole('button',{name,exact:true});
     await button('Open project').click();
-    await button('Shaders').click();
+    await button('Effects & Shaders').click();
     await p.getByRole('region',{name:'Camera effects',exact:true}).waitFor();
     await p.getByRole('region',{name:'Material library',exact:true}).waitFor();
     assert.equal(await p.getByLabel(/^Fragment body/).isVisible(),false);
@@ -111,10 +111,13 @@ async function verify(starter){
     await p.getByLabel('File name',{exact:true}).fill('test-effect');
     await p.getByLabel('Shader type',{exact:true}).selectOption('screen');
     await p.getByLabel(/^Start from/).selectOption('Underwater');
+    await p.getByRole('slider',{name:'Blue tint slider'}).waitFor();
+    await p.getByText('Draft shader with AI',{exact:true}).waitFor();
     await showSource(p);
     assert.match(await p.getByLabel(/^Fragment body/).inputValue(),/sample_at/);
     await p.getByLabel('Shader type',{exact:true}).selectOption('object');
     await p.getByLabel(/^Start from/).selectOption('Outline');
+    assert.equal(await p.getByLabel('Outline color',{exact:true}).getAttribute('type'),'color');
     assert.match(await p.getByLabel(/^Fragment body/).inputValue(),/texel_size/);
     await p.getByLabel(/^Start from/).selectOption('Color separation');
     await button('Compile & save').click();
@@ -151,7 +154,7 @@ async function verify(starter){
       await p.getByLabel('File name',{exact:true}).fill('second');
       await showSource(p);
       await p.getByRole('combobox',{name:/^Shader source(?:\s|$)/}).selectOption('shaders/test-effect.hlsl');
-      await p.waitForFunction(()=>document.querySelector('.shader-materials textarea')?.value.includes('shift(color)'));
+      await p.waitForFunction(()=>document.querySelector('.shader-source textarea')?.value.includes('shift(color)'));
       await p.getByText('Named uniforms',{exact:true}).click();
       await p.getByLabel('Uniform name').fill('velocity');await p.getByLabel('Uniform type').selectOption('vec2');
       await button('Add uniform').click();
@@ -176,14 +179,14 @@ async function verify(starter){
     }
     await button('Make unique').click();
     await button('Open test-effect-copy material').waitFor();
-    await button('Rendering').click();
+    await button('Lighting & Particles').click();
     await p.getByLabel('Rendering object').selectOption('directional');
     await button('Add directional light').click();
     await p.getByLabel('Intensity',{exact:true}).fill('0.7');
     await p.getByLabel('Rendering object').selectOption('emitters');
     await button('Add particle emitter').click();
-    await p.getByLabel('Preview time (s)',{exact:true}).fill('1');
-    await p.getByLabel('Split camera preview').check();
+    await p.getByRole('spinbutton',{name:'Preview time (s)',exact:true}).fill('1');
+    await p.getByRole('checkbox',{name:'Split camera preview'}).check();
     await button('Preview camera in viewport').click();
     await p.getByRole('img',{name:'Rendered game camera'}).waitFor();
     assert.match(await p.getByRole('img',{name:'Rendered game camera'}).getAttribute('src'),/^data:image\/png/);

@@ -17,24 +17,26 @@ from .input import GamepadButton, GamepadState, _TRIGGER_BUTTONS, _describe_game
 class _Device:
     handle: h.Gamepad
     state: GamepadState = field(default_factory=GamepadState)
-    lit_until: dict[str, float] = field(default_factory=dict)
+    lit_until: dict[GamepadButton, float] = field(default_factory=dict)
     held_triggers: set[GamepadButton] = field(default_factory=set)
 
     def sample(self, api: sdl.SDL, instance: int, now: float) -> dict[str, Any]:
         axis = api.SDL_GetGamepadAxis
         left = _stick(axis(self.handle, 0), axis(self.handle, 1))
         right = _stick(axis(self.handle, 2), axis(self.handle, 3))
-        buttons = [gamepad_button_label(button, self.state) for button in GamepadButton
+        buttons = [button for button in GamepadButton
                    if button not in _TRIGGER_BUTTONS.values() and api.SDL_GetGamepadButton(self.handle, button.value)]
         self.held_triggers = {button for index, button in _TRIGGER_BUTTONS.items()
                               if trigger_pressed(axis(self.handle, index), button in self.held_triggers)}
-        buttons.extend(gamepad_button_label(button, self.state) for button in self.held_triggers)
+        buttons.extend(self.held_triggers)
         # Keep a quick tap visible long enough for the renderer's next update.
         self.lit_until = {button: expiry for button, expiry in self.lit_until.items() if expiry > now}
         self.lit_until.update((button, now + .22) for button in buttons)
         family = "xbox" if _uses_xbox_style(self.state) else self.state.family.value
         return dict(id=self.state.identity, instanceId=instance, name=self.state.name, family=family,
-                    buttons=sorted(self.lit_until), left=dict(x=round(left.x, 2), y=round(left.y, 2)),
+                    buttonIds=sorted(b.name for b in self.lit_until),
+                    buttons=sorted({gamepad_button_label(b, self.state) for b in self.lit_until}),
+                    left=dict(x=round(left.x, 2), y=round(left.y, 2)),
                     right=dict(x=round(right.x, 2), y=round(right.y, 2)))
 
 

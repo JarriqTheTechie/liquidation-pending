@@ -38,7 +38,8 @@ class RoomGame:
             self.player = actor if isinstance(actor, (engine.Sprite, engine.CutoutRig)) else None
             self.rules.actor_id = entity.name or "player"
             physical = scene.character_collider(entity, engine.Box2D(16, 16), layer=1, mask=2)
-            self.controller = scene.character_motion(entity, engine.TopDownController2D, physical,
+            family = engine.TopDownController2D if self.rules.top_down else engine.PlatformerController2D
+            self.controller = scene.character_motion(entity, family, physical,
                                                     settings=self.project.movement, mobility=self.project.mobility)
             # The normal scene tick drives all authored motion, including this actor.
             scene.independent_actors.add(entity)

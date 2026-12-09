@@ -81,8 +81,8 @@ async function verify() {
     return path.join(work, title);
   }
   async function openQueue(page) {
-    await projectAction(page, "Codex asset generation");
-    assert.equal(await tab(page, "Asset generation", "Art purposes").getAttribute("aria-selected"), "true");
+    await projectAction(page, "Batch Art Queue");
+    assert.equal(await tab(page, "Batch Art Queue", "Art purposes").getAttribute("aria-selected"), "true");
   }
   async function openBrief(page, name, prompt) {
     await button(page, "New request").click();
@@ -121,7 +121,7 @@ async function verify() {
     await button(gallery(page), "Place in scene").click();
     await cancel.waitFor();
     await canvas.click();
-    const selected = button(page.getByRole("complementary", { name: "Scene inspector" }), "Open artwork");
+    const selected = button(page.getByRole("complementary", { name: "Room inspector" }), "Open artwork");
     await selected.waitFor();
     assert.equal(await selected.getAttribute("title"), file);
     await savePlacement(page, "Project saved.");
@@ -147,7 +147,7 @@ async function verify() {
     await armed.waitFor({ state: "hidden" });
     assert.equal(await instance.count(), 0);
     assert.equal(await button(page, "Save project").getAttribute("aria-description"), null);
-    const dock = page.getByRole("region", {name:"Project assets", exact:true});
+    const dock = page.getByRole("region", {name:"Files & Sprites", exact:true});
     await dock.getByRole("searchbox").fill(path.basename(file));
     await button(dock,file).click();
     await button(dock,"Place").click();
@@ -161,7 +161,7 @@ async function verify() {
     });
     await page.mouse.click(point.x, point.y);
     await instance.waitFor();
-    await page.getByRole("complementary", { name: "Scene inspector", exact:true }).waitFor();
+    await page.getByRole("complementary", { name: "World inspector", exact:true }).waitFor();
     await savePlacement(page, "Campaign saved.");
     const placed = read(project, "campaign.json");
     const prefab = placed.prefabs.find(row => row.art === file);
@@ -193,7 +193,7 @@ async function verify() {
     for (const source of imports) assertImported(project, source);
     assert.equal(await button(gallery(page), "art/queue-import.png").getAttribute("aria-pressed"), "true");
     await button(gallery(page), "art/queue-import.svg").waitFor();
-    assert.equal(await tab(page, "Asset generation", "Art purposes").getAttribute("aria-selected"), "true");
+    assert.equal(await tab(page, "Batch Art Queue", "Art purposes").getAttribute("aria-selected"), "true");
     assert.equal(await field(page, "Asset name or path").inputValue(), "lantern-queue");
     assert.equal(await page.getByRole("textbox", {name: /^Prompt/}).inputValue(), prompt);
     await button(page, "Save request").click();
@@ -207,7 +207,7 @@ async function verify() {
     await page.getByRole("status").getByText("Imported art/create-revise-import.png.", { exact: true }).waitFor();
     assert.equal(await field(page, "Project artwork").inputValue(), "art/create-revise-import.png");
     assertImported(project, existingImport);
-    await tab(page, "Asset generation", "Art purposes").click();
+    await tab(page, "Batch Art Queue", "Art purposes").click();
     await verifyScenePlacement(page, project, "art/queue-import.png");
     await openQueue(page);
     const request = page.locator(".batch-item").filter({ hasText: pngTarget });
@@ -288,7 +288,7 @@ async function verify() {
     await fog.getByText(/In game/).waitFor();
     await style.selectOption("orbital-deco");
     await tab(page, "History", "Art purposes").click();
-    await tab(page, "Asset generation", "Art purposes").click();
+    await tab(page, "Batch Art Queue", "Art purposes").click();
     assert.equal(await style.inputValue(), "orbital-deco");
     await button(fog, "Generate again").click();
     await fog.getByText(/· Ready/).waitFor();

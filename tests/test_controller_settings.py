@@ -45,6 +45,7 @@ class TestControllerSettings(TestCase):
         device = _Device(_handles.Gamepad(7), GamepadState(GamepadFamily.XBOX))
         live = device.sample(api, 7, 10.)
         self.assertEqual(live['buttons'], ['A', 'LT'])
+        self.assertEqual(live['buttonIds'], ['LEFT_TRIGGER', 'SOUTH'])
         self.assertGreater(live['left']['x'], .9)
         api.SDL_GetGamepadAxis.side_effect = None
         api.SDL_GetGamepadAxis.return_value = 0

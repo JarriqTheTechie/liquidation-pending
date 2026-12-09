@@ -284,7 +284,7 @@ export function HudEditor({project, value={}, onChange, roomName, selectedAsset,
           </select></label>
           {kind==="graphic" && (assets.length ? <label>New artwork<select value={asset} onChange={e=>setAssetChoice(e.target.value)}>
             {assets.map(f=><option key={f}>{f}</option>)}</select></label> :
-            <div className="hud-note">Import a PNG or SVG in Project Assets.{onImport&&<button type="button" onClick={onImport}>Import artwork</button>}</div>)}
+            <div className="hud-note">Import a PNG or SVG in Files &amp; Sprites.{onImport&&<button type="button" onClick={onImport}>Import artwork</button>}</div>)}
           {kind==="variable" && variables.length>0 && <label>New variable<select disabled={creating} value={wantsNew?NEW_VARIABLE:variable?.id}
             onChange={e=>{setVariableChoice(e.target.value);setCreateError("");}}>
             {variables.map(v=><option key={v.id} value={v.id}>{v.name||v.id}</option>)}

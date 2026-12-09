@@ -236,12 +236,13 @@ class Authoring {
     const documents = { ...base.documents, ...request.documents };
     const config = request.config ?? base.config;
     const {controllerEdits,validateEdits,adapterEdits} = require('./controllers.cjs');
-    const inspection = await this.ruleService('rule-inspect', project.root, { ...request, documents });
+    const inspection = await this.ruleService('rule-inspect', project.root, { ...request, documents, story:request.storyChanges?.after });
     await validateEdits(project,{...request,documents},this.ruleService);
     const current = readBase(project);
     if (revision(current.config, current.documents, current.rules, current.scenarios) !== hash)
       throw Error('The project was edited while checking the rules. Reload before saving.');
     const changes = diffProject(project, config, documents, [], adopt ? request : undefined);
+    changes.push(...require('./story.cjs').storyEdits(project,request.storyChanges));
     changes.push(...project.rigEdits(request.rigChanges),...controllerEdits(project.root,request.controllerChanges));
     if(request.tileSetChanges?.length)changes.push(...project.tileSetEdits(request.tileSetChanges));
     for (const edit of adapterEdits(project,Object.values(documents)))

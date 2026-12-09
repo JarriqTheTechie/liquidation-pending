@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol, nativeImage, nativeTheme, Menu, screen } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol, nativeImage, nativeTheme, Menu, screen, shell } = require('electron');
 const fs = require('node:fs');
 const {installDockWindows} = require('./dock-windows.cjs');
 const path = require('node:path');
@@ -20,6 +20,7 @@ const { isVector, inspectVectors } = require('./vector.cjs');
 const { CodexClient } = require('./codex.cjs');
 const { presetDocument } = require('./movement.cjs');
 const { hasStory, storyEdits, storyFiles, presetData, draftStoryText, storyRevision, importStorySound } = require('./story.cjs');
+const { fontPreviewURLs, importUiMusicFile, listUiFonts, readUiFontMeta, slugFontId, uiEdits } = require('./ui.cjs');
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -36,9 +37,32 @@ const python = packed
   : path.join(root, '.venv', 'Scripts', 'python.exe');
 const service = path.join(resources, 'service.py');
 const codex = new CodexClient();
+const exportedGames = new Map();
 const controllerSettings = controllerManager(() => path.join(app.getPath('userData'), 'controllers.json'),
   python, resources, environment);
 let catalog;
+let starterUiFontsCache;
+async function starterUiFonts() {
+  if (!starterUiFontsCache) {
+    starterUiFontsCache = run([service, 'starter-fonts', resources], resources)
+      .then((output) => JSON.parse(output))
+      .catch((error) => {
+        starterUiFontsCache = undefined;
+        throw error;
+      });
+  }
+  return starterUiFontsCache;
+}
+function fontBakeResult(p, font) {
+  const uiFonts = listUiFonts(p.root);
+  const artworkSnap = p.artworkSnapshot();
+  const fontURLs = fontPreviewURLs(p.root, (f, v) => p.url(f, v));
+  return {
+    font,
+    uiFonts,
+    assetURLs: { ...artworkSnap.assetURLs, ...fontURLs },
+  };
+}
 function starterPath(def, fighterRules) {
   const variant = def.fighterRules?.find(item => item.id === fighterRules);
   if (fighterRules !== undefined && !variant) throw new Error('Choose Platform or Grounded for a fighter project.');
@@ -80,7 +104,7 @@ async function projectAt(folder) {
   require('./edits.cjs').recover(folder);
   const config = read(path.join(folder, 'game.json'));
   if (config.starter === 'adventure')
-    return new AdventureProject(folder,path.join(app.getPath('userData'),'style-library'),codex);
+    return new AdventureProject(folder,path.join(app.getPath('userData'),'style-library'),codex,undefined,await definition('adventure'));
   const def = await definition(config.starter ?? 'bellhop');
   const tutorial = config.tutorialStarter && (await starters()).find(item => item.id === config.tutorialStarter &&
     item.tutorial && item.runtimeStarter === def.id);
@@ -89,7 +113,7 @@ async function projectAt(folder) {
     path.join(app.getPath('userData'), 'style-library'),
     codex,
     starterPath(tutorial || def, config.fighterRules),
-    def,
+    def.id === 'empty-2d' ? {...def, movementFamily: config.movementFamily ?? def.movementFamily} : def,
   );
 }
 const ruleDebugger = new RuleDebugger();
@@ -167,7 +191,7 @@ function appearanceFile() {
   return path.join(app.getPath('userData'), 'appearance.json');
 }
 function windowBackground() {
-  return nativeTheme.shouldUseDarkColors ? '#151a1c' : '#f5f7f6';
+  return nativeTheme.shouldUseDarkColors ? '#1b1d20' : '#e5e2d9';
 }
 function appearance() {
   return { mode: nativeTheme.themeSource, resolved: nativeTheme.shouldUseDarkColors ? 'dark' : 'light' };
@@ -353,6 +377,7 @@ async function invoke(command, payload) {
   if (command === 'setControllerSettings') return controllerSettings.save(payload);
   if (command === 'controllerStatus') return controllerSettings.status();
   if (command === 'getAppearance') return appearance();
+  if (command === 'starterUiFonts') return starterUiFonts();
   if (command === 'setAppearance') {
     if (!themeSources.includes(payload.mode)) throw new Error('Choose System, Light, or Dark.');
     json(appearanceFile(), payload.mode);
@@ -405,7 +430,7 @@ async function invoke(command, payload) {
     const parent = await chooseFolder('Choose a parent folder for your project');
     if (!parent) return null;
     return open(create(template, parent, payload.name || defaults.defaultName,
-      payload.artProfile ?? defaults.defaultProfile, payload.mode, def.tutorial ? def.id : undefined));
+      payload.artProfile ?? defaults.defaultProfile, payload.mode, def.tutorial ? def.id : undefined, payload.movementFamily));
   }
   if (command === 'openProject') {
     const requested = payload.path;
@@ -470,6 +495,208 @@ async function invoke(command, payload) {
       if (selected.canceled) return null;
       if (project!==p) throw Error('The project changed before importing audio.');
       return {file:importStorySound(p,selected.filePaths[0]), sounds:listSounds(p.root)};
+    }
+    case 'importUiMusic': {
+      const selected = await dialog.showOpenDialog(win, {
+        title: 'Import a WAV music track',
+        properties: ['openFile'],
+        filters: [{ name: 'WAV audio', extensions: ['wav'] }],
+      });
+      if (selected.canceled) return null;
+      if (project !== p) throw Error('The project changed before importing audio.');
+      return { file: importUiMusicFile(p, selected.filePaths[0]), sounds: listSounds(p.root) };
+    }
+    case 'readStarterFontSource': {
+      if (typeof payload.starterId !== 'string' || !payload.starterId.trim()) {
+        throw Error('Choose a starter font to bake.');
+      }
+      const winFonts = path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts');
+      const starterDefs = {
+        'clean-sans': { name: 'Clean Sans', candidates: ['segoeui.ttf', 'arial.ttf', 'calibri.ttf'], defaultSize: 28, defaultOutline: 0, defaultShadow: true },
+        'editorial-serif': { name: 'Editorial Serif', candidates: ['georgia.ttf', 'times.ttf', 'palatino.ttf'], defaultSize: 32, defaultOutline: 1, defaultShadow: true },
+        'carved-display': { name: 'Carved Display', candidates: ['georgiab.ttf', 'palab.ttf', 'cambriab.ttf', 'timesbd.ttf'], defaultSize: 44, defaultOutline: 2, defaultShadow: true },
+        'tactile-mono': { name: 'Tactile Mono', candidates: ['consola.ttf', 'lucon.ttf', 'cour.ttf'], defaultSize: 24, defaultOutline: 0, defaultShadow: false },
+      };
+      const def = starterDefs[payload.starterId];
+      if (!def) throw Error('Unknown starter font: ' + payload.starterId);
+      const ttfPath = def.candidates.map((f) => path.join(winFonts, f)).find((f) => fs.existsSync(f));
+      if (!ttfPath) throw Error('Could not locate a system TrueType font for ' + def.name + '.');
+      const existingIds = listUiFonts(p.root).map((item) => item.id);
+      const fontId =
+        typeof payload.fontId === 'string' && payload.fontId.trim()
+          ? payload.fontId.trim()
+          : slugFontId(payload.starterId, existingIds);
+      return {
+        base64: fs.readFileSync(ttfPath).toString('base64'),
+        fontId,
+        name: (typeof payload.name === 'string' && payload.name.trim()) || def.name,
+        source: path.basename(ttfPath),
+        sourcePath: ttfPath,
+        starterId: payload.starterId,
+        size: payload.size ?? def.defaultSize,
+        outline: payload.outline ?? def.defaultOutline,
+        outlineColor: payload.outlineColor ?? '#141412',
+        shadow: payload.shadow ?? def.defaultShadow,
+      };
+    }
+    case 'pickUiFontSource': {
+      const selected = await dialog.showOpenDialog(win, {
+        title: 'Import a TrueType or OpenType font',
+        properties: ['openFile'],
+        filters: [{ name: 'Fonts', extensions: ['ttf', 'otf'] }],
+      });
+      if (selected.canceled || !selected.filePaths[0]) return null;
+      if (project !== p) throw Error('The project changed before importing the font.');
+      const ttfPath = selected.filePaths[0];
+      const stem = path.parse(ttfPath).name;
+      const existingIds = listUiFonts(p.root).map((item) => item.id);
+      const fontId = slugFontId(stem, existingIds);
+      return {
+        base64: fs.readFileSync(ttfPath).toString('base64'),
+        fontId,
+        name: stem.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        source: path.basename(ttfPath),
+        sourcePath: ttfPath,
+      };
+    }
+    case 'readExistingFontSource': {
+      if (typeof payload.fontId !== 'string' || !payload.fontId.trim()) {
+        throw Error('Choose a font to re-bake.');
+      }
+      const fontId = payload.fontId.trim();
+      const meta = readUiFontMeta(p.root, fontId);
+      const winFonts = path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts');
+      let ttfPath = '';
+      if (typeof meta?.sourcePath === 'string' && meta.sourcePath && fs.existsSync(meta.sourcePath)) {
+        ttfPath = meta.sourcePath;
+      } else if (typeof meta?.source === 'string' && meta.source) {
+        const candidate = path.isAbsolute(meta.source) ? meta.source : path.join(winFonts, meta.source);
+        if (fs.existsSync(candidate)) ttfPath = candidate;
+      }
+      if (!ttfPath) {
+        throw Error('The original font file could not be found. Re-import the TTF/OTF font to re-bake it.');
+      }
+      return {
+        base64: fs.readFileSync(ttfPath).toString('base64'),
+        fontId,
+        name: (typeof payload.name === 'string' && payload.name.trim()) || meta?.name || fontId,
+        source: path.basename(ttfPath),
+        sourcePath: ttfPath,
+        starterId: meta?.starterId,
+      };
+    }
+    case 'saveBakedUiFont': {
+      const fontId = String(payload.fontId ?? '').trim();
+      if (!/^[a-z0-9][a-z0-9_-]{0,59}$/i.test(fontId)) {
+        throw Error('Invalid font id.');
+      }
+      if (typeof payload.pngBase64 !== 'string' || !payload.pngBase64 || !payload.meta) {
+        throw Error('Invalid baked font atlas payload.');
+      }
+      const fontsDir = path.join(p.root, 'fonts');
+      fs.mkdirSync(fontsDir, { recursive: true });
+      fs.writeFileSync(path.join(fontsDir, fontId + '.png'), Buffer.from(payload.pngBase64, 'base64'));
+      fs.writeFileSync(path.join(fontsDir, fontId + '.font.json'), JSON.stringify(payload.meta, null, 2) + '\n', 'utf8');
+      const font = {
+        id: fontId,
+        name: payload.meta.name || fontId,
+        file: `fonts/${fontId}.font.json`,
+        size: payload.meta.size ?? 32,
+        outline: payload.meta.outline ?? 0,
+        outlineColor: payload.meta.outlineColor ?? '#141412',
+        shadow: Boolean(payload.meta.shadow),
+      };
+      return fontBakeResult(p, font);
+    }
+    case 'bakeStarterFont': {
+      if (typeof payload.starterId !== 'string' || !payload.starterId.trim()) {
+        throw Error('Choose a starter font to bake.');
+      }
+      const starterList = await starterUiFonts();
+      const starter = starterList.find((item) => item.id === payload.starterId);
+      const existingIds = listUiFonts(p.root).map((item) => item.id);
+      const fontId =
+        typeof payload.fontId === 'string' && payload.fontId.trim()
+          ? payload.fontId.trim()
+          : slugFontId(payload.starterId, existingIds);
+      const bakePayload = {
+        starterId: payload.starterId,
+        fontId,
+        name: (typeof payload.name === 'string' && payload.name.trim()) || starter?.name || fontId,
+        ...(payload.size !== undefined ? { size: payload.size } : starter ? { size: starter.defaultSize } : {}),
+        ...(payload.outline !== undefined ? { outline: payload.outline } : starter ? { outline: starter.defaultOutline } : {}),
+        ...(payload.outlineColor !== undefined ? { outlineColor: payload.outlineColor } : { outlineColor: '#000000' }),
+        ...(payload.shadow !== undefined ? { shadow: payload.shadow } : starter ? { shadow: starter.defaultShadow } : {}),
+      };
+      const font = JSON.parse(await run([service, 'bake-font', p.root], p.root, bakePayload));
+      if (project !== p) throw Error('The project changed before font baking finished.');
+      return fontBakeResult(p, font);
+    }
+    case 'importUiFont': {
+      const selected = await dialog.showOpenDialog(win, {
+        title: 'Import a TrueType or OpenType font',
+        properties: ['openFile'],
+        filters: [{ name: 'Fonts', extensions: ['ttf', 'otf'] }],
+      });
+      if (selected.canceled) return null;
+      if (project !== p) throw Error('The project changed before importing the font.');
+      const ttfPath = selected.filePaths[0];
+      const stem = path.parse(ttfPath).name;
+      const existingIds = listUiFonts(p.root).map((item) => item.id);
+      const fontId =
+        typeof payload.fontId === 'string' && payload.fontId.trim()
+          ? payload.fontId.trim()
+          : slugFontId(stem, existingIds);
+      const name = (typeof payload.name === 'string' && payload.name.trim()) || stem;
+      const bakePayload = {
+        ttfPath,
+        fontId,
+        name,
+        ...(payload.size !== undefined ? { size: payload.size } : {}),
+        ...(payload.outline !== undefined ? { outline: payload.outline } : {}),
+        ...(payload.outlineColor !== undefined ? { outlineColor: payload.outlineColor } : {}),
+        ...(payload.shadow !== undefined ? { shadow: payload.shadow } : {}),
+      };
+      const font = JSON.parse(await run([service, 'bake-font', p.root], p.root, bakePayload));
+      if (project !== p) throw Error('The project changed before font baking finished.');
+      return fontBakeResult(p, font);
+    }
+    case 'rebakeUiFont': {
+      if (typeof payload.fontId !== 'string' || !payload.fontId.trim()) {
+        throw Error('Choose a font to re-bake.');
+      }
+      const fontId = payload.fontId.trim();
+      const meta = readUiFontMeta(p.root, fontId);
+      const sourceSpec = {};
+      if (typeof meta?.sourcePath === 'string' && meta.sourcePath && fs.existsSync(meta.sourcePath)) {
+        sourceSpec.ttfPath = meta.sourcePath;
+      } else if (typeof meta?.starterId === 'string' && meta.starterId) {
+        sourceSpec.starterId = meta.starterId;
+      } else if (typeof meta?.source === 'string' && meta.source.trim()) {
+        sourceSpec.ttfPath = meta.source.trim();
+      } else {
+        const starterList = await starterUiFonts();
+        const nameKey = String(payload.name ?? meta?.name ?? '').trim().toLowerCase();
+        const matched = starterList.find(
+          (item) => item.id === fontId || (nameKey && item.name.toLowerCase() === nameKey),
+        );
+        if (!matched) {
+          throw Error('The original font file could not be found. Re-import the TTF/OTF font to re-bake it.');
+        }
+        sourceSpec.starterId = matched.id;
+      }
+      const bakePayload = {
+        ...sourceSpec,
+        fontId,
+        name: (typeof payload.name === 'string' && payload.name.trim()) || meta?.name || fontId,
+        size: payload.size ?? meta?.size ?? 32,
+        outline: payload.outline ?? meta?.outline ?? 0,
+        outlineColor: payload.outlineColor ?? meta?.outlineColor ?? meta?.outline_color ?? '#000000',
+        shadow: payload.shadow ?? meta?.shadow ?? false,
+      };
+      const font = JSON.parse(await run([service, 'bake-font', p.root], p.root, bakePayload));
+      if (project !== p) throw Error('The project changed before font baking finished.');
+      return fontBakeResult(p, font);
     }
     case 'draftStoryText':
       return generate('proposal', async job => {
@@ -556,7 +783,7 @@ async function invoke(command, payload) {
         scenarios = payload.scenarios ?? snapshot.scenarios;
       const view = await ruleService('rule-inspect', p.root, {
         rules,
-        scenarios,
+        scenarios, story: payload.story ?? snapshot.story,
         documents: payload.documents ?? snapshot.documents, rigs:payload.rigs??snapshot.rigs,
       });
       const { legacyScripts } = require('./movement.cjs');
@@ -576,11 +803,19 @@ async function invoke(command, payload) {
       const {controllerEdits}=require('./controllers.cjs');
       const changes=diffProject(p,payload.config,payload.documents,[],payload.ruleDraft);
       changes.push(...p.rigEdits(payload.rigChanges),...p.tileSetEdits(payload.tileSetChanges),...controllerEdits(p.root,payload.controllerChanges),
-        ...storyEdits(p,payload.storyChanges));
+        ...storyEdits(p,payload.storyChanges), ...uiEdits(p,payload.uiChanges));
       await validateEdits(p,payload,ruleService);
       // checkedChanges validates a disposable copy, including the manifest that validation regenerates.
       await authoring.checkedChanges(p,changes);
       return {valid:true};
+    }
+    case 'renameAnimationClip': {
+      const {clipRenameEdits} = require('./clip-rename.cjs');
+      const edits = clipRenameEdits(p,payload);
+      return authoring.commitEdit(p,edits,payload.level,()=>{
+        if (p !== project || JSON.stringify(clipRenameEdits(p,payload)) !== JSON.stringify(edits))
+          throw Error('Animation references changed. Select the clip and retry.');
+      });
     }
     case 'retargetRuleObject': {
       const snapshot = p.snapshot(payload.level);
@@ -645,10 +880,10 @@ async function invoke(command, payload) {
         properties: ['openFile'],
         filters: [{ name: 'Movement preset', extensions: ['json'] }],
       });
-      return d.canceled ? null : presetDocument(read(d.filePaths[0]), p.config().starter);
+      return d.canceled ? null : presetDocument(read(d.filePaths[0]), p.config());
     }
     case 'exportMovementPreset': {
-      const preset = presetDocument(payload.preset, p.config().starter);
+      const preset = presetDocument(payload.preset, p.config());
       const stem = preset.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/g, '') || 'movement';
       const d = await dialog.showSaveDialog(win, {
         title: 'Export movement preset',
@@ -684,6 +919,12 @@ async function invoke(command, payload) {
       return true;
     case 'validate':
       return validate(p);
+    case 'openExportFolder': {
+      const launcher = exportedGames.get(p.root);
+      if (!launcher || !fs.existsSync(launcher)) throw Error('The exported game could not be found.');
+      shell.showItemInFolder(launcher);
+      return;
+    }
     case 'exportProject': {
       if (exporting) throw new Error('A game export is already running.');
       require('./scene-catalog.cjs').refresh(p.root);
@@ -699,7 +940,7 @@ async function invoke(command, payload) {
         const relative = path.relative(exportRoot, d.filePath);
         if (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative))
           throw new Error('Export to a folder outside the source project.');
-        return JSON.parse(
+        const launcher = JSON.parse(
           await run(
             [
               service,
@@ -711,6 +952,8 @@ async function invoke(command, payload) {
             exportRoot,
           ),
         );
+        exportedGames.set(p.root, launcher);
+        return launcher;
       } finally {
         exporting = false;
       }

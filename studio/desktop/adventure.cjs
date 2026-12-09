@@ -11,6 +11,10 @@ const tables = ['stages','districts','prefabs','instances','routes','vehicles','
 const objects=['settings','presentation'];
 const revision = text => createHash('sha256').update(text).digest('hex');
 const campaignRevision=(source,bindings)=>revision(bindings===undefined?source:JSON.stringify([source,bindings]));
+function legacyPlayerAssets(root) {
+  return Object.fromEntries([['rig','rigs/banker.json'],['controller','controllers/banker.json']]
+    .filter(([,name])=>fs.existsSync(inside(root,name))));
+}
 class AdventureProject extends Project {
   config() {
     const config = read(inside(this.root,'game.json'));
@@ -36,7 +40,7 @@ class AdventureProject extends Project {
         }
     }
     this.serial++;
-    return {path:this.root,name:config.title,config,adventure,rigs,controllers,sceneAssets:readSceneAssets(this.root),
+    return {path:this.root,name:config.title,config,definition:this.definition,legacyPlayerAssets:legacyPlayerAssets(this.root),adventure,rigs,controllers,sceneAssets:readSceneAssets(this.root),
       ...this.artworkSnapshot(),
       artRequests:read(inside(this.root,artRequestsFile),[])};
   }
@@ -112,10 +116,7 @@ async function draftAdventure(project,request,client,service) {
   if (request.actor) {
     const {campaign,slot}=request.actor;
     if (!['rig','controller'].includes(slot)) throw Error('Choose a rig or controller to draft.');
-    const profile={...campaign.presentation};
-    for (const [key, legacy] of [['rig', 'rigs/banker.json'], ['controller', 'controllers/banker.json']]) {
-      if (profile[key] === undefined && fs.existsSync(inside(project.root, legacy))) profile[key] = legacy;
-    }
+    const profile={...legacyPlayerAssets(project.root),...campaign.presentation};
     if (!profile[slot] || !data[slot]) throw Error('Choose a player animation asset in Presentation first.');
     const shape={type:'object',required:['summary','source'],additionalProperties:false,properties:{summary:str,source:str}};
     const result=await creativeDraft(project,request,client,shape,[

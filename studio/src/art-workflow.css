@@ -192,6 +192,8 @@
     padding-inline: 11px;
   }
   .art-workflows .art-canvases.split {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr));
+    grid-auto-rows: minmax(0,1fr);
   }
 }

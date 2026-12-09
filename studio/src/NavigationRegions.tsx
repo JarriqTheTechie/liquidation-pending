@@ -1,6 +1,7 @@
 import {useState} from "react";
 import type {XY} from "./data";
 import {TaskDisclosure} from "./TaskDisclosure";
+import {useMapDrawing} from "./MapDrawing";
 
 type Region={id:string;points:XY[]};
 type Link={kind:"walk"|"jump"|"drop"|"ladder";start:XY;end:XY;bidirectional:boolean};
@@ -17,22 +18,30 @@ export function drawNavigation(ctx:CanvasRenderingContext2D,data:NavigationData,
   }
   ctx.restore();
 }
-export function NavigationRegions({data={regions:[],links:[]},bounds,update}:{
+const empty:NavigationData={regions:[],links:[]};
+export function NavigationRegions({data=empty,bounds,update}:{
   data?:NavigationData;bounds:XY&{width:number;height:number};update:(fn:(draft:NavigationData)=>void)=>void;
 }){
   const [regionIndex,setRegion]=useState(0),[linkIndex,setLink]=useState(0);
   const region=data.regions[regionIndex],link=data.links[linkIndex];
+  const draw=useMapDrawing(region);
+  function add(points:XY[]){
+    const index=data.regions.length;
+    let number=index+1;while(data.regions.some(r=>r.id==="region-"+number))number++;
+    update(d=>d.regions.push({id:"region-"+number,points}));setRegion(index);
+  }
   const xy=(name:string,point:XY,set:(v:XY)=>void)=><div className="two-col" key={name}>{(["x","y"] as const).map(axis=>
     <label className="field" key={axis}>{name+" "+axis.toUpperCase()}<input type="number" value={point[axis]}
       onChange={e=>{if(Number.isFinite(e.target.valueAsNumber))set({...point,[axis]:e.target.valueAsNumber});}}/></label>)}</div>;
   return <TaskDisclosure scope="scene.navigation" name="Walkable regions and links">
+    <button onClick={()=>draw({kind:"region",points:[],apply:add})}>Draw walkable region</button>
     <button onClick={()=>{const index=data.regions.length;
-      let number=index+1;while(data.regions.some(r=>r.id==="region-"+number))number++;
       const x=bounds.x+Math.min(index*32,bounds.width/2),y=bounds.y+Math.min(index*32,bounds.height/2);
-      update(d=>d.regions.push({id:"region-"+number,points:[{x,y},{x:x+96,y},{x:x+96,y:y+64},{x,y:y+64}]}));setRegion(index);
+      add([{x,y},{x:x+96,y},{x:x+96,y:y+64},{x,y:y+64}]);
     }}>Add walkable region</button>
     {region&&<><label className="field">Walkable region<select value={regionIndex} onChange={e=>setRegion(+e.target.value)}>
       {data.regions.map((r,i)=><option key={r.id} value={i}>{r.id}</option>)}</select></label>
+      <button onClick={()=>draw({kind:"region",points:region.points,apply:points=>update(d=>{d.regions[regionIndex].points=points;})})}>Edit vertices on map</button>
       {region.points.map((p,i)=>xy("Vertex "+(i+1),p,v=>update(d=>{d.regions[regionIndex].points[i]=v;})))}
       <button onClick={()=>update(d=>{const points=d.regions[regionIndex].points,last=points.at(-1)!;
         points.push({x:(last.x+points[0].x)/2,y:(last.y+points[0].y)/2});})}>Add vertex</button>

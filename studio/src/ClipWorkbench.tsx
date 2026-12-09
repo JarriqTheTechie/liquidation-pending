@@ -5,6 +5,7 @@ import "./clip-workbench.css";
 
 export type WorkbenchOptions = {
   actorTools?: ReactNode;
+  renameClip?: (index:number, from:string, to:string)=>void;
   renderPreview?: (artwork: ReactNode, transport: ReactNode) => ReactNode;
 };
 
@@ -62,7 +63,8 @@ export function ClipLibrary({items,selected,select,initial,create,duplicate,rena
       {blockers.length>0 ? <><p>Change these references before renaming <strong>{selected}</strong>.</p>
         <ul>{blockers.map(use=><li key={use.label}>{openUse && use.kind!=="starter" ?
           <button type="button" onClick={()=>openUse(use)}>{use.label}</button> : use.label}</li>)}</ul></> :
-        <><label className="field">Rename clip<input autoFocus value={replacement} onChange={e=>setReplacement(e.target.value)}/></label>
+        <>{uses.length>0 && <p>Linked animation references will use the new name.</p>}
+          <label className="field">Rename clip<input autoFocus value={replacement} onChange={e=>setReplacement(e.target.value)}/></label>
           <button type="submit" disabled={!available(replacement)}>Save name</button></>}
       <button type="button" onClick={()=>setRenaming(false)}>Cancel</button>
     </form>}

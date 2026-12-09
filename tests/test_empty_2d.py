@@ -61,3 +61,25 @@ class EmptyRoomTests(TestCase):
                             inputs=lambda _: engine.InputFrame(held=frozenset({Key.RIGHT})))
         self.assertGreater(game.catalog_position().x, 28)
         self.assertEqual(game.catalog_position().y, 40)
+        engine.run_headless(scene=game.manager, controls=game.controls, ticks=12,
+                            inputs=lambda _: engine.InputFrame(held=frozenset({Key.UP})))
+        self.assertLess(game.catalog_position().y, 40)
+
+        config_file = self.root / "game.json"
+        config = json.loads(config_file.read_bytes())
+        platformer = json.loads((ROOT.parent / "bellhop" / "game.json").read_bytes())
+        config.update(movementFamily="platformer", movementPresets={"Default": platformer["movementPresets"]["Bellhop"]})
+        config_file.write_text(json.dumps(config), encoding="utf-8")
+        room["world2d"]["entities"][0]["motion"]["mode"] = "platformer"
+        room["objects"] = [{"id": "floor", "kind": "solid", "x": 0, "y": 56, "width": 160, "height": 16}]
+        self.room_file.write_text(json.dumps(room), encoding="utf-8")
+        game = RoomGame(self.root, resume=False)
+        engine.run_headless(scene=game.manager, controls=game.controls, ticks=30)
+        floor = game.catalog_position().y
+        self.assertTrue(game.controller.grounded)
+        engine.run_headless(scene=game.manager, controls=game.controls, ticks=8,
+                            inputs=lambda _: engine.InputFrame(held=frozenset({Key.SPACE})))
+        self.assertLess(game.catalog_position().y, floor)
+        engine.run_headless(scene=game.manager, controls=game.controls, ticks=90)
+        self.assertAlmostEqual(game.catalog_position().y, floor)
+        self.assertTrue(game.controller.grounded)

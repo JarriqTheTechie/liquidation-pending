@@ -237,6 +237,22 @@ class Story:
             ]
             if not validated[name]:
                 raise ValueError(f"{path}: add at least one action")
+
+        def check_sequence(sequence: str, room: str, path: str) -> None:
+            if sequence not in validated:
+                raise ValueError(f"{path}: missing sequence {sequence!r}")
+            actors = {row.get("name"): row for row in scene_documents[room].get("world2d", {}).get("entities", [])}
+            for index, step in enumerate(validated[sequence]):
+                scope = f"{path}, sequence {sequence}, step {index + 1}"
+                if step["kind"] in _VIEW_ACTIONS:
+                    validate_view_action(step, settings.get(room, {}), scope)
+                if step["kind"] in ("animation", "move"):
+                    actor = actors.get(step["target"], {})
+                    if actor.get("kind") not in ("sprite", "rig", "transform"):
+                        raise ValueError(f"{scope}: target {step['target']!r} is not a room actor")
+                    if step["kind"] == "animation" and step["clip"] not in actor.get("clips", ()):
+                        raise ValueError(f"{scope}: {step['target']} has no {step['clip']} clip")
+
         for room, data in settings.items():
             if room not in rooms:
                 raise ValueError(f"story room {room!r}: no matching project room")
@@ -268,20 +284,10 @@ class Story:
                 conversation, sequence = item.get("conversation"), item.get("sequence")
                 if conversation is not None and _id(conversation, f"{path}.conversation") not in conversations:
                     raise ValueError(f"{path}: missing conversation {conversation!r}")
-                if sequence is not None and _id(sequence, f"{path}.sequence") not in validated:
-                    raise ValueError(f"{path}: missing sequence {sequence!r}")
                 if (conversation is None) == (sequence is None):
                     raise ValueError(f"{path}: choose one conversation or sequence")
-                for index, step in enumerate(validated[sequence] if sequence is not None else ()):
-                    scope = f"{path}, sequence {sequence}, step {index + 1}"
-                    if step["kind"] in _VIEW_ACTIONS:
-                        validate_view_action(step, data, scope)
-                    if step["kind"] in ("animation", "move"):
-                        actor = entities.get(step["target"], {})
-                        if actor.get("kind") not in ("sprite", "rig", "transform"):
-                            raise ValueError(f"{scope}: target {step['target']!r} is not a room actor")
-                        if step["kind"] == "animation" and step["clip"] not in actor.get("clips", ()):
-                            raise ValueError(f"{scope}: {step['target']} has no {step['clip']} clip")
+                if sequence is not None:
+                    check_sequence(_id(sequence, f"{path}.sequence"), room, path)
             course = rooms[room]
             used = {item.id for item in course.objects} | seen | {name for name in entities if name is not None}
             if "depth" in data:
@@ -296,12 +302,22 @@ class Story:
             if not isinstance(rule, dict) or not rule.get("enabled", True):
                 continue
             for action in (*rule.get("then", ()), *rule.get("else", ())):
-                if not isinstance(action, dict) or not {"type", "target", "value"} <= action.keys():
+                if not isinstance(action, dict):
+                    continue
+                scope = f"Rule {rule.get('id', '')}"
+                if action.get("type") == "sequence.play":
+                    when = rule.get("when", {})
+                    sources = [when["source"]] if when.get("source") else when.get("sources", ())
+                    active_rooms = {rule["room"]} if rule.get("room") else {ref.split("/", 1)[0] for ref in sources} or rooms
+                    for room in active_rooms:
+                        if room not in rooms:
+                            raise ValueError(f"{scope}: missing room {room!r}")
+                        check_sequence(_id(action.get("target"), scope), room, f"{scope} in {room}")
+                if not {"type", "target", "value"} <= action.keys():
                     continue
                 presentation = presentation_step(action)
                 if presentation is None:
                     continue
-                scope = f"Rule {rule.get('id', '')}"
                 if presentation["room"] not in rooms:
                     raise ValueError(f"{scope}: missing room {presentation['room']!r}")
                 validate_view_action(presentation, settings.get(presentation["room"], {}), scope)
@@ -495,14 +511,21 @@ class StoryPlayer:
     def interact(self, position: Vec2) -> bool:
         if self.blocked or (item := self.interaction_at(position)) is None:
             return False
-        self._source = item.get("target") or item["id"]
+        source = item.get("target") or item["id"]
         if conversation := item.get("conversation"):
+            self._source = source
             self._start_dialogue(conversation)
-        else:
-            self._sequence = item["sequence"]
-            self._steps = self.story.sequences[self._sequence]
-            self._index = 0
-            self._emit("cutscene.started", self._sequence)
+            return True
+        return self.play_sequence(item["sequence"], source)
+
+    def play_sequence(self, sequence: str, source: str) -> bool:
+        if self.blocked:
+            return False
+        self._source, self._sequence = source, sequence
+        self._steps = self.story.sequences[sequence]
+        self._index = 0
+        self._remaining = 0.
+        self._emit("cutscene.started", sequence)
         return True
 
     def _emit(self, event: str, identity: str, *, node: str = "") -> None:
