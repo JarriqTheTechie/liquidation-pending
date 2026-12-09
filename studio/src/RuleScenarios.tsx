@@ -25,9 +25,9 @@ import {
 
 export function TraceDetails({ record, open }: { record: Trace; open?: (r: Trace) => void }) {
   return (
-    <div className="rule-trace-details">
-      <div className="rule-chips">
-        {record.room && <span>{record.room}</span>}
+    <div className="rule-trace-details ta-trace-details">
+      <div className="rule-chips ta-trace-chips">
+        {record.room && <span className="ta-pill">{record.room}</span>}
         {record.source &&
           (open ? (
             <button onClick={() => open({ ...record, ruleId: undefined })}>
@@ -35,9 +35,9 @@ export function TraceDetails({ record, open }: { record: Trace; open?: (r: Trace
               <Icon name="map" size={12} />
             </button>
           ) : (
-            <span>{record.source}</span>
+            <span className="ta-pill">{record.source}</span>
           ))}
-        {record.status && <span>{record.status}</span>}
+        {record.status && <span className="ta-pill is-accent">{record.status}</span>}
         {record.ruleId && open && (
           <button onClick={() => open(record)}>
             {record.ruleName ?? record.ruleId}
@@ -46,7 +46,7 @@ export function TraceDetails({ record, open }: { record: Trace; open?: (r: Trace
         )}
       </div>
       {record.data && Object.keys(record.data).length > 0 && (
-        <dl>
+        <dl className="ta-trace-kv">
           {Object.entries(record.data).map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
@@ -56,68 +56,82 @@ export function TraceDetails({ record, open }: { record: Trace; open?: (r: Trace
         </dl>
       )}
       {!!record.conditions?.length && (
-        <>
+        <div className="ta-trace-section">
           <h4>Condition evaluations</h4>
           {record.conditions.map((c, i) => (
-            <div key={i} className={c.passed ? "rule-pass" : "rule-fail"}>
-              <b>
-                {c.passed ? "Passed" : "Failed"} · {textOf(c.path)}
-              </b>
+            <div key={i} className={`ta-cond-row ${c.passed ? "rule-pass is-pass" : "rule-fail is-fail"}`}>
+              <div className="ta-cond-head">
+                <span className={`ta-status-pill ${c.passed ? "is-pass" : "is-fail"}`}>
+                  {c.passed ? "Passed" : "Failed"}
+                </span>
+                <b>{textOf(c.path)}</b>
+              </div>
               <p>
-                Observed {textOf(c.actual)} · expected {textOf(c.expected)}
+                Observed <code>{textOf(c.actual)}</code> · expected <code>{textOf(c.expected)}</code>
               </p>
             </div>
           ))}
-        </>
+        </div>
       )}
       {!!record.actions?.length && (
-        <>
+        <div className="ta-trace-section">
           <h4>Actions</h4>
           {record.actions.map((a, i) => (
-            <div key={i}>
+            <div key={i} className="ta-action-row">
               <b>
                 {textOf(a.type)} {textOf(a.target)}
               </b>
               <p>
-                {textOf(a.before)} → {textOf(a.after)}
+                <code>{textOf(a.before)}</code> → <code>{textOf(a.after)}</code>
               </p>
             </div>
           ))}
-        </>
+        </div>
       )}
     </div>
   );
 }
 export function ScenarioResults({ results, open }: { results: ScenarioResult[]; open?: (t: Trace) => void }) {
+  const passedCount = results.filter((r) => r.passed).length;
+  const failedCount = results.length - passedCount;
   return (
-    <div className="rule-results">
+    <div className="rule-results ta-results">
+      <div className="ta-results-summary">
+        <span className="ta-status-pill is-pass">{passedCount} passed</span>
+        {failedCount > 0 && <span className="ta-status-pill is-fail">{failedCount} failed</span>}
+      </div>
       {[...results].sort((a,b)=>Number(a.passed)-Number(b.passed)).map((r) => (
-        <details key={r.id} open={!r.passed}>
+        <details key={r.id} open={!r.passed} className={`ta-result-card ${r.passed ? "is-pass" : "is-fail"}`}>
           <summary className={r.passed ? "rule-pass" : "rule-fail"}>
-            {r.passed ? "Passed" : "Failed"} · {r.name ?? r.id}
+            <span className={`ta-status-pill ${r.passed ? "is-pass" : "is-fail"}`}>
+              {r.passed ? "Passed" : "Failed"}
+            </span>
+            <span className="ta-result-name">{r.name ?? r.id}</span>
           </summary>
-          {r.error && <p role="alert">{r.error}</p>}
-          {r.steps?.map((s, i) => (
-            <div className={s.passed === false ? "rule-fail" : "quiet"} key={i}>
-              {i + 1}.{" "}
-              {Object.entries(s)
-                .map(([k, v]) => k + " " + textOf(v))
-                .join(" · ")}
-            </div>
-          ))}
-          {r.trace?.length > 0 && (
-            <details>
-              <summary>Evaluation trace ({r.trace.length})</summary>
-              {r.trace.map((t, i) => (
-                <details key={i}>
-                  <summary>
-                    Tick {t.tick} · {t.event} {t.ruleName ?? t.ruleId ?? ""}
-                  </summary>
-                  <TraceDetails record={t} open={open} />
-                </details>
-              ))}
-            </details>
-          )}
+          <div className="ta-result-body">
+            {r.error && <p role="alert" className="ta-result-alert">{r.error}</p>}
+            {r.steps?.map((s, i) => (
+              <div className={`ta-result-step ${s.passed === false ? "rule-fail is-fail" : "quiet"}`} key={i}>
+                {i + 1}.{" "}
+                {Object.entries(s)
+                  .map(([k, v]) => k + " " + textOf(v))
+                  .join(" · ")}
+              </div>
+            ))}
+            {r.trace?.length > 0 && (
+              <details className="ta-result-trace">
+                <summary>Evaluation trace ({r.trace.length})</summary>
+                {r.trace.map((t, i) => (
+                  <details key={i} className="ta-trace-item">
+                    <summary>
+                      Tick {t.tick} · {t.event} {t.ruleName ?? t.ruleId ?? ""}
+                    </summary>
+                    <TraceDetails record={t} open={open} />
+                  </details>
+                ))}
+              </details>
+            )}
+          </div>
         </details>
       ))}
     </div>
@@ -260,8 +274,8 @@ export function Scenarios({
     }
   }
   return (
-    <div className="rule-wide">
-      <div className="rule-toolbar">
+    <div className="rule-wide ta-scenarios-workspace">
+      <div className="rule-toolbar ta-scenarios-bar">
         <h2>Scenarios</h2>
         <button onClick={() => add()}>New scenario</button>
         <button onClick={() => ai("Generate test scenarios for " + (selected?.name ?? "the project"))}>
@@ -273,139 +287,213 @@ export function Scenarios({
           Run all scenarios
         </button>
       </div>
-      <div className="rule-split">
-        <aside className="rule-list">
+      <div className="rule-split ta-scenarios-split">
+        <aside className="rule-list ta-scenario-deck">
           {scenarios.map((s) => (
             <button
               className={selected?.id === s.id ? "on" : ""}
               key={s.id}
               onClick={() => setSelection(s.id)}
             >
-              <Icon name="check" />
-              <span>
-                {s.name}
+              <Icon name="check" size={14} />
+              <span className="ta-scenario-card-body">
+                <strong className="ta-scenario-card-title">{s.name}</strong>
                 <small>{ctx.docs[s.room]?.name ?? s.room}</small>
+                <span className="ta-scenario-card-meta">
+                  <span className="ta-pill">
+                    {s.when.length} {s.when.length === 1 ? "step" : "steps"}
+                  </span>
+                  <span className="ta-pill">
+                    {s.then.length} {s.then.length === 1 ? "check" : "checks"}
+                  </span>
+                </span>
               </span>
             </button>
           ))}
         </aside>
-        <div className="rule-detail">
-          {selected ? (
-            <>
-              <div className="rule-toolbar">
-                <h3>{selected.name}</h3>
-                <span className="grow"/>
-                <button className="primary" disabled={busy} onClick={() => run(true)}>
-                  Run scenario
-                </button>
-              </div>
-              <TaskDisclosure scope="classic.playtest.scenarios" name="Edit scenario">
-              <div className="rule-toolbar">
-                <Field name="Scenario name">
-                  <input
-                    aria-label="Scenario name" ref={nameInput}
-                    value={selected.name}
-                    onChange={(e) => update({ ...selected, name: e.target.value })}
-                  />
-                </Field>
-                <button onClick={() => add(true)}>Duplicate</button>
-                <button
-                  title="Delete scenario"
-                  aria-label="Delete scenario"
-                  onClick={() => {
-                    change(scenarios.filter((s) => s.id !== selected.id));
-                    setResults([]);
-                  }}
-                >
-                  <Icon name="trash" />
-                </button>
-              </div>
-              <h3>Given</h3>
-              <Choice
-                name="Starting room"
-                value={selected.room}
-                options={Object.values(ctx.docs).map((d) => ({ value: d.id, label: d.name }))}
-                choose={(room) => update({ ...selected, room })}
-              />
-              <JsonObject
-                key={selected.id}
-                name="Starting state (JSON)"
-                value={selected.given ?? {}}
-                change={(given) => update({ ...selected, given })}
-              />
-              <details>
-                <summary>Custom action test doubles</summary>
-                <JsonObject
-                  name="Action test doubles (JSON)"
-                  value={(selected.doubles ?? {}) as Record<string, unknown>}
-                  change={(doubles) => update({ ...selected, doubles })}
-                />
-              </details>
-              <h3>When</h3>
-              {selected.when.map((s, i) => (
-                <div className="rule-box" key={i}>
-                  <ItemTools
-                    label="scenario step"
-                    index={i}
-                    count={selected.when.length}
-                    move={(j) => update({ ...selected, when: moved(selected.when, i, j) })}
-                    remove={() => update({ ...selected, when: selected.when.filter((_, j) => i !== j) })}
-                  />
-                  <Step
-                    ctx={ctx}
-                    s={s}
-                    change={(next) =>
-                      update({ ...selected, when: selected.when.map((old, j) => (j === i ? next : old)) })
-                    }
-                  />
+        <div className="rule-detail ta-drafting-surface">
+          <div className="ta-detail-stack">
+            {selected ? (
+              <>
+                <section className="ta-card ta-accent-top">
+                  <div className="rule-toolbar ta-scenario-head">
+                    <div className="ta-scenario-heading">
+                      <span className="ta-eyebrow">Scenario</span>
+                      <h3>{selected.name}</h3>
+                      <div className="ta-scenario-card-meta">
+                        <span className="ta-pill">{ctx.docs[selected.room]?.name ?? selected.room}</span>
+                        <span className="ta-pill">
+                          {selected.when.length} {selected.when.length === 1 ? "step" : "steps"}
+                        </span>
+                        <span className="ta-pill">
+                          {selected.then.length} {selected.then.length === 1 ? "assertion" : "assertions"}
+                        </span>
+                      </div>
+                    </div>
+                    <button className="primary" disabled={busy} onClick={() => run(true)}>
+                      <Icon name="play" size={13} />
+                      Run scenario
+                    </button>
+                  </div>
+                </section>
+                <TaskDisclosure scope="classic.playtest.scenarios" name="Edit scenario">
+                  <div className="ta-disclosure-stack">
+                    <section className="ta-card">
+                      <div className="rule-toolbar ta-identity-row">
+                        <Field name="Scenario name">
+                          <input
+                            aria-label="Scenario name"
+                            ref={nameInput}
+                            value={selected.name}
+                            onChange={(e) => update({ ...selected, name: e.target.value })}
+                          />
+                        </Field>
+                        <button onClick={() => add(true)}>Duplicate</button>
+                        <button
+                          title="Delete scenario"
+                          aria-label="Delete scenario"
+                          onClick={() => {
+                            change(scenarios.filter((s) => s.id !== selected.id));
+                            setResults([]);
+                          }}
+                        >
+                          <Icon name="trash" />
+                        </button>
+                      </div>
+                    </section>
+
+                    <section className="ta-card">
+                      <div className="ta-card-head">
+                        <div>
+                          <span className="ta-eyebrow">01 · Setup</span>
+                          <h3>Given</h3>
+                        </div>
+                      </div>
+                      <Choice
+                        name="Starting room"
+                        value={selected.room}
+                        options={Object.values(ctx.docs).map((d) => ({ value: d.id, label: d.name }))}
+                        choose={(room) => update({ ...selected, room })}
+                      />
+                      <JsonObject
+                        key={selected.id}
+                        name="Starting state (JSON)"
+                        value={selected.given ?? {}}
+                        change={(given) => update({ ...selected, given })}
+                      />
+                      <details className="ta-sub-disclosure">
+                        <summary>Custom action test doubles</summary>
+                        <JsonObject
+                          name="Action test doubles (JSON)"
+                          value={(selected.doubles ?? {}) as Record<string, unknown>}
+                          change={(doubles) => update({ ...selected, doubles })}
+                        />
+                      </details>
+                    </section>
+
+                    <section className="ta-card">
+                      <div className="ta-card-head">
+                        <div>
+                          <span className="ta-eyebrow">02 · Sequence</span>
+                          <h3>When</h3>
+                        </div>
+                        <span className="ta-pill">
+                          {selected.when.length} {selected.when.length === 1 ? "step" : "steps"}
+                        </span>
+                      </div>
+                      {selected.when.map((s, i) => (
+                        <div className="rule-box ta-step-card" key={i}>
+                          <ItemTools
+                            label="scenario step"
+                            index={i}
+                            count={selected.when.length}
+                            move={(j) => update({ ...selected, when: moved(selected.when, i, j) })}
+                            remove={() => update({ ...selected, when: selected.when.filter((_, j) => i !== j) })}
+                          />
+                          <Step
+                            ctx={ctx}
+                            s={s}
+                            change={(next) =>
+                              update({ ...selected, when: selected.when.map((old, j) => (j === i ? next : old)) })
+                            }
+                          />
+                        </div>
+                      ))}
+                      <div className="ta-card-footer">
+                        <button
+                          onClick={() =>
+                            update({ ...selected, when: [...selected.when, { event: "pickup.collected" }] })
+                          }
+                        >
+                          Add step
+                        </button>
+                      </div>
+                    </section>
+
+                    <section className="ta-card">
+                      <div className="ta-card-head">
+                        <div>
+                          <span className="ta-eyebrow">03 · Expectations</span>
+                          <h3>Then</h3>
+                        </div>
+                        <span className="ta-pill">
+                          {selected.then.length} {selected.then.length === 1 ? "assertion" : "assertions"}
+                        </span>
+                      </div>
+                      {selected.then.map((c, i) => (
+                        <div className="rule-box ta-step-card" key={i}>
+                          <ItemTools
+                            label="assertion"
+                            index={i}
+                            count={selected.then.length}
+                            move={(j) => update({ ...selected, then: moved(selected.then, i, j) })}
+                            remove={() => update({ ...selected, then: selected.then.filter((_, j) => i !== j) })}
+                          />
+                          <ConditionEditor
+                            ctx={ctx}
+                            event={lastEvent}
+                            condition={c}
+                            change={(v) =>
+                              update({ ...selected, then: selected.then.map((old, j) => (i === j ? v : old)) })
+                            }
+                          />
+                        </div>
+                      ))}
+                      <div className="ta-card-footer">
+                        <button
+                          onClick={() =>
+                            update({ ...selected, then: [...selected.then, blankCondition(ctx.book, lastEvent)] })
+                          }
+                        >
+                          Add assertion
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+                </TaskDisclosure>
+              </>
+            ) : (
+              <section className="ta-card">
+                <p className="empty">Add a scenario to test a rule against an event sequence.</p>
+              </section>
+            )}
+            {issue && (
+              <p role="alert" className="warning">
+                {issue}
+              </p>
+            )}
+            {results.length > 0 && (
+              <section className="ta-card">
+                <div className="ta-card-head">
+                  <div>
+                    <span className="ta-eyebrow">Verification</span>
+                    <h3>Scenario results</h3>
+                  </div>
                 </div>
-              ))}
-              <button
-                onClick={() =>
-                  update({ ...selected, when: [...selected.when, { event: "pickup.collected" }] })
-                }
-              >
-                Add step
-              </button>
-              <h3>Then</h3>
-              {selected.then.map((c, i) => (
-                <div className="rule-box" key={i}>
-                  <ItemTools
-                    label="assertion"
-                    index={i}
-                    count={selected.then.length}
-                    move={(j) => update({ ...selected, then: moved(selected.then, i, j) })}
-                    remove={() => update({ ...selected, then: selected.then.filter((_, j) => i !== j) })}
-                  />
-                  <ConditionEditor
-                    ctx={ctx}
-                    event={lastEvent}
-                    condition={c}
-                    change={(v) =>
-                      update({ ...selected, then: selected.then.map((old, j) => (i === j ? v : old)) })
-                    }
-                  />
-                </div>
-              ))}
-              <button onClick={() => update({ ...selected, then: [...selected.then, blankCondition(ctx.book,lastEvent)] })}>
-                Add assertion
-              </button>
-              </TaskDisclosure>
-            </>
-          ) : (
-            <p className="empty">Add a scenario to test a rule against an event sequence.</p>
-          )}
-          {issue && (
-            <p role="alert" className="warning">
-              {issue}
-            </p>
-          )}
-          {results.length > 0 && (
-            <>
-              <h3>Scenario results</h3>
-              <ScenarioResults results={results} open={open} />
-            </>
-          )}
+                <ScenarioResults results={results} open={open} />
+              </section>
+            )}
+          </div>
         </div>
       </div>
     </div>

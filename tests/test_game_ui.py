@@ -13,6 +13,9 @@ import wave
 import engine
 from engine.example.sideview.main import ROOT as SIDEVIEW_ROOT
 from engine.game_ui import (
+    AudioSettingsConfig,
+    AudioTrackConfig,
+    ControlsScreenOverlay,
     GameUiConfig,
     GameUiPauseMenu,
     MenuScreenOverlay,
@@ -520,3 +523,276 @@ class GameUiTests(TestCase):
             self.assertTrue(manifest.complete, manifest.describe(root))
             paths = {item.path.relative_to(root).as_posix() for item in manifest.files}
             self.assertTrue({"ui.json", "fonts/dialogue-serif.font.json", "fonts/dialogue-serif.png"} <= paths)
+
+    def test_audio_settings_config_room_music_and_dependencies(self) -> None:
+        # Omitting "audio" produces clean backwards-compatible defaults.
+        minimal = GameUiConfig.from_dict({"version": 1})
+        self.assertIsInstance(minimal.audio, AudioSettingsConfig)
+        self.assertAlmostEqual(minimal.audio.music_volume, 0.8)
+        self.assertAlmostEqual(minimal.audio.sfx_volume, 1.0)
+        self.assertEqual(minimal.audio.room_music, {})
+        self.assertEqual(minimal.audio.tracks, ())
+        self.assertIsNone(minimal.room_music_for("any-room"))
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "audio-proj"
+            create_project(root)
+            _write_wav(root / "sounds/theme.wav")
+            _write_wav(root / "sounds/cave.wav")
+            _write_wav(root / "sounds/hit.wav")
+
+            ui_doc = {
+                "version": 1,
+                "referenceHeight": 1080,
+                "audio": {
+                    "musicVolume": 0.8,
+                    "sfxVolume": 0.65,
+                    "roomMusic": {
+                        "harbor": "sounds/theme.wav",
+                        "cavern": "sounds/cave.wav",
+                    },
+                    "tracks": [
+                        {"file": "sounds/theme.wav", "label": "Theme", "category": "music", "volume": 0.5, "loop": True},
+                        {"file": "sounds/hit.wav", "label": "Hit", "category": "sfx", "volume": 0.9, "loop": False},
+                    ],
+                },
+            }
+            (root / "ui.json").write_text(json.dumps(ui_doc, indent=2), encoding="utf-8")
+
+            ui = GameUiConfig.load(root)
+            assert ui is not None
+            self.assertAlmostEqual(ui.audio.music_volume, 0.8)
+            self.assertAlmostEqual(ui.audio.sfx_volume, 0.65)
+            self.assertEqual(len(ui.audio.tracks), 2)
+            self.assertIsInstance(ui.audio.tracks[0], AudioTrackConfig)
+
+            # Room with track metadata scales volume by track.volume and respects loop flag.
+            harbor = ui.room_music_for("harbor")
+            self.assertIsNotNone(harbor)
+            assert harbor is not None
+            self.assertEqual(harbor[0], "sounds/theme.wav")
+            self.assertAlmostEqual(harbor[1], 0.4)
+            self.assertTrue(harbor[2])
+
+            # Room without explicit track entry defaults to track volume 1.0 and loop True.
+            cavern = ui.room_music_for("cavern")
+            self.assertIsNotNone(cavern)
+            assert cavern is not None
+            self.assertEqual(cavern[0], "sounds/cave.wav")
+            self.assertAlmostEqual(cavern[1], 0.8)
+            self.assertTrue(cavern[2])
+
+            self.assertIsNone(ui.room_music_for("unassigned"))
+
+            # dependencies() and project_manifest() include all roomMusic and tracks WAVs.
+            deps = ui.dependencies(root)
+            expected = {"ui.json", "sounds/theme.wav", "sounds/cave.wav", "sounds/hit.wav"}
+            self.assertEqual(deps, expected)
+            manifest = project_manifest(root)
+            self.assertTrue(manifest.complete, manifest.describe(root))
+            manifest_paths = {item.path.relative_to(root).as_posix() for item in manifest.files}
+            self.assertTrue(expected <= manifest_paths)
+
+    def test_controls_screen_overlay_bindings_visibility_and_back(self) -> None:
+        ui = GameUiConfig.from_dict({"version": 1, "referenceHeight": 1080})
+        scene = engine.Scene()
+        overlay = ControlsScreenOverlay(ui, scene)
+        self.assertFalse(overlay.visible)
+        self.assertEqual(len(overlay.rows), 7)
+        row_names = [name for name, _ in overlay.rows]
+        self.assertEqual(row_names, ["Move", "Jump", "Attack", "Special", "Dodge", "Interact", "Pause"])
+
+        # All drawables hidden initially.
+        self.assertTrue(all(not item.layout.visible for item in overlay._overlays))
+
+        controls = Controls()
+        overlay.set_visible(True, controls=controls)
+        self.assertTrue(overlay.visible)
+        self.assertTrue(all(item.layout.visible for item in overlay._overlays))
+        # Dynamic bindings populated from Controls (e.g. Jump has Space and A).
+        bindings_map = dict(overlay.rows)
+        self.assertIn("Space", bindings_map["Jump"])
+        self.assertIn("E", bindings_map["Interact"])
+
+        # Escape triggers on_back.
+        back_calls: list[str] = []
+        engine.InputFrame(held=frozenset({Key.ESCAPE})).apply(controls)
+        triggered = overlay.frame(controls, lambda: back_calls.append("esc"))
+        controls._finish_frame()
+        self.assertTrue(triggered)
+        self.assertEqual(back_calls, ["esc"])
+
+        # Confirming focused "Back" button with Enter triggers on_back.
+        engine.InputFrame(held=frozenset()).apply(controls)
+        overlay.frame(controls, lambda: back_calls.append("none"))
+        controls._finish_frame()
+        engine.InputFrame(held=frozenset({Key.ENTER})).apply(controls)
+        triggered = overlay.frame(controls, lambda: back_calls.append("enter"))
+        controls._finish_frame()
+        self.assertTrue(triggered)
+        self.assertEqual(back_calls, ["esc", "enter"])
+
+        overlay.set_visible(False)
+        self.assertFalse(overlay.visible)
+        self.assertTrue(all(not item.layout.visible for item in overlay._overlays))
+
+    def test_sideview_controls_overlay_and_room_music(self) -> None:
+        class _FakeBus:
+            def __init__(self, name: str) -> None:
+                self.name = name
+                self.volume = 1.0
+                self.muted = False
+
+        class _FakeAudio:
+            def __init__(self) -> None:
+                self._buses: dict[str, _FakeBus] = {}
+                self.played: list[tuple[str, bool, str, float]] = []
+                self.stopped: list[str] = []
+
+            def bus(self, name: str) -> _FakeBus:
+                if name not in self._buses:
+                    self._buses[name] = _FakeBus(name)
+                return self._buses[name]
+
+            def play(self, filename: str | Path, *, loop: bool = False, channel: str = "default",
+                     bus: str | _FakeBus = "default") -> None:
+                resolved = self.bus(bus) if isinstance(bus, str) else bus
+                self.played.append((str(filename), loop, channel, resolved.volume))
+
+            def stop(self, *, channel: str = "default") -> None:
+                self.stopped.append(channel)
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "game"
+            save_dir = Path(tmp) / "save"
+            shutil.copytree(SIDEVIEW_ROOT, root)
+            _write_wav(root / "sounds/platform.wav")
+            _write_wav(root / "sounds/waiting.wav")
+
+            ui_doc = {
+                "version": 1,
+                "referenceHeight": 1080,
+                "audio": {
+                    "musicVolume": 0.8,
+                    "sfxVolume": 0.75,
+                    "roomMusic": {
+                        "platform": "sounds/platform.wav",
+                        "waiting": "sounds/waiting.wav",
+                    },
+                    "tracks": [
+                        {"file": "sounds/platform.wav", "label": "Platform", "category": "music", "volume": 0.5, "loop": True},
+                        {"file": "sounds/waiting.wav", "label": "Waiting", "category": "music", "volume": 1.0, "loop": True},
+                    ],
+                },
+                "screens": {
+                    "start": {
+                        "enabled": True, "title": "The Last Crossing",
+                        "backgroundMode": "solid", "backgroundColor": "#0d0f14",
+                        "alignment": "center", "buttonStyle": "solid",
+                        "buttons": [
+                            {"id": "controls", "label": "Controls", "action": "controls", "enabled": True},
+                            {"id": "new", "label": "New Game", "action": "new-game", "enabled": True},
+                        ],
+                    },
+                    "pause": {
+                        "enabled": True, "title": "Paused",
+                        "backgroundMode": "room", "backgroundColor": "#0d0f14",
+                        "alignment": "center", "buttonStyle": "outline",
+                        "buttons": [
+                            {"id": "controls", "label": "Controls", "action": "controls", "enabled": True},
+                            {"id": "res", "label": "Resume", "action": "resume", "enabled": True},
+                        ],
+                    },
+                },
+            }
+            (root / "ui.json").write_text(json.dumps(ui_doc, indent=2), encoding="utf-8")
+
+            fake_audio = _FakeAudio()
+            game = Sideview(root, save_directory=save_dir, resume=False, audio=fake_audio)  # type: ignore[arg-type]
+
+            # Initial mixer volumes applied; room music waits until Start Menu is dismissed.
+            self.assertAlmostEqual(fake_audio.bus("default").volume, 0.75)
+            self.assertAlmostEqual(fake_audio.bus("music").volume, 0.8)
+            self.assertEqual(fake_audio.played, [])
+            self.assertTrue(game._start_menu_active)
+            assert game.start_menu is not None and game.controls_menu is not None
+            self.assertTrue(game.start_menu.visible)
+            self.assertFalse(game.controls_menu.visible)
+
+            def tick(ticks: int, *buttons: Key | GamepadButton) -> None:
+                frame = engine.InputFrame(held=frozenset(buttons))
+                engine.run_headless(scene=game.manager, controls=game.controls, ticks=ticks, inputs=lambda _: frame,
+                                    fixed_step=engine.FixedStep(hz=64))
+
+            # 1. Start Menu -> Controls -> Back -> Start Menu
+            tick(1)
+            tick(1, Key.ENTER)  # First button is "controls"
+            self.assertTrue(game._start_menu_active)
+            self.assertTrue(game._controls_menu_active)
+            self.assertFalse(game.start_menu.visible)
+            self.assertTrue(game.controls_menu.visible)
+
+            tick(1)
+            tick(1, Key.ESCAPE)  # Back returns to Start Menu
+            self.assertTrue(game._start_menu_active)
+            self.assertFalse(game._controls_menu_active)
+            self.assertTrue(game.start_menu.visible)
+            self.assertFalse(game.controls_menu.visible)
+
+            # 2. Move down to "New Game" and start -> platform room music starts at 0.8 * 0.5 = 0.4!
+            tick(1)
+            tick(1, Key.DOWN)
+            tick(1)
+            tick(1, Key.ENTER)
+            self.assertFalse(game._start_menu_active)
+            self.assertEqual(len(fake_audio.played), 1)
+            self.assertEqual(fake_audio.played[0][0], "sounds/platform.wav")
+            self.assertTrue(fake_audio.played[0][1])
+            self.assertAlmostEqual(fake_audio.played[0][3], 0.4)
+
+            # 3. Pause Menu -> Controls -> Back -> Pause Menu
+            assert isinstance(game.rules.menu, GameUiPauseMenu)
+            engine.InputFrame(held=frozenset()).apply(game.controls)
+            engine.InputFrame(held=frozenset({Key.P})).apply(game.controls)
+            game.rules.menu.frame(game.controls, game.rules.sources, game.rules.abandon, game.rules.actor_id)
+            self.assertTrue(game.rules.menu.opened)
+            self.assertTrue(game.rules.menu.overlay.visible)
+            self.assertFalse(game.rules.menu.controls_overlay.visible)
+
+            # Activate first pause button ("controls")
+            engine.InputFrame(held=frozenset()).apply(game.controls)
+            engine.InputFrame(held=frozenset({Key.ENTER})).apply(game.controls)
+            game.rules.menu.frame(game.controls, game.rules.sources, game.rules.abandon, game.rules.actor_id)
+            self.assertTrue(game.rules.menu.opened)
+            self.assertFalse(game.rules.menu.overlay.visible)
+            self.assertTrue(game.rules.menu.controls_overlay.visible)
+
+            # Escape from Controls returns to Pause Menu (stays paused!)
+            engine.InputFrame(held=frozenset()).apply(game.controls)
+            engine.InputFrame(held=frozenset({Key.ESCAPE})).apply(game.controls)
+            game.rules.menu.frame(game.controls, game.rules.sources, game.rules.abandon, game.rules.actor_id)
+            self.assertTrue(game.rules.menu.opened)
+            self.assertTrue(game.rules.menu.overlay.visible)
+            self.assertFalse(game.rules.menu.controls_overlay.visible)
+
+            # Escape from Pause Menu resumes gameplay
+            engine.InputFrame(held=frozenset()).apply(game.controls)
+            engine.InputFrame(held=frozenset({Key.ESCAPE})).apply(game.controls)
+            game.rules.menu.frame(game.controls, game.rules.sources, game.rules.abandon, game.rules.actor_id)
+            self.assertFalse(game.rules.menu.opened)
+
+            # 4. Re-syncing same room keeps track playing without restarting.
+            game._sync_room_music(game.room.id)
+            self.assertEqual(len(fake_audio.played), 1)
+            self.assertEqual(fake_audio.stopped, [])
+
+            # 5. Entering "waiting" room stops dock.wav and plays waiting.wav at 0.8!
+            game.controller.teleport(engine.Vec2(881, 206))
+            tick(1)
+            tick(1, Key.E)
+            self.assertEqual(game.room.id, "waiting")
+            self.assertEqual(len(fake_audio.stopped), 1)
+            self.assertEqual(len(fake_audio.played), 2)
+            self.assertEqual(fake_audio.played[1][0], "sounds/waiting.wav")
+            self.assertTrue(fake_audio.played[1][1])
+            self.assertAlmostEqual(fake_audio.played[1][3], 0.8)

@@ -156,6 +156,23 @@ export interface MenuScreenConfig {
 
 export type RoomHudMode = "project" | "custom" | "hidden";
 
+export type AudioTrackCategory = "music" | "sfx" | "ambience" | "voice";
+
+export type AudioTrackConfig = {
+  file: string;
+  label?: string;
+  category: AudioTrackCategory;
+  volume: number; // 0..1
+  loop: boolean;
+};
+
+export type GameAudioConfig = {
+  musicVolume: number; // 0..1
+  sfxVolume: number;   // 0..1
+  roomMusic: Record<string, string>; // roomId -> wav path
+  tracks: AudioTrackConfig[];
+};
+
 export interface GameUiDocument {
   version: 1;
   referenceHeight: number;
@@ -172,6 +189,7 @@ export interface GameUiDocument {
     victory: MenuScreenConfig;
     gameover: MenuScreenConfig;
   };
+  audio?: GameAudioConfig;
 }
 
 export interface GameUiChanges {
@@ -452,6 +470,12 @@ export function defaultGameUi(title = "Untitled Game"): GameUiDocument {
           { id: "gameover-quit", label: "Quit", action: "quit", enabled: true },
         ],
       },
+    },
+    audio: {
+      musicVolume: 0.85,
+      sfxVolume: 1,
+      roomMusic: {},
+      tracks: [],
     },
   };
 }

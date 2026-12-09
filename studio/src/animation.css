@@ -22,7 +22,40 @@
   min-height: 0;
   overflow: hidden;
   position: relative;
-  background: var(--deep);
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--grid-dot, var(--line)) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.animation-playback-stage > .rig-preview-stage,
+.animation-playback-stage > .animation-stage-sprite {
+  position: relative;
+  z-index: 1;
+}
+.animation-onion-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.28;
+  filter: sepia(0.4) hue-rotate(-20deg) saturate(1.4);
+}
+.animation-onion-ghost .animation-preview-zoom,
+.animation-onion-ghost .rig-joints,
+.animation-onion-ghost .rig-edit-mode {
+  display: none;
+}
+.animation-onion-toggle {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ink);
+  user-select: none;
+  cursor: pointer;
+}
+.animation-onion-toggle input {
+  margin: 0;
+  accent-color: var(--teal);
 }
 .animation-stage-host[hidden] { display: none; }
 .animation-stage-empty {
@@ -110,8 +143,8 @@
 .animation-files { align-items: end; }
 .animation-files .field { width: 170px; }
 .animation-nav { flex-wrap: nowrap; overflow-x: auto; gap: 3px; padding-block: 4px; }
-.animation-nav button { border: 0; background: transparent; color: var(--muted); white-space: nowrap; }
-.animation-nav button.active { color: var(--teal); background: var(--selected); }
+.animation-nav button { border: 0; background: transparent; color: var(--muted); white-space: nowrap; border-radius: var(--studio-radius, 6px); }
+.animation-nav button.active { color: var(--selected-ink); background: var(--selected); }
 .animation-body { flex: 1; min-height: 260px; overflow: auto; }
 .animation-columns { display: grid; grid-template-columns: minmax(220px, .85fr) minmax(300px, 1.3fr); height: 100%; }
 .animation-columns > section, .animation-trace, .animation-draft { min-width: 0; padding: 18px 20px; overflow: auto; }
@@ -120,13 +153,13 @@
 .animation-workspace h4 { font-size: 13px; margin: 15px 0 6px; }
 .animation-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0 10px; }
 .animation-title h3 { margin: 0; }
-.animation-workspace .field { display: flex; gap: 4px; margin-bottom: 9px; }
+.animation-workspace .field { display: flex; gap: 4px; margin-bottom: 9px; max-width: 640px; }
 .animation-workspace .check { display: flex; gap: 6px; align-items: center; margin: 8px 0; }
 .animation-workspace .quiet { margin-block: 5px 10px; }
 .animation-workspace code { font: 12px "IBM Plex Mono", Consolas, monospace; color: var(--teal); overflow-wrap: anywhere; }
-.animation-edges { display: grid; gap: 5px; margin-top: 12px; }
-.animation-edges button { text-align: left; justify-content: flex-start; gap: 12px; padding: 8px 10px; background: var(--panel); }
-.animation-edges button.selected { border-color: var(--teal); background: var(--selected); }
+.animation-edges { display: grid; gap: 6px; margin-top: 12px; }
+.animation-edges button { text-align: left; justify-content: flex-start; gap: 12px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--studio-radius, 6px); }
+.animation-edges button.selected { border-color: var(--selected-line); background: var(--selected); color: var(--ink); }
 .animation-edges button div { min-width: 0; display: grid; gap: 4px; }
 .animation-edges button small { overflow-wrap: anywhere; line-height: 1.4; }
 .edge-order { font: 12px Consolas, monospace; color: var(--muted); min-width: 18px; }
@@ -134,7 +167,7 @@
 .animation-condition > button { margin-bottom: 9px; }
 .animation-binding { display: grid; grid-template-columns: minmax(75px,1fr) minmax(75px,1fr) auto; align-items: center; gap: 7px; margin: 5px 0; }
 .animation-binding.event { grid-template-columns: 1fr auto; }
-.animation-add { display: flex; align-items: end; gap: 7px; margin: 13px 0 21px; }
+.animation-add { display: flex; align-items: end; gap: 7px; margin: 13px 0 21px; max-width: 640px; }
 .animation-add .field { flex: 1; margin-bottom: 0; }
 .animation-conditions select, .animation-binding select { max-width: 100%; }
 .animation-columns.preview { grid-template-columns: minmax(250px, 1.2fr) minmax(220px, 1fr); }
@@ -150,7 +183,14 @@
 .animation-scrub {flex:1; min-width:0;}
 .animation-scrub input {flex:1; min-width:70px;}
 .animation-scrub small {white-space:nowrap;}
-.animation-result, .animation-trace article, .animation-diff { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 12px; margin-top: 9px; }
+.animation-result, .animation-trace article, .animation-diff {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius, 8px);
+  padding: 12px 14px;
+  margin-top: 9px;
+  box-shadow: 0 1px 2px var(--shadow), inset 0 1px 0 var(--hardware-sheen);
+}
 .animation-trace article > div { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .animation-trace article p { margin: 6px 0; color: var(--muted); }
 .animation-draft { max-width: 1030px; }

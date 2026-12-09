@@ -25,7 +25,7 @@ export const initialRuleLocation: RuleLocation = {
   dependency: false,
 };
 export interface StudioLocation {
-  workspace: "home" | "level" | "rules" | "art" | "animation" | "settings" | "playtest" | "conversations" | "sequences" | "combat" | "interface";
+  workspace: "home" | "level" | "rules" | "art" | "animation" | "settings" | "playtest" | "conversations" | "sequences" | "combat" | "interface" | "audio" | "worldmap";
   project?: string;
   room?: string;
   label: string;
@@ -53,7 +53,7 @@ function locationKey(r: StudioLocation) {
   if (r.workspace === "level") return JSON.stringify([r.workspace, r.room, r.buildPurpose, r.tab, r.tab==="Rooms"||r.tab==="Assets"?"":r.drawer, r.tab==="Objects"?r.selected:r.tab==="Tiles"?r.layer:r.buildPurpose==="Scenery"?r.sprite:undefined]);
   if (r.workspace === "art") return JSON.stringify([r.workspace, r.asset, r.artTab]);
   if (r.workspace === "settings") return JSON.stringify([r.workspace,r.settingsPurpose]);
-  if (r.workspace === "conversations" || r.workspace === "sequences" || r.workspace === "combat" || r.workspace === "interface") return r.workspace;
+  if (r.workspace === "conversations" || r.workspace === "sequences" || r.workspace === "combat" || r.workspace === "interface" || r.workspace === "audio" || r.workspace === "worldmap") return r.workspace;
   if (r.workspace === "playtest") return JSON.stringify([r.workspace,r.playPurpose,r.playPurpose==="Live Trace"?r.tracePurpose:r.playPurpose==="Scenarios"?r.rules.scenario:""]);
   if (r.workspace === "animation") return JSON.stringify([r.workspace,r.room,r.animationPurpose,
     r.animationPurpose==="Clips & Poses"?[r.tab,r.sprite,r.drawer]:[r.animation.actor,r.animation.section]]);

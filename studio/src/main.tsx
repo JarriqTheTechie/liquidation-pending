@@ -87,6 +87,9 @@ import { StoryCombat } from "./StoryCombat";
 import { StorySequences } from "./StorySequences";
 import { StoryPresets } from "./StoryPresets";
 import { GameInterfaceWorkspace } from "./GameInterfaceWorkspace";
+import { AudioWorkspace } from "./AudioWorkspace";
+import { WorldMapGraph } from "./WorldMapGraph";
+import { PlaytestHub } from "./PlaytestHub";
 import { defaultGameUi, type GameUiChanges, type GameUiDocument, type UiFontPreset } from "./gameUiData";
 import {newConversation, type Story, type StoryChanges, type StoryPreset, type StoryRoom as StoryRoomData} from "./storyData";
 import type { CombatMoveOrigin, MatchMode, MoveTraining } from "./combatData";
@@ -100,6 +103,7 @@ import "./scene-workspace.css";
 import "./room-editor-tasks.css";
 import "./gameplay-visuals.css";
 import "./rules-state-visuals.css";
+import "./track-a-visuals.css";
 
 type State = { doc: Level; config: Config; tileSets?:Record<string,TileSet>; rigs?:Record<string,Rig>; controllers?:Controllers; story?:Story; storyPresets?:StoryPreset[]; gameUi?:GameUiDocument|null };
 type HistoryEntry = State | { transaction: string };
@@ -141,7 +145,7 @@ function App() {
   const [playtestRulesHost,setPlaytestRulesHost]=useState<HTMLDivElement|null>(null);
   function setWorkspace(next:StudioLocation["workspace"]){
     panels.setPanel(undefined);
-    const gameplay=next==="rules"||next==="conversations"||next==="sequences"||next==="combat"||next==="interface";
+    const gameplay=next==="rules"||next==="conversations"||next==="sequences"||next==="combat"||next==="interface"||next==="audio"||next==="worldmap";
     if(gameplay)lastGameplay.current=next;
     if(next==="animation")setAnimationMounted(true);
     if(next==="art")setArtMounted(true);
@@ -1964,7 +1968,7 @@ function App() {
   useEffect(()=>{
     if(!storyScene){setStoryPlacement(null);setCrossingPreview("");}
   },[storyScene]);
-  const storyGameplay=workspace==="conversations" || workspace==="sequences" || workspace==="combat" || workspace==="interface";
+  const storyGameplay=workspace==="conversations" || workspace==="sequences" || workspace==="combat" || workspace==="interface" || workspace==="audio" || workspace==="worldmap";
   async function createVariable(name:string,type:"int"|"bool") {
     if(!rulesView.current) throw Error("Rules are loading. Try again.");
     const variable=await rulesView.current.createProjectVariable(name,type);
@@ -1999,7 +2003,7 @@ function App() {
   const workflow:Workflow=workspace==="rules"||storyGameplay?"Gameplay":workspace==="animation"?"Animation":workspace==="art"?"Art":workspace==="playtest"?"Playtest":"Build";
   const routeLabel = workspace==="home" ? (homePurpose==="New"?"New project":"Projects") :
     workspace==="settings" ? "Project Settings · "+settingsPurpose :
-    workspace==="conversations" ? "Conversations" : workspace==="sequences" ? "Sequences" : workspace==="combat" ? "Combat" : workspace==="interface" ? "Interface" :
+    workspace==="conversations" ? "Conversations" : workspace==="sequences" ? "Sequences" : workspace==="combat" ? "Combat" : workspace==="interface" ? "Interface" : workspace==="audio" ? "Audio" : workspace==="worldmap" ? "World Map" :
     workspace==="playtest" ? (playPurpose==="Live Trace"?tracePurpose+" trace":playPurpose) :
     workspace==="animation" ? (clipEditor?(clipTab.current==="Rigs"?"Cutout rigs":"Sprite clips"):animationPurpose==="Preview"?"Simulate":animationLocation.section) :
     workspace==="art" ? artPurposeLabels[artTab] :
@@ -2086,7 +2090,7 @@ function App() {
       <span aria-hidden="true">&larr;</span> Back<span className="back-destination"> to {backNav.label}</span>
     </button>
   );
-  const lastGameplay=useRef<"rules"|"settings"|"conversations"|"sequences"|"combat"|"interface">("rules");
+  const lastGameplay=useRef<"rules"|"settings"|"conversations"|"sequences"|"combat"|"interface"|"audio"|"worldmap">("rules");
 
   function openWorkflow(next:Workflow) {
     panels.setPanel(undefined);
@@ -2265,6 +2269,8 @@ function App() {
       {id:"story-sequences",label:"Sequences",group:"Gameplay",keywords:"story ordered cues",run:()=>setWorkspace("sequences")},
       {id:"story-combat",label:"Combat",group:"Gameplay",keywords:"fighter move arena encounter guard projectile",run:()=>setWorkspace("combat")}]:[]),
     {id:"game-interface",label:"Interface (HUD & Menus)",group:"Gameplay",keywords:"hud start menu pause screen fonts typography dialogue box ui",run:()=>setWorkspace("interface")},
+    {id:"game-audio",label:"Audio & Soundscape",group:"Gameplay",keywords:"music sfx wav volume room soundscape mixer",run:()=>setWorkspace("audio")},
+    {id:"game-worldmap",label:"World Map",group:"Gameplay",keywords:"rooms graph connections doors map metroidvania",run:()=>setWorkspace("worldmap")},
     ...rulePurposes.map(p=>({id:"rule-"+p,label:p,group:"Gameplay · Rules",run:()=>routeRule(p)})),
     ...settingsPurposes.map(p=>({id:"settings-"+p,label:p+" settings",group:"Gameplay",run:()=>{setSettingsPurpose(p);setWorkspace("settings");}})),
     ...Object.entries(artPurposeLabels).map(([key,label])=>({id:"art-"+key,label:key==="crop"?"Crop sprite":label,group:"Art",keywords:"art "+label,run:()=>{setArtTab(key as ArtPurpose);setWorkspace("art");}})),
@@ -2766,9 +2772,9 @@ function App() {
       {!home && game && <aside className="workspace-nav-rail" aria-label={owner+" navigation"}>
         <div className="workspace-rail-section">
           <span className="workspace-rail-heading">{gameplay?"Systems & Story":"Testing"}</span>
-          {workflow==="Gameplay" && <PurposeTabs label="Gameplay purposes" items={state?.story?["Mechanics","Rules","Conversations","Sequences","Combat","Interface"] as const:["Mechanics","Rules","Interface"] as const}
-            value={workspace==="conversations"?"Conversations":workspace==="sequences"?"Sequences":workspace==="combat"?"Combat":workspace==="interface"?"Interface":ruleLocation.section==="Mechanics"?"Mechanics":"Rules"}
-            onChange={v=>v==="Mechanics"?routeRule("Mechanics"):v==="Rules"?routeRule(lastRulePurpose.current==="Mechanics"?"Event sheet":lastRulePurpose.current):setWorkspace(v==="Conversations"?"conversations":v==="Sequences"?"sequences":v==="Combat"?"combat":"interface")}/>}
+          {workflow==="Gameplay" && <PurposeTabs label="Gameplay purposes" items={state?.story?["Mechanics","Rules","Conversations","Sequences","Combat","Interface","Audio","World Map"] as const:["Mechanics","Rules","Interface","Audio","World Map"] as const}
+            value={workspace==="conversations"?"Conversations":workspace==="sequences"?"Sequences":workspace==="combat"?"Combat":workspace==="interface"?"Interface":workspace==="audio"?"Audio":workspace==="worldmap"?"World Map":ruleLocation.section==="Mechanics"?"Mechanics":"Rules"}
+            onChange={v=>v==="Mechanics"?routeRule("Mechanics"):v==="Rules"?routeRule(lastRulePurpose.current==="Mechanics"?"Event sheet":lastRulePurpose.current):setWorkspace(v==="Conversations"?"conversations":v==="Sequences"?"sequences":v==="Combat"?"combat":v==="Interface"?"interface":v==="Audio"?"audio":"worldmap")}/>}
           {workflow==="Playtest" && <PurposeTabs label="Playtest purposes" items={playPurposes} value={playPurpose} onChange={p=>openPlay(p)}/>}
         </div>
         {workflow==="Gameplay" && <div className="workspace-rail-section workspace-rail-footer">
@@ -2782,37 +2788,51 @@ function App() {
       <div className="workspace-main-stage">
       {playtest&&<>
         {playPurpose==="Live Trace" ? <div className="workspace-trace-bar"><PurposeTabs label="Trace source" items={["Rules","Animation"] as const} value={tracePurpose} onChange={t=>openPlay("Live Trace",t)}/></div> : null}
-      {game && project && <section key={"run:"+project.path} hidden={(!playOut&&workspace!=="playtest")||playPurpose!=="Run"} className="classic-task-surface">
-        <h2>Playtest</h2>
-        {playing&&<p className="quiet">The game is running. Use Stop in the toolbar to end the playtest.</p>}
-        <div className="story-action-row play-target-actions">
-          <label className="field">Play target<select aria-label="Play target" value={playSelection}
-            disabled={!!busy || playing} onChange={e=>{setPlayTarget(e.target.value);setMatchPlayMode("preset");}}>
-            {!fighterProject&&<option value="current">Current room · {doc?.name}</option>}<option value="campaign">Whole game</option>
-            {!fighterProject&&config&&config.levels.length>1&&<optgroup label="Other rooms">{config.levels.filter(l=>l.id!==doc?.id||playTarget==="room:"+l.id).map(l=><option key={l.id} value={"room:"+l.id}>{project.documents?.[l.id]?.name??l.id}</option>)}</optgroup>}
-            {!fighterProject&&!!state?.storyPresets?.length&&<optgroup label="Story presets">{state.storyPresets.map(preset=><option key={preset.id} value={"preset:"+preset.id}>{preset.name.trim()||preset.id}</option>)}</optgroup>}
-            {!fighterProject&&Object.keys(encounters).length>0&&<optgroup label="Combat encounters">
-              {Object.entries(encounters).map(([id,encounter])=><option key={id} value={"battle:"+id}>{encounter.name?.trim()||id}</option>)}
-            </optgroup>}
-            {fighterProject&&Object.keys(matches).length>0&&<optgroup label="Match presets">
-              {Object.entries(matches).map(([id,match])=><option key={id} value={"match:"+id}>{match.name?.trim()||id}</option>)}
-            </optgroup>}
-          </select></label>
-          {fighterProject&&activeMatch&&<label className="field">Playtest mode<select aria-label="Playtest mode" value={matchPlayMode} disabled={!!busy||playing}
-            onChange={event=>setMatchPlayMode(event.target.value as MatchMode|"preset")}>
-            <option value="preset">Use match preset</option>
-            <option value="solo">Versus AI</option>
-            <option value="local">Local versus</option>
-            <option value="training">Training</option>
-          </select></label>}
-          <button className="primary" disabled={!!busy||playing||!!dismiss||!!recovery}
-            onClick={playSelected}>Play {playTargetName||playLabel.toLowerCase()}</button>
-        </div>
-        {!fighterProject && state?.story && doc && <StoryPresets presets={state.storyPresets??[]} documents={{...project.documents,[doc.id]:doc}} flags={storyFlags}
-          current={doc.id} selected={storyPreset} select={setStoryPreset} edit={editStoryPresets} disabled={!!busy||playing}
-          play={id=>{setPlayTarget("preset:"+id);void action("Starting preset",()=>play("preset:"+id));}}/>}
-        <DraftChecks run={checkCurrentDraft} request={checkRequest} publish={publish} disabled={!!busy} revision={(workspace==="playtest"||playOut)&&playPurpose==="Run"?JSON.stringify([state,project.ruleRevision,rulesDirty&&rulesView.current?.currentDraft(),project.assets]):""}
-          description="Validate rooms, assets and rules, then run the scenarios using your current edits."/>
+      {game && project && <section key={"run:"+project.path} hidden={(!playOut&&workspace!=="playtest")||playPurpose!=="Run"} className="classic-task-surface pt-run-surface">
+        <PlaytestHub
+          roomName={doc?.name ?? project.activeLevel}
+          gameTitle={config?.title ?? project.name}
+          hasStartMenu={Boolean(state?.gameUi?.screens?.start?.enabled)}
+          fighterProject={Boolean(fighterProject)}
+          playing={playing}
+          disabled={!!busy || playing || !!dismiss || !!recovery}
+          playSelection={playSelection}
+          playTargetName={playTargetName ?? ""}
+          playLabel={playLabel}
+          onSelectTarget={value => { setPlayTarget(value); setMatchPlayMode("preset"); }}
+          onPlay={target => {
+            if (target) {
+              setPlayTarget(target);
+              setMatchPlayMode("preset");
+              void action("Starting playtest", () => play(target));
+            } else {
+              playSelected();
+            }
+          }}
+          levels={(config?.levels ?? []).map(l => ({ id: l.id, name: project.documents?.[l.id]?.name ?? l.id }))}
+          currentRoomId={doc?.id ?? project.activeLevel}
+          encounters={Object.entries(encounters).map(([id, enc]) => ({ id, name: enc.name?.trim() || id }))}
+          matches={Object.entries(matches).map(([id, m]) => ({ id, name: m.name?.trim() || id }))}
+          presets={(state?.storyPresets ?? []).map(p => ({ id: p.id, name: p.name.trim() || p.id }))}
+          matchModeControl={fighterProject && activeMatch ? (
+            <label className="field">Playtest mode<select aria-label="Playtest mode" value={matchPlayMode} disabled={!!busy || playing}
+              onChange={event => setMatchPlayMode(event.target.value as MatchMode | "preset")}>
+              <option value="preset">Use match preset</option>
+              <option value="solo">Versus AI</option>
+              <option value="local">Local versus</option>
+              <option value="training">Training</option>
+            </select></label>
+          ) : undefined}
+          storyPresetsEditor={!fighterProject && state?.story && doc ? (
+            <StoryPresets presets={state.storyPresets ?? []} documents={{ ...project.documents, [doc.id]: doc }} flags={storyFlags}
+              current={doc.id} selected={storyPreset} select={setStoryPreset} edit={editStoryPresets} disabled={!!busy || playing}
+              play={id => { setPlayTarget("preset:" + id); void action("Starting preset", () => play("preset:" + id)); }} />
+          ) : undefined}
+          draftChecks={
+            <DraftChecks run={checkCurrentDraft} request={checkRequest} publish={publish} disabled={!!busy} revision={(workspace === "playtest" || playOut) && playPurpose === "Run" ? JSON.stringify([state, project.ruleRevision, rulesDirty && rulesView.current?.currentDraft(), project.assets]) : ""}
+              description="Validate rooms, assets and rules, then run the scenarios using your current edits." />
+          }
+        />
       </section>}
 {(workspace==="playtest"&&(playOut||activeWorkflow==="Playtest")&&playPurpose==="Live Trace"&&tracePurpose==="Animation")&&renderController(true)}</>}
       {gameplay&&<>
@@ -2906,6 +2926,39 @@ function App() {
                   }}
                 />
               )}
+            />
+          </section>
+        )}
+        {project && doc && config && (
+          <section key={"audio:" + project.path} hidden={workspace !== "audio"} className="classic-task-surface story-workspace interface-workspace">
+            <div className="story-history">
+              <button disabled={!undo.current.length} onClick={() => void action("Undoing change", () => step(true))}>Undo</button>
+              <button disabled={!redo.current.length} onClick={() => void action("Redoing change", () => step(false))}>Redo</button>
+            </div>
+            <AudioWorkspace
+              project={{ ...project, config }}
+              value={state?.gameUi ?? defaultGameUi(config.title)}
+              onChange={editGameUi}
+              sounds={project.storySounds ?? []}
+              levels={config.levels.map(l => ({ id: l.id, name: project.documents?.[l.id]?.name ?? l.id }))}
+              onImportSound={importUiAudio}
+            />
+          </section>
+        )}
+        {project && doc && config && (
+          <section key={"worldmap:" + project.path} hidden={workspace !== "worldmap"} className="classic-task-surface story-workspace interface-workspace">
+            <WorldMapGraph
+              projectPath={project.path}
+              config={config}
+              documents={{ ...project.documents, [doc.id]: doc }}
+              activeRoomId={doc.id}
+              assetURLs={project.assetURLs}
+              onSelectRoom={roomId => void action("Opening room", async () => { await switchLevel(roomId); openBuild("Scene"); })}
+              onNewRoom={() => openModal("level")}
+              onSetStartRoom={roomId => {
+                if (!live.current) return;
+                commit({ ...live.current, config: { ...live.current.config, startLevel: roomId } });
+              }}
             />
           </section>
         )}

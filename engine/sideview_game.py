@@ -20,7 +20,14 @@ from engine.rule_play import StarterRulePlay
 from engine.sideview_battle import Battle, FIGHTER_SIZE, add_stage, battle_input
 from engine.sideview_shooter import Shooter
 from engine.combat2d import CombatEvent
-from engine.game_ui import GameUiConfig, GameUiPauseMenu, MenuScreenOverlay, ProjectHudRuntime, parse_hex_color
+from engine.game_ui import (
+    ControlsScreenOverlay,
+    GameUiConfig,
+    GameUiPauseMenu,
+    MenuScreenOverlay,
+    ProjectHudRuntime,
+    parse_hex_color,
+)
 from engine.starters import RoomSession, StarterProject, SIDEVIEW_ADVENTURE_STARTERS
 from engine.story import Story, StoryPlayer, dialogue_text
 from engine.story_view import StoryView
@@ -28,6 +35,7 @@ from engine.story_view import StoryView
 
 PLAYER_SIZE = FIGHTER_SIZE
 WINDOW_SIZE = (1120, 640)
+_ROOM_MUSIC_CHANNEL = "__room_music__"
 
 
 @dataclass(slots=True)
@@ -76,22 +84,31 @@ class Sideview:
         self._return_menu: RulePauseMenu | GameUiPauseMenu | None = None
         self.hud_runtime: ProjectHudRuntime | None = None
         self.start_menu: MenuScreenOverlay | None = None
+        self.controls_menu: ControlsScreenOverlay | None = None
         self.result_menu: MenuScreenOverlay | None = None
         self._start_menu_active = False
+        self._controls_menu_active = False
         self._pending_restart = False
         self._pending_title = False
+        self._room_music_track: str | None = None
+        self._room_music_playing = False
+        self._room_music_volume = 0.8
+        self._room_music_loop = True
         self.rules = StarterRulePlay(self.session, root=self.root, starter=self.project.starter, audio=audio,
                                      save_directory=save_directory, resume=resume and level_id is None and preset is None,
                                      on_action=self._dispatch)
         self.rules.configure_controls(self.controls)
         self._has_save = self.rules.saved_start is not None
         if self.game_ui is not None:
+            if self.rules.audio is not None:
+                self.rules.audio.bus("default").volume = self.game_ui.audio.sfx_volume
+                self.rules.audio.bus("music").volume = self.game_ui.audio.music_volume
             if self.game_ui.screens.start.enabled and level_id is None and preset is None and show_start_menu:
                 self._start_menu_active = True
             if self.game_ui.screens.pause.enabled:
                 self.rules.menu = GameUiPauseMenu(
                     self.game_ui.screens.pause, self.game_ui, self.root, self.rules.simulation, self.rules.audio,
-                    can_open=lambda: not self._start_menu_active and self.result_menu is None,
+                    can_open=lambda: not self._start_menu_active and not self._controls_menu_active and self.result_menu is None,
                     on_action=self._on_pause_menu_action,
                 )
         self.story_player = StoryPlayer(self.story, self.rules, self._dispatch, self._checkpoint)
@@ -179,6 +196,8 @@ class Sideview:
         self.story_player.open(room_id, scene)
         self.hud_runtime = None
         self.start_menu = None
+        self.controls_menu = None
+        self._controls_menu_active = False
         self.result_menu = None
         if self.game_ui is not None:
             self._apply_dialogue_theme()
@@ -189,10 +208,15 @@ class Sideview:
                         controller=self.controller)
         if self.game_ui is not None and not self.rules.active and isinstance(self.rules.menu, GameUiPauseMenu):
             self.rules.menu.bind(scene)
+        if self.game_ui is not None:
+            self.controls_menu = ControlsScreenOverlay(self.game_ui, scene, self.root)
+            self.controls_menu.set_visible(False)
         if self.game_ui is not None and self._start_menu_active and self.game_ui.screens.start.enabled:
             self.start_menu = MenuScreenOverlay(self.game_ui.screens.start, self.game_ui, scene, self.root,
                                                 audio=self.rules.audio)
             self.start_menu.set_visible(True, has_save=self._has_save)
+        else:
+            self._sync_room_music(room_id)
         self._update_hud()
         self.shooter.open(room_id, scene, collider, layers=self.path_layers)
         self.rules.bindings = dict(self._exploration_bindings)
@@ -233,6 +257,7 @@ class Sideview:
             return
         should_show = (
             not self._start_menu_active
+            and not self._controls_menu_active
             and not self.rules.menu.opened
             and self.battle is None
             and self.result_menu is None
@@ -283,20 +308,92 @@ class Sideview:
         self._has_save = False
         self.manager.switch_to(self._open(self.initial, None))
 
+    def _stop_room_music(self) -> None:
+        if self._room_music_playing and self.rules.audio is not None:
+            try:
+                self.rules.audio.stop(channel=_ROOM_MUSIC_CHANNEL)
+            except (RuntimeError, OSError):
+                pass
+        self._room_music_playing = False
+        self._room_music_track = None
+
+    def _try_start_room_music(self) -> None:
+        if self._room_music_playing or not self._room_music_track or self.rules.audio is None:
+            return
+        wav_path = (self.root / self._room_music_track).resolve()
+        if not wav_path.is_file():
+            return
+        try:
+            bus = self.rules.audio.bus("music")
+            bus.volume = self._room_music_volume
+            self.rules.audio.play(
+                self._room_music_track,
+                loop=self._room_music_loop,
+                channel=_ROOM_MUSIC_CHANNEL,
+                bus=bus,
+            )
+            self._room_music_playing = True
+        except (RuntimeError, OSError, ValueError):
+            pass
+
+    def _sync_room_music(self, room_id: str) -> None:
+        if self.game_ui is None:
+            return
+        music_cfg = self.game_ui.room_music_for(room_id)
+        if music_cfg is None:
+            self._stop_room_music()
+            return
+        wav_file, effective_volume, loop = music_cfg
+        norm_wav = wav_file.replace("\\", "/").strip()
+        if self._room_music_track == norm_wav and self._room_music_playing:
+            self._room_music_volume = effective_volume
+            if self.rules.audio is not None:
+                self.rules.audio.bus("music").volume = effective_volume
+            return
+        if self._room_music_track != norm_wav:
+            self._stop_room_music()
+        self._room_music_track = norm_wav
+        self._room_music_volume = effective_volume
+        self._room_music_loop = loop
+        self._try_start_room_music()
+
+    def _on_controls_menu_back(self) -> None:
+        self._controls_menu_active = False
+        if self.controls_menu is not None:
+            self.controls_menu.set_visible(False)
+        if self._start_menu_active and self.start_menu is not None:
+            self.start_menu.set_visible(True, has_save=self._has_save)
+
     def _on_start_menu_action(self, action: str) -> None:
         if action in ("continue", "resume"):
             self._start_menu_active = False
+            self._controls_menu_active = False
             if self.start_menu is not None:
                 self.start_menu.set_visible(False)
+            if self.controls_menu is not None:
+                self.controls_menu.set_visible(False)
+            self._sync_room_music(self.room.id)
             self._update_hud()
         elif action in ("new-game", "play", "start"):
             self._start_menu_active = False
+            self._controls_menu_active = False
             if self.start_menu is not None:
                 self.start_menu.set_visible(False)
+            if self.controls_menu is not None:
+                self.controls_menu.set_visible(False)
             if self._has_save:
                 self._restart_run()
             else:
+                self._sync_room_music(self.room.id)
                 self._update_hud()
+        elif action == "controls":
+            if self.start_menu is not None:
+                self.start_menu.set_visible(False)
+            self._controls_menu_active = True
+            if self.controls_menu is None and self.game_ui is not None:
+                self.controls_menu = ControlsScreenOverlay(self.game_ui, self.scene, self.root)
+            if self.controls_menu is not None:
+                self.controls_menu.set_visible(True, controls=self.controls)
         elif action in ("quit", "exit"):
             engine.request_quit()
 
@@ -529,16 +626,24 @@ class Sideview:
         if self._pending_title:
             self._pending_title = False
             if self.game_ui is not None and self.game_ui.screens.start.enabled:
+                self._stop_room_music()
                 self._start_menu_active = True
+                self._controls_menu_active = False
+                if self.controls_menu is not None:
+                    self.controls_menu.set_visible(False)
                 if self.start_menu is None:
                     self.start_menu = MenuScreenOverlay(self.game_ui.screens.start, self.game_ui, self.scene, self.root,
                                                         audio=self.rules.audio)
                 self.start_menu.set_visible(True, has_save=self._has_save)
                 return
         if self._start_menu_active:
-            if self.start_menu is not None:
+            if self._controls_menu_active and self.controls_menu is not None:
+                self.controls_menu.frame(self.controls, self._on_controls_menu_back)
+            elif self.start_menu is not None:
                 self.start_menu.frame(self.controls, self._on_start_menu_action, has_save=self._has_save)
             return
+        if self._room_music_track is not None and not self._room_music_playing:
+            self._try_start_room_music()
         if self.rules.menu.opened:
             return
         if self.controls.action_pressed("quit") and not self.story_player.blocked:
@@ -710,7 +815,8 @@ def run_sideview(root: Path) -> None:
         if not game.rules.active and isinstance(game.rules.menu, GameUiPauseMenu):
             game.rules.menu.frame(game.controls, None, game.rules.abandon, game.rules.actor_id)
         if game.hud_runtime is not None:
-            should_show = (not game._start_menu_active and not game.rules.menu.opened
+            should_show = (not game._start_menu_active and not game._controls_menu_active
+                           and not game.rules.menu.opened
                            and game.battle is None and game.result_menu is None)
             if game.hud_runtime.visible != should_show:
                 game.hud_runtime.set_visible(should_show)

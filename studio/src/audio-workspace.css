@@ -1,0 +1,512 @@
+/* Braun / OP-1 Field Daylight — Audio & Soundscape Studio */
+
+.audio-workspace {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding: 18px 22px 36px;
+  color: var(--ink);
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--grid-dot, var(--line)) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.audio-workspace-inner {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ── Shared Braun Card Shell ─────────────────────────────────────────────── */
+.audio-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius, 8px);
+  padding: 16px 18px;
+  box-shadow: 0 1px 3px var(--shadow), inset 0 1px 0 var(--hardware-sheen);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.audio-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.audio-card-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.audio-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.audio-card-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.audio-card-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 620;
+  color: var(--ink);
+}
+
+.audio-card-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  max-width: 640px;
+}
+
+.audio-card-meta {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.audio-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audio-import-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.audio-stop-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+}
+
+/* ── Master Mixer Buses ──────────────────────────────────────────────────── */
+.audio-mixer-buses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 18px;
+  max-width: 640px;
+}
+
+.audio-bus-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius, 6px);
+}
+
+.audio-bus-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--ink);
+}
+
+.audio-percent {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.audio-bus-control input[type="range"],
+.audio-track-volume input[type="range"] {
+  width: 100%;
+  accent-color: var(--teal);
+  margin: 0;
+}
+
+.audio-notice {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--studio-radius, 6px);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-line);
+  color: var(--warm);
+  font-size: 12px;
+}
+
+/* ── Room Soundscapes List ───────────────────────────────────────────────── */
+.audio-room-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audio-room-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 9px 12px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius, 6px);
+}
+
+.audio-room-identity {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 160px;
+  flex: 1 1 180px;
+}
+
+.audio-room-identity strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.audio-room-id {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.audio-room-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 280px;
+  max-width: 440px;
+}
+
+.audio-room-controls select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── Play / Stop Audition Button ─────────────────────────────────────────── */
+.audio-play-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 72px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.audio-play-btn.is-playing {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+}
+
+/* ── Sound Library Toolbar ───────────────────────────────────────────────── */
+.audio-library-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.audio-filter-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.audio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  min-height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--side);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.audio-pill:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.audio-pill.active {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+}
+
+.audio-pill-count {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 10.5px;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.audio-search-box {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  height: var(--studio-control-size, 30px);
+  min-width: 200px;
+  max-width: 300px;
+  flex: 1 1 220px;
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius, 6px);
+  box-shadow: var(--input-inset);
+  color: var(--muted);
+}
+
+.audio-search-box:focus-within {
+  border-color: var(--teal);
+  outline: 1px solid var(--teal);
+}
+
+.audio-search-box input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.audio-search-box input:focus {
+  outline: none;
+}
+
+/* ── Sound Library Deck Grid ─────────────────────────────────────────────── */
+.audio-track-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.audio-track-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 13px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius, 6px);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.audio-track-card.is-playing {
+  border-color: var(--selected-line);
+  box-shadow: 0 0 0 1px var(--selected-line);
+}
+
+.audio-track-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.audio-track-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.audio-track-label-input {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 8px;
+  height: 28px;
+}
+
+.audio-track-file {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.audio-track-controls {
+  display: grid;
+  grid-template-columns: minmax(92px, 0.9fr) minmax(110px, 1.3fr) auto;
+  align-items: end;
+  gap: 8px 10px;
+}
+
+.audio-track-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.audio-track-field select {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  font-size: 12px;
+}
+
+.audio-track-vol-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.audio-loop-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--studio-radius, 6px);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 12px;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.audio-loop-toggle input {
+  margin: 0;
+  accent-color: var(--teal);
+}
+
+/* ── Where Used Pills ────────────────────────────────────────────────────── */
+.audio-track-usage {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.audio-usage-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+  font-weight: 600;
+}
+
+.audio-usage-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.audio-usage-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 540;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.audio-usage-pill.room {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+}
+
+.audio-usage-pill.menu {
+  background: var(--control);
+  color: var(--ink);
+  border-color: var(--outline);
+}
+
+.audio-usage-pill.unused {
+  color: var(--faint);
+  background: transparent;
+  border-style: dashed;
+}
+
+/* ── Empty States ────────────────────────────────────────────────────────── */
+.audio-empty {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+  background: var(--side);
+  border: 1px dashed var(--line);
+  border-radius: var(--studio-radius, 6px);
+}
+
+.audio-empty-deck {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 16px;
+  background: var(--side);
+  border: 1px dashed var(--line);
+  border-radius: var(--studio-radius, 6px);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.audio-empty-deck p {
+  margin: 0;
+}

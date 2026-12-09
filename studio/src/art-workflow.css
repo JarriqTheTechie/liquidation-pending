@@ -32,10 +32,16 @@
   scrollbar-gutter: stable;
 }
 .art-workflows .art-form {
-  padding: 10px 17px 20px;
+  padding: 12px 17px 22px;
+  background: var(--side);
+  border-right: 1px solid var(--line);
 }
 .art-entry {display:flex; align-items:center; flex-wrap:wrap; gap:5px 10px; margin-bottom:10px;}
-.art-entry button[aria-pressed="true"] {background:var(--teal); color:var(--deep);}
+.art-entry button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+}
 .art-workflows .art-stage .section-head {flex-wrap:wrap; gap:5px;}
 .art-image-sizes {
   display: flex;
@@ -48,18 +54,23 @@
 }
 .art-image-sizes strong { margin-inline-start: 3px; color: var(--ink); }
 .art-workflows .art-stage {
-  padding: 14px 18px;
+  padding: 16px 20px;
+  background-color: var(--deep);
+  background-image: radial-gradient(var(--grid-dot, var(--line)) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 .art-workflows .art-stage h3,
 .art-workflows .art-form h3 {
   margin: 10px 0 5px;
   font-size: 14px;
+  color: var(--ink);
 }
 .art-workflows .art-form input,
+.art-workflows .art-form textarea,
 .art-workflows select,
 .art-workflows .field {
   min-width: 0;
-  max-width: 100%;
+  max-width: min(100%, 640px);
 }
 .art-workflows .art-disclosure,
 .author-modal .author-options,
@@ -120,9 +131,13 @@
 }
 .art-workflows .revision-grid button {
   min-width: 0;
+  border-radius: var(--studio-radius, 6px);
+  border: 1px solid var(--line);
+  background: var(--panel);
 }
 .art-workflows .revision-grid .checker {
   width: 100%;
+  border-radius: calc(var(--studio-radius, 6px) - 2px);
 }
 .art-workflows .revision-info {
   display: flex;
@@ -138,7 +153,11 @@
 }
 .art-workflows .adv-direction {
   margin: 0 0 12px;
-  padding: 10px 14px;
+  padding: 12px 15px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-overlay-radius, 8px);
+  box-shadow: 0 1px 3px var(--shadow), inset 0 1px 0 var(--hardware-sheen);
 }
 .art-workflows .adv-direction ul,
 .art-style-refs {
@@ -166,8 +185,9 @@
   width: 100%;
   height: 75px;
   object-fit: contain;
-  background: var(--panel);
-  border-radius: 4px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-radius, 6px);
 }
 .art-workflows .adv-direction li span,
 .art-style-refs li span {

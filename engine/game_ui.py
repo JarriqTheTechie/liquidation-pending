@@ -25,6 +25,7 @@ from .ui import Anchor, FilledRect, FontAtlas, Image, Label, Overlay, ScreenLayo
 _FONT_ID_RE = re.compile(r"^[a-zA-Z0-9_.-]+$")
 _PUNCTUATION: dict[str, str | int | None] = {
     "\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"', "\u2014": "-", "\u2013": "-", "\u2026": "...",
+    "\u00b7": "|",
 }
 _ANCHOR_ALIASES = {
     "top-left": "top-left", "top_left": "top-left", "topleft": "top-left",
@@ -892,6 +893,71 @@ class ScreensConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class AudioTrackConfig:
+    file: str
+    label: str = ""
+    category: str = "music"  # "music" | "sfx" | "ambient"
+    volume: float = 1.0
+    loop: bool = True
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> AudioTrackConfig:
+        file_ref = _opt_str(data.get("file"))
+        if not file_ref:
+            raise ValueError("AudioTrackConfig requires a non-empty 'file' path")
+        raw_cat = str(data.get("category") or "music").strip().lower()
+        category = raw_cat if raw_cat in ("music", "sfx", "ambient") else "music"
+        default_loop = category != "sfx"
+        label = str(data.get("label") or Path(file_ref).stem)
+        return cls(
+            file=file_ref,
+            label=label,
+            category=category,
+            volume=_clamp01(data.get("volume"), 1.0),
+            loop=bool(data.get("loop", default_loop)),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class AudioSettingsConfig:
+    music_volume: float = 0.8
+    sfx_volume: float = 1.0
+    room_music: Mapping[str, str] = field(default_factory=dict)
+    tracks: tuple[AudioTrackConfig, ...] = ()
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any] | None) -> AudioSettingsConfig:
+        if not isinstance(data, Mapping):
+            return cls()
+        raw_room_music = data.get("roomMusic")
+        room_music: dict[str, str] = {}
+        if isinstance(raw_room_music, Mapping):
+            for room_id, wav in raw_room_music.items():
+                wav_str = _opt_str(wav)
+                if isinstance(room_id, str) and room_id.strip() and wav_str is not None:
+                    room_music[room_id.strip()] = wav_str
+        raw_tracks = data.get("tracks", [])
+        tracks: list[AudioTrackConfig] = []
+        if isinstance(raw_tracks, (list, tuple)):
+            for item in raw_tracks:
+                if isinstance(item, Mapping) and _opt_str(item.get("file")):
+                    tracks.append(AudioTrackConfig.from_dict(item))
+        return cls(
+            music_volume=_clamp01(data.get("musicVolume"), 0.8),
+            sfx_volume=_clamp01(data.get("sfxVolume"), 1.0),
+            room_music=room_music,
+            tracks=tuple(tracks),
+        )
+
+    def track_for(self, file_ref: str) -> AudioTrackConfig | None:
+        norm = file_ref.replace("\\", "/").strip()
+        for track in self.tracks:
+            if track.file.replace("\\", "/").strip() == norm:
+                return track
+        return None
+
+
+@dataclass(frozen=True, slots=True)
 class GameUiConfig:
     version: int = 1
     reference_height: float = 1080.0
@@ -899,6 +965,7 @@ class GameUiConfig:
     theme: UiThemeConfig = field(default_factory=UiThemeConfig)
     hud: HudConfig = field(default_factory=HudConfig)
     screens: ScreensConfig = field(default_factory=ScreensConfig)
+    audio: AudioSettingsConfig = field(default_factory=AudioSettingsConfig)
     root: Path | None = None
 
     @classmethod
@@ -929,6 +996,7 @@ class GameUiConfig:
             theme=UiThemeConfig.from_dict(data.get("theme")),
             hud=HudConfig.from_dict(data.get("hud")),
             screens=ScreensConfig.from_dict(data.get("screens")),
+            audio=AudioSettingsConfig.from_dict(data.get("audio")),
             root=Path(root).resolve() if root is not None else None,
         )
 
@@ -955,6 +1023,17 @@ class GameUiConfig:
 
     def hud_mode_for_room(self, room_id: str) -> str:
         return self.hud.room_overrides.get(room_id, "project")
+
+    def room_music_for(self, room_id: str) -> tuple[str, float, bool] | None:
+        """Return (wav_file, effective_volume, loop) for a room, or None if unassigned."""
+        wav_file = self.audio.room_music.get(room_id)
+        if not wav_file:
+            return None
+        track = self.audio.track_for(wav_file)
+        track_vol = track.volume if track is not None else 1.0
+        loop = track.loop if track is not None else True
+        effective_volume = max(0.0, min(1.0, self.audio.music_volume * track_vol))
+        return (wav_file, effective_volume, loop)
 
     def dependencies(self, root: Path | None = None) -> set[str]:
         """Return relative POSIX paths for ui.json and all referenced fonts, art, materials, and music."""
@@ -994,6 +1073,12 @@ class GameUiConfig:
             add_ref(screen.button_texture)
             add_ref(screen.cursor_texture)
             add_ref(screen.music)
+
+        for wav in self.audio.room_music.values():
+            add_ref(wav)
+
+        for track in self.audio.tracks:
+            add_ref(track.file)
 
         return deps
 
@@ -1626,7 +1711,11 @@ class MenuScreenOverlay:
         if self._music_started or not self.screen.music or self.audio is None:
             return
         try:
-            self.audio.play(self.screen.music, loop=True, channel=_UI_MUSIC_CHANNEL)
+            track = self.ui.audio.track_for(self.screen.music)
+            track_vol = track.volume if track is not None else 1.0
+            bus = self.audio.bus("music")
+            bus.volume = max(0.0, min(1.0, self.ui.audio.music_volume * track_vol))
+            self.audio.play(self.screen.music, loop=True, channel=_UI_MUSIC_CHANNEL, bus=bus)
             self._music_started = True
         except (RuntimeError, OSError, ValueError):
             pass
@@ -1768,6 +1857,365 @@ class MenuScreenOverlay:
 
 
 # ---------------------------------------------------------------------------
+# ControlsScreenOverlay (In-Game Controls Reference)
+# ---------------------------------------------------------------------------
+
+_CONTROL_ROWS: tuple[tuple[str, tuple[str, ...], str], ...] = (
+    ("Move", ("move.left", "move.right"), "A/D | Left Stick"),
+    ("Jump", ("jump",), "Space | A"),
+    ("Attack", ("combat.melee", "fire"), "J/Z | X"),
+    ("Special", ("combat.projectile", "air-bloom"), "K/X | Y"),
+    ("Dodge", ("dodge", "sprint"), "Shift/Ctrl | B"),
+    ("Interact", ("interact",), "E | RB"),
+    ("Pause", ("pause",), "Esc | Start"),
+)
+
+_KEY_READABLE: dict[Key, str] = {
+    Key.ESCAPE: "Esc",
+    Key.LEFT_SHIFT: "Shift",
+    Key.RIGHT_SHIFT: "Shift",
+    Key.LEFT_CTRL: "Ctrl",
+    Key.RIGHT_CTRL: "Ctrl",
+    Key.LEFT_ALT: "Alt",
+    Key.RIGHT_ALT: "Alt",
+    Key.SPACE: "Space",
+    Key.ENTER: "Enter",
+    Key.BACKSPACE: "Backspace",
+    Key.TAB: "Tab",
+    Key.LEFT: "Left",
+    Key.RIGHT: "Right",
+    Key.UP: "Up",
+    Key.DOWN: "Down",
+}
+
+_GAMEPAD_READABLE: dict[GamepadButton, str] = {
+    GamepadButton.SOUTH: "A",
+    GamepadButton.EAST: "B",
+    GamepadButton.WEST: "X",
+    GamepadButton.NORTH: "Y",
+    GamepadButton.LEFT_SHOULDER: "LB",
+    GamepadButton.RIGHT_SHOULDER: "RB",
+    GamepadButton.LEFT_TRIGGER: "LT",
+    GamepadButton.RIGHT_TRIGGER: "RT",
+    GamepadButton.START: "Start",
+    GamepadButton.BACK: "Back",
+    GamepadButton.DPAD_LEFT: "D-Pad Left",
+    GamepadButton.DPAD_RIGHT: "D-Pad Right",
+    GamepadButton.DPAD_UP: "D-Pad Up",
+    GamepadButton.DPAD_DOWN: "D-Pad Down",
+    GamepadButton.LEFT_STICK: "L3",
+    GamepadButton.RIGHT_STICK: "R3",
+}
+
+
+def _format_button_token(btn: Any) -> tuple[str, bool]:
+    """Return (readable_label, is_gamepad) for a Key, MouseButton, or GamepadButton."""
+    if isinstance(btn, Key):
+        if btn in _KEY_READABLE:
+            return _KEY_READABLE[btn], False
+        name = btn.name
+        if name.startswith("DIGIT_"):
+            return name[6:], False
+        if len(name) == 1:
+            return name, False
+        return name.replace("_", " ").title(), False
+    if isinstance(btn, MouseButton):
+        mouse_names = {
+            MouseButton.LEFT: "LMB",
+            MouseButton.RIGHT: "RMB",
+            MouseButton.MIDDLE: "MMB",
+        }
+        return mouse_names.get(btn, btn.name.replace("_", " ").title()), False
+    if isinstance(btn, GamepadButton):
+        return _GAMEPAD_READABLE.get(btn, btn.name.replace("_", " ").title()), True
+    return str(btn), False
+
+
+def _format_controls_row(controls: Controls | None, actions: tuple[str, ...], fallback: str) -> str:
+    """Format keyboard + gamepad bindings queried from Controls, with a clean fallback."""
+    if controls is None:
+        return fallback
+    kb_tokens: list[str] = []
+    pad_tokens: list[str] = []
+    for action_name in actions:
+        try:
+            buttons = controls.action_buttons(action_name)
+        except (KeyError, ValueError, AttributeError):
+            continue
+        for btn in buttons:
+            token, is_pad = _format_button_token(btn)
+            target = pad_tokens if is_pad else kb_tokens
+            if token and token not in target:
+                target.append(token)
+        # If the first action in a primary/secondary pair (e.g. combat.melee vs fire) yielded bindings,
+        # keep move.left+move.right combined while avoiding clutter for single-slot rows.
+        if actions != ("move.left", "move.right") and (kb_tokens or pad_tokens):
+            break
+    if not kb_tokens and not pad_tokens:
+        return fallback
+    if actions == ("move.left", "move.right"):
+        if "Left Stick" not in pad_tokens:
+            pad_tokens = ["Left Stick"]
+        kb_display = "/".join(kb_tokens[:4]) if kb_tokens else "A/D"
+        return f"{kb_display} | {'/'.join(pad_tokens[:2])}"
+    parts: list[str] = []
+    if kb_tokens:
+        parts.append("/".join(kb_tokens[:3]))
+    if pad_tokens:
+        parts.append("/".join(pad_tokens[:2]))
+    return " | ".join(parts) if parts else fallback
+
+
+class ControlsScreenOverlay:
+    """Theme-styled in-game Controls overlay displaying keyboard & gamepad bindings with a Back button."""
+
+    def __init__(
+        self,
+        ui: GameUiConfig,
+        scene: Scene | None = None,
+        root: Path | None = None,
+    ) -> None:
+        self.ui = ui
+        self.root = Path(root).resolve() if root is not None else ui.root
+        self._visible = False
+        self._overlays: list[Overlay] = []
+        self._row_labels: list[tuple[str, tuple[str, ...], str, Label]] = []
+        self._back_border: FilledRect | None = None
+        self._back_panel: FilledRect | None = None
+        self._back_label: Label | None = None
+        self.focus: MenuFocus | None = None
+        self._pending_back = False
+        self._bindings_synced = False
+        if scene is not None:
+            self.bind(scene)
+
+    @property
+    def visible(self) -> bool:
+        return self._visible
+
+    @property
+    def rows(self) -> tuple[tuple[str, str], ...]:
+        """Current displayed (action_label, binding_text) pairs."""
+        return tuple((title, lbl.text) for title, _, _, lbl in self._row_labels)
+
+    def _add(self, scene: Scene, overlay: Overlay) -> None:
+        scene.add(overlay)
+        self._overlays.append(overlay)
+
+    def bind(self, scene: Scene) -> None:
+        self._overlays.clear()
+        self._row_labels.clear()
+        self._back_border = None
+        self._back_panel = None
+        self._back_label = None
+        self.focus = None
+        self._bindings_synced = False
+
+        ref_h = self.ui.reference_height
+        theme = self.ui.theme
+        panel_color = parse_hex_color(theme.panel_color, Color(0.078, 0.094, 0.129))
+        border_color = parse_hex_color(theme.border_color, Color(0.227, 0.263, 0.329))
+        accent_color = parse_hex_color(theme.accent_color, Color(0.902, 0.722, 0.361))
+        text_color = parse_hex_color(theme.text_color, WHITE)
+        muted_color = parse_hex_color(theme.muted_color, Color(0.65, 0.68, 0.72))
+
+        display_font = self.ui.resolve_font(self.root, theme.display_font or theme.ui_font)
+        ui_font = self.ui.resolve_font(self.root, theme.ui_font)
+
+        # 1. Dark backdrop scrim
+        scrim = FilledRect(layout=ScreenLayout(
+            anchor=Anchor.CENTER, width=ref_h * 4.0, height=ref_h,
+            reference_height=ref_h, tint=Color(0.03, 0.04, 0.06), opacity=0.76, visible=False,
+        ))
+        self._add(scene, scrim)
+
+        # 2. Centered card
+        card_w = ref_h * 0.68
+        card_h = ref_h * 0.72
+        border_pad = 3.0
+        card_border = FilledRect(layout=anchored_layout(
+            "center", 0.0, 0.0, width=card_w, height=card_h,
+            ref_height=ref_h, tint=border_color, opacity=0.95, visible=False,
+        ))
+        self._add(scene, card_border)
+
+        card_panel = FilledRect(layout=child_in_box_layout(
+            "center", 0.0, 0.0, card_w, card_h,
+            border_pad, border_pad, card_w - border_pad * 2.0, card_h - border_pad * 2.0,
+            ref_height=ref_h, tint=panel_color, opacity=max(0.88, theme.panel_opacity), visible=False,
+        ))
+        self._add(scene, card_panel)
+
+        # 3. Title "Controls"
+        title_h = ref_h * 0.056
+        title_y = card_h * 0.055
+        title_label = Label(
+            sanitize_ui_text("Controls", display_font),
+            font=display_font, align=TextAlign.CENTER,
+            layout=child_in_box_layout(
+                "center", 0.0, 0.0, card_w, card_h,
+                0.0, title_y, None, title_h,
+                ref_height=ref_h, tint=accent_color, opacity=1.0, visible=False, center_h=True,
+            ),
+        )
+        self._add(scene, title_label)
+
+        # 4. Divider under title
+        div_y = title_y + title_h + card_h * 0.030
+        pad_x = card_w * 0.07
+        divider = FilledRect(layout=child_in_box_layout(
+            "center", 0.0, 0.0, card_w, card_h,
+            pad_x, div_y, card_w - pad_x * 2.0, 2.0,
+            ref_height=ref_h, tint=border_color, opacity=0.7, visible=False,
+        ))
+        self._add(scene, divider)
+
+        # 5. Action rows
+        rows_top = div_y + card_h * 0.035
+        row_h = card_h * 0.078
+        row_gap = card_h * 0.014
+        text_h = row_h * 0.56
+        text_y_off = (row_h - text_h) * 0.5
+        col_w = (card_w - pad_x * 2.0) * 0.5
+
+        for idx, (action_title, action_names, fallback_text) in enumerate(_CONTROL_ROWS):
+            ry = rows_top + idx * (row_h + row_gap)
+            if idx % 2 == 0:
+                stripe = FilledRect(layout=child_in_box_layout(
+                    "center", 0.0, 0.0, card_w, card_h,
+                    pad_x, ry, card_w - pad_x * 2.0, row_h,
+                    ref_height=ref_h, tint=border_color, opacity=0.14, visible=False,
+                ))
+                self._add(scene, stripe)
+
+            left_lbl = Label(
+                sanitize_ui_text(action_title, ui_font),
+                font=ui_font, align=TextAlign.LEFT,
+                layout=child_in_box_layout(
+                    "center", 0.0, 0.0, card_w, card_h,
+                    pad_x + 12.0, ry + text_y_off, col_w - 16.0, text_h,
+                    ref_height=ref_h, tint=text_color, opacity=1.0, visible=False,
+                ),
+            )
+            self._add(scene, left_lbl)
+
+            right_lbl = Label(
+                sanitize_ui_text(fallback_text, ui_font),
+                font=ui_font, align=TextAlign.RIGHT,
+                layout=child_in_box_layout(
+                    "center", 0.0, 0.0, card_w, card_h,
+                    pad_x + col_w, ry + text_y_off, col_w - 12.0, text_h,
+                    ref_height=ref_h, tint=muted_color, opacity=0.98, visible=False,
+                ),
+            )
+            self._add(scene, right_lbl)
+            self._row_labels.append((action_title, action_names, fallback_text, right_lbl))
+
+        # 6. Back button
+        btn_w = ref_h * 0.24
+        btn_h = ref_h * 0.056
+        btn_x = (card_w - btn_w) * 0.5
+        btn_y = card_h - btn_h - card_h * 0.052
+
+        back_border = FilledRect(layout=child_in_box_layout(
+            "center", 0.0, 0.0, card_w, card_h,
+            btn_x, btn_y, btn_w, btn_h,
+            ref_height=ref_h, tint=accent_color, opacity=1.0, visible=False,
+        ))
+        self._add(scene, back_border)
+        self._back_border = back_border
+
+        back_panel = FilledRect(layout=child_in_box_layout(
+            "center", 0.0, 0.0, card_w, card_h,
+            btn_x + 2.5, btn_y + 2.5, btn_w - 5.0, btn_h - 5.0,
+            ref_height=ref_h, tint=panel_color, opacity=0.95, visible=False,
+        ))
+        self._add(scene, back_panel)
+        self._back_panel = back_panel
+
+        back_lbl_h = btn_h * 0.52
+        back_label = Label(
+            sanitize_ui_text("Back", ui_font),
+            font=ui_font, align=TextAlign.CENTER,
+            layout=child_in_box_layout(
+                "center", 0.0, 0.0, card_w, card_h,
+                btn_x, btn_y + (btn_h - back_lbl_h) * 0.5, btn_w, back_lbl_h,
+                ref_height=ref_h, tint=accent_color, opacity=1.0, visible=False, center_h=True,
+            ),
+        )
+        self._add(scene, back_label)
+        self._back_label = back_label
+
+        def _activate_back() -> None:
+            self._pending_back = True
+
+        back_btn = MenuButton(layout=back_border.layout, activate=_activate_back, enabled=True)
+        self.focus = MenuFocus([back_btn])
+        if self._visible:
+            self.set_visible(True)
+
+    def sync_bindings(self, controls: Controls | None) -> None:
+        """Refresh displayed control bindings from active Controls."""
+        for _, action_names, fallback_text, lbl in self._row_labels:
+            formatted = _format_controls_row(controls, action_names, fallback_text)
+            safe = sanitize_ui_text(formatted, lbl.font)
+            if lbl.text != safe:
+                lbl.text = safe
+        self._bindings_synced = controls is not None
+
+    def _update_visuals(self) -> None:
+        theme = self.ui.theme
+        accent = parse_hex_color(theme.accent_color, Color(0.902, 0.722, 0.361))
+        border = parse_hex_color(theme.border_color, Color(0.227, 0.263, 0.329))
+        text_color = parse_hex_color(theme.text_color, WHITE)
+        is_focused = self._visible and self.focus is not None and self.focus.focused is not None
+        if self._back_border is not None:
+            self._back_border.layout.tint = accent if is_focused else border
+        if self._back_label is not None:
+            self._back_label.layout.tint = accent if is_focused else text_color
+
+    def set_visible(self, visible: bool, *, controls: Controls | None = None) -> None:
+        self._visible = bool(visible)
+        for overlay in self._overlays:
+            overlay.layout.visible = self._visible
+        if self._visible:
+            if controls is not None:
+                self.sync_bindings(controls)
+            if self.focus is not None:
+                self.focus.reset()
+            self._update_visuals()
+
+    def frame(
+        self,
+        controls: Controls,
+        on_back: Callable[[], None] | None = None,
+    ) -> bool:
+        """Process input for the Controls overlay; returns True if Back/Cancel was triggered."""
+        if not self._visible or self.focus is None:
+            return False
+        if not self._bindings_synced:
+            self.sync_bindings(controls)
+
+        cancel = controls.action_pressed("menu.cancel") or controls.pressed(Key.ESCAPE, GamepadButton.EAST)
+        if cancel:
+            if on_back is not None:
+                on_back()
+            return True
+
+        confirm = controls.action_pressed("menu.confirm") or controls.pressed(Key.ENTER, Key.SPACE, GamepadButton.SOUTH)
+        click = controls.pressed(MouseButton.LEFT)
+        self._pending_back = False
+        self.focus.update(controls, previous=False, following=False, confirm=confirm, click=click)
+        self._update_visuals()
+        if self._pending_back:
+            self._pending_back = False
+            if on_back is not None:
+                on_back()
+            return True
+        return False
+
+
+# ---------------------------------------------------------------------------
 # Pause Menu Adapter (compatible with RulePauseMenu interface)
 # ---------------------------------------------------------------------------
 
@@ -1793,11 +2241,15 @@ class GameUiPauseMenu:
         self._can_open = can_open
         self._on_action = on_action
         self.opened = False
+        self._controls_open = False
         self.overlay = MenuScreenOverlay(screen, ui, root=root, audio=audio)
+        self.controls_overlay = ControlsScreenOverlay(ui, root=root)
 
     def bind(self, scene: Scene) -> None:
         self.overlay.bind(scene)
-        self.overlay.set_visible(self.opened)
+        self.controls_overlay.bind(scene)
+        self.overlay.set_visible(self.opened and not self._controls_open)
+        self.controls_overlay.set_visible(self.opened and self._controls_open)
         self._sync_sound_label()
 
     def _sync_sound_label(self) -> None:
@@ -1808,8 +2260,16 @@ class GameUiPauseMenu:
         for action in ("sound", "mute", "toggle-sound"):
             self.overlay.set_button_label(action, text)
 
+    def _close_controls(self) -> None:
+        self._controls_open = False
+        self.controls_overlay.set_visible(False)
+        if self.opened:
+            self.overlay.set_visible(True)
+
     def _close(self, sources: Any | None) -> None:
         self.opened = False
+        self._controls_open = False
+        self.controls_overlay.set_visible(False)
         self.overlay.set_visible(False)
         if sources is not None:
             sources.menu("pause", False)
@@ -1831,14 +2291,21 @@ class GameUiPauseMenu:
             if self._can_open is not None and not self._can_open():
                 return
             self.opened = True
+            self._controls_open = False
             self.simulation.pause()
             self._sync_sound_label()
+            self.controls_overlay.set_visible(False)
             self.overlay.set_visible(True)
             if sources is not None:
                 sources.runtime.emit("game.paused", data={"reason": "player"})
                 sources.menu("pause", True)
                 sources.ui_focus("pause")
                 sources.setting("muted", self.audio is None or self.audio.bus("default").muted)
+            controls._finish_frame()
+            return
+
+        if self._controls_open:
+            self.controls_overlay.frame(controls, on_back=self._close_controls)
             controls._finish_frame()
             return
 
@@ -1851,15 +2318,25 @@ class GameUiPauseMenu:
         def handle_action(action: str) -> None:
             if action == "resume":
                 self._close(sources)
+            elif action == "controls":
+                self._controls_open = True
+                self.overlay.set_visible(False)
+                self.controls_overlay.set_visible(True, controls=controls)
+                if self._on_action is not None:
+                    self._on_action(action)
             elif action in ("sound", "mute", "toggle-sound"):
                 if self.audio is not None:
                     bus = self.audio.bus("default")
-                    bus.muted = not bus.muted
+                    muted = not bus.muted
+                    bus.muted = muted
+                    self.audio.bus("music").muted = muted
                     if sources is not None:
-                        sources.setting("muted", bus.muted)
+                        sources.setting("muted", muted)
                     self._sync_sound_label()
             elif action in ("quit", "abandon"):
                 self.opened = False
+                self._controls_open = False
+                self.controls_overlay.set_visible(False)
                 self.overlay.set_visible(False)
                 if sources is not None:
                     sources.menu("pause", False)
@@ -1876,6 +2353,9 @@ class GameUiPauseMenu:
 
 
 __all__ = [
+    "AudioSettingsConfig",
+    "AudioTrackConfig",
+    "ControlsScreenOverlay",
     "DialogueBoxTheme",
     "FontEntry",
     "GameUiConfig",

@@ -29,6 +29,39 @@ type Evaluation={state:string;clip:string;transition:string|null;reason:string};
 type Playhead={state:string;clip:string;seconds:number;tick:number};
 const tickSeconds=1/64; // The engine's default FixedStep.
 
+function previousPoseSeconds(art: ActorArt, clip: string, seconds: number): number | null {
+  const rigClip = art.rig?.clips[clip];
+  if (rigClip) {
+    const duration = rigClip.duration;
+    if (duration <= 0) return null;
+    const step = Math.min(0.08, Math.max(tickSeconds * 3, duration / 12));
+    const t = rigClip.loop ? ((seconds % duration) + duration) % duration : Math.min(seconds, duration);
+    if (t >= step) return t - step;
+    return rigClip.loop ? duration - (step - t) : 0;
+  }
+  const sheet = art.node.clips?.[clip];
+  if (!sheet || sheet.frames.length < 2) return null;
+  const duration = sheet.frames.reduce((n, f) => n + f.seconds, 0);
+  if (duration <= 0) return null;
+  const t = sheet.loop ? ((seconds % duration) + duration) % duration : Math.min(seconds, duration);
+  let elapsed = 0;
+  let currentIdx = sheet.frames.length - 1;
+  for (let i = 0; i < sheet.frames.length; i++) {
+    elapsed += sheet.frames[i].seconds;
+    if (elapsed > t) {
+      currentIdx = i;
+      break;
+    }
+  }
+  const prevIdx = currentIdx > 0 ? currentIdx - 1 : sheet.loop ? sheet.frames.length - 1 : -1;
+  if (prevIdx < 0) return null;
+  let prevStart = 0;
+  for (let i = 0; i < prevIdx; i++) {
+    prevStart += sheet.frames[i].seconds;
+  }
+  return prevStart;
+}
+
 export function AnimationPreview(props:PreviewProps) {
   // A replaced controller, including undo or a change from another view, starts a new simulation.
   return <Simulation key={JSON.stringify([props.art.project.path,props.art.node.name,props.graph,props.clips])} {...props}/>;
@@ -46,7 +79,7 @@ function Simulation({graph,art,clips,editClip,initialClip,onClip,renderPreview}:
   const defaults=()=>Object.fromEntries(Object.entries(graph?.inputs??{}).map(([k,v])=>[k,v==="number"?0:false]));
   const [inputs,setInputs]=useState<Record<string,AnimationValue>>(defaults);
   const [pulses,setPulses]=useState<string[]>([]),[finished,setFinished]=useState(false);
-  const [playing,setPlaying]=useState(false),[busy,setBusy]=useState(false);
+  const [playing,setPlaying]=useState(false),[busy,setBusy]=useState(false),[onionSkin,setOnionSkin]=useState(false);
   const [issue,setIssue]=useState(""),[lastMatch,setLastMatch]=useState(""),[reason,setReason]=useState("");
   const [head,setHead]=useState<Playhead>(()=>({state:boundState(initial),clip:initial,seconds:0,tick:0}));
   const live=useRef(head), epoch=useRef(0), pending=useRef(false), cache=useRef(new Map<string,Evaluation>());
@@ -105,7 +138,10 @@ function Simulation({graph,art,clips,editClip,initialClip,onClip,renderPreview}:
     timer=setTimeout(play,0);return()=>{active=false;clearTimeout(timer);};
   },[playing]);
   useEffect(()=>()=>{++epoch.current;},[]);
+  const ghostSeconds = onionSkin ? previousPoseSeconds(art, head.clip, head.seconds) : null;
   const artwork=<div className="animation-playback-stage" role="region" aria-label="Animation playback">
+    {onionSkin && ghostSeconds !== null && <div className="animation-onion-ghost" aria-hidden="true">
+      <ClipPose art={art} clip={head.clip} seconds={ghostSeconds}/></div>}
     <ClipPose art={art} clip={head.clip} seconds={head.seconds}/></div>;
   const transport=<div className="animation-transport">
     <button className="primary" disabled={busy||(!length&&!head.state)} onClick={()=>{
@@ -117,6 +153,8 @@ function Simulation({graph,art,clips,editClip,initialClip,onClip,renderPreview}:
     {length>0 && <div className="animation-scrub"><input type="range" aria-label="Preview playhead" min="0" max={length} step=".001"
       value={Math.min(head.seconds,length)} onChange={e=>{pause();publish({...live.current,seconds:+e.target.value});}}/>
       <small>{length.toFixed(2)} s</small></div>}
+    <label className="check animation-onion-toggle"><input type="checkbox" checked={onionSkin}
+      onChange={e=>setOnionSkin(e.target.checked)}/>Onion skin</label>
   </div>;
   return <div className="simulation-workbench">
     <section className="simulation-preview">{renderPreview?renderPreview(artwork,transport):<>{artwork}{transport}</>}</section>
